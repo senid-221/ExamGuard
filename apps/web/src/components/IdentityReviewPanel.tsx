@@ -43,7 +43,7 @@ export function IdentityReviewPanel({ accessToken }: Props) {
       <b>{review.student_name} · {review.sdms_code}</b>
       <p>{review.exam_title} — {review.match_result.replace(/_/g,' ')}</p>
       <small>Status: {review.status} · {new Date(review.created_at).toLocaleString()}</small>
-      {review.status === 'pending' && <div style={{display:'flex',gap:8,flexWrap:'wrap',marginTop:10}}>
+      {['pending','rejected'].includes(review.status) && <div style={{display:'flex',gap:8,flexWrap:'wrap',marginTop:10}}>
         <button className="primary" disabled={Boolean(busyId)} onClick={() => void decide(review.id,'approved')}>Confirm identity</button>
         <button className="copy-button" disabled={Boolean(busyId)} onClick={() => void decide(review.id,'needs_rescan')}>Request another scan</button>
         <button className="copy-button" disabled={Boolean(busyId)} onClick={() => void decide(review.id,'rejected')}>Cannot verify</button>
