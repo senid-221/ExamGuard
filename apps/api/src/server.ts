@@ -3,6 +3,7 @@ import express from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
 import { authRouter } from './routes/auth.js';
+import { studentsRouter } from './students.js';
 
 const app = express();
 app.disable('x-powered-by');
@@ -16,6 +17,7 @@ app.get('/api/platform', (_req, res) => res.json({
   modules: ['institutions', 'users', 'question-bank', 'examinations', 'results', 'seb']
 }));
 app.use('/api/auth', authRouter);
+app.use('/api/students', studentsRouter);
 
 app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
   console.error(err);
