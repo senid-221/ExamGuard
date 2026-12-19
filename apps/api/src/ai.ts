@@ -4,6 +4,64 @@ import { requireAuth, requireRoles } from './auth.js';
 import { withTenant } from './db.js';
 
 export const aiRouter = Router();
+const signalSchema = z.object({
+  attemptId: uuid,
+  event: z.enum(['no_face', 'multiple_faces', 'gaze_away', 'head_turned_away']),
+  confidence: z.number().min(0).max(1),
+  detail: z.string().trim().max(250).optional()
+});
+
+// Students can submit only metadata signals for their own active, identity-approved attempt.
+// No image, frame, or video is accepted or stored.
+aiRouter.post('/proctoring/signals', requireAuth, requireRoles('student'), async (req, res, next) => {
+  try {
+    const body = signalSchema.safeParse(req.body);
+    if (!body.success) return res.status(400).json({ error: 'INVALID_INPUT' });
+    const saved = await withTenant(req.user!.institutionId!, async client => {
+      const active = await client.query(
+        `SELECT a.id FROM exam_attempts a
+         JOIN student_identity_match_reviews r ON r.attempt_id=a.id AND r.student_id=a.student_id
+         WHERE a.id=$1 AND a.student_id=$2 AND a.institution_id=$3
+           AND a.status='in_progress' AND r.status='approved'`,
+        [body.data.attemptId, req.user!.id, req.user!.institutionId]
+      );
+      if (!active.rowCount) return { error: 'ACTIVE_APPROVED_ATTEMPT_REQUIRED' as const };
+      const recent = await client.query(
+        `SELECT id FROM exam_integrity_signals
+         WHERE attempt_id=$1 AND event_type=$2 AND created_at > now() - interval '8 seconds'
+         LIMIT 1`,
+        [body.data.attemptId, body.data.event]
+      );
+      if (recent.rowCount) return { accepted: true, duplicate: true };
+      await client.query(
+        `INSERT INTO exam_integrity_signals(institution_id,attempt_id,student_id,event_type,confidence,detail)
+         VALUES($1,$2,$3,$4,$5,$6)`,
+        [req.user!.institutionId, body.data.attemptId, req.user!.id, body.data.event, body.data.confidence, body.data.detail ?? null]
+      );
+      return { accepted: true };
+    });
+    if ('error' in saved) return res.status(409).json({ error: saved.error });
+    res.status(202).json(saved);
+  } catch (error) { next(error); }
+});
+
+aiRouter.get('/proctoring/signals', requireAuth, teachers, async (req, res, next) => {
+  try {
+    const result = await withTenant(req.user!.institutionId!, client => client.query(
+      `SELECT s.id,s.event_type,s.confidence,s.detail,s.created_at,
+              u.full_name AS student_name,u.sdms_code,e.title AS exam_title,a.id AS attempt_id
+       FROM exam_integrity_signals s
+       JOIN exam_attempts a ON a.id=s.attempt_id AND a.institution_id=s.institution_id
+       JOIN examinations e ON e.id=a.exam_id AND e.institution_id=a.institution_id
+       JOIN users u ON u.id=s.student_id AND u.institution_id=s.institution_id
+       WHERE s.institution_id=$1
+       ORDER BY s.created_at DESC LIMIT 250`,
+      [req.user!.institutionId]
+    ));
+    res.json({ signals: result.rows });
+  } catch (error) { next(error); }
+});
+
 const teachers = requireRoles('teacher', 'it_teacher', 'institution_admin');
 const uuid = z.string().uuid();
 const decisionSchema = z.object({
