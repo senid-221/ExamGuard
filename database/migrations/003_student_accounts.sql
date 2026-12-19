@@ -8,7 +8,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS users_institution_sdms_code_unique
   WHERE sdms_code IS NOT NULL;
 
 -- Replace the login lookup so students can sign in with their SDMS code.
-CREATE OR REPLACE FUNCTION examguard_auth_user_by_email(input_email text)
+DROP FUNCTION IF EXISTS examguard_auth_user_by_email(text);
+CREATE FUNCTION examguard_auth_user_by_email(input_email text)
 RETURNS TABLE (
   id uuid, email text, full_name text, role user_role,
   institution_id uuid, password_hash text, is_active boolean,
