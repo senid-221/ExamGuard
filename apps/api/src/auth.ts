@@ -21,7 +21,7 @@ const secret = () => {
 };
 export function signAccessToken(user: AuthUser): string {
   return jwt.sign({ email: user.email, fullName: user.fullName, role: user.role, institutionId: user.institutionId, mustChangePassword: user.mustChangePassword ?? false }, secret(), {
-    subject: user.id, expiresIn: process.env.JWT_EXPIRES_IN ?? '8h', issuer: 'examguard-api', audience: 'examguard-web'
+    subject: user.id, expiresIn: (process.env.JWT_EXPIRES_IN ?? '8h') as jwt.SignOptions['expiresIn'], issuer: 'examguard-api', audience: 'examguard-web'
   });
 }
 export async function requireAuth(req: Request, res: Response, next: NextFunction) {
