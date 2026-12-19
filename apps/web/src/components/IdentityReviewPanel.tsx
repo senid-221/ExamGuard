@@ -41,7 +41,7 @@ export function IdentityReviewPanel({ accessToken }: Props) {
     <button className="copy-button" onClick={() => void load()}>Refresh review queue</button>
     {reviews.length === 0 ? <p>No identity reviews yet.</p> : reviews.map(review => <article key={review.id} style={{borderTop:'1px solid #e5e7eb',padding:'14px 0',marginTop:12}}>
       <b>{review.student_name} · {review.sdms_code}</b>
-      <p>{review.exam_title} — {review.match_result.replaceAll('_',' ')}</p>
+      <p>{review.exam_title} — {review.match_result.replace(/_/g,' ')}</p>
       <small>Status: {review.status} · {new Date(review.created_at).toLocaleString()}</small>
       {review.status === 'pending' && <div style={{display:'flex',gap:8,flexWrap:'wrap',marginTop:10}}>
         <button className="primary" disabled={Boolean(busyId)} onClick={() => void decide(review.id,'approved')}>Confirm identity</button>
