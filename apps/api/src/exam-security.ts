@@ -17,6 +17,11 @@ async function finalizeIfExpired(client: any, attemptId: string, studentId: stri
   );
   const attempt = found.rows[0];
   if (!attempt) return { error: 'ATTEMPT_NOT_FOUND' };
+  const identity = await client.query(
+    `SELECT status FROM student_identity_match_reviews WHERE attempt_id=$1 AND student_id=$2 AND institution_id=$3`,
+    [attemptId, studentId, institutionId]
+  );
+  if (identity.rows[0]?.status !== 'approved') return { error: 'IDENTITY_APPROVAL_REQUIRED' };
   if (attempt.status !== 'in_progress') return { finished: true, status: attempt.status };
   const deadline = new Date(new Date(attempt.started_at).getTime() + Number(attempt.duration_minutes) * 60_000);
   if (Date.now() < deadline.getTime()) return { finished: false, deadline };
@@ -75,7 +80,7 @@ examSecurityRouter.post('/attempts/:attemptId/violations', requireAuth, requireR
       }
       return {finished:false,warning:true,violations:count,message:'Warning: stay on the examination page. A second violation will end your exam.'};
     });
-    if(result.error) return res.status(404).json(result);
+    if(result.error) return res.status(result.error === 'IDENTITY_APPROVAL_REQUIRED' ? 423 : 404).json(result);
     return res.json(result);
   } catch(error){next(error);}
 });
@@ -91,6 +96,11 @@ examSecurityRouter.post('/attempts/:attemptId/submit', requireAuth, requireRoles
         [params.data.attemptId,req.user!.id,req.user!.institutionId!]
       );
       const a=found.rows[0]; if(!a) return {error:'ATTEMPT_NOT_FOUND'};
+      const identity=await client.query(
+        `SELECT status FROM student_identity_match_reviews WHERE attempt_id=$1 AND student_id=$2 AND institution_id=$3`,
+        [params.data.attemptId,req.user!.id,req.user!.institutionId]
+      );
+      if(identity.rows[0]?.status!=='approved') return {error:'IDENTITY_APPROVAL_REQUIRED'};
       if(a.status!=='in_progress') return {status:a.status,alreadyFinished:true};
       const deadline=new Date(new Date(a.started_at).getTime()+Number(a.duration_minutes)*60000);
       const expired=Date.now()>=deadline.getTime();
