@@ -69,7 +69,7 @@ identityRouter.get('/match-reviews/attempt/:attemptId', requireAuth, requireRole
     const id = uuid.safeParse(req.params.attemptId);
     if (!id.success) return res.status(400).json({ error: 'INVALID_ATTEMPT_ID' });
     const result = await withTenant(req.user!.institutionId!, client => client.query(
-      'SELECT status,match_result,teacher_note,reviewed_at FROM student_identity_match_reviews WHERE attempt_id=$1 AND student_id=$2 AND institution_id=$3',
+      'SELECT r.status,r.match_result,r.teacher_note,r.reviewed_at,a.started_at FROM student_identity_match_reviews r JOIN exam_attempts a ON a.id=r.attempt_id WHERE r.attempt_id=$1 AND r.student_id=$2 AND r.institution_id=$3',
       [id.data, req.user!.id, req.user!.institutionId]
     ));
     if (!result.rowCount) return res.status(404).json({ error: 'REVIEW_NOT_FOUND' });
@@ -101,14 +101,28 @@ identityRouter.patch('/match-reviews/:reviewId', requireAuth, requireRoles('it_t
     const id = uuid.safeParse(req.params.reviewId);
     const body = decisionBody.safeParse(req.body);
     if (!id.success || !body.success) return res.status(400).json({ error: 'INVALID_INPUT' });
-    const result = await withTenant(req.user!.institutionId!, client => client.query(
-      `UPDATE student_identity_match_reviews
-       SET status=$1, teacher_id=$2, teacher_note=$3, reviewed_at=now()
-       WHERE id=$4 AND institution_id=$5 AND status='pending'
-       RETURNING id,status,match_result,teacher_note,reviewed_at`,
-      [body.data.decision, req.user!.id, body.data.note ?? null, id.data, req.user!.institutionId]
-    ));
-    if (!result.rowCount) return res.status(404).json({ error: 'PENDING_REVIEW_NOT_FOUND' });
-    res.json({ review: result.rows[0] });
+    const result = await withTenant(req.user!.institutionId!, async client => {
+      const updated = await client.query(
+        `UPDATE student_identity_match_reviews
+         SET status=$1, teacher_id=$2, teacher_note=$3, reviewed_at=now()
+         WHERE id=$4 AND institution_id=$5 AND status='pending'
+         RETURNING id,status,match_result,teacher_note,reviewed_at,attempt_id`,
+        [body.data.decision, req.user!.id, body.data.note ?? null, id.data, req.user!.institutionId]
+      );
+      if (!updated.rowCount) return null;
+      let startedAt: string | null = null;
+      if (body.data.decision === 'approved') {
+        const attempt = await client.query(
+          `UPDATE exam_attempts SET started_at=now()
+           WHERE id=$1 AND institution_id=$2 AND status='in_progress'
+           RETURNING started_at`,
+          [updated.rows[0].attempt_id, req.user!.institutionId]
+        );
+        startedAt = attempt.rows[0]?.started_at ?? null;
+      }
+      return { ...updated.rows[0], started_at: startedAt };
+    });
+    if (!result) return res.status(404).json({ error: 'PENDING_REVIEW_NOT_FOUND' });
+    res.json({ review: result });
   } catch (error) { next(error); }
 });
