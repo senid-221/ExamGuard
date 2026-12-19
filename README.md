@@ -47,10 +47,10 @@ Tenant-scoped data access must run inside `withTenant(institutionId, ...)`. Obta
 - Apply `database/migrations/003_student_accounts.sql` after migration 002, then apply `database/migrations/004_unambiguous_student_login.sql`. SDMS codes are unique per institution; if the same code exists in multiple institutions, login is deliberately rejected rather than risking access to the wrong student's account. Provision IT Teacher accounts through a trusted administrator process.
 
 ## Exam timing and integrity controls
-Apply `database/migrations/005_exam_timing_integrity_lockout.sql` after migrations 002–004.
+Apply `database/migrations/005_exam_timing_integrity_lockout.sql` after migrations 002–004, then apply migrations 006 and 007. Migration 006 removes legacy SEB database fields; migration 007 grants the student exam delivery API the minimum required table permissions.
 - Exam duration is calculated from the server-recorded `exam_attempts.started_at` plus `examinations.duration_minutes`; the browser countdown is display-only.
 - Student clients report `tab_hidden`, `window_blur`, and `fullscreen_exit` to `POST /api/exam-security/attempts/:attemptId/violations`. The first recorded incident warns; the second voids the attempt and locks the student account for 60 minutes.
 - Near-simultaneous browser focus events are debounced client-side to reduce accidental double counting. Client signals are not proof of misconduct and require a review/appeal process before high-stakes disciplinary decisions.
 - `POST /api/exam-security/attempts/:attemptId/submit` submits an attempt. If the server deadline has passed, it records `auto_submitted` and applies the 60-minute lockout. Existing student bearer sessions are also denied while the lock is active.
 - `apps/web/src/components/ExamGuardMonitor.tsx` provides a reusable timer, fullscreen entry, and browser-focus monitor for the exam-taking screen. Mount it with the server-issued attempt ID, start time, duration, and access token.
-- The current frontend is a monitor component only; a complete exam-taking page and end-to-end integration still need to be implemented.
+- Students can view currently published exams, start or resume an attempt, load questions without answer keys, and save answers through the student workspace. Apply migration 007 to grant the minimum database privileges for these endpoints.
