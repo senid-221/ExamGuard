@@ -40,4 +40,4 @@ This is an implementation branch, not a production security certification. Add a
 - SDMS codes are unique within each institution; students can use the SDMS code as their login identifier.
 - A memorable temporary password is generated once and returned only in the creation response. Store it securely and hand it directly to the student.
 - Students must change the temporary password before accessing protected endpoints using `POST /api/auth/change-password`.
-- Apply `database/migrations/003_student_accounts.sql` after migration 002. Provision IT Teacher accounts through a trusted administrator process.
+- Apply `database/migrations/003_student_accounts.sql` after migration 002, then apply `database/migrations/004_unambiguous_student_login.sql`. SDMS codes are unique per institution; if the same code exists in multiple institutions, login is deliberately rejected rather than risking access to the wrong student's account. Provision IT Teacher accounts through a trusted administrator process.
