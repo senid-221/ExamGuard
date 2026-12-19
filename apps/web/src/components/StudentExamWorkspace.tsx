@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { BookOpenCheck, Clock3, LogOut, ShieldCheck } from 'lucide-react';
 import { ExamGuardMonitor } from './ExamGuardMonitor';
 import { LocalFaceMatch } from './LocalFaceMatch';
+import { LocalProctorMonitor } from './LocalProctorMonitor';
 
 type Exam = { id: string; title: string; instructions: string | null; duration_minutes: number; attempt_id: string | null; attempt_status: string | null; started_at: string | null };
 type Question = { id: string; question_type: string; prompt: string; options: unknown; points: number; position: number; answer?: unknown };
@@ -106,6 +107,7 @@ export function StudentExamWorkspace({ accessToken, fullName, onLogout }: Props)
         setIdentityApproved(true);
       }).catch(e => setError(e instanceof Error ? e.message : 'Could not load approved exam questions.'));
     }} />
+    {identityApproved && <LocalProctorMonitor attemptId={active.attempt.id} accessToken={accessToken} />}
     {identityApproved && <ExamGuardMonitor attemptId={active.attempt.id} accessToken={accessToken} startedAt={active.attempt.started_at} durationMinutes={active.exam.duration_minutes} apiBaseUrl={API} onFinished={status => { setFinished(status === 'voided' ? 'Your attempt was ended after a second integrity incident.' : 'Your examination has been submitted.'); setActive(null); void loadExams(); }} />}
     <main className="student-exam-content"><div className="student-exam-heading"><div><span className="eyebrow">SECURE EXAMINATION</span><h1>{active.exam.title}</h1><p>{active.exam.instructions || 'Read each question carefully and submit before the timer ends.'}</p></div><button className="primary" onClick={submit} disabled={busy || !identityApproved}>Submit exam</button></div>
       {error && <div className="error">{error}</div>}
