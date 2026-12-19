@@ -32,10 +32,10 @@ This starter is an implementation foundation, not a production security certific
 The API includes email/password login, signed bearer access tokens, a `/api/auth/me` endpoint, role middleware, PostgreSQL connection pooling, and a tenant transaction helper.
 
 Before running the API:
-1. Copy `apps/api/.env.example` to `apps/api/.env` and set `DATABASE_URL`, `JWT_SECRET` (32+ random characters), and `WEB_ORIGIN`.
-2. Apply `database/schema.sql`, then migrations `002_tenant_row_level_security.sql` through `010_teacher_marks_export_grants.sql` in numerical order using a database administrator.
-3. Grant your database login role membership in `examguard_app`; use that role in `DATABASE_URL`. The migration's auth lookup function is owned by a dedicated BYPASSRLS role and exposes only a single email lookup to the app role.
-4. Create institution and user records through a trusted provisioning process, storing passwords with bcrypt. There is deliberately no public self-registration endpoint yet.
+1. Copy `apps/api/.env.example` to `apps/api/.env` and set `DATABASE_URL`, `JWT_SECRET` (32+ random characters), `WEB_ORIGIN`, and `IDENTITY_ENCRYPTION_KEY` (64 hex characters from `openssl rand -hex 32`). Keep all backend secrets in the API environment only.\n2. Copy `apps/web/.env.example` to `apps/web/.env` and set `VITE_API_URL` to the API base URL (locally `http://localhost:4000`; in production, use the deployed API's HTTPS URL). Never put backend secrets in `VITE_*` variables.
+3. Apply `database/schema.sql`, then migrations `002_tenant_row_level_security.sql` through `010_teacher_marks_export_grants.sql` in numerical order using a database administrator.
+4. Grant your database login role membership in `examguard_app`; use that role in `DATABASE_URL`. The migration's auth lookup function is owned by a dedicated BYPASSRLS role and exposes only a single email lookup to the app role.
+5. Create institution and user records through a trusted provisioning process, storing passwords with bcrypt. There is deliberately no public self-registration endpoint yet.
 
 Tenant-scoped data access must run inside `withTenant(institutionId, ...)`. Obtain the institution ID only from the verified token, never from client-supplied query/body values. Platform-wide administration requires a separately audited privileged workflow and is not exposed by this initial auth slice.
 
