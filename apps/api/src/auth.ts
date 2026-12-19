@@ -1,10 +1,10 @@
 import type { NextFunction, Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
 
-export type UserRole = 'platform_admin' | 'institution_admin' | 'teacher' | 'student';
+export type UserRole = 'platform_admin' | 'institution_admin' | 'it_teacher' | 'teacher' | 'student';
 export interface AuthUser {
   id: string;
-  email: string;
+  email: string | null;
   fullName: string;
   role: UserRole;
   institutionId: string | null;
@@ -27,7 +27,7 @@ export function requireAuth(req: Request, res: Response, next: NextFunction) {
   if (!header?.startsWith('Bearer ')) return res.status(401).json({ error: 'UNAUTHENTICATED' });
   try {
     const payload = jwt.verify(header.slice(7), secret(), { issuer: 'examguard-api', audience: 'examguard-web' }) as jwt.JwtPayload;
-    if (!payload.sub || !payload.email || !payload.role) return res.status(401).json({ error: 'INVALID_TOKEN' });
+    if (!payload.sub || !payload.role) return res.status(401).json({ error: 'INVALID_TOKEN' });
     req.user = {
       id: String(payload.sub), email: String(payload.email), fullName: String(payload.fullName ?? ''),
       role: payload.role as UserRole, institutionId: payload.institutionId ? String(payload.institutionId) : null
