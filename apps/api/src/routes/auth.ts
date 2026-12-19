@@ -32,3 +32,32 @@ authRouter.post('/login', async (req, res, next) => {
   } catch (error) { next(error); }
 });
 authRouter.get('/me', requireAuth, (req, res) => res.json({ user: req.user }));
+
+const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1).max(200),
+  newPassword: z.string().min(10).max(200)
+});
+authRouter.post('/change-password', requireAuth, async (req, res, next) => {
+  try {
+    const parsed = changePasswordSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: 'INVALID_INPUT', message: 'New password must be at least 10 characters.' });
+    if (!req.user!.institutionId) return res.status(403).json({ error: 'TENANT_CONTEXT_REQUIRED' });
+    const result = await pool.query(
+      'SELECT password_hash FROM examguard_auth_user_by_email($1) WHERE id = $2',
+      [req.user!.email ?? '', req.user!.id]
+    );
+    const row = result.rows[0];
+    if (!row?.password_hash || !(await bcrypt.compare(parsed.data.currentPassword, row.password_hash))) {
+      return res.status(400).json({ error: 'CURRENT_PASSWORD_INCORRECT' });
+    }
+    const newHash = await bcrypt.hash(parsed.data.newPassword, 12);
+    const { withTenant } = await import('../db.js');
+    await withTenant(req.user!.institutionId, async (client) => {
+      await client.query(
+        'UPDATE users SET password_hash = $1, must_change_password = false WHERE id = $2 AND institution_id = $3',
+        [newHash, req.user!.id, req.user!.institutionId]
+      );
+    });
+    return res.json({ message: 'Password changed successfully. Please sign in again.' });
+  } catch (error) { next(error); }
+});
