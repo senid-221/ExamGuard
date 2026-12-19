@@ -40,6 +40,16 @@ examSecurityRouter.post('/attempts/:attemptId/violations', requireAuth, requireR
     const result=await withTenant(req.user!.institutionId!, async client => {
       const timing=await finalizeIfExpired(client,params.data.attemptId,req.user!.id,req.user!.institutionId!);
       if(timing.finished) return { ...timing, warning:false, violations:0 };
+      const previous=await client.query(
+        `SELECT violation_count,last_violation_at FROM exam_attempts
+         WHERE id=$1 AND student_id=$2 AND institution_id=$3 AND status='in_progress' FOR UPDATE`,
+        [params.data.attemptId,req.user!.id,req.user!.institutionId!]
+      );
+      if (!previous.rowCount) return {error:'ATTEMPT_NOT_ACTIVE'};
+      const lastIncident=previous.rows[0].last_violation_at ? new Date(previous.rows[0].last_violation_at).getTime() : 0;
+      if (lastIncident && Date.now()-lastIncident < 3_000) {
+        return {finished:false,warning:false,duplicate:true,violations:Number(previous.rows[0].violation_count),message:'Related browser focus events were grouped as one incident.'};
+      }
       const updated=await client.query(
         `UPDATE exam_attempts SET violation_count=violation_count+1,last_violation_at=now()
          WHERE id=$1 AND student_id=$2 AND institution_id=$3 AND status='in_progress'
