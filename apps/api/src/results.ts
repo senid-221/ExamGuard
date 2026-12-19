@@ -79,7 +79,7 @@ resultsRouter.get('/export.xlsx', requireAuth, educator, async (req, res, next) 
     sheet.getColumn('total').numFmt = '0.00';
     sheet.getColumn('submitted').numFmt = 'yyyy-mm-dd hh:mm';
     sheet.autoFilter = { from: 'A1', to: 'H1' };
-    sheet.eachRow((row, rowNumber) => {
+    sheet.eachRow((row: ExcelJS.Row, rowNumber: number) => {
       if (rowNumber > 1 && rowNumber % 2 === 0) {
         row.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF2F6FA' } };
       }
