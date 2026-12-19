@@ -5,6 +5,7 @@ import cors from 'cors';
 import { authRouter } from './routes/auth.js';
 import { studentsRouter } from './students.js';
 import { examSecurityRouter } from './exam-security.js';
+import { examsRouter } from './exams.js';
 
 const app = express();
 app.disable('x-powered-by');
@@ -20,6 +21,7 @@ app.get('/api/platform', (_req, res) => res.json({
 app.use('/api/auth', authRouter);
 app.use('/api/students', studentsRouter);
 app.use('/api/exam-security', examSecurityRouter);
+app.use('/api/exams', examsRouter);
 
 app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
   console.error(err);
