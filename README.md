@@ -33,7 +33,7 @@ The API includes email/password login, signed bearer access tokens, a `/api/auth
 
 Before running the API:
 1. Copy `apps/api/.env.example` to `apps/api/.env` and set `DATABASE_URL`, `JWT_SECRET` (32+ random characters), and `WEB_ORIGIN`.
-2. Apply `database/schema.sql`, then `database/migrations/002_tenant_row_level_security.sql` using a database administrator.
+2. Apply `database/schema.sql`, then migrations `002_tenant_row_level_security.sql` through `008_student_identity_photos.sql` in numerical order using a database administrator.
 3. Grant your database login role membership in `examguard_app`; use that role in `DATABASE_URL`. The migration's auth lookup function is owned by a dedicated BYPASSRLS role and exposes only a single email lookup to the app role.
 4. Create institution and user records through a trusted provisioning process, storing passwords with bcrypt. There is deliberately no public self-registration endpoint yet.
 
@@ -45,6 +45,12 @@ Tenant-scoped data access must run inside `withTenant(institutionId, ...)`. Obta
 - A memorable temporary password is generated once and returned only in the creation response. Store it securely and hand it directly to the student.
 - Students must change the temporary password before accessing protected endpoints using `POST /api/auth/change-password`.
 - Apply `database/migrations/003_student_accounts.sql` after migration 002, then apply `database/migrations/004_unambiguous_student_login.sql`. SDMS codes are unique per institution; if the same code exists in multiple institutions, login is deliberately rejected rather than risking access to the wrong student's account. Provision IT Teacher accounts through a trusted administrator process.
+
+## Student identity photo capture
+- IT Teachers must upload a clear, front-facing student photo when creating an account. The photo is linked to that student's SDMS code and institution.
+- The browser resizes the photo before upload. The API encrypts the image using AES-256-GCM; configure `IDENTITY_ENCRYPTION_KEY` as 64 hexadecimal characters (`openssl rand -hex 32`) in the API environment before registering students. Back up this key securely; losing it makes stored photos unrecoverable.
+- Apply migration `008_student_identity_photos.sql` after migration 007. The photo table uses tenant RLS and its metadata is audited without logging image bytes.
+- **Important:** this change captures and securely stores the reference photo only. Live face matching, liveness detection, gaze estimation and AI camera proctoring are not yet implemented; do not treat registration photo capture as identity verification.
 
 ## Exam timing and integrity controls
 Apply `database/migrations/005_exam_timing_integrity_lockout.sql` after migrations 002–004, then apply migrations 006 and 007. Migration 006 removes legacy SEB database fields; migration 007 grants the student exam delivery API the minimum required table permissions.
