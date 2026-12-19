@@ -61,5 +61,8 @@ authRouter.post('/change-password', requireAuth, async (req, res, next) => {
       );
     });
     return res.json({ message: 'Password changed successfully. Please sign in again.' });
-  } catch (error) { next(error); }
+  } catch (error: any) {
+    if (error?.statusCode === 400) return res.status(400).json({ error: 'CURRENT_PASSWORD_INCORRECT' });
+    next(error);
+  }
 });
