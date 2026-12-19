@@ -74,7 +74,7 @@ export function ExamGuardMonitor({ attemptId, accessToken, startedAt, durationMi
   const enterFullscreen = useCallback(async () => {
     try {
       if (!document.fullscreenElement) await document.documentElement.requestFullscreen();
-      wasFullscreen.current = Boolean(document.fullscreenElement) || Boolean(document.fullscreenEnabled);
+      wasFullscreen.current = Boolean(document.fullscreenElement);
       setKioskStarted(true);
       setWarning('');
     } catch {
