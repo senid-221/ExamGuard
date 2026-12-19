@@ -29,7 +29,7 @@ studentsRouter.post(
       const parsed = createStudentSchema.safeParse(req.body);
       if (!parsed.success) return res.status(400).json({ error: 'INVALID_INPUT', details: parsed.error.flatten() });
       const institutionId = req.user!.institutionId!;
-      const match = /^data:(image\\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/]+=*)$/.exec(parsed.data.identityPhotoDataUrl);
+      const match = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/]+=*)$/.exec(parsed.data.identityPhotoDataUrl);
       if (!match) return res.status(400).json({ error: 'INVALID_IDENTITY_PHOTO', message: 'Upload a JPEG, PNG or WebP student photo.' });
       const photo = Buffer.from(match[2], 'base64');
       if (photo.length < 1_000 || photo.length > 1_400_000) return res.status(413).json({ error: 'IDENTITY_PHOTO_SIZE_INVALID' });
