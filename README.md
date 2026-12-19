@@ -34,3 +34,10 @@ Before running the API:
 Tenant-scoped data access must run inside `withTenant(institutionId, ...)`. Obtain the institution ID only from the verified token, never from client-supplied query/body values. Platform-wide administration requires a separately audited privileged workflow and is not exposed by this initial auth slice.
 
 This is an implementation branch, not a production security certification. Add automated tests, rate limiting, password reset/MFA, session revocation, provisioning, and a full authorization review before production.
+
+### Student account workflow
+- IT Teachers with the `it_teacher` role can create student accounts through `POST /api/students` using `sdmsCode` and `fullName`.
+- SDMS codes are unique within each institution; students can use the SDMS code as their login identifier.
+- A memorable temporary password is generated once and returned only in the creation response. Store it securely and hand it directly to the student.
+- Students must change the temporary password before accessing protected endpoints using `POST /api/auth/change-password`.
+- Apply `database/migrations/003_student_accounts.sql` after migration 002. Provision IT Teacher accounts through a trusted administrator process.
