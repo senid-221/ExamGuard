@@ -33,8 +33,7 @@ CREATE TABLE examinations (
  id UUID PRIMARY KEY DEFAULT gen_random_uuid(), institution_id UUID NOT NULL REFERENCES institutions(id) ON DELETE CASCADE,
  subject_id UUID REFERENCES subjects(id) ON DELETE SET NULL, title TEXT NOT NULL, instructions TEXT,
  status exam_status NOT NULL DEFAULT 'draft', starts_at TIMESTAMPTZ, ends_at TIMESTAMPTZ,
- duration_minutes INTEGER NOT NULL CHECK(duration_minutes>0), total_points NUMERIC(10,2) NOT NULL DEFAULT 0,
- seb_required BOOLEAN NOT NULL DEFAULT true, seb_config_key TEXT, created_by UUID REFERENCES users(id) ON DELETE SET NULL,
+ duration_minutes INTEGER NOT NULL CHECK(duration_minutes>0), total_points NUMERIC(10,2) NOT NULL DEFAULT 0, created_by UUID REFERENCES users(id) ON DELETE SET NULL,
  CHECK(ends_at IS NULL OR starts_at IS NULL OR ends_at>starts_at)
 );
 CREATE TABLE exam_questions (
@@ -46,8 +45,7 @@ CREATE TABLE exam_attempts (
  id UUID PRIMARY KEY DEFAULT gen_random_uuid(), institution_id UUID NOT NULL REFERENCES institutions(id) ON DELETE CASCADE,
  exam_id UUID NOT NULL REFERENCES examinations(id) ON DELETE CASCADE, student_id UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
  status TEXT NOT NULL DEFAULT 'in_progress' CHECK(status IN ('in_progress','submitted','auto_submitted','graded','voided')),
- started_at TIMESTAMPTZ NOT NULL DEFAULT now(), submitted_at TIMESTAMPTZ, score NUMERIC(10,2),
- seb_verified BOOLEAN NOT NULL DEFAULT false, UNIQUE(exam_id,student_id)
+ started_at TIMESTAMPTZ NOT NULL DEFAULT now(), submitted_at TIMESTAMPTZ, score NUMERIC(10,2), UNIQUE(exam_id,student_id)
 );
 CREATE TABLE attempt_answers (
  id UUID PRIMARY KEY DEFAULT gen_random_uuid(), attempt_id UUID NOT NULL REFERENCES exam_attempts(id) ON DELETE CASCADE,
