@@ -11,7 +11,7 @@ const app = express();
 app.disable('x-powered-by');
 app.use(helmet());
 app.use(cors({ origin: process.env.WEB_ORIGIN ?? 'http://localhost:5173', credentials: true }));
-app.use(express.json({ limit: '1mb' }));
+app.use(express.json({ limit: '2.5mb' }));
 
 app.get('/api/health', (_req, res) => res.json({ status: 'ok', service: 'examguard-api', version: '0.2.0' }));
 app.get('/api/platform', (_req, res) => res.json({
