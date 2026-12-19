@@ -96,7 +96,16 @@ export function StudentExamWorkspace({ accessToken, fullName, onLogout }: Props)
   }
 
   if (active) return <div className="student-exam-shell">
-    <LocalFaceMatch accessToken={accessToken} attemptId={active.attempt.id} onReviewPending={() => setIdentityApproved(false)} onApproved={(startedAt) => { setIdentityApproved(true); setActive(current => current ? { ...current, attempt: { ...current.attempt, started_at: startedAt } } : current); }} />
+    <LocalFaceMatch accessToken={accessToken} attemptId={active.attempt.id} onReviewPending={() => setIdentityApproved(false)} onApproved={(startedAt) => {
+      void request(`/exams/attempts/${active.attempt.id}`).then(data => {
+        if (data.identityApprovalRequired) throw new Error('Teacher approval is not yet available.');
+        const initial: Record<string, unknown> = {};
+        for (const q of data.questions as Question[]) if (q.answer !== null && q.answer !== undefined) initial[q.id] = q.answer;
+        setAnswers(initial);
+        setActive(current => current ? { ...current, attempt: { ...data.attempt, started_at: startedAt }, questions: data.questions } : current);
+        setIdentityApproved(true);
+      }).catch(e => setError(e instanceof Error ? e.message : 'Could not load approved exam questions.'));
+    }} />
     {identityApproved && <ExamGuardMonitor attemptId={active.attempt.id} accessToken={accessToken} startedAt={active.attempt.started_at} durationMinutes={active.exam.duration_minutes} apiBaseUrl={API} onFinished={status => { setFinished(status === 'voided' ? 'Your attempt was ended after a second integrity incident.' : 'Your examination has been submitted.'); setActive(null); void loadExams(); }} />}
     <main className="student-exam-content"><div className="student-exam-heading"><div><span className="eyebrow">SECURE EXAMINATION</span><h1>{active.exam.title}</h1><p>{active.exam.instructions || 'Read each question carefully and submit before the timer ends.'}</p></div><button className="primary" onClick={submit} disabled={busy || !identityApproved}>Submit exam</button></div>
       {error && <div className="error">{error}</div>}
