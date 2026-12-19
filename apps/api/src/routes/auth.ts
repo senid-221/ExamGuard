@@ -22,7 +22,7 @@ authRouter.post('/login', async (req, res, next) => {
     if (!row || !valid || !row.is_active) return res.status(401).json({ error: 'INVALID_CREDENTIALS' });
     const user: AuthUser = {
       id: row.id, email: row.email, fullName: row.full_name, role: row.role,
-      institutionId: row.institution_id
+      institutionId: row.institution_id, mustChangePassword: Boolean(row.must_change_password)
     };
     const accessToken = signAccessToken(user);
     return res.json({
