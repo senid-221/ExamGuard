@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { BookOpenCheck, Clock3, LogOut, ShieldCheck } from 'lucide-react';
 import { ExamGuardMonitor } from './ExamGuardMonitor';
+import { LocalFaceMonitor } from './LocalFaceMonitor';
 
 type Exam = { id: string; title: string; instructions: string | null; duration_minutes: number; attempt_id: string | null; attempt_status: string | null; started_at: string | null };
 type Question = { id: string; question_type: string; prompt: string; options: unknown; points: number; position: number; answer?: unknown };
@@ -38,6 +39,23 @@ export function StudentExamWorkspace({ accessToken, fullName, onLogout }: Props)
 
   useEffect(() => { void loadExams(); }, [loadExams]);
 
+  // Debounced autosave protects focused free-text answers if the timer expires.
+  useEffect(() => {
+    if (!active) return;
+    const timer = window.setTimeout(() => {
+      void (async () => {
+        for (const [questionId, answer] of Object.entries(answers)) {
+          try {
+            await request(`/exams/attempts/${active.attempt.id}/answers/${questionId}`, 'PUT', { answer });
+          } catch (e) {
+            setError(e instanceof Error ? e.message : 'Answer could not be saved.');
+          }
+        }
+      })();
+    }, 650);
+    return () => window.clearTimeout(timer);
+  }, [answers, active?.attempt.id, request]);
+
   async function openAttempt(exam: Exam) {
     setBusy(true); setError(''); setFinished('');
     try {
@@ -58,10 +76,8 @@ export function StudentExamWorkspace({ accessToken, fullName, onLogout }: Props)
     finally { setBusy(false); }
   }
 
-  async function saveAnswer(questionId: string, answer: unknown) {
+  function saveAnswer(questionId: string, answer: unknown) {
     setAnswers(current => ({ ...current, [questionId]: answer }));
-    try { await request(`/exams/attempts/${active!.attempt.id}/answers/${questionId}`, 'PUT', { answer }); }
-    catch (e) { setError(e instanceof Error ? e.message : 'Answer could not be saved.'); }
   }
 
   async function submit() {
@@ -79,11 +95,12 @@ export function StudentExamWorkspace({ accessToken, fullName, onLogout }: Props)
   }
 
   if (active) return <div className="student-exam-shell">
+    <LocalFaceMonitor />
     <ExamGuardMonitor attemptId={active.attempt.id} accessToken={accessToken} startedAt={active.attempt.started_at} durationMinutes={active.exam.duration_minutes} apiBaseUrl={API} onFinished={status => { setFinished(status === 'voided' ? 'Your attempt was ended after a second integrity incident.' : 'Your examination has been submitted.'); setActive(null); void loadExams(); }} />
     <main className="student-exam-content"><div className="student-exam-heading"><div><span className="eyebrow">SECURE EXAMINATION</span><h1>{active.exam.title}</h1><p>{active.exam.instructions || 'Read each question carefully and submit before the timer ends.'}</p></div><button className="primary" onClick={submit} disabled={busy}>Submit exam</button></div>
       {error && <div className="error">{error}</div>}
       {active.questions.map((q, index) => <section className="student-question" key={q.id}><div className="student-question-meta"><b>Question {index + 1}</b><span>{q.points} points</span></div><h2>{q.prompt}</h2>
-        {Array.isArray(q.options) && q.options.length > 0 ? <div className="student-options">{q.options.map((option: any, i) => { const value = typeof option === 'string' ? option : String(option.value ?? option.id ?? option.label ?? i); const label = typeof option === 'string' ? option : String(option.label ?? option.text ?? value); return <label key={value}><input type={q.question_type === 'multiple_choice' ? 'checkbox' : 'radio'} name={q.id} checked={q.question_type === 'multiple_choice' ? Array.isArray(answers[q.id]) && (answers[q.id] as unknown[]).includes(value) : answers[q.id] === value} onChange={e => { if (q.question_type === 'multiple_choice') { const prev = Array.isArray(answers[q.id]) ? answers[q.id] as string[] : []; void saveAnswer(q.id, e.target.checked ? [...prev, value] : prev.filter(x => x !== value)); } else void saveAnswer(q.id, value); }} /><span>{label}</span></label>; })}</div> : <textarea value={String(answers[q.id] ?? '')} onChange={e => { setAnswers(current => ({ ...current, [q.id]: e.target.value })); }} onBlur={e => void saveAnswer(q.id, e.target.value)} placeholder="Type your answer here…" rows={4} />}
+        {Array.isArray(q.options) && q.options.length > 0 ? <div className="student-options">{q.options.map((option: any, i) => { const value = typeof option === 'string' ? option : String(option.value ?? option.id ?? option.label ?? i); const label = typeof option === 'string' ? option : String(option.label ?? option.text ?? value); return <label key={value}><input type={q.question_type === 'multiple_choice' ? 'checkbox' : 'radio'} name={q.id} checked={q.question_type === 'multiple_choice' ? Array.isArray(answers[q.id]) && (answers[q.id] as unknown[]).includes(value) : answers[q.id] === value} onChange={e => { if (q.question_type === 'multiple_choice') { const prev = Array.isArray(answers[q.id]) ? answers[q.id] as string[] : []; void saveAnswer(q.id, e.target.checked ? [...prev, value] : prev.filter(x => x !== value)); } else void saveAnswer(q.id, value); }} /><span>{label}</span></label>; })}</div> : <textarea value={String(answers[q.id] ?? '')} onChange={e => { setAnswers(current => ({ ...current, [q.id]: e.target.value })); }}  placeholder="Type your answer here…" rows={4} />}
       </section>)}
       <button className="primary full" onClick={submit} disabled={busy}>Submit examination</button>
     </main>
