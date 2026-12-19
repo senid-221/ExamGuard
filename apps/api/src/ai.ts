@@ -4,6 +4,12 @@ import { requireAuth, requireRoles } from './auth.js';
 import { withTenant } from './db.js';
 
 export const aiRouter = Router();
+const teachers = requireRoles('teacher', 'it_teacher', 'institution_admin');
+const uuid = z.string().uuid();
+const decisionSchema = z.object({
+  decision: z.enum(['approved', 'rejected']),
+  note: z.string().trim().max(1000).optional()
+});
 const signalSchema = z.object({
   attemptId: uuid,
   event: z.enum(['no_face', 'multiple_faces', 'gaze_away', 'head_turned_away']),
@@ -60,13 +66,6 @@ aiRouter.get('/proctoring/signals', requireAuth, teachers, async (req, res, next
     ));
     res.json({ signals: result.rows });
   } catch (error) { next(error); }
-});
-
-const teachers = requireRoles('teacher', 'it_teacher', 'institution_admin');
-const uuid = z.string().uuid();
-const decisionSchema = z.object({
-  decision: z.enum(['approved', 'rejected']),
-  note: z.string().trim().max(1000).optional()
 });
 
 type GradeItem = { questionId: string; points: number; awarded: number; feedback: string; confidence: number };
