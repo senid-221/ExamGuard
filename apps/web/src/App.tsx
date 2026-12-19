@@ -56,7 +56,7 @@ export default function App() {
       const data = await request('/students', session!.accessToken, { sdmsCode, fullName });
       setTemporaryPassword(data.credentials.temporaryPassword);
       setNotice('Student account created. Copy the temporary password now; it will not be shown again.');
-      setSdmsCode(''); setFullName('');
+      setFullName('');
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not create student account.'); }
     finally { setBusy(false); }
   }
