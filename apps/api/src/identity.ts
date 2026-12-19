@@ -105,7 +105,7 @@ identityRouter.patch('/match-reviews/:reviewId', requireAuth, requireRoles('it_t
       const updated = await client.query(
         `UPDATE student_identity_match_reviews
          SET status=$1, teacher_id=$2, teacher_note=$3, reviewed_at=now()
-         WHERE id=$4 AND institution_id=$5 AND status='pending'
+         WHERE id=$4 AND institution_id=$5 AND status IN ('pending','rejected')
          RETURNING id,status,match_result,teacher_note,reviewed_at,attempt_id`,
         [body.data.decision, req.user!.id, body.data.note ?? null, id.data, req.user!.institutionId]
       );
