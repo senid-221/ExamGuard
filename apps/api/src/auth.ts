@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
+import { withTenant } from './db.js';
 
 export type UserRole = 'platform_admin' | 'institution_admin' | 'it_teacher' | 'teacher' | 'student';
 export interface AuthUser {
@@ -23,7 +24,7 @@ export function signAccessToken(user: AuthUser): string {
     subject: user.id, expiresIn: process.env.JWT_EXPIRES_IN ?? '8h', issuer: 'examguard-api', audience: 'examguard-web'
   });
 }
-export function requireAuth(req: Request, res: Response, next: NextFunction) {
+export async function requireAuth(req: Request, res: Response, next: NextFunction) {
   const header = req.header('authorization');
   if (!header?.startsWith('Bearer ')) return res.status(401).json({ error: 'UNAUTHENTICATED' });
   try {
@@ -36,6 +37,15 @@ export function requireAuth(req: Request, res: Response, next: NextFunction) {
     };
     if (req.user.role !== 'platform_admin' && !req.user.institutionId) return res.status(403).json({ error: 'TENANT_CONTEXT_REQUIRED' });
     if (req.user.mustChangePassword && req.path !== '/change-password') return res.status(403).json({ error: 'PASSWORD_CHANGE_REQUIRED' });
+    if (req.user.role === 'student' && req.user.institutionId) {
+      const lock = await withTenant(req.user.institutionId, client => client.query(
+        'SELECT blocked_until FROM users WHERE id=$1 AND institution_id=$2', [req.user!.id, req.user!.institutionId]
+      ));
+      const blockedUntil = lock.rows[0]?.blocked_until;
+      if (blockedUntil && new Date(blockedUntil).getTime() > Date.now()) {
+        return res.status(423).json({ error: 'ACCOUNT_TEMPORARILY_LOCKED', blockedUntil, message: 'Your account is temporarily locked.' });
+      }
+    }
     next();
   } catch {
     return res.status(401).json({ error: 'INVALID_OR_EXPIRED_TOKEN' });
