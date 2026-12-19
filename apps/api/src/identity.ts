@@ -63,6 +63,21 @@ identityRouter.post('/match-reviews', requireAuth, requireRoles('student'), asyn
   } catch (error) { next(error); }
 });
 
+
+identityRouter.get('/match-reviews/attempt/:attemptId', requireAuth, requireRoles('student'), async (req, res, next) => {
+  try {
+    const id = uuid.safeParse(req.params.attemptId);
+    if (!id.success) return res.status(400).json({ error: 'INVALID_ATTEMPT_ID' });
+    const result = await withTenant(req.user!.institutionId!, client => client.query(
+      'SELECT status,match_result,teacher_note,reviewed_at FROM student_identity_match_reviews WHERE attempt_id=$1 AND student_id=$2 AND institution_id=$3',
+      [id.data, req.user!.id, req.user!.institutionId]
+    ));
+    if (!result.rowCount) return res.status(404).json({ error: 'REVIEW_NOT_FOUND' });
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ review: result.rows[0] });
+  } catch (error) { next(error); }
+});
+
 identityRouter.get('/match-reviews', requireAuth, requireRoles('it_teacher','teacher','institution_admin'), async (req, res, next) => {
   try {
     const result = await withTenant(req.user!.institutionId!, client => client.query(
