@@ -29,7 +29,10 @@ authRouter.post('/login', async (req, res, next) => {
       accessToken, tokenType: 'Bearer', expiresIn: process.env.JWT_EXPIRES_IN ?? '8h',
       mustChangePassword: Boolean(row.must_change_password), user
     });
-  } catch (error) { next(error); }
+  } catch (error: any) {
+    if (error?.statusCode === 400) return res.status(400).json({ error: 'CURRENT_PASSWORD_INCORRECT' });
+    next(error);
+  }
 });
 authRouter.get('/me', requireAuth, (req, res) => res.json({ user: req.user }));
 
