@@ -50,7 +50,7 @@ Tenant-scoped data access must run inside `withTenant(institutionId, ...)`. Obta
 - IT Teachers must upload a clear, front-facing student photo when creating an account. The photo is linked to that student's SDMS code and institution.
 - The browser resizes the photo before upload. The API encrypts the image using AES-256-GCM; configure `IDENTITY_ENCRYPTION_KEY` as 64 hexadecimal characters (`openssl rand -hex 32`) in the API environment before registering students. Back up this key securely; losing it makes stored photos unrecoverable.
 - Apply migration `008_student_identity_photos.sql` after migration 007. The photo table uses tenant RLS and its metadata is audited without logging image bytes.
-- **Important:** this change captures and securely stores the reference photo only. Live face matching, liveness detection, gaze estimation and AI camera proctoring are not yet implemented; do not treat registration photo capture as identity verification.
+- **Important:** this captures and securely stores the reference photo. During an exam, the web client can run local face-presence detection using MediaPipe; camera frames are processed in the student's browser and are not uploaded or recorded. This detects whether zero, one, or multiple faces are visible, but it does **not** compare the live face with the stored identity photo, prove liveness, estimate gaze, or reliably detect talking/looking sideways. Do not treat face presence as identity verification or proof of misconduct.
 
 ## Exam timing and integrity controls
 Apply `database/migrations/005_exam_timing_integrity_lockout.sql` after migrations 002–004, then apply migrations 006 and 007. Migration 006 removes legacy SEB database fields; migration 007 grants the student exam delivery API the minimum required table permissions.
@@ -60,3 +60,11 @@ Apply `database/migrations/005_exam_timing_integrity_lockout.sql` after migratio
 - `POST /api/exam-security/attempts/:attemptId/submit` submits an attempt. If the server deadline has passed, it records `auto_submitted` and applies the 60-minute lockout. Existing student bearer sessions are also denied while the lock is active.
 - `apps/web/src/components/ExamGuardMonitor.tsx` provides a reusable timer, fullscreen entry, and browser-focus monitor for the exam-taking screen. Mount it with the server-issued attempt ID, start time, duration, and access token.
 - Students can view currently published exams, start or resume an attempt, load questions without answer keys, and save answers through the student workspace. Apply migration 007 to grant the minimum database privileges for these endpoints.
+
+
+## Local camera and face-presence checks
+- The student exam workspace requests camera permission and runs MediaPipe Face Detector locally in the browser.
+- Video frames are not sent to the ExamGuard API and are not stored. The browser downloads the detector runtime/model assets; only model assets are downloaded, not camera footage.
+- The monitor displays whether no face, one face, or multiple faces are detected. These are advisory signals for the invigilator, not automatic disciplinary evidence.
+- Reference-photo face matching, liveness/anti-spoofing, gaze estimation, and human review workflows remain future work. A face-presence result is not proof that the person is the registered student.
+- Students must be informed about camera use and the institution must establish a lawful basis, retention policy, access controls, and an alternative/manual verification path.
