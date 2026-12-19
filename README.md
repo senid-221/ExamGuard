@@ -41,3 +41,11 @@ This is an implementation branch, not a production security certification. Add a
 - A memorable temporary password is generated once and returned only in the creation response. Store it securely and hand it directly to the student.
 - Students must change the temporary password before accessing protected endpoints using `POST /api/auth/change-password`.
 - Apply `database/migrations/003_student_accounts.sql` after migration 002, then apply `database/migrations/004_unambiguous_student_login.sql`. SDMS codes are unique per institution; if the same code exists in multiple institutions, login is deliberately rejected rather than risking access to the wrong student's account. Provision IT Teacher accounts through a trusted administrator process.
+
+### Exam timing and integrity controls
+Apply `database/migrations/005_exam_timing_integrity_lockout.sql` after migrations 002–004.
+- Exam duration is calculated from the server-recorded `exam_attempts.started_at` plus `examinations.duration_minutes`; the browser countdown is only a display.
+- Student clients can report `tab_hidden`, `window_blur`, and `fullscreen_exit` to `POST /api/exam-security/attempts/:attemptId/violations`. The first event warns; the second voids the attempt and locks the student account for 60 minutes.
+- `POST /api/exam-security/attempts/:attemptId/submit` submits an attempt. If the server deadline has passed, it records `auto_submitted` and applies the 60-minute lockout. Existing student bearer sessions are also denied while the lock is active.
+- `apps/web/src/components/ExamGuardMonitor.tsx` provides a reusable timer and browser focus monitor for the exam-taking screen. It must be mounted by the exam attempt page with the server-issued attempt ID, start time, duration, and access token.
+- Browser focus events are signals, not proof of cheating; they cannot reliably detect a student looking sideways or talking to another person. SEB or supervised webcam proctoring is needed for stronger controls.
