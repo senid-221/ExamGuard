@@ -84,3 +84,33 @@ CREATE POLICY institutions_tenant_isolation ON institutions
 
 -- IMPORTANT: platform-wide administration requires a separately reviewed privileged
 -- service/connection and explicit audit logging. Never set tenant IDs from client input.
+
+-- Authentication needs a narrowly scoped cross-tenant email lookup. Run this migration
+-- with a database administrator. The runtime login role receives EXECUTE only.
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'examguard_auth_owner') THEN
+    CREATE ROLE examguard_auth_owner NOLOGIN BYPASSRLS;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'examguard_app') THEN
+    CREATE ROLE examguard_app NOLOGIN;
+  END IF;
+END $$;
+GRANT SELECT (id, email, full_name, role, institution_id, password_hash, is_active)
+  ON users TO examguard_auth_owner;
+CREATE OR REPLACE FUNCTION examguard_auth_user_by_email(input_email text)
+RETURNS TABLE (
+  id uuid, email text, full_name text, role user_role,
+  institution_id uuid, password_hash text, is_active boolean
+)
+LANGUAGE sql SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $function$
+  SELECT u.id, u.email, u.full_name, u.role, u.institution_id, u.password_hash, u.is_active
+  FROM public.users u
+  WHERE lower(u.email) = lower(input_email)
+  LIMIT 1
+$function$;
+ALTER FUNCTION examguard_auth_user_by_email(text) OWNER TO examguard_auth_owner;
+REVOKE ALL ON FUNCTION examguard_auth_user_by_email(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION examguard_auth_user_by_email(text) TO examguard_app;
+-- Grant the login role membership in examguard_app, and use that login role in DATABASE_URL.
