@@ -21,6 +21,7 @@ const signalSchema = z.object({
 // No image, frame, or video is accepted or stored.
 aiRouter.post('/proctoring/signals', requireAuth, requireRoles('student'), async (req, res, next) => {
   try {
+    if (process.env.AI_ENABLED !== 'true' || process.env.AI_PROCTORING_ENABLED !== 'true') return res.status(503).json({ error: 'AI_PROCTORING_DISABLED' });
     const body = signalSchema.safeParse(req.body);
     if (!body.success) return res.status(400).json({ error: 'INVALID_INPUT' });
     const saved = await withTenant(req.user!.institutionId!, async client => {
