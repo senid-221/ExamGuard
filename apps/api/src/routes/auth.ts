@@ -6,7 +6,7 @@ import { requireAuth, signAccessToken, type AuthUser } from '../auth.js';
 
 export const authRouter = Router();
 const loginSchema = z.object({
-  email: z.string().email().max(254).transform(value => value.trim().toLowerCase()),
+  identifier: z.string().trim().min(2).max(254),
   password: z.string().min(1).max(200)
 });
 authRouter.post('/login', async (req, res, next) => {
@@ -14,8 +14,8 @@ authRouter.post('/login', async (req, res, next) => {
     const parsed = loginSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: 'INVALID_INPUT' });
     const result = await pool.query(
-      `SELECT id, email, full_name, role, institution_id, password_hash, is_active
-       FROM examguard_auth_user_by_email($1)`, [parsed.data.email]
+      `SELECT id, email, full_name, role, institution_id, password_hash, is_active, must_change_password
+       FROM examguard_auth_user_by_email($1)`, [parsed.data.identifier]
     );
     const row = result.rows[0];
     const valid = row?.password_hash ? await bcrypt.compare(parsed.data.password, row.password_hash) : false;
@@ -25,7 +25,10 @@ authRouter.post('/login', async (req, res, next) => {
       institutionId: row.institution_id
     };
     const accessToken = signAccessToken(user);
-    return res.json({ accessToken, tokenType: 'Bearer', expiresIn: process.env.JWT_EXPIRES_IN ?? '8h', user });
+    return res.json({
+      accessToken, tokenType: 'Bearer', expiresIn: process.env.JWT_EXPIRES_IN ?? '8h',
+      mustChangePassword: Boolean(row.must_change_password), user
+    });
   } catch (error) { next(error); }
 });
 authRouter.get('/me', requireAuth, (req, res) => res.json({ user: req.user }));
