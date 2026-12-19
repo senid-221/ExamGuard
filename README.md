@@ -33,7 +33,7 @@ The API includes email/password login, signed bearer access tokens, a `/api/auth
 
 Before running the API:
 1. Copy `apps/api/.env.example` to `apps/api/.env` and set `DATABASE_URL`, `JWT_SECRET` (32+ random characters), and `WEB_ORIGIN`.
-2. Apply `database/schema.sql`, then migrations `002_tenant_row_level_security.sql` through `009_identity_match_teacher_review.sql` in numerical order using a database administrator.
+2. Apply `database/schema.sql`, then migrations `002_tenant_row_level_security.sql` through `010_teacher_marks_export_grants.sql` in numerical order using a database administrator.
 3. Grant your database login role membership in `examguard_app`; use that role in `DATABASE_URL`. The migration's auth lookup function is owned by a dedicated BYPASSRLS role and exposes only a single email lookup to the app role.
 4. Create institution and user records through a trusted provisioning process, storing passwords with bcrypt. There is deliberately no public self-registration endpoint yet.
 
@@ -70,3 +70,11 @@ Apply `database/migrations/005_exam_timing_integrity_lockout.sql` after migratio
 - Similarity bands in the browser are provisional engineering thresholds, not validated biometric thresholds. Lighting, camera quality, pose, age, disability, and model demographic performance can affect results. Never use the automated score alone to deny exam access or impose discipline; provide manual verification and an appeal path.
 - This is not liveness/anti-spoofing. A photo or replay attack may still be possible. Schools must inform students, establish a lawful basis and retention policy, restrict teacher access, and test the workflow with diverse volunteers before any high-stakes use.
 - Apply migration `009_identity_match_teacher_review.sql` after migration 008. Configure `IDENTITY_ENCRYPTION_KEY` in the API environment.
+
+
+## Teacher marks export
+- Teacher, IT Teacher, and Institution Admin dashboards include an Excel export panel.
+- The export creates a single `Student Marks` worksheet with SDMS code, student name, examination, marks, total marks, percentage, attempt status, and submission time.
+- Students without an attempt are included as `not_started`; ungraded or unavailable marks remain blank rather than being fabricated.
+- Export access is institution-scoped and requires an authenticated educator role. The database query remains protected by tenant RLS.
+- Apply migration `010_teacher_marks_export_grants.sql` after migration 009. The API uses the `exceljs` package to generate the `.xlsx` workbook.
