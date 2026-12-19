@@ -33,7 +33,7 @@ The API includes email/password login, signed bearer access tokens, a `/api/auth
 
 Before running the API:
 1. Copy `apps/api/.env.example` to `apps/api/.env` and set `DATABASE_URL`, `JWT_SECRET` (32+ random characters), and `WEB_ORIGIN`.
-2. Apply `database/schema.sql`, then migrations `002_tenant_row_level_security.sql` through `008_student_identity_photos.sql` in numerical order using a database administrator.
+2. Apply `database/schema.sql`, then migrations `002_tenant_row_level_security.sql` through `009_identity_match_teacher_review.sql` in numerical order using a database administrator.
 3. Grant your database login role membership in `examguard_app`; use that role in `DATABASE_URL`. The migration's auth lookup function is owned by a dedicated BYPASSRLS role and exposes only a single email lookup to the app role.
 4. Create institution and user records through a trusted provisioning process, storing passwords with bcrypt. There is deliberately no public self-registration endpoint yet.
 
@@ -62,9 +62,11 @@ Apply `database/migrations/005_exam_timing_integrity_lockout.sql` after migratio
 - Students can view currently published exams, start or resume an attempt, load questions without answer keys, and save answers through the student workspace. Apply migration 007 to grant the minimum database privileges for these endpoints.
 
 
-## Local camera and face-presence checks
-- The student exam workspace requests camera permission and runs MediaPipe Face Detector locally in the browser.
-- Video frames are not sent to the ExamGuard API and are not stored. The browser downloads the detector runtime/model assets; only model assets are downloaded, not camera footage.
-- The monitor displays whether no face, one face, or multiple faces are detected. These are advisory signals for the invigilator, not automatic disciplinary evidence.
-- Reference-photo face matching, liveness/anti-spoofing, gaze estimation, and human review workflows remain future work. A face-presence result is not proof that the person is the registered student.
-- Students must be informed about camera use and the institution must establish a lawful basis, retention policy, access controls, and an alternative/manual verification path.
+## Local camera and SDMS face matching
+- The student browser retrieves only that authenticated student's encrypted SDMS reference photo through `GET /api/identity/my-reference-photo`; the API decrypts it in memory and returns it with no-store cache headers.
+- The browser uses `@vladmandic/face-api` to compare the reference photo and live camera frame locally. Camera frames and face descriptors are not sent to the API or stored. The browser downloads model/runtime assets from jsDelivr; those assets are not camera footage.
+- A result category (`possible_match`, `uncertain`, `possible_mismatch`, `no_face`, `multiple_faces`, or `model_error`) is sent to the API. The API stores no face image or descriptor.
+- In this initial safety-first workflow, every result is placed in the teacher review queue. Exam questions remain locked until a teacher or institution admin confirms the identity. Teachers can approve, reject, or request a rescan.
+- Similarity bands in the browser are provisional engineering thresholds, not validated biometric thresholds. Lighting, camera quality, pose, age, disability, and model demographic performance can affect results. Never use the automated score alone to deny exam access or impose discipline; provide manual verification and an appeal path.
+- This is not liveness/anti-spoofing. A photo or replay attack may still be possible. Schools must inform students, establish a lawful basis and retention policy, restrict teacher access, and test the workflow with diverse volunteers before any high-stakes use.
+- Apply migration `009_identity_match_teacher_review.sql` after migration 008. Configure `IDENTITY_ENCRYPTION_KEY` in the API environment.
