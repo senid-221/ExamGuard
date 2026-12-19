@@ -48,7 +48,8 @@ examsRouter.post('/:examId/start', requireAuth, requireRoles('student'), async (
         : await client.query('SELECT id, started_at, status FROM exam_attempts WHERE exam_id=$1 AND student_id=$2', [exam.id, req.user!.id]);
       const attempt = attemptResult.rows[0];
       if (attempt.status !== 'in_progress') return { error: 'ATTEMPT_ALREADY_FINISHED' as const, status: attempt.status };
-      // Questions are deliberately withheld until a teacher approves the SDMS identity check.\n      return { exam, attempt, questions: [] };
+      // Questions are deliberately withheld until a teacher approves the SDMS identity check.
+      return { exam, attempt, questions: [] };
     });
     if ('error' in result) return res.status(result.error === 'EXAM_NOT_AVAILABLE' ? 404 : 409).json(result);
     res.json(result);
