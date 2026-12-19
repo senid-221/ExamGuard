@@ -8,6 +8,7 @@ export interface AuthUser {
   fullName: string;
   role: UserRole;
   institutionId: string | null;
+  mustChangePassword?: boolean;
 }
 declare global {
   namespace Express { interface Request { user?: AuthUser } }
@@ -18,7 +19,7 @@ const secret = () => {
   return value;
 };
 export function signAccessToken(user: AuthUser): string {
-  return jwt.sign({ email: user.email, fullName: user.fullName, role: user.role, institutionId: user.institutionId }, secret(), {
+  return jwt.sign({ email: user.email, fullName: user.fullName, role: user.role, institutionId: user.institutionId, mustChangePassword: user.mustChangePassword ?? false }, secret(), {
     subject: user.id, expiresIn: process.env.JWT_EXPIRES_IN ?? '8h', issuer: 'examguard-api', audience: 'examguard-web'
   });
 }
@@ -33,6 +34,7 @@ export function requireAuth(req: Request, res: Response, next: NextFunction) {
       role: payload.role as UserRole, institutionId: payload.institutionId ? String(payload.institutionId) : null
     };
     if (req.user.role !== 'platform_admin' && !req.user.institutionId) return res.status(403).json({ error: 'TENANT_CONTEXT_REQUIRED' });
+    if (req.user.mustChangePassword && req.path !== '/change-password') return res.status(403).json({ error: 'PASSWORD_CHANGE_REQUIRED' });
     next();
   } catch {
     return res.status(401).json({ error: 'INVALID_OR_EXPIRED_TOKEN' });
