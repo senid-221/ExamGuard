@@ -11,7 +11,8 @@ export function LocalFaceMatch({ accessToken, attemptId, onReviewPending, onAppr
   const [status, setStatus] = useState('Preparing private identity check…');
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
-  const [reference, setReference] = useState<HTMLImageElement | null>(null);\n  const reviewPollRef = useRef<number | null>(null);
+  const [reference, setReference] = useState<HTMLImageElement | null>(null);
+  const reviewPollRef = useRef<number | null>(null);
 
   useEffect(() => {
     let stopped = false;
