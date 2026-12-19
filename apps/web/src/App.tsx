@@ -4,7 +4,7 @@ import { ShieldCheck, Users, LogOut, Plus, Copy, GraduationCap, KeyRound, UserRo
 type User = { id: string; email: string | null; fullName: string; role: string; institutionId: string | null; mustChangePassword?: boolean };
 type Session = { accessToken: string; user: User; mustChangePassword: boolean };
 const API = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
-const roleName: Record<string,string> = { super_admin: 'Super Admin', school_admin: 'School Admin', it_teacher: 'IT Teacher', teacher: 'Teacher', student: 'Student' };
+const roleName: Record<string,string> = { platform_admin: 'Platform Admin', institution_admin: 'Institution Admin', it_teacher: 'IT Teacher', teacher: 'Teacher', student: 'Student' };
 
 async function request(path: string, token?: string, body?: unknown) {
   const response = await fetch(`${API}/api${path}`, {
