@@ -1,0 +1,16 @@
+{
+  "name": "examguard",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -n web,api -c cyan,green \"npm run dev -w @examguard/web\" \"npm run dev -w @examguard/api\"",
+    "build": "npm run build -w @examguard/web && npm run build -w @examguard/api"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "typescript": "^5.7.3"
+  }
+}
