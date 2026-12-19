@@ -15,7 +15,7 @@ authRouter.post('/login', async (req, res, next) => {
     if (!parsed.success) return res.status(400).json({ error: 'INVALID_INPUT' });
     const result = await pool.query(
       `SELECT id, email, full_name, role, institution_id, password_hash, is_active
-       FROM users WHERE lower(email) = $1 LIMIT 1`, [parsed.data.email]
+       FROM examguard_auth_user_by_email($1)`, [parsed.data.email]
     );
     const row = result.rows[0];
     const valid = row?.password_hash ? await bcrypt.compare(parsed.data.password, row.password_hash) : false;
