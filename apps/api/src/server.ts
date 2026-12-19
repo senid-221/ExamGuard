@@ -7,6 +7,7 @@ import { studentsRouter } from './students.js';
 import { examSecurityRouter } from './exam-security.js';
 import { examsRouter } from './exams.js';
 import { identityRouter } from './identity.js';
+import { resultsRouter } from './results.js';
 
 const app = express();
 app.disable('x-powered-by');
@@ -24,6 +25,7 @@ app.use('/api/students', studentsRouter);
 app.use('/api/exam-security', examSecurityRouter);
 app.use('/api/exams', examsRouter);
 app.use('/api/identity', identityRouter);
+app.use('/api/results', resultsRouter);
 
 app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
   console.error(err);
