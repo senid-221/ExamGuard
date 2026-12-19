@@ -4,7 +4,7 @@ import * as faceapi from '@vladmandic/face-api';
 type Result = 'possible_match' | 'uncertain' | 'possible_mismatch' | 'no_face' | 'multiple_faces' | 'model_error';
 type Props = { accessToken: string; attemptId: string; onReviewPending: (pending: boolean) => void };
 const API = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
-const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model/';
+const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/model/';
 
 export function LocalFaceMatch({ accessToken, attemptId, onReviewPending }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
