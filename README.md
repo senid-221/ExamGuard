@@ -20,3 +20,17 @@ API health: http://localhost:4000/api/health
 
 ## Important
 SEB is a secure exam client, not a guarantee that cheating is impossible. Exam access, timing, answer storage, scoring, and SEB verification must be enforced server-side. This starter is the initial foundation, not a production-ready examination service.
+
+## Authentication and tenant isolation (implementation branch)
+
+The API now includes email/password login, signed bearer access tokens, a `/api/auth/me` endpoint, role middleware, PostgreSQL connection pooling, and a tenant transaction helper.
+
+Before running the API:
+1. Copy `apps/api/.env.example` to `apps/api/.env` and set `DATABASE_URL`, `JWT_SECRET` (32+ random characters), and `WEB_ORIGIN`.
+2. Apply `database/schema.sql`, then `database/migrations/002_tenant_row_level_security.sql` using a database administrator.
+3. Grant your database login role membership in `examguard_app`; use that role in `DATABASE_URL`. The migration's auth lookup function is owned by a dedicated BYPASSRLS role and exposes only a single email lookup to the app role.
+4. Create institution and user records through a trusted provisioning process, storing passwords with bcrypt. There is deliberately no public self-registration endpoint yet.
+
+Tenant-scoped data access must run inside `withTenant(institutionId, ...)`. Obtain the institution ID only from the verified token, never from client-supplied query/body values. Platform-wide administration requires a separately audited privileged workflow and is not exposed by this initial auth slice.
+
+This is an implementation branch, not a production security certification. Add automated tests, rate limiting, password reset/MFA, session revocation, provisioning, and a full authorization review before production.
