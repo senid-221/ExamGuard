@@ -30,8 +30,9 @@ export function requireAuth(req: Request, res: Response, next: NextFunction) {
     const payload = jwt.verify(header.slice(7), secret(), { issuer: 'examguard-api', audience: 'examguard-web' }) as jwt.JwtPayload;
     if (!payload.sub || !payload.role) return res.status(401).json({ error: 'INVALID_TOKEN' });
     req.user = {
-      id: String(payload.sub), email: String(payload.email), fullName: String(payload.fullName ?? ''),
-      role: payload.role as UserRole, institutionId: payload.institutionId ? String(payload.institutionId) : null
+      id: String(payload.sub), email: typeof payload.email === 'string' ? payload.email : null, fullName: String(payload.fullName ?? ''),
+      role: payload.role as UserRole, institutionId: payload.institutionId ? String(payload.institutionId) : null,
+      mustChangePassword: Boolean(payload.mustChangePassword)
     };
     if (req.user.role !== 'platform_admin' && !req.user.institutionId) return res.status(403).json({ error: 'TENANT_CONTEXT_REQUIRED' });
     if (req.user.mustChangePassword && req.path !== '/change-password') return res.status(403).json({ error: 'PASSWORD_CHANGE_REQUIRED' });
