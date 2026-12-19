@@ -46,6 +46,7 @@ export function LocalFaceMatch({ accessToken, attemptId, onReviewPending, onAppr
       stopped = true;
       stream?.getTracks().forEach(track => track.stop());
       if (videoRef.current) videoRef.current.srcObject = null;
+      if (reviewPollRef.current !== null) window.clearInterval(reviewPollRef.current);
     };
   }, [accessToken]);
 
