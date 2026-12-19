@@ -83,6 +83,6 @@ Apply `database/migrations/005_exam_timing_integrity_lockout.sql` after migratio
 ### Teacher AI marking and exam integrity
 
 - Apply migrations 011 and 012 after migration 010.
-- Configure `AI_ENABLED=true`, `AI_AUTO_MARKING_ENABLED=true`, `AI_PROCTORING_ENABLED=true`, `OPENAI_API_KEY`, and a model available to your OpenAI API project in the API service environment only.
-- AI marking creates a suggested score. A teacher must review and approve it before the attempt is marked as graded.
+- Configure `AI_ENABLED=true`, `AI_AUTO_MARKING_ENABLED=true`, `AI_PROCTORING_ENABLED=true`, `OPENAI_API_KEY`, and `OPENAI_MODEL=gpt-6.2-sol` in the API service environment only. This is the lower-cost default for routine written-answer grading; use a stronger model only when a task genuinely needs it.
+- AI marking creates a suggested score. A teacher must review and approve it before the attempt is marked as graded. The first generated review is reused on subsequent requests for the same attempt, preventing accidental repeat API charges. Multiple-choice and true/false questions are scored locally without an AI call. Output tokens are capped to reduce cost.
 - The browser performs face/eye landmark checks locally and sends only event metadata and confidence values to the API. Video frames are not uploaded or stored. Camera signals are approximate and must not be treated as proof of cheating or trigger automatic punishment.
