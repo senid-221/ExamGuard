@@ -111,7 +111,7 @@ examSecurityRouter.post('/attempts/:attemptId/submit', requireAuth, requireRoles
       if(expired) await client.query('UPDATE users SET blocked_until=now()+interval \'1 hour\' WHERE id=$1 AND institution_id=$2',[req.user!.id,req.user!.institutionId]);
       return {status:expired?'auto_submitted':'submitted',blockedMinutes:expired?60:0};
     });
-    if(result.error) return res.status(404).json(result);
+    if(result.error) return res.status(result.error === 'IDENTITY_APPROVAL_REQUIRED' ? 423 : 404).json(result);
     return res.json(result);
   }catch(error){next(error);}
 });
