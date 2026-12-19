@@ -14,12 +14,15 @@ authRouter.post('/login', async (req, res, next) => {
     const parsed = loginSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: 'INVALID_INPUT' });
     const result = await pool.query(
-      `SELECT id, email, full_name, role, institution_id, password_hash, is_active, must_change_password
+      `SELECT id, email, full_name, role, institution_id, password_hash, is_active, must_change_password, blocked_until
        FROM examguard_auth_user_by_email($1)`, [parsed.data.identifier]
     );
     const row = result.rows[0];
     const valid = row?.password_hash ? await bcrypt.compare(parsed.data.password, row.password_hash) : false;
     if (!row || !valid || !row.is_active) return res.status(401).json({ error: 'INVALID_CREDENTIALS' });
+    if (row.blocked_until && new Date(row.blocked_until).getTime() > Date.now()) {
+      return res.status(423).json({ error: 'ACCOUNT_TEMPORARILY_LOCKED', blockedUntil: row.blocked_until, message: 'Your account is temporarily locked. Try again after the displayed time.' });
+    }
     const user: AuthUser = {
       id: row.id, email: row.email, fullName: row.full_name, role: row.role,
       institutionId: row.institution_id, mustChangePassword: Boolean(row.must_change_password)
