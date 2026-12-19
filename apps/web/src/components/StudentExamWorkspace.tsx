@@ -68,6 +68,9 @@ export function StudentExamWorkspace({ accessToken, fullName, onLogout }: Props)
     if (!active || busy) return;
     setBusy(true); setError('');
     try {
+      for (const [questionId, answer] of Object.entries(answers)) {
+        await request(`/exams/attempts/${active.attempt.id}/answers/${questionId}`, 'PUT', { answer });
+      }
       const data = await request(`/exam-security/attempts/${active.attempt.id}/submit`, 'POST', {});
       setFinished(data.status === 'auto_submitted' ? 'Time expired. Your exam was submitted automatically.' : 'Your exam has been submitted.');
       setActive(null); await loadExams();
