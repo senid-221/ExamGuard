@@ -29,3 +29,8 @@ ALTER FUNCTION examguard_auth_user_by_email(text) OWNER TO examguard_auth_owner;
 GRANT SELECT (sdms_code, must_change_password) ON users TO examguard_auth_owner;
 REVOKE ALL ON FUNCTION examguard_auth_user_by_email(text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION examguard_auth_user_by_email(text) TO examguard_app;
+
+-- Least-privilege grants for tenant-scoped application operations.
+GRANT SELECT, INSERT, UPDATE ON users TO examguard_app;
+GRANT SELECT, INSERT ON audit_events TO examguard_app;
+GRANT USAGE, SELECT ON SEQUENCE audit_events_id_seq TO examguard_app;
