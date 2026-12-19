@@ -11,7 +11,7 @@ export function LocalFaceMatch({ accessToken, attemptId, onReviewPending, onAppr
   const [status, setStatus] = useState('Preparing private identity check…');
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
-  const [reference, setReference] = useState<HTMLImageElement | null>(null);
+  const [reference, setReference] = useState<HTMLImageElement | null>(null);\n  const reviewPollRef = useRef<number | null>(null);
 
   useEffect(() => {
     let stopped = false;
@@ -76,6 +76,33 @@ export function LocalFaceMatch({ accessToken, attemptId, onReviewPending, onAppr
       setStatus(outcome === 'possible_match'
         ? 'The local comparison suggests a possible match. Your teacher will confirm the result.'
         : 'The comparison is uncertain or needs attention. Your teacher must review it before you continue.');
+      reviewPollRef.current = window.setInterval(async () => {
+        try {
+          const statusResponse = await fetch(`${API}/api/identity/match-reviews/attempt/${attemptId}`, {
+            headers: { Authorization: `Bearer ${accessToken}` }, cache: 'no-store'
+          });
+          if (!statusResponse.ok) return;
+          const statusData = await statusResponse.json();
+          const review = statusData.review;
+          if (review?.status === 'approved' && review.started_at) {
+            if (reviewPollRef.current !== null) window.clearInterval(reviewPollRef.current);
+            reviewPollRef.current = null;
+            onReviewPending(false);
+            onApproved(review.started_at);
+            setStatus('Your teacher confirmed your identity. You may continue the examination.');
+          } else if (review?.status === 'needs_rescan') {
+            if (reviewPollRef.current !== null) window.clearInterval(reviewPollRef.current);
+            reviewPollRef.current = null;
+            onReviewPending(false);
+            setResult(null);
+            setStatus('Your teacher requested another scan. Center your face and verify again.');
+          } else if (review?.status === 'rejected') {
+            if (reviewPollRef.current !== null) window.clearInterval(reviewPollRef.current);
+            reviewPollRef.current = null;
+            setStatus('Your identity could not be confirmed. Please speak to your teacher for a manual check.');
+          }
+        } catch { /* Continue waiting for the teacher decision. */ }
+      }, 4000);
     } catch (error) {
       setStatus(error instanceof Error ? error.message : 'Could not request teacher review.');
     } finally { setBusy(false); }
