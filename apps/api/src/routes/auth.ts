@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
-import { pool } from '../db.js';
+import { pool, withTenant } from '../db.js';
 import { requireAuth, signAccessToken, type AuthUser } from '../auth.js';
 
 export const authRouter = Router();
@@ -42,17 +42,16 @@ authRouter.post('/change-password', requireAuth, async (req, res, next) => {
     const parsed = changePasswordSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: 'INVALID_INPUT', message: 'New password must be at least 10 characters.' });
     if (!req.user!.institutionId) return res.status(403).json({ error: 'TENANT_CONTEXT_REQUIRED' });
-    const result = await pool.query(
-      'SELECT password_hash FROM examguard_auth_user_by_email($1) WHERE id = $2',
-      [req.user!.email ?? '', req.user!.id]
-    );
-    const row = result.rows[0];
-    if (!row?.password_hash || !(await bcrypt.compare(parsed.data.currentPassword, row.password_hash))) {
-      return res.status(400).json({ error: 'CURRENT_PASSWORD_INCORRECT' });
-    }
-    const newHash = await bcrypt.hash(parsed.data.newPassword, 12);
-    const { withTenant } = await import('../db.js');
     await withTenant(req.user!.institutionId, async (client) => {
+      const result = await client.query(
+        'SELECT password_hash FROM users WHERE id = $1 AND institution_id = $2',
+        [req.user!.id, req.user!.institutionId]
+      );
+      const row = result.rows[0];
+      if (!row?.password_hash || !(await bcrypt.compare(parsed.data.currentPassword, row.password_hash))) {
+        throw Object.assign(new Error('CURRENT_PASSWORD_INCORRECT'), { statusCode: 400 });
+      }
+      const newHash = await bcrypt.hash(parsed.data.newPassword, 12);
       await client.query(
         'UPDATE users SET password_hash = $1, must_change_password = false WHERE id = $2 AND institution_id = $3',
         [newHash, req.user!.id, req.user!.institutionId]
