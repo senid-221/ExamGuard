@@ -48,14 +48,7 @@ examsRouter.post('/:examId/start', requireAuth, requireRoles('student'), async (
         : await client.query('SELECT id, started_at, status FROM exam_attempts WHERE exam_id=$1 AND student_id=$2', [exam.id, req.user!.id]);
       const attempt = attemptResult.rows[0];
       if (attempt.status !== 'in_progress') return { error: 'ATTEMPT_ALREADY_FINISHED' as const, status: attempt.status };
-      const questions = await client.query(
-        `SELECT q.id, q.question_type, q.prompt, q.options,
-                COALESCE(eq.points_override, q.points) AS points, eq.position
-         FROM exam_questions eq JOIN questions q ON q.id=eq.question_id
-         WHERE eq.exam_id=$1 ORDER BY eq.position`,
-        [exam.id]
-      );
-      return { exam, attempt, questions: questions.rows };
+      // Questions are deliberately withheld until a teacher approves the SDMS identity check.\n      return { exam, attempt, questions: [] };
     });
     if ('error' in result) return res.status(result.error === 'EXAM_NOT_AVAILABLE' ? 404 : 409).json(result);
     res.json(result);
@@ -75,6 +68,12 @@ examsRouter.get('/attempts/:attemptId', requireAuth, requireRoles('student'), as
         [parsed.data, req.user!.id, req.user!.institutionId]
       );
       if (!attempt.rowCount) return null;
+      const identity = await client.query(
+        `SELECT status FROM student_identity_match_reviews
+         WHERE attempt_id=$1 AND student_id=$2 AND institution_id=$3`,
+        [parsed.data, req.user!.id, req.user!.institutionId]
+      );
+      if (identity.rows[0]?.status !== 'approved') return { identityApprovalRequired: true, attempt: attempt.rows[0], questions: [] };
       const questions = await client.query(
         `SELECT q.id, q.question_type, q.prompt, q.options,
                 COALESCE(eq.points_override, q.points) AS points, eq.position,
