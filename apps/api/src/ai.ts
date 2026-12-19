@@ -186,7 +186,7 @@ aiRouter.post('/grading/attempts/:attemptId/suggest', requireAuth, teachers, asy
           items.push({
             questionId: q.questionId, points: q.points, awarded,
             feedback: typeof s?.feedback === 'string' ? s.feedback.slice(0, 1500) : 'AI could not provide reliable feedback.',
-            confidence: Number.isFinite(Number(s?.confidence)) ? Math.max(0, Math.min(1, Number(s.confidence))) : 0
+            confidence: Number.isFinite(Number(s?.confidence)) ? Math.max(0, Math.min(1, Number(s?.confidence))) : 0
           });
         }
       }
