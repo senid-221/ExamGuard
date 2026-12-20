@@ -1,9 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Eye, RefreshCw } from 'lucide-react';
+import { Badge } from './ui/badge';
+import { Button } from './ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
+import { Activity, Eye, EyeOff, RefreshCw, Users, VideoOff } from 'lucide-react';
 
 type Signal = { id: string; event_type: string; confidence: number | string; detail: string | null; created_at: string; student_name: string; sdms_code: string; exam_title: string };
 const API = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 const labels: Record<string,string> = { no_face: 'Face not visible', multiple_faces: 'Multiple faces detected', gaze_away: 'Possible looking away', head_turned_away: 'Head turned away' };
+const icons: Record<string, typeof Eye> = { no_face: VideoOff, multiple_faces: Users, gaze_away: Eye, head_turned_away: EyeOff };
 
 export function ProctorSignalsPanel({ accessToken }: { accessToken: string }) {
   const [signals, setSignals] = useState<Signal[]>([]);
@@ -11,29 +15,23 @@ export function ProctorSignalsPanel({ accessToken }: { accessToken: string }) {
   const [loading, setLoading] = useState(true);
   const load = useCallback(async () => {
     setError('');
-    try {
-      const response = await fetch(`${API}/api/ai/proctoring/signals`, { headers: { Authorization: `Bearer ${accessToken}` } });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.error || 'Could not load proctoring signals.');
-      setSignals(data.signals || []);
-    } catch (e) { setError(e instanceof Error ? e.message : 'Could not load proctoring signals.'); }
-    finally { setLoading(false); }
+    try { const response = await fetch(`${API}/api/ai/proctoring/signals`, { headers: { Authorization: `Bearer ${accessToken}` } }); const data = await response.json().catch(() => ({})); if (!response.ok) throw new Error(data.error || 'Could not load proctoring signals.'); setSignals(data.signals || []); }
+    catch (e) { setError(e instanceof Error ? e.message : 'Could not load proctoring signals.'); } finally { setLoading(false); }
   }, [accessToken]);
   useEffect(() => { void load(); }, [load]);
-  return <section className="form-panel" style={{ marginTop: 24 }}>
-    <div className="panel-icon"><Eye /></div>
-    <h2>AI-assisted exam integrity signals</h2>
-    <p>Review camera-derived events. Looking-away and head-direction signals are approximate indicators, not proof of cheating. No automatic punishment is applied.</p>
-    {error && <div className="error">{error}</div>}
-    <button className="copy-button" onClick={() => void load()}><RefreshCw size={15}/> Refresh signals</button>
-    {loading ? <p>Loading signals…</p> : signals.length === 0 ? <p>No camera signals have been recorded.</p> : <div className="stack" style={{ marginTop: 14 }}>
-      {signals.map(signal => <div className="credential-box" key={signal.id}>
-        <b>{signal.student_name} · {signal.sdms_code}</b>
-        <p>{signal.exam_title}</p>
-        <div className="credential-row"><strong>{labels[signal.event_type] || signal.event_type}</strong><span>{Math.round(Number(signal.confidence) * 100)}% signal confidence</span></div>
-        {signal.detail && <small>{signal.detail}</small>}
-        <small>{new Date(signal.created_at).toLocaleString()}</small>
-      </div>)}
-    </div>}
-  </section>;
+  const critical = signals.filter(s => s.event_type === 'no_face' || s.event_type === 'multiple_faces').length;
+  return <Card className="dashboard-module">
+    <CardHeader><div className="module-heading"><span className="module-icon module-icon-amber"><Activity size={19}/></span><div className="module-heading-copy"><div className="module-title-line"><CardTitle>Exam integrity signals</CardTitle><Badge variant={signals.length ? 'secondary' : 'outline'}>{signals.length} events</Badge></div><CardDescription>Camera events for teacher review during examinations.</CardDescription></div><Button variant="outline" size="sm" onClick={() => void load()}><RefreshCw size={14}/> Refresh</Button></div></CardHeader>
+    <CardContent>
+      <div className="module-note module-note-amber"><Eye size={16}/><span>Gaze and head-direction signals are approximate indicators, not proof of cheating. Review context before taking action.</span></div>
+      {critical > 0 && <div className="signal-summary"><VideoOff size={16}/><b>{critical}</b><span>face visibility / multiple-person alerts</span></div>}
+      {error && <div className="error">{error}</div>}
+      {loading ? <div className="module-empty"><span className="ui-spinner"/><span>Loading camera events…</span></div> : signals.length === 0 ? <div className="module-empty"><Activity size={25}/><b>No camera events recorded</b><span>New proctoring signals will appear here.</span></div> :
+        <div className="module-list">{signals.map(signal => { const Icon = icons[signal.event_type] || Activity; return <article className="module-list-item" key={signal.id}>
+          <div className="module-item-main"><span className="module-avatar module-avatar-amber"><Icon size={17}/></span><div className="module-item-copy"><b>{signal.student_name} · {signal.sdms_code}</b><span>{signal.exam_title}</span><small>{new Date(signal.created_at).toLocaleString()}</small></div></div>
+          <div className="module-item-side"><Badge variant={critical && (signal.event_type === 'no_face' || signal.event_type === 'multiple_faces') ? 'destructive' : 'secondary'}>{labels[signal.event_type] || signal.event_type}</Badge><span className="module-result">{Math.round(Number(signal.confidence) * 100)}% confidence</span></div>
+          {signal.detail && <p className="module-footnote">{signal.detail}</p>}
+        </article>; })}</div>}
+    </CardContent>
+  </Card>;
 }
