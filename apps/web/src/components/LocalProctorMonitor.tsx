@@ -11,7 +11,8 @@ export function LocalProctorMonitor({ attemptId, accessToken, onCameraState, onT
   const lastSent = useRef<Record<string, number>>({});
   const cameraReadyRef = useRef(false);
   const reconnectApprovedRef = useRef(false);
-  const reconnectReportedRef = useRef(false);\n  const seenTeacherActions = useRef<Set<string>>(new Set());
+  const reconnectReportedRef = useRef(false);
+  const seenTeacherActions = useRef<Set<string>>(new Set());
   const [message, setMessage] = useState('Starting continuous camera checks…');
   const [cameraReady, setCameraReady] = useState(false);
   const [teacherRequest, setTeacherRequest] = useState(false);
@@ -90,7 +91,9 @@ export function LocalProctorMonitor({ attemptId, accessToken, onCameraState, onT
     let stopped = false;
     let stream: MediaStream | null = null;
     let landmarker: FaceLandmarker | null = null;
-    let timer: number | undefined;\n    let heartbeatTimer: number | undefined;\n    let cameraWasLost = false;
+    let timer: number | undefined;
+    let heartbeatTimer: number | undefined;
+    let cameraWasLost = false;
 
     const sendHeartbeat = async () => {
       try {
@@ -170,7 +173,9 @@ export function LocalProctorMonitor({ attemptId, accessToken, onCameraState, onT
         await video.play();
         const track = stream.getVideoTracks()[0];
         const checkHealth = () => Boolean(track && track.readyState === 'live' && !track.muted && video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA);
-        markCamera(checkHealth());\n        void sendHeartbeat();\n        heartbeatTimer = window.setInterval(() => void sendHeartbeat(), 10_000);
+        markCamera(checkHealth());
+        void sendHeartbeat();
+        heartbeatTimer = window.setInterval(() => void sendHeartbeat(), 10_000);
         if (track) {
           track.onended = () => markCamera(false);
           track.onmute = () => markCamera(false);
@@ -230,7 +235,8 @@ export function LocalProctorMonitor({ attemptId, accessToken, onCameraState, onT
       cameraReadyRef.current = false;
       setCameraReady(false);
       onCameraState(false);
-      if (timer !== undefined) window.clearInterval(timer);\n      if (heartbeatTimer !== undefined) window.clearInterval(heartbeatTimer);
+      if (timer !== undefined) window.clearInterval(timer);
+      if (heartbeatTimer !== undefined) window.clearInterval(heartbeatTimer);
       landmarker?.close();
       stream?.getTracks().forEach(track => track.stop());
       if (videoRef.current) videoRef.current.srcObject = null;
