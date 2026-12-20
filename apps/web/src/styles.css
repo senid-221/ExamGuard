@@ -66,3 +66,25 @@ button,a,input,textarea{outline-offset:2px}button:focus-visible,a:focus-visible,
 .student-instructions-copy ul{padding-left:20px;margin-bottom:0}
 .student-instructions-card>.primary{margin-top:20px}
 @media(max-width:760px){.student-workspace-header{height:auto;min-height:76px;flex-wrap:wrap;padding:13px 16px;gap:10px}.student-route-nav{order:3;width:100%;margin:0}.student-user{margin-left:auto;gap:8px;font-size:11px}.student-instructions-card{padding:18px}}
+
+/* ExamGuard visual identity */
+.brand-logo{display:inline-flex;align-items:center;gap:10px;min-width:0;color:#102b63}
+.brand-logo-mark{display:block;flex:0 0 auto;width:42px;height:42px}
+.brand-logo-copy{display:flex;flex-direction:column;min-width:0;gap:3px}
+.brand-logo-name{display:flex;align-items:baseline;gap:0;font-size:21px;font-weight:800;letter-spacing:-.8px;line-height:1}
+.brand-logo-name>span{color:#102b63}
+.brand-logo-name strong{color:#079fd2;font-weight:800}
+.brand-logo-tagline{font-size:8px;letter-spacing:1px;font-weight:750;color:#7c8ba3;white-space:nowrap}
+.brand-logo-lg{gap:13px}
+.brand-logo-lg .brand-logo-mark{width:58px;height:58px}
+.brand-logo-lg .brand-logo-name{font-size:27px}
+.brand-logo-lg .brand-logo-tagline{font-size:8px;letter-spacing:1.15px}
+.portal-brand-row{display:flex;align-items:center;padding:0 3px 30px}
+.portal-side .brand-logo-name>span{color:#fff}
+.portal-side .brand-logo-tagline{color:#9eacc3}
+.student-workspace-header .brand-logo-name{font-size:20px}
+@media(max-width:420px){
+  .brand-logo-lg .brand-logo-mark{width:50px;height:50px}
+  .brand-logo-lg .brand-logo-name{font-size:24px}
+  .brand-logo-lg .brand-logo-tagline{font-size:7px;letter-spacing:.8px}
+}
