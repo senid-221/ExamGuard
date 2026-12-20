@@ -216,6 +216,8 @@ aiRouter.get('/proctoring/live-attempts', requireAuth, teachers, async (req, res
               u.sdms_code, e.id AS exam_id, e.title AS exam_title, e.duration_minutes,
               p.last_seen_at, p.camera_healthy, p.fullscreen_active, p.page_visible,
               r.status AS identity_status,
+              (SELECT cr.status FROM exam_camera_reconnect_requests cr
+               WHERE cr.attempt_id=a.id ORDER BY cr.requested_at DESC LIMIT 1) AS reconnect_status,
               (SELECT s.event_type FROM exam_integrity_signals s
                WHERE s.attempt_id=a.id AND s.institution_id=a.institution_id
                ORDER BY s.created_at DESC LIMIT 1) AS latest_signal,
