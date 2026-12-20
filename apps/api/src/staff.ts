@@ -65,7 +65,9 @@ staffRouter.post('/import', requireAuth, requireRoles('it_teacher'), async (req,
  try {
   const encoded=z.string().min(1).max(2000000).safeParse(req.body?.fileBase64);
   if(!encoded.success)return res.status(400).json({error:'INVALID_FILE',message:'Upload an Excel file smaller than 1.5 MB.'});
-  const workbook=new ExcelJS.Workbook(); await workbook.xlsx.load(Buffer.from(encoded.data,'base64'));
+  const workbook=new ExcelJS.Workbook();
+  const excelBuffer = Buffer.from(encoded.data, 'base64') as unknown as Parameters<typeof workbook.xlsx.load>[0];
+  await workbook.xlsx.load(excelBuffer);
   const sheet=workbook.worksheets[0]; if(!sheet||sheet.rowCount<2)return res.status(400).json({error:'EMPTY_WORKBOOK',message:'Add a header row and at least one teacher.'});
   const headers=new Map<string,number>(); sheet.getRow(1).eachCell((c,n)=>headers.set(String(c.text||c.value||'').trim().toLowerCase(),n));
   const nc=headers.get('full name')??headers.get('fullname'), ec=headers.get('email');
