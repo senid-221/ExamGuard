@@ -4,10 +4,10 @@ import { Button } from './ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
 import { Activity, Eye, EyeOff, RefreshCw, Users, VideoOff } from 'lucide-react';
 
-type Signal = { id: string; event_type: string; confidence: number | string; detail: string | null; created_at: string; review_status: 'pending' | 'confirmed' | 'dismissed'; review_note: string | null; reviewed_at: string | null; student_name: string; sdms_code: string; exam_title: string; attempt_id: string; attempt_status: string };
+type Signal = { id: string; event_type: string; confidence: number | string; detail: string | null; created_at: string; review_status: 'pending' | 'confirmed' | 'dismissed'; review_note: string | null; reviewed_at: string | null; student_name: string; sdms_code: string; exam_title: string; attempt_id: string; attempt_status: string; reconnect_status: string | null };
 const API = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 const labels: Record<string,string> = { no_face: 'Face not visible', multiple_faces: 'Multiple faces detected', gaze_away: 'Possible looking away', head_turned_away: 'Head turned away', camera_lost: 'Camera disconnected' };
-const icons: Record<string, typeof Eye> = { no_face: VideoOff, multiple_faces: Users, gaze_away: Eye, head_turned_away: EyeOff };
+const icons: Record<string, typeof Eye> = { no_face: VideoOff, multiple_faces: Users, gaze_away: Eye, head_turned_away: EyeOff, camera_lost: VideoOff };
 
 export function ProctorSignalsPanel({ accessToken }: { accessToken: string }) {
   const [signals, setSignals] = useState<Signal[]>([]);
@@ -15,7 +15,6 @@ export function ProctorSignalsPanel({ accessToken }: { accessToken: string }) {
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState('');
   const [notes, setNotes] = useState<Record<string, string>>({});
-  const [reconnectSent, setReconnectSent] = useState<Record<string, boolean>>({});
   const load = useCallback(async () => {
     setError('');
     try { const response = await fetch(`${API}/api/ai/proctoring/signals`, { headers: { Authorization: `Bearer ${accessToken}` } }); const data = await response.json().catch(() => ({})); if (!response.ok) throw new Error(data.error || 'Could not load proctoring signals.'); setSignals(data.signals || []); }
@@ -46,7 +45,7 @@ export function ProctorSignalsPanel({ accessToken }: { accessToken: string }) {
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || 'Could not request camera reconnect.');
-      setReconnectSent(current => ({ ...current, [attemptId]: true }));
+      await load();
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not request camera reconnect.'); }
     finally { setBusyId(''); }
   }
@@ -63,8 +62,8 @@ export function ProctorSignalsPanel({ accessToken }: { accessToken: string }) {
           <div className="module-item-side"><Badge variant={critical && (signal.event_type === 'no_face' || signal.event_type === 'multiple_faces') ? 'destructive' : 'secondary'}>{labels[signal.event_type] || signal.event_type}</Badge><Badge variant={signal.review_status === 'confirmed' ? 'destructive' : signal.review_status === 'dismissed' ? 'outline' : 'secondary'}>{signal.review_status === 'confirmed' ? 'Teacher confirmed' : signal.review_status === 'dismissed' ? 'False alarm' : 'Needs review'}</Badge><span className="module-result">{Math.round(Number(signal.confidence) * 100)}% confidence</span></div>
           {signal.detail && <p className="module-footnote">{signal.detail}</p>}
           {signal.event_type === 'camera_lost' && signal.attempt_status === 'in_progress' && <div className="module-actions">
-            <Button size="sm" disabled={Boolean(busyId) || Boolean(reconnectSent[signal.attempt_id])} onClick={() => void requestReconnect(signal.attempt_id)}>
-              <RefreshCw size={14}/>{reconnectSent[signal.attempt_id] ? 'Reconnect request sent' : 'Request camera reconnect'}
+            <Button size="sm" disabled={Boolean(busyId) || signal.reconnect_status === 'pending' || signal.reconnect_status === 'accepted'} onClick={() => void requestReconnect(signal.attempt_id)}>
+              <RefreshCw size={14}/>{signal.reconnect_status === 'pending' || signal.reconnect_status === 'accepted' ? 'Reconnect request sent' : 'Request camera reconnect'}
             </Button>
             <span className="module-footnote">The student must confirm on their device; the browser may ask for camera permission.</span>
           </div>}
