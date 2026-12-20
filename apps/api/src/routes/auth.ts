@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
-import { pool, withTenant } from '../db.js';
+import { pool, platformPool, withTenant } from '../db.js';
 import { requireAuth, signAccessToken, type AuthUser } from '../auth.js';
 
 export const authRouter = Router();
@@ -47,6 +47,13 @@ authRouter.post('/change-password', requireAuth, async (req, res, next) => {
   try {
     const parsed = changePasswordSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: 'INVALID_INPUT', message: 'New password must be at least 10 characters.' });
+    if (req.user!.role === 'platform_admin') {
+      if (!platformPool) return res.status(503).json({ error: 'PLATFORM_DATABASE_UNAVAILABLE' });
+      const newHash = await bcrypt.hash(parsed.data.newPassword, 12);
+      const result = await platformPool.query('SELECT examguard_platform_change_admin_password($1, $2) AS updated', [req.user!.id, newHash]);
+      if (!result.rows[0]?.updated) return res.status(403).json({ error: 'PLATFORM_ADMIN_NOT_FOUND' });
+      return res.json({ message: 'Password changed successfully. Please sign in again.' });
+    }
     if (!req.user!.institutionId) return res.status(403).json({ error: 'TENANT_CONTEXT_REQUIRED' });
     await withTenant(req.user!.institutionId, async (client) => {
       const result = await client.query(
