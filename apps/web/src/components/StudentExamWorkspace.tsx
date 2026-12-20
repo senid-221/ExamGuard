@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { BookOpenCheck, Clock3, LogOut } from 'lucide-react';
 import { BrandLogo } from './BrandLogo';
 import { ExamGuardMonitor } from './ExamGuardMonitor';
@@ -19,7 +19,7 @@ export function StudentExamWorkspace({ accessToken, fullName, pathname, onNaviga
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [finished, setFinished] = useState('');
-  const [teacherWarning, setTeacherWarning] = useState('');
+  const [teacherWarning, setTeacherWarning] = useState('');\n  const seenTeacherActions = useRef<Set<string>>(new Set());
   const [identityApproved, setIdentityApproved] = useState(false);
   const [cameraHealthy, setCameraHealthy] = useState(false);
   const handleCameraState = useCallback((ready: boolean) => setCameraHealthy(ready), []);
@@ -53,6 +53,34 @@ export function StudentExamWorkspace({ accessToken, fullName, pathname, onNaviga
     onNavigate('/student/dashboard');
     void loadExams();
   }, [loadExams, onNavigate]);
+
+  useEffect(() => {
+    if (!active) return;
+    let stopped = false;
+    const pollTeacherActions = async () => {
+      try {
+        const response = await fetch(`${API}/api/ai/proctoring/attempts/${active.attempt.id}/student-actions`, {
+          headers: { Authorization: `Bearer ${accessToken}` }
+        });
+        if (!response.ok) return;
+        const data = await response.json();
+        if (stopped) return;
+        if (data.status !== 'in_progress') {
+          handleTeacherEnded(data.status);
+          return;
+        }
+        for (const action of data.actions || []) {
+          if (action.action_type === 'warning' && !seenTeacherActions.current.has(action.id)) {
+            seenTeacherActions.current.add(action.id);
+            handleTeacherWarning(action.note || 'Your teacher has sent you a warning. Please follow the examination rules.');
+          }
+        }
+      } catch { /* Retry on the next poll; never unlock or alter the exam on network errors. */ }
+    };
+    void pollTeacherActions();
+    const timer = window.setInterval(() => void pollTeacherActions(), 4000);
+    return () => { stopped = true; window.clearInterval(timer); };
+  }, [active?.attempt.id, accessToken, handleTeacherEnded, handleTeacherWarning]);
 
 
   const routeMatch = pathname.match(/^\/student\/exams\/([^/]+)\/(instructions|take)$/);
@@ -104,7 +132,7 @@ export function StudentExamWorkspace({ accessToken, fullName, pathname, onNaviga
   }
 
   async function openAttempt(exam: Exam) {
-    setBusy(true); setError(''); setFinished(''); setTeacherWarning(''); setIdentityApproved(false);
+    setBusy(true); setError(''); setFinished(''); setTeacherWarning(''); seenTeacherActions.current.clear(); setIdentityApproved(false);
     try {
       if (exam.attempt_id && exam.attempt_status === 'in_progress') {
         const data = await request(`/exams/attempts/${exam.attempt_id}`);
@@ -176,7 +204,7 @@ export function StudentExamWorkspace({ accessToken, fullName, pathname, onNaviga
         setIdentityApproved(true);
       }).catch(e => setError(e instanceof Error ? e.message : 'Could not load approved exam questions.'));
     }} />
-    {identityApproved && <LocalProctorMonitor attemptId={active.attempt.id} accessToken={accessToken} onCameraState={handleCameraState} onTeacherWarning={handleTeacherWarning} onAttemptEnded={handleTeacherEnded} />}
+    {identityApproved && <LocalProctorMonitor attemptId={active.attempt.id} accessToken={accessToken} onCameraState={handleCameraState} />}
     {identityApproved && <ExamGuardMonitor attemptId={active.attempt.id} accessToken={accessToken} startedAt={active.attempt.started_at} durationMinutes={active.exam.duration_minutes} apiBaseUrl={API} onFinished={status => { setFinished(status === 'voided' ? 'Your attempt was ended after a second integrity incident.' : 'Your examination has been submitted.'); setActive(null); onNavigate('/student/dashboard'); void loadExams(); }} />}
     <main className="student-exam-content"><div className="student-exam-heading"><div><span className="eyebrow">SECURE EXAMINATION</span><h1>{active.exam.title}</h1><p>{active.exam.instructions || 'Read each question carefully and submit before the timer ends.'}</p></div><button className="primary" onClick={submit} disabled={busy || !identityApproved || !cameraHealthy}>Submit exam</button></div>
       {error && <div className="error">{error}</div>}
