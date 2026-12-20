@@ -15,8 +15,11 @@ CREATE INDEX IF NOT EXISTS institutions_status_created_idx
 
 -- Platform-wide operations are isolated behind SECURITY DEFINER functions.
 -- The runtime app role receives EXECUTE, not direct cross-tenant table access.
-DO $$
+DO $
 BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'examguard_platform_app') THEN
+    CREATE ROLE examguard_platform_app NOLOGIN;
+  END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'examguard_platform_owner') THEN
     CREATE ROLE examguard_platform_owner NOLOGIN BYPASSRLS;
   ELSE
@@ -25,7 +28,7 @@ BEGIN
 END
 $$;
 
-GRANT USAGE ON SCHEMA public TO examguard_platform_owner;
+GRANT USAGE ON SCHEMA public TO examguard_platform_owner, examguard_platform_app;
 GRANT SELECT, INSERT, UPDATE ON institutions TO examguard_platform_owner;
 GRANT SELECT, INSERT ON users TO examguard_platform_owner;
 GRANT SELECT, INSERT ON audit_events TO examguard_platform_owner;
@@ -101,7 +104,7 @@ $function$;
 ALTER FUNCTION examguard_platform_list_institutions(uuid,text)
   OWNER TO examguard_platform_owner;
 REVOKE ALL ON FUNCTION examguard_platform_list_institutions(uuid,text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION examguard_platform_list_institutions(uuid,text) TO examguard_app;
+GRANT EXECUTE ON FUNCTION examguard_platform_list_institutions(uuid,text) TO examguard_platform_app;
 
 CREATE OR REPLACE FUNCTION examguard_platform_approve_institution(
   p_actor_id uuid,
@@ -162,7 +165,7 @@ $function$;
 ALTER FUNCTION examguard_platform_approve_institution(uuid,uuid,text,text,text)
   OWNER TO examguard_platform_owner;
 REVOKE ALL ON FUNCTION examguard_platform_approve_institution(uuid,uuid,text,text,text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION examguard_platform_approve_institution(uuid,uuid,text,text,text) TO examguard_app;
+GRANT EXECUTE ON FUNCTION examguard_platform_approve_institution(uuid,uuid,text,text,text) TO examguard_platform_app;
 
 CREATE OR REPLACE FUNCTION examguard_platform_reject_institution(
   p_actor_id uuid,
@@ -204,7 +207,7 @@ $function$;
 ALTER FUNCTION examguard_platform_reject_institution(uuid,uuid,text)
   OWNER TO examguard_platform_owner;
 REVOKE ALL ON FUNCTION examguard_platform_reject_institution(uuid,uuid,text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION examguard_platform_reject_institution(uuid,uuid,text) TO examguard_app;
+GRANT EXECUTE ON FUNCTION examguard_platform_reject_institution(uuid,uuid,text) TO examguard_platform_app;
 
 -- The first Platform Admin must be provisioned out-of-band by the database owner.
 -- Never expose a public endpoint that can create a platform_admin account.
