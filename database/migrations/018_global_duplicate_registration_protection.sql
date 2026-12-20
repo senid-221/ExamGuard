@@ -50,15 +50,21 @@ END;
 $$;
 
 -- One email may belong to only one account across every role and institution.
+-- NULLIF keeps blank email values out of the unique index without a partial
+-- predicate (which PostgreSQL requires to be IMMUTABLE).
 CREATE UNIQUE INDEX IF NOT EXISTS users_email_normalized_unique
-  ON public.users (lower(btrim(email)))
-  WHERE email IS NOT NULL AND btrim(email) <> '';
+  ON public.users (NULLIF(lower(btrim(email)), ''));
 
--- SDMS identifiers are globally unique.
+-- SDMS identifiers are globally unique for student accounts. CASE keeps
+-- non-student rows out of the unique index without a partial predicate.
 CREATE UNIQUE INDEX IF NOT EXISTS students_sdms_code_global_unique
-  ON public.users (upper(btrim(sdms_code)))
-  WHERE role::text = 'student'
-    AND sdms_code IS NOT NULL AND btrim(sdms_code) <> '';
+  ON public.users (
+    (CASE
+      WHEN role = 'student'::public.user_role
+        THEN NULLIF(upper(btrim(sdms_code)), '')
+      ELSE NULL
+    END)
+  );
 
 -- Prevent registering the same school again with a spacing/case variation.
 CREATE UNIQUE INDEX IF NOT EXISTS institutions_name_normalized_unique
@@ -66,8 +72,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS institutions_name_normalized_unique
 
 -- The same institutional contact email cannot register another institution.
 CREATE UNIQUE INDEX IF NOT EXISTS institutions_contact_email_normalized_unique
-  ON public.institutions (lower(btrim(contact_email)))
-  WHERE contact_email IS NOT NULL AND btrim(contact_email) <> '';
+  ON public.institutions (NULLIF(lower(btrim(contact_email)), ''));
 
 -- The bulk import inserts the class_id on each new student record.
 GRANT INSERT (class_id) ON TABLE public.users TO examguard_app;
