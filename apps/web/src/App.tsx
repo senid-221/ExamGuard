@@ -1,7 +1,110 @@
-import { useState } from 'react';
-import { ShieldCheck, LayoutDashboard, School, Users, ClipboardList, BarChart3, Settings, Bell, Search, Plus, Menu, X, GraduationCap, BookOpenCheck } from 'lucide-react';
-const items = [['Overview', LayoutDashboard], ['Institutions', School], ['Users & roles', Users], ['Examinations', ClipboardList], ['Question bank', BookOpenCheck], ['Reports', BarChart3], ['Settings', Settings]] as const;
+import { FormEvent, useEffect, useState } from 'react';
+import { StudentExamWorkspace } from './components/StudentExamWorkspace';
+import { IdentityReviewPanel } from './components/IdentityReviewPanel';
+import { MarksExportPanel } from './components/MarksExportPanel';
+import { AIAutoMarkingPanel } from './components/AIAutoMarkingPanel';
+import { ProctorSignalsPanel } from './components/ProctorSignalsPanel';
+import { ShieldCheck, Users, LogOut, Plus, Copy, GraduationCap, KeyRound, UserRound, Menu, X, BookOpenCheck } from 'lucide-react';
+
+type User = { id: string; email: string | null; fullName: string; role: string; institutionId: string | null; mustChangePassword?: boolean };
+type Session = { accessToken: string; user: User; mustChangePassword: boolean };
+const API = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
+const roleName: Record<string,string> = { platform_admin: 'Platform Admin', institution_admin: 'Institution Admin', it_teacher: 'IT Teacher', teacher: 'Teacher', student: 'Student' };
+
+async function request(path: string, token?: string, body?: unknown) {
+  const response = await fetch(`${API}/api${path}`, {
+    method: body ? 'POST' : 'GET',
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    ...(body ? { body: JSON.stringify(body) } : {})
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.message || data.error || 'Request failed. Check the API connection and try again.');
+  return data;
+}
+
 export default function App() {
- const [active,setActive]=useState('Overview'); const [menu,setMenu]=useState(false);
- return <div className="layout"><aside className={menu?'sidebar open':'sidebar'}><div className="brand"><span><ShieldCheck/></span><div><b>ExamGuard</b><small>EXAMINATION PLATFORM</small></div><button className="close" onClick={()=>setMenu(false)}><X/></button></div><div className="workspace">● &nbsp; Platform workspace <span>⌄</span></div><p className="caption">WORKSPACE</p><nav>{items.map(([label,Icon])=><button key={label} className={active===label?'nav active':'nav'} onClick={()=>{setActive(label);setMenu(false)}}><Icon size={18}/>{label}{label==='Institutions'&&<em>12</em>}</button>)}</nav><div className="side-bottom"><div className="help"><GraduationCap/><b>Getting started</b><p>Connect your institution and configure your first secure examination.</p><a href="https://safeexambrowser.org/" target="_blank" rel="noreferrer">Safe Exam Browser docs ↗</a></div><div className="user"><div className="avatar">SA</div><div><b>Super Admin</b><small>Platform administrator</small></div></div></div></aside>{menu&&<div className="scrim" onClick={()=>setMenu(false)}/>}<main><header><button className="hamb" onClick={()=>setMenu(true)}><Menu/></button><div className="crumb">Platform / <b>{active}</b></div><div className="top"><div className="search"><Search size={16}/><input placeholder="Search anything..."/></div><Bell size={19}/><div className="avatar">SA</div></div></header><section className="content"><div className="heading"><div><small className="eyebrow">PLATFORM WORKSPACE</small><h1>{active==='Overview'?'Platform overview':active}</h1><p>Manage institutions, examinations, and platform activity in one place.</p></div><button className="primary"><Plus size={17}/> Add institution</button></div><div className="banner"><ShieldCheck/><div><b>Secure examinations for every institution</b><p>Centralized oversight with independent school workspaces and Safe Exam Browser support.</p></div><a href="https://safeexambrowser.org/" target="_blank" rel="noreferrer">Explore SEB ↗</a></div><div className="stats">{[['Institutions','12','+2 this month'],['Active students','8,492','+8.4% this month'],['Examinations','36','8 scheduled'],['Completed exams','1,284','+12.6% this month']].map(([t,v,c])=><div className="stat" key={t}><small>{t}</small><strong>{v}</strong><em>{c}</em></div>)}</div><div className="columns"><section className="panel"><div className="panel-head"><div><b>Recent examinations</b><p>Latest activity across institutions</p></div><button>View all ↗</button></div><div className="table-scroll"><table><thead><tr><th>EXAMINATION</th><th>INSTITUTION</th><th>DATE</th><th>STATUS</th></tr></thead><tbody><tr><td><b>Mathematics — Final</b><small>EX-2026-014</small></td><td>Horizon University</td><td>Dec 21, 2026</td><td><label className="scheduled">Scheduled</label></td></tr><tr><td><b>Biology Assessment</b><small>EX-2026-013</small></td><td>Greenfield College</td><td>Dec 20, 2026</td><td><label className="live">Live</label></td></tr><tr><td><b>English Language</b><small>EX-2026-012</small></td><td>Horizon University</td><td>Dec 18, 2026</td><td><label className="done">Completed</label></td></tr><tr><td><b>Physics — Midterm</b><small>EX-2026-011</small></td><td>Bright Future School</td><td>Dec 17, 2026</td><td><label className="done">Completed</label></td></tr></tbody></table></div></section><section className="panel activity"><div className="panel-head"><div><b>Platform activity</b><p>Recent system events</p></div><span>•••</span></div>{[['New institution registered','Horizon University · 12 min ago'],['Examination completed','English Language · 1 hour ago'],['Teacher account created','Greenfield College · 3 hours ago'],['SEB configuration updated','Bright Future School · Yesterday']].map(([t,d],i)=><div className="event" key={t}><i className={'dot d'+i}/><div><b>{t}</b><small>{d}</small></div></div>)}</section></div><footer><ShieldCheck size={15}/> ExamGuard starter preview · Sample dashboard data</footer></section></main></div>;
+  const [session,setSession] = useState<Session | null>(null);
+  const [identifier,setIdentifier] = useState('');
+  const [password,setPassword] = useState('');
+  const [fullName,setFullName] = useState('');
+  const [sdmsCode,setSdmsCode] = useState('');
+  const [identityPhotoDataUrl,setIdentityPhotoDataUrl] = useState('');
+  const [identityConsent,setIdentityConsent] = useState(false);
+  const [temporaryPassword,setTemporaryPassword] = useState('');
+  const [currentPassword,setCurrentPassword] = useState('');
+  const [newPassword,setNewPassword] = useState('');
+  const [busy,setBusy] = useState(false);
+  const [error,setError] = useState('');
+  const [notice,setNotice] = useState('');
+  const [menu,setMenu] = useState(false);
+
+  useEffect(() => {
+    const raw = localStorage.getItem('examguard_session');
+    if (!raw) return;
+    try {
+      const saved = JSON.parse(raw) as Session;
+      request('/auth/me', saved.accessToken).then(() => setSession(saved)).catch(() => localStorage.removeItem('examguard_session'));
+    } catch { localStorage.removeItem('examguard_session'); }
+  }, []);
+
+  async function login(event: FormEvent) {
+    event.preventDefault(); setBusy(true); setError('');
+    try {
+      const data = await request('/auth/login', undefined, { identifier, password });
+      const next: Session = { accessToken: data.accessToken, user: data.user, mustChangePassword: data.mustChangePassword };
+      localStorage.setItem('examguard_session', JSON.stringify(next)); setSession(next); setPassword('');
+    } catch (e) { setError(e instanceof Error ? e.message : 'Unable to sign in.'); }
+    finally { setBusy(false); }
+  }
+
+  async function handleIdentityPhoto(file?: File) {
+    if (!file) { setIdentityPhotoDataUrl(''); return; }
+    if (!['image/jpeg','image/png','image/webp'].includes(file.type)) { setError('Use a JPEG, PNG or WebP photo.'); return; }
+    try {
+      const bitmap = await createImageBitmap(file);
+      const scale = Math.min(1, 640 / Math.max(bitmap.width, bitmap.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      const context = canvas.getContext('2d');
+      if (!context) throw new Error('Could not process this photo.');
+      context.drawImage(bitmap, 0, 0, canvas.width, canvas.height); bitmap.close();
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+      if (dataUrl.length > 1_900_000) throw new Error('Photo is too large. Choose a smaller image.');
+      setIdentityPhotoDataUrl(dataUrl); setError('');
+    } catch (e) { setError(e instanceof Error ? e.message : 'Could not process photo.'); }
+  }
+
+  async function createStudent(event: FormEvent) {
+    event.preventDefault(); setBusy(true); setError(''); setNotice(''); setTemporaryPassword('');
+    try {
+      if (!identityPhotoDataUrl || !identityConsent) throw new Error('Add the student photo and confirm school authorization before registration.');
+      const data = await request('/students', session!.accessToken, { sdmsCode, fullName, identityPhotoDataUrl, identityConsent });
+      setTemporaryPassword(data.credentials.temporaryPassword);
+      setNotice('Student account created. Copy the temporary password now; it will not be shown again.');
+      setFullName(''); setSdmsCode(''); setIdentityPhotoDataUrl(''); setIdentityConsent(false);
+    } catch (e) { setError(e instanceof Error ? e.message : 'Could not create student account.'); }
+    finally { setBusy(false); }
+  }
+
+  async function changePassword(event: FormEvent) {
+    event.preventDefault(); setBusy(true); setError('');
+    try {
+      await request('/auth/change-password', session!.accessToken, { currentPassword, newPassword });
+      localStorage.removeItem('examguard_session'); setSession(null); setCurrentPassword(''); setNewPassword('');
+      setNotice('Password updated. Sign in with your new password.');
+    } catch (e) { setError(e instanceof Error ? e.message : 'Could not update password.'); }
+    finally { setBusy(false); }
+  }
+
+  function logout() { localStorage.removeItem('examguard_session'); setSession(null); setTemporaryPassword(''); setError(''); }
+
+  if (!session) return <div className="auth-shell"><div className="auth-card"><div className="auth-brand"><span><ShieldCheck/></span><div><b>ExamGuard</b><small>SECURE EXAMINATION PLATFORM</small></div></div><div className="auth-intro"><h1>Welcome back</h1><p>Sign in to access your examination workspace.</p></div>{notice && <div className="notice">{notice}</div>}{error && <div className="error">{error}</div>}<form onSubmit={login} className="stack"><label>School email or student SDMS code<input value={identifier} onChange={e=>setIdentifier(e.target.value)} placeholder="Enter email or SDMS code" autoComplete="username" required/></label><label>Password<input type="password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="Enter your password" autoComplete="current-password" required/></label><button className="primary full" disabled={busy}>{busy?'Signing in…':'Sign in securely'}</button></form><p className="auth-foot"><ShieldCheck size={14}/> Your institution's data is protected by tenant isolation.</p></div></div>;
+
+  if (session.mustChangePassword || session.user.mustChangePassword) return <div className="auth-shell"><div className="auth-card"><div className="auth-brand"><span><KeyRound/></span><div><b>Set a new password</b><small>ACCOUNT SECURITY</small></div></div><div className="auth-intro"><h1>Change temporary password</h1><p>For security, create a new password before continuing. Use at least 10 characters.</p></div>{error && <div className="error">{error}</div>}<form onSubmit={changePassword} className="stack"><label>Temporary password<input type="password" value={currentPassword} onChange={e=>setCurrentPassword(e.target.value)} required/></label><label>New password<input type="password" minLength={10} value={newPassword} onChange={e=>setNewPassword(e.target.value)} required/></label><button className="primary full" disabled={busy}>{busy?'Saving…':'Update password'}</button></form><button className="text-button" onClick={logout}>Sign out</button></div></div>;
+
+  if (session.user.role === 'student') return <StudentExamWorkspace accessToken={session.accessToken} fullName={session.user.fullName} onLogout={logout} />;
+
+  const isIT = session.user.role === 'it_teacher';
+  return <div className="portal"><aside className={menu?'portal-side open':'portal-side'}><div className="auth-brand"><span><ShieldCheck/></span><div><b>ExamGuard</b><small>EXAMINATION PLATFORM</small></div><button className="side-close" onClick={()=>setMenu(false)}><X/></button></div><div className="portal-nav-title">WORKSPACE</div><div className="portal-nav active"><BookOpenCheck size={18}/>{isIT?'Student accounts':'Dashboard'}</div>{isIT && <div className="portal-nav"><Users size={18}/>Student registration</div>}<div className="portal-profile"><div className="avatar"><UserRound size={17}/></div><div><b>{session.user.fullName}</b><small>{roleName[session.user.role] || session.user.role}</small></div></div></aside>{menu&&<button className="portal-scrim" onClick={()=>setMenu(false)} aria-label="Close menu"/>}<main className="portal-main"><header className="portal-header"><button className="side-menu" onClick={()=>setMenu(true)}><Menu/></button><div>Workspace / <b>{isIT?'Student accounts':'Dashboard'}</b></div><button className="logout" onClick={logout}><LogOut size={16}/> Sign out</button></header><section className="portal-content"><div className="page-heading"><div><span className="eyebrow">INSTITUTION WORKSPACE</span><h1>{isIT?'Create student accounts':'Welcome to ExamGuard'}</h1><p>{isIT?'Register learners using their SDMS codes and issue temporary passwords.':'Your examination workspace is ready.'}</p></div></div>{error&&<div className="error">{error}</div>}{notice&&<div className="notice">{notice}</div>}{isIT ? <><div className="registration-grid"><section className="form-panel"><div className="panel-icon"><GraduationCap/></div><h2>Register a student</h2><p>Enter the learner's official SDMS code and full name. ExamGuard generates a one-time password.</p><form className="stack" onSubmit={createStudent}><label>Student SDMS code<input value={sdmsCode} onChange={e=>setSdmsCode(e.target.value)} placeholder="e.g. SDMS-2026-001" required minLength={2}/><small>Must be unique within your institution.</small></label><label>Student full name<input value={fullName} onChange={e=>setFullName(e.target.value)} placeholder="Enter student's full name" required minLength={2}/></label><label>Student identity photo<input type="file" accept="image/jpeg,image/png,image/webp" capture="user" onChange={e=>void handleIdentityPhoto(e.target.files?.[0])} required/><small>Use a clear, front-facing photo with one person only. The image is encrypted before storage.</small></label>{identityPhotoDataUrl && <div className="identity-photo-preview"><img src={identityPhotoDataUrl} alt="Student identity preview" style={{width:112,height:112,objectFit:"cover",borderRadius:12}}/><span>Photo ready for registration</span></div>}<label className="identity-consent"><input type="checkbox" checked={identityConsent} onChange={e=>setIdentityConsent(e.target.checked)} required/><span>I confirm the school is authorized to collect and use this photo for examination identity verification, and the student has been informed.</span></label><button className="primary full" disabled={busy || !identityPhotoDataUrl || !identityConsent}><Plus size={17}/>{busy?'Creating account…':'Create student account'}</button></form>{temporaryPassword&&<div className="credential-box"><b><ShieldCheck size={17}/> Account created successfully</b><p>Give these login details to the student. The temporary password is shown only once.</p><div className="credential-row"><span>SDMS code</span><strong>{sdmsCode || 'See confirmation above'}</strong></div><div className="credential-row"><span>Temporary password</span><strong>{temporaryPassword}</strong></div><button className="copy-button" onClick={()=>navigator.clipboard?.writeText(`SDMS code: ${sdmsCode}\nTemporary password: ${temporaryPassword}`)}><Copy size={15}/> Copy credentials</button><small>Student must change this password after first sign-in.</small></div>}</section><aside className="info-panel"><div className="panel-icon pale"><KeyRound/></div><h3>How student access works</h3><ol><li><b>Create account</b><span>Enter the student's SDMS code and full name.</span></li><li><b>Share credentials</b><span>Give the generated temporary password to the student privately.</span></li><li><b>Student signs in</b><span>They use their SDMS code and temporary password.</span></li><li><b>Secure password change</b><span>They must set a new password before accessing the platform.</span></li></ol></aside></div><IdentityReviewPanel accessToken={session.accessToken} /><AIAutoMarkingPanel accessToken={session.accessToken} /><ProctorSignalsPanel accessToken={session.accessToken} /><MarksExportPanel accessToken={session.accessToken} /></> : <><div className="welcome-panel"><ShieldCheck size={30}/><div><h2>{roleName[session.user.role] || 'ExamGuard'} workspace</h2><p>Signed in as {session.user.fullName}. Your available modules will appear here based on your assigned role.</p></div></div>{['teacher','institution_admin'].includes(session.user.role) && <><IdentityReviewPanel accessToken={session.accessToken} /><AIAutoMarkingPanel accessToken={session.accessToken} /><MarksExportPanel accessToken={session.accessToken} /></>}</>}</section></main></div>;
 }

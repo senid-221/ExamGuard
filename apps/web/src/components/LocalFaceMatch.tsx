@@ -2,16 +2,27 @@ import { useEffect, useRef, useState } from 'react';
 import * as faceapi from '@vladmandic/face-api';
 
 type Result = 'possible_match' | 'uncertain' | 'possible_mismatch' | 'no_face' | 'multiple_faces' | 'model_error';
+ feat/auth-multitenancy
+type Props = { accessToken: string; attemptId: string; onReviewPending: (pending: boolean) => void; onApproved: (startedAt: string) => void };
+const API = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
+const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/model/';
+=======
 type Props = { accessToken: string; attemptId: string; onReviewPending: (pending: boolean) => void; onApproved: () => void };
 const API = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model/';
+ main
 
 export function LocalFaceMatch({ accessToken, attemptId, onReviewPending, onApproved }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [status, setStatus] = useState('Preparing private identity check…');
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
+ feat/auth-multitenancy
+  const [reference, setReference] = useState<HTMLImageElement | null>(null);
+  const reviewPollRef = useRef<number | null>(null);
+=======
   const [reference, setReference] = useState<HTMLImageElement | null>(null);\n  const [reviewState, setReviewState] = useState('');
+ main
 
   useEffect(() => {
     let stopped = false;
@@ -45,6 +56,10 @@ export function LocalFaceMatch({ accessToken, attemptId, onReviewPending, onAppr
       stopped = true;
       stream?.getTracks().forEach(track => track.stop());
       if (videoRef.current) videoRef.current.srcObject = null;
+ feat/auth-multitenancy
+      if (reviewPollRef.current !== null) window.clearInterval(reviewPollRef.current);
+=======
+ main
     };
   }, [accessToken]);
 
@@ -76,6 +91,36 @@ export function LocalFaceMatch({ accessToken, attemptId, onReviewPending, onAppr
       setStatus(outcome === 'possible_match'
         ? 'The local comparison suggests a possible match. Your teacher will confirm the result.'
         : 'The comparison is uncertain or needs attention. Your teacher must review it before you continue.');
+ feat/auth-multitenancy
+      reviewPollRef.current = window.setInterval(async () => {
+        try {
+          const statusResponse = await fetch(`${API}/api/identity/match-reviews/attempt/${attemptId}`, {
+            headers: { Authorization: `Bearer ${accessToken}` }, cache: 'no-store'
+          });
+          if (!statusResponse.ok) return;
+          const statusData = await statusResponse.json();
+          const review = statusData.review;
+          if (review?.status === 'approved' && review.started_at) {
+            if (reviewPollRef.current !== null) window.clearInterval(reviewPollRef.current);
+            reviewPollRef.current = null;
+            onReviewPending(false);
+            onApproved(review.started_at);
+            setStatus('Your teacher confirmed your identity. You may continue the examination.');
+          } else if (review?.status === 'needs_rescan') {
+            if (reviewPollRef.current !== null) window.clearInterval(reviewPollRef.current);
+            reviewPollRef.current = null;
+            onReviewPending(false);
+            setResult(null);
+            setStatus('Your teacher requested another scan. Center your face and verify again.');
+          } else if (review?.status === 'rejected') {
+            if (reviewPollRef.current !== null) window.clearInterval(reviewPollRef.current);
+            reviewPollRef.current = null;
+            setStatus('Your identity could not be confirmed. Please speak to your teacher for a manual check.');
+          }
+        } catch { /* Continue waiting for the teacher decision. */ }
+      }, 4000);
+=======
+ main
     } catch (error) {
       setStatus(error instanceof Error ? error.message : 'Could not request teacher review.');
     } finally { setBusy(false); }
