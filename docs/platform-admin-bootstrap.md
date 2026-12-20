@@ -28,10 +28,6 @@ VALUES (
 );
 ```
 
-The database migration that introduces institution approval creates narrowly scoped `SECURITY DEFINER` functions for platform-wide operations. The runtime database role must be a member of `examguard_app`, as required by the existing tenant-security migrations. Do not grant the web application direct cross-tenant table access or give its login role `BYPASSRLS`.
-
-Apply database migrations in numeric order before deploying the API changes.
-
 ## Separate platform database login
 
 The migration creates the `examguard_platform_app` group role. Create a dedicated login for it in the Neon SQL editor (choose a strong password locally):
