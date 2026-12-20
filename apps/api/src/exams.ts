@@ -51,7 +51,10 @@ examsRouter.post('/:examId/start', requireAuth, requireRoles('student'), async (
       // Questions are deliberately withheld until a teacher approves the SDMS identity check.
       return { exam, attempt, questions: [] };
     });
+ feat/auth-multitenancy
     if ('error' in result) return res.status(result.error === 'EXAM_NOT_AVAILABLE' ? 404 : 409).json(result);
+=======
+    if (result && 'error' in result) return res.status(result.error === 'EXAM_NOT_AVAILABLE' ? 404 : 409).json(result); main
     res.json(result);
   } catch (error) { next(error); }
 });
