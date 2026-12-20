@@ -70,7 +70,11 @@ export function TeacherLiveExamCenter({ accessToken }: { accessToken: string }) 
     return () => window.clearInterval(timer);
   }, [load]);
 
-  const exams = useMemo(() => Array.from(new Map(attempts.map(a => [a.exam_id, a.exam_title])).entries()), [attempts]);
+  const exams = useMemo(() => {
+    const options = new Map<string, string>();
+    for (const attempt of attempts) options.set(attempt.exam_id, attempt.exam_title);
+    return Array.from(options.entries());
+  }, [attempts]);
   const visible = useMemo(() => examFilter === 'all' ? attempts : attempts.filter(a => a.exam_id === examFilter), [attempts, examFilter]);
   const onlineCount = visible.filter(a => a.online).length;
   const cameraIssues = visible.filter(a => a.camera_healthy === false || !a.online).length;
