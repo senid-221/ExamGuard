@@ -94,3 +94,5 @@ button,a,input,textarea{outline-offset:2px}button:focus-visible,a:focus-visible,
 .brand-logo-image-sm{height:54px;max-width:230px}
 .brand-logo-image-lg{height:88px;max-width:100%;margin:0}
 @media(max-width:420px){.brand-logo-image-sm{height:48px;max-width:210px}.brand-logo-image-lg{height:78px}}
+
+.secure-preflight-notice{margin-top:20px;padding:14px 16px;border:1px solid #b9dff0;border-radius:10px;background:#f0faff;color:#164e63}.secure-preflight-notice b{font-size:12px}.secure-preflight-notice p{margin:6px 0 0;font-size:11px;line-height:1.6;color:#3e6474}

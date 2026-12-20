@@ -21,6 +21,7 @@ export function StudentExamWorkspace({ accessToken, fullName, pathname, onNaviga
   const [finished, setFinished] = useState('');
   const [identityApproved, setIdentityApproved] = useState(false);
   const [routeOpeningId, setRouteOpeningId] = useState('');
+  const [securePreflightPassed, setSecurePreflightPassed] = useState(false);
 
   const request = useCallback(async (path: string, method = 'GET', body?: unknown) => {
     const response = await fetch(`${API}/api${path}`, {
@@ -49,6 +50,10 @@ export function StudentExamWorkspace({ accessToken, fullName, pathname, onNaviga
 
   useEffect(() => {
     if (routeStep !== 'take' || !routeExamId || loading || active || busy || routeOpeningId === routeExamId) return;
+    if (!securePreflightPassed || !document.fullscreenElement) {
+      setError('Secure Exam Mode is required. Return to the exam instructions and complete the device check before starting.');
+      return;
+    }
     const exam = exams.find(item => item.id === routeExamId);
     if (exam) { setRouteOpeningId(routeExamId); void openAttempt(exam); }
   }, [routeStep, routeExamId, loading, active, busy, exams, routeOpeningId]);
@@ -69,6 +74,23 @@ export function StudentExamWorkspace({ accessToken, fullName, pathname, onNaviga
     }, 650);
     return () => window.clearTimeout(timer);
   }, [answers, active?.attempt.id, request]);
+
+  async function prepareSecureExam(exam: Exam) {
+    setBusy(true); setError('');
+    try {
+      if (!document.documentElement.requestFullscreen) throw new Error('This browser does not support required fullscreen exam mode. Use a supported, up-to-date browser on a school-approved device.');
+      if (!document.fullscreenElement) await document.documentElement.requestFullscreen();
+      if (!document.fullscreenElement) throw new Error('Fullscreen could not be activated. Allow fullscreen and try again.');
+      if (!navigator.mediaDevices?.getUserMedia) throw new Error('Camera access is not supported by this browser.');
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } } });
+      stream.getTracks().forEach(track => track.stop());
+      setSecurePreflightPassed(true);
+      onNavigate('/student/exams/' + exam.id + '/take');
+    } catch (e) {
+      if (document.fullscreenElement) await document.exitFullscreen().catch(() => undefined);
+      setError(e instanceof Error ? e.message : 'Secure device check failed. Ask your teacher for help.');
+    } finally { setBusy(false); }
+  }
 
   async function openAttempt(exam: Exam) {
     setBusy(true); setError(''); setFinished(''); setIdentityApproved(false);
@@ -109,6 +131,28 @@ export function StudentExamWorkspace({ accessToken, fullName, pathname, onNaviga
     } catch (e) { setError(e instanceof Error ? e.message : 'Submission failed. Keep this page open and retry.'); }
     finally { setBusy(false); }
   }
+
+  useEffect(() => {
+    if (!active || !identityApproved) return;
+    const stopContextMenu = (event: MouseEvent) => event.preventDefault();
+    const stopClipboard = (event: ClipboardEvent) => event.preventDefault();
+    const stopShortcuts = (event: KeyboardEvent) => {
+      const key = event.key.toLowerCase();
+      if ((event.ctrlKey || event.metaKey) && ['c','x','v','p','s','u'].includes(key)) event.preventDefault();
+    };
+    document.addEventListener('contextmenu', stopContextMenu);
+    document.addEventListener('copy', stopClipboard);
+    document.addEventListener('cut', stopClipboard);
+    document.addEventListener('paste', stopClipboard);
+    document.addEventListener('keydown', stopShortcuts);
+    return () => {
+      document.removeEventListener('contextmenu', stopContextMenu);
+      document.removeEventListener('copy', stopClipboard);
+      document.removeEventListener('cut', stopClipboard);
+      document.removeEventListener('paste', stopClipboard);
+      document.removeEventListener('keydown', stopShortcuts);
+    };
+  }, [active, identityApproved]);
 
   if (active) return <div className="student-exam-shell">
     <LocalFaceMatch accessToken={accessToken} attemptId={active.attempt.id} onReviewPending={() => setIdentityApproved(false)} onApproved={(startedAt) => {
@@ -153,7 +197,7 @@ export function StudentExamWorkspace({ accessToken, fullName, pathname, onNaviga
           <div className="student-instructions-row"><Clock3/><div><b>Duration</b><span>{selectedExam.duration_minutes} minutes</span></div></div>
           <div className="student-instructions-copy"><b>Instructions from your teacher</b><p>{selectedExam.instructions || 'Read each question carefully. Your answers are saved as you work. Submit your examination before the timer ends.'}</p></div>
           <div className="student-instructions-copy"><b>Before you begin</b><ul><li>Use a stable internet connection and keep this page open.</li><li>Allow camera access for identity verification.</li><li>Complete the examination independently.</li><li>Your answers will be submitted when the timer expires.</li></ul></div>
-          <button className="primary" onClick={() => onNavigate('/student/exams/' + selectedExam.id + '/take')} disabled={busy || Boolean(selectedExam.attempt_status && selectedExam.attempt_status !== 'in_progress')}>{selectedExam.attempt_status === 'in_progress' ? 'Resume examination' : selectedExam.attempt_status ? 'Already completed' : 'I understand — continue'}</button>
+          <div className="secure-preflight-notice"><b>Secure Exam Mode is required</b><p>Before continuing, ExamGuard checks camera access and enters fullscreen. Keep this page open throughout the examination. Your browser cannot block every other app or device.</p></div><button className="primary" onClick={() => void prepareSecureExam(selectedExam)} disabled={busy || Boolean(selectedExam.attempt_status && selectedExam.attempt_status !== 'in_progress')}>{busy ? 'Checking device…' : selectedExam.attempt_status === 'in_progress' ? 'Resume in Secure Exam Mode' : selectedExam.attempt_status ? 'Already completed' : 'Run device check and begin'}</button>
         </section> : <div className="student-empty">This examination is not available.</div>}
       </> : <>
         <span className="eyebrow">{pathname === '/student/exams' ? 'YOUR EXAMINATIONS' : 'STUDENT OVERVIEW'}</span>
