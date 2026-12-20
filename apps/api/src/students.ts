@@ -135,7 +135,7 @@ studentsRouter.post('/import', requireAuth, requireRoles('it_teacher'), async(re
         const result=await withTenant(institutionId,client=>createStudent(client,institutionId,req.user!.id,body.data.classId,row.code,row.name));
         credentials.push({row:row.row,sdmsCode:result.student.sdms_code,fullName:result.student.full_name,temporaryPassword:result.temporaryPassword});
       }catch(e:any){
-        failures.push({row:row.row,sdmsCode:row.code,reason:e?.code==='23505'?'SDMS Code already exists in this institution.':'Could not create this student.'});
+        failures.push({row:row.row,sdmsCode:row.code,reason:e?.code==='23505'?'This SDMS Code is already registered.':'Could not create this student.'});
       }
     }
     res.status(201).json({imported:credentials.length,failed:failures.length,credentials,failures,photoStep:'Add each student face photo from their student details.'});
