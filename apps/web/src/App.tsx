@@ -29,8 +29,7 @@ async function request(path: string, token?: string, body?: unknown) {
 export default function App() {
   const [session,setSession] = useState<Session | null>(null);
   const [pathname,setPathname] = useState(window.location.pathname);
-  const loginAudience: 'student' | 'teacher' = pathname.startsWith('/student/') ? 'student' : 'teacher';
-  const isPortalPath = pathname.startsWith('/student/') || pathname.startsWith('/teacher/');
+  const loginAudience: 'student' | 'teacher' | 'admin' = pathname === '/teacher-login' ? 'teacher' : pathname === '/admin' ? 'admin' : 'student';
 
   function navigate(path: string) {
     if (window.location.pathname !== path) window.history.pushState({}, '', path);
@@ -43,6 +42,12 @@ export default function App() {
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
+
+  useEffect(() => {
+    if (session) return;
+    if (pathname === '/teacher/login') navigate('/teacher-login');
+    else if (pathname === '/institution/register') navigate('/instution-registration');
+  }, [session, pathname]);
   const [identifier,setIdentifier] = useState('');
   const [password,setPassword] = useState('');
   const [fullName,setFullName] = useState('');
@@ -73,15 +78,15 @@ export default function App() {
     else if (session.user.role === 'platform_admin' && pathname !== '/platform/dashboard') navigate('/platform/dashboard');
     else if (session.user.role === 'institution_admin' && pathname !== '/institution/dashboard') navigate('/institution/dashboard');
     else if (session.user.role === 'it_teacher' && !['/teacher/students','/teacher/staff'].includes(pathname)) navigate('/teacher/students');
-    else if (session.user.role === 'teacher' && (!pathname.startsWith('/teacher/') || pathname === '/teacher/login' || pathname === '/teacher/students' || pathname === '/teacher/staff')) navigate('/teacher/dashboard');
+    else if (session.user.role === 'teacher' && (!pathname.startsWith('/teacher/') || pathname === '/teacher/students' || pathname === '/teacher/staff')) navigate('/teacher/dashboard');
   }, [session, pathname]);
 
   async function login(event: FormEvent) {
     event.preventDefault(); setBusy(true); setError('');
     try {
       const data = await request('/auth/login', undefined, { identifier, password });
-      const allowedRoles = loginAudience === 'student' ? ['student'] : ['teacher', 'it_teacher', 'institution_admin', 'platform_admin'];
-      if (!allowedRoles.includes(data.user?.role)) throw new Error(loginAudience === 'student' ? 'This is not a student account. Use the Teacher Login page.' : 'This is not a teacher or administrator account. Use the Student Login page.');
+      const allowedRoles = loginAudience === 'student' ? ['student'] : loginAudience === 'teacher' ? ['teacher', 'it_teacher'] : ['institution_admin', 'platform_admin'];
+      if (!allowedRoles.includes(data.user?.role)) throw new Error(loginAudience === 'student' ? 'This is not a student account.' : loginAudience === 'teacher' ? 'This is not a teacher account. Use the Admin Login page if you are an administrator.' : 'This is not an administrator account.');
       const next: Session = { accessToken: data.accessToken, user: data.user, mustChangePassword: data.mustChangePassword };
       localStorage.setItem('examguard_session', JSON.stringify(next)); setSession(next); setPassword(''); navigate(data.user.role === 'student' ? '/student/dashboard' : data.user.role === 'platform_admin' ? '/platform/dashboard' : data.user.role === 'institution_admin' ? '/institution/dashboard' : data.user.role === 'it_teacher' ? '/teacher/students' : '/teacher/dashboard');
     } catch (e) { setError(e instanceof Error ? e.message : 'Unable to sign in.'); }
@@ -130,8 +135,13 @@ export default function App() {
 
   function logout() { localStorage.removeItem('examguard_session'); setSession(null); setTemporaryPassword(''); setError(''); }
 
-  if (pathname === '/institution/register' && !session) return <InstitutionRegistrationPage />;
-  if (!session) return <div className="auth-shell"><div className="auth-card"><BrandLogo size="lg" tagline />{!isPortalPath ? <><div className="auth-intro"><h1>Choose your sign-in</h1><p>Select the correct portal to continue.</p></div><div className="auth-portal-links"><a className="primary full" href="/teacher/login">Teacher / Admin Login</a><a className="secondary full" href="/student/login">Student Login</a><a className="secondary full" href="/institution/register">Register your institution</a></div></> : <><div className="auth-intro"><h1>{loginAudience === 'student' ? 'Student Login' : 'Teacher Login'}</h1><p>{loginAudience === 'student' ? 'Sign in using the SDMS code and password provided by your school.' : 'Sign in using the Teacher email and password provided by your administrator.'}</p></div>{notice && <div className="notice">{notice}</div>}{error && <div className="error">{error}</div>}<form onSubmit={login} className="stack"><label>{loginAudience === 'student' ? 'Student SDMS code' : 'School email'}<Input value={identifier} onChange={e=>setIdentifier(e.target.value)} placeholder={loginAudience === 'student' ? 'Enter your SDMS code' : 'Enter your school email'} autoComplete="username" required/></label><label>Password<Input type="password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="Enter your password" autoComplete="current-password" required/></label><Button type="submit" className="primary full" disabled={busy}>{busy?'Signing in…':'Sign in securely'}</Button></form><p className="auth-switch">{loginAudience === 'student' ? <>Are you a teacher? <a href="/teacher/login">Teacher Login</a></> : <>Are you a student? <a href="/student/login">Student Login</a></>}</p></>}</div></div>;
+  if (pathname === '/instution-registration' && !session) return <InstitutionRegistrationPage />;
+  if (!session) {
+    const audienceTitle = loginAudience === 'student' ? 'Student Login' : loginAudience === 'teacher' ? 'Teacher Login' : 'Admin Login';
+    const identifierLabel = loginAudience === 'student' ? 'Student SDMS code' : 'Email address';
+    const identifierPlaceholder = loginAudience === 'student' ? 'Enter your SDMS code' : loginAudience === 'teacher' ? 'Enter your teacher email' : 'Enter your administrator email';
+    return <div className={'auth-shell ' + (loginAudience === 'student' ? 'student-auth-shell' : '')}><div className={'auth-card ' + (loginAudience === 'student' ? 'student-auth-card' : '')}><div className="auth-logo-row"><BrandLogo size="lg" /></div><div className="auth-intro"><h1>{audienceTitle}</h1><p>{loginAudience === 'student' ? 'Sign in using the SDMS code and password provided by your school.' : loginAudience === 'teacher' ? 'Sign in using the Teacher email and password provided by your administrator.' : 'Sign in using the administrator email and password provided to you.'}</p></div>{notice && <div className="notice">{notice}</div>}{error && <div className="error">{error}</div>}<form onSubmit={login} className="stack"><label>{identifierLabel}<Input value={identifier} onChange={e=>setIdentifier(e.target.value)} placeholder={identifierPlaceholder} autoComplete="username" required/></label><label>Password<Input type="password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="Enter your password" autoComplete="current-password" required/></label><Button type="submit" className="primary full" disabled={busy}>{busy?'Signing in…':'Sign in securely'}</Button></form></div></div>;
+  }
 
   if (session.mustChangePassword || session.user.mustChangePassword) return <div className="auth-shell"><div className="auth-card"><BrandLogo size="lg" tagline /><div className="auth-intro"><h1>Change temporary password</h1><p>For security, create a new password before continuing. Use at least 10 characters.</p></div>{error && <div className="error">{error}</div>}<form onSubmit={changePassword} className="stack"><label>Temporary password<Input type="password" value={currentPassword} onChange={e=>setCurrentPassword(e.target.value)} required/></label><label>New password<Input type="password" minLength={10} value={newPassword} onChange={e=>setNewPassword(e.target.value)} required/></label><Button type="submit" className="primary full" disabled={busy}>{busy?'Saving…':'Update password'}</Button></form><button className="text-button" onClick={logout}>Sign out</button></div></div>;
 

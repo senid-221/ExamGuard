@@ -169,3 +169,26 @@ button,a,input,textarea{outline-offset:2px}button:focus-visible,a:focus-visible,
 .spin{animation:admin-spin 1s linear infinite}@keyframes admin-spin{to{transform:rotate(360deg)}}
 @media(max-width:900px){.admin-side{width:205px;flex-basis:205px}.admin-content{padding:25px 20px}.register-layout{grid-template-columns:1fr;max-width:600px;margin-top:25px}.register-intro{padding-top:0}.register-intro h1{font-size:32px}.register-step{margin-top:16px}}
 @media(max-width:640px){.admin-side{display:none}.admin-top{padding:0 16px;height:58px}.admin-content{padding:22px 14px}.admin-page-heading h1{font-size:24px}.admin-stat-grid{grid-template-columns:1fr 1fr}.admin-stat:last-child{grid-column:1/-1}.admin-two-column{grid-template-columns:1fr}.admin-approval-fields{grid-template-columns:1fr}.institution-card{padding:15px}.institution-card-top{align-items:flex-start;flex-wrap:wrap}.institution-card-title{width:calc(100% - 58px);flex:auto}.institution-card-top .status-pill{margin-left:52px}.admin-toolbar{align-items:flex-start;flex-direction:column}.admin-toolbar select{width:100%}.register-card{padding:19px}.register-brand .brand-logo-image{height:55px}.register-layout{margin-top:22px}}
+
+
+/* Dedicated sign-in entry points and compact student login layout */
+.auth-logo-row{display:flex;align-items:center;justify-content:flex-start}
+.student-auth-shell{min-height:100svh;padding:12px}
+.student-auth-card{width:min(100%,410px);padding:23px 28px 25px}
+.student-auth-card .brand-logo-image-lg{height:68px}
+.student-auth-card .auth-intro{margin:10px 0 17px}
+.student-auth-card .auth-intro h1{font-size:25px;margin:0 0 5px}
+.student-auth-card .auth-intro p{font-size:12px;line-height:1.45}
+.student-auth-card .stack{gap:12px}
+.student-auth-card .stack label{gap:6px}
+.student-auth-card .stack input{min-height:39px;padding:9px 11px}
+.student-auth-card .primary.full{min-height:41px}
+@media(max-width:520px){
+  .student-auth-shell{padding:10px}
+  .student-auth-card{padding:19px 19px 21px;border-radius:14px}
+  .student-auth-card .brand-logo-image-lg{height:60px}
+  .student-auth-card .auth-intro{margin:8px 0 14px}
+  .student-auth-card .auth-intro h1{font-size:23px}
+  .student-auth-card .stack{gap:10px}
+  .student-auth-card .stack input{min-height:38px}
+}
