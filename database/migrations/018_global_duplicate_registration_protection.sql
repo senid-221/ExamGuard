@@ -36,7 +36,8 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'An email is already used by both a user account and an institution registration. Resolve it before applying migration 018.';
   END IF;
-END $;
+END;
+$;
 
 -- One email may belong to only one account across every role and institution.
 CREATE UNIQUE INDEX IF NOT EXISTS users_email_normalized_unique
@@ -106,7 +107,7 @@ BEGIN
       USING ERRCODE = '23505', CONSTRAINT = 'global_registration_email_unique';
   END IF;
   RETURN NEW;
-END
+END;
 $function$;
 
 ALTER FUNCTION public.examguard_enforce_global_registration_email()
