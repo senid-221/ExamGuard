@@ -200,7 +200,7 @@ export function TeacherLiveExamCenter({ accessToken }: { accessToken: string }) 
               <input value={notes[attempt.attempt_id] || ''} onChange={e => setNotes(current => ({ ...current, [attempt.attempt_id]: e.target.value }))} placeholder="Write a warning or action note…" aria-label={'Teacher note for ' + attempt.student_name}/>
               <Button size="sm" variant="outline" disabled={Boolean(busyId)} onClick={() => void runAction(attempt, 'warning')}>Send warning</Button>
               <Button size="sm" variant="outline" disabled={Boolean(busyId) || (cameraOk && online)} onClick={() => void requestReconnect(attempt)}>Request camera reconnect</Button>
-              <Button size="sm" color="danger" variant="destructive" disabled={Boolean(busyId)} onClick={() => void runAction(attempt, 'end_exam')}><StopCircle size={14}/>End exam</Button>
+              <Button size="sm" variant="destructive" disabled={Boolean(busyId)} onClick={() => void runAction(attempt, 'end_exam')}><StopCircle size={14}/>End exam</Button>
             </div>
           </article>;
         })}</div>}
