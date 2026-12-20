@@ -392,7 +392,19 @@ aiRouter.get('/proctoring/report.xlsx', requireAuth, teachers, async (req, res, 
          ORDER BY x.created_at DESC`,
         [req.user!.institutionId, examId]
       );
-      return { attempts: attempts.rows, signals: signals.rows, actions: actions.rows };
+      const audit = await client.query(
+        `SELECT e.title AS exam_title,u.sdms_code,u.full_name AS student_name,
+                ae.event_type,ae.metadata,ae.created_at
+         FROM audit_events ae
+         JOIN exam_attempts a ON a.id=ae.target_id AND a.institution_id=ae.institution_id
+         JOIN examinations e ON e.id=a.exam_id AND e.institution_id=a.institution_id
+         JOIN users u ON u.id=a.student_id AND u.institution_id=a.institution_id
+         WHERE ae.institution_id=$1 AND ae.target_type='exam_attempt'
+           AND ae.event_type LIKE 'exam.%' AND ($2::uuid IS NULL OR e.id=$2)
+         ORDER BY ae.created_at DESC`,
+        [req.user!.institutionId, examId]
+      );
+      return { attempts: attempts.rows, signals: signals.rows, actions: actions.rows, audit: audit.rows };
     });
     const workbook = new ExcelJS.Workbook();
     workbook.creator = 'ExamGuard';
@@ -445,6 +457,17 @@ aiRouter.get('/proctoring/report.xlsx', requireAuth, teachers, async (req, res, 
     for (const row of data.actions) actions.addRow({
       exam: row.exam_title, sdms: row.sdms_code ?? '', student: row.student_name,
       teacher: row.teacher_name, action: row.action_type, note: row.note ?? '',
+      created: row.created_at ? new Date(row.created_at) : null
+    });
+    const audit = workbook.addWorksheet('Security Audit', { views: [{ state: 'frozen', ySplit: 1 }] });
+    audit.columns = [
+      { header: 'Exam', key: 'exam', width: 30 }, { header: 'SDMS Code', key: 'sdms', width: 20 },
+      { header: 'Student', key: 'student', width: 30 }, { header: 'Event', key: 'event', width: 30 },
+      { header: 'Details', key: 'metadata', width: 70 }, { header: 'Occurred At', key: 'created', width: 24 }
+    ];
+    for (const row of data.audit) audit.addRow({
+      exam: row.exam_title, sdms: row.sdms_code ?? '', student: row.student_name,
+      event: row.event_type, metadata: JSON.stringify(row.metadata ?? {}),
       created: row.created_at ? new Date(row.created_at) : null
     });
     for (const sheet of workbook.worksheets) {
