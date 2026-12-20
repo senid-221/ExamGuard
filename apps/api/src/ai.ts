@@ -57,7 +57,8 @@ aiRouter.get('/proctoring/signals', requireAuth, teachers, async (req, res, next
     const result = await withTenant(req.user!.institutionId!, client => client.query(
       `SELECT s.id,s.event_type,s.confidence,s.detail,s.created_at,
               s.review_status,s.review_note,s.reviewed_at,
-              u.full_name AS student_name,u.sdms_code,e.title AS exam_title,a.id AS attempt_id
+              u.full_name AS student_name,u.sdms_code,e.title AS exam_title,a.id AS attempt_id,a.status AS attempt_status,
+              (SELECT r.status FROM exam_camera_reconnect_requests r WHERE r.attempt_id=a.id ORDER BY r.requested_at DESC LIMIT 1) AS reconnect_status
        FROM exam_integrity_signals s
        JOIN exam_attempts a ON a.id=s.attempt_id AND a.institution_id=s.institution_id
        JOIN examinations e ON e.id=a.exam_id AND e.institution_id=a.institution_id
@@ -67,6 +68,103 @@ aiRouter.get('/proctoring/signals', requireAuth, teachers, async (req, res, next
       [req.user!.institutionId]
     ));
     res.json({ signals: result.rows });
+  } catch (error) { next(error); }
+});
+
+const reconnectDecisionSchema = z.object({ decision: z.enum(['accepted', 'declined']) });
+
+// Only a teacher can initiate a reconnect request for an active student attempt.
+aiRouter.post('/proctoring/attempts/:attemptId/reconnect-request', requireAuth, teachers, async (req, res, next) => {
+  try {
+    const id = uuid.safeParse(req.params.attemptId);
+    if (!id.success) return res.status(400).json({ error: 'INVALID_ATTEMPT_ID' });
+    const result = await withTenant(req.user!.institutionId!, async client => {
+      const active = await client.query(
+        `SELECT a.id,a.student_id FROM exam_attempts a
+         WHERE a.id=$1 AND a.institution_id=$2 AND a.status='in_progress'`,
+        [id.data, req.user!.institutionId]
+      );
+      if (!active.rowCount) return null;
+      const saved = await client.query(
+        `INSERT INTO exam_camera_reconnect_requests
+           (institution_id,attempt_id,student_id,requested_by,status)
+         VALUES($1,$2,$3,$4,'pending')
+         ON CONFLICT (attempt_id) WHERE status='pending'
+         DO UPDATE SET requested_by=EXCLUDED.requested_by, requested_at=now()
+         RETURNING id,requested_at,status`,
+        [req.user!.institutionId, id.data, active.rows[0].student_id, req.user!.id]
+      );
+      return saved.rows[0];
+    });
+    if (!result) return res.status(404).json({ error: 'ACTIVE_ATTEMPT_NOT_FOUND' });
+    res.status(202).json({ request: result });
+  } catch (error) { next(error); }
+});
+
+// Students can see only a pending reconnect request belonging to their own attempt.
+aiRouter.get('/proctoring/attempts/:attemptId/reconnect-request', requireAuth, requireRoles('student'), async (req, res, next) => {
+  try {
+    const id = uuid.safeParse(req.params.attemptId);
+    if (!id.success) return res.status(400).json({ error: 'INVALID_ATTEMPT_ID' });
+    const result = await withTenant(req.user!.institutionId!, async client => {
+      await client.query(
+        `UPDATE exam_camera_reconnect_requests SET status='expired'
+         WHERE attempt_id=$1 AND student_id=$2 AND institution_id=$3
+           AND status='pending' AND requested_at < now() - interval '10 minutes'`,
+        [id.data, req.user!.id, req.user!.institutionId]
+      );
+      const found = await client.query(
+        `SELECT id,status,requested_at FROM exam_camera_reconnect_requests
+         WHERE attempt_id=$1 AND student_id=$2 AND institution_id=$3 AND status='pending'
+         ORDER BY requested_at DESC LIMIT 1`,
+        [id.data, req.user!.id, req.user!.institutionId]
+      );
+      return found.rows[0] ?? null;
+    });
+    res.json({ request: result });
+  } catch (error) { next(error); }
+});
+
+aiRouter.post('/proctoring/attempts/:attemptId/reconnect-response', requireAuth, requireRoles('student'), async (req, res, next) => {
+  try {
+    const id = uuid.safeParse(req.params.attemptId);
+    const body = reconnectDecisionSchema.safeParse(req.body);
+    if (!id.success || !body.success) return res.status(400).json({ error: 'INVALID_INPUT' });
+    const saved = await withTenant(req.user!.institutionId!, async client => {
+      const result = await client.query(
+        `UPDATE exam_camera_reconnect_requests r
+         SET status=$1,responded_at=now()
+         FROM exam_attempts a
+         WHERE r.attempt_id=$2 AND r.student_id=$3 AND r.institution_id=$4
+           AND r.status='pending' AND a.id=r.attempt_id AND a.status='in_progress'
+         RETURNING r.id,r.status`,
+        [body.data.decision, id.data, req.user!.id, req.user!.institutionId]
+      );
+      return result.rows[0] ?? null;
+    });
+    if (!saved) return res.status(404).json({ error: 'PENDING_RECONNECT_REQUEST_NOT_FOUND' });
+    res.json({ request: saved });
+  } catch (error) { next(error); }
+});
+
+aiRouter.post('/proctoring/attempts/:attemptId/reconnect-status', requireAuth, requireRoles('student'), async (req, res, next) => {
+  try {
+    const id = uuid.safeParse(req.params.attemptId);
+    if (!id.success || req.body?.healthy !== true) return res.status(400).json({ error: 'INVALID_INPUT' });
+    const saved = await withTenant(req.user!.institutionId!, async client => {
+      const result = await client.query(
+        `UPDATE exam_camera_reconnect_requests r
+         SET status='completed',camera_restored_at=now()
+         FROM exam_attempts a
+         WHERE r.attempt_id=$1 AND r.student_id=$2 AND r.institution_id=$3
+           AND r.status='accepted' AND a.id=r.attempt_id AND a.status='in_progress'
+         RETURNING r.id,r.status,r.camera_restored_at`,
+        [id.data, req.user!.id, req.user!.institutionId]
+      );
+      return result.rows[0] ?? null;
+    });
+    if (!saved) return res.status(409).json({ error: 'RECONNECT_NOT_ACCEPTED_OR_ATTEMPT_INACTIVE' });
+    res.json({ request: saved });
   } catch (error) { next(error); }
 });
 
