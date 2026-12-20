@@ -38,7 +38,8 @@ const time = (seconds: number) => {
 };
 
 export function TeacherLiveExamCenter({ accessToken }: { accessToken: string }) {
-  const [attempts, setAttempts] = useState<LiveAttempt[]>([]);\n  const [examOptions, setExamOptions] = useState<Array<{ id: string; title: string }>>([]);
+  const [attempts, setAttempts] = useState<LiveAttempt[]>([]);
+  const [examOptions, setExamOptions] = useState<Array<{ id: string; title: string }>>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
