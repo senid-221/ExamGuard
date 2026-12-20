@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import ExcelJS from 'exceljs';
 import { requireAuth, requireRoles } from './auth.js';
 import { withTenant } from './db.js';
 
@@ -190,6 +191,270 @@ aiRouter.patch('/proctoring/signals/:signalId/review', requireAuth, teachers, as
     });
     if (!result) return res.status(404).json({ error: 'PENDING_SIGNAL_NOT_FOUND' });
     res.json({ saved: true, signal: result });
+  } catch (error) { next(error); }
+});
+
+
+const heartbeatSchema = z.object({
+  cameraHealthy: z.boolean(),
+  fullscreenActive: z.boolean(),
+  pageVisible: z.boolean()
+});
+const teacherActionSchema = z.object({
+  action: z.enum(['warning', 'end_exam']),
+  note: z.string().trim().max(1000).optional()
+});
+
+// Live roster for the teacher's institution. Presence is considered online only
+// when a heartbeat has arrived within the last 30 seconds.
+aiRouter.get('/proctoring/live-attempts', requireAuth, teachers, async (req, res, next) => {
+  try {
+    const result = await withTenant(req.user!.institutionId!, client => client.query(
+      `SELECT a.id AS attempt_id, a.status, a.started_at, a.submitted_at,
+              COALESCE(a.violation_count,0) AS violation_count,
+              a.ended_reason, u.id AS student_id, u.full_name AS student_name,
+              u.sdms_code, e.id AS exam_id, e.title AS exam_title, e.duration_minutes,
+              p.last_seen_at, p.camera_healthy, p.fullscreen_active, p.page_visible,
+              r.status AS identity_status,
+              (SELECT s.event_type FROM exam_integrity_signals s
+               WHERE s.attempt_id=a.id AND s.institution_id=a.institution_id
+               ORDER BY s.created_at DESC LIMIT 1) AS latest_signal,
+              (SELECT s.created_at FROM exam_integrity_signals s
+               WHERE s.attempt_id=a.id AND s.institution_id=a.institution_id
+               ORDER BY s.created_at DESC LIMIT 1) AS latest_signal_at,
+              GREATEST(0, CEIL(EXTRACT(EPOCH FROM
+                (a.started_at + e.duration_minutes * interval '1 minute' - now()))))::int AS seconds_remaining
+       FROM exam_attempts a
+       JOIN examinations e ON e.id=a.exam_id AND e.institution_id=a.institution_id
+       JOIN users u ON u.id=a.student_id AND u.institution_id=a.institution_id
+       LEFT JOIN exam_attempt_presence p ON p.attempt_id=a.id AND p.institution_id=a.institution_id
+       LEFT JOIN student_identity_match_reviews r
+         ON r.attempt_id=a.id AND r.student_id=a.student_id AND r.institution_id=a.institution_id
+       WHERE a.institution_id=$1 AND a.status='in_progress'
+       ORDER BY a.started_at ASC`,
+      [req.user!.institutionId]
+    ));
+    const now = Date.now();
+    res.json({ attempts: result.rows.map(row => ({
+      ...row,
+      online: row.last_seen_at ? now - new Date(row.last_seen_at).getTime() <= 30_000 : false
+    })) });
+  } catch (error) { next(error); }
+});
+
+aiRouter.post('/proctoring/attempts/:attemptId/heartbeat', requireAuth, requireRoles('student'), async (req, res, next) => {
+  try {
+    const id = uuid.safeParse(req.params.attemptId);
+    const body = heartbeatSchema.safeParse(req.body);
+    if (!id.success || !body.success) return res.status(400).json({ error: 'INVALID_INPUT' });
+    const saved = await withTenant(req.user!.institutionId!, async client => {
+      const active = await client.query(
+        `SELECT a.id FROM exam_attempts a
+         JOIN student_identity_match_reviews r ON r.attempt_id=a.id AND r.student_id=a.student_id
+         WHERE a.id=$1 AND a.student_id=$2 AND a.institution_id=$3
+           AND a.status='in_progress' AND r.status='approved'`,
+        [id.data, req.user!.id, req.user!.institutionId]
+      );
+      if (!active.rowCount) return false;
+      await client.query(
+        `INSERT INTO exam_attempt_presence
+           (institution_id,attempt_id,student_id,last_seen_at,camera_healthy,fullscreen_active,page_visible)
+         VALUES($1,$2,$3,now(),$4,$5,$6)
+         ON CONFLICT(attempt_id) DO UPDATE SET
+           last_seen_at=now(),camera_healthy=EXCLUDED.camera_healthy,
+           fullscreen_active=EXCLUDED.fullscreen_active,page_visible=EXCLUDED.page_visible`,
+        [req.user!.institutionId, id.data, req.user!.id, body.data.cameraHealthy,
+          body.data.fullscreenActive, body.data.pageVisible]
+      );
+      return true;
+    });
+    if (!saved) return res.status(409).json({ error: 'ACTIVE_APPROVED_ATTEMPT_REQUIRED' });
+    res.status(202).json({ saved: true });
+  } catch (error) { next(error); }
+});
+
+// Teacher actions are scoped to active attempts in the teacher's institution.
+aiRouter.post('/proctoring/attempts/:attemptId/actions', requireAuth, teachers, async (req, res, next) => {
+  try {
+    const id = uuid.safeParse(req.params.attemptId);
+    const body = teacherActionSchema.safeParse(req.body);
+    if (!id.success || !body.success) return res.status(400).json({ error: 'INVALID_INPUT' });
+    if (body.data.action === 'warning' && !body.data.note?.trim()) {
+      return res.status(400).json({ error: 'WARNING_NOTE_REQUIRED' });
+    }
+    const result = await withTenant(req.user!.institutionId!, async client => {
+      const active = await client.query(
+        `SELECT a.id,a.student_id FROM exam_attempts a
+         WHERE a.id=$1 AND a.institution_id=$2 AND a.status='in_progress' FOR UPDATE`,
+        [id.data, req.user!.institutionId]
+      );
+      if (!active.rowCount) return null;
+      if (body.data.action === 'end_exam') {
+        await client.query(
+          `UPDATE exam_attempts SET status='voided',submitted_at=now(),ended_reason='teacher_terminated'
+           WHERE id=$1 AND institution_id=$2 AND status='in_progress'`,
+          [id.data, req.user!.institutionId]
+        );
+      }
+      const action = await client.query(
+        `INSERT INTO exam_teacher_actions
+           (institution_id,attempt_id,student_id,actor_id,action_type,note)
+         VALUES($1,$2,$3,$4,$5,$6) RETURNING id,action_type,note,created_at`,
+        [req.user!.institutionId, id.data, active.rows[0].student_id, req.user!.id,
+          body.data.action, body.data.note ?? null]
+      );
+      await client.query(
+        `INSERT INTO audit_events(institution_id,actor_id,event_type,target_type,target_id,metadata)
+         VALUES($1,$2,$3,'exam_attempt',$4,$5::jsonb)`,
+        [req.user!.institutionId, req.user!.id,
+          body.data.action === 'warning' ? 'exam.teacher_warning' : 'exam.teacher_ended_attempt',
+          id.data, JSON.stringify({ note: body.data.note ?? null, actionId: action.rows[0].id })]
+      );
+      return action.rows[0];
+    });
+    if (!result) return res.status(404).json({ error: 'ACTIVE_ATTEMPT_NOT_FOUND' });
+    res.status(201).json({ action: result });
+  } catch (error) { next(error); }
+});
+
+// Student client polls this endpoint to receive teacher warnings and server-side termination.
+aiRouter.get('/proctoring/attempts/:attemptId/student-actions', requireAuth, requireRoles('student'), async (req, res, next) => {
+  try {
+    const id = uuid.safeParse(req.params.attemptId);
+    if (!id.success) return res.status(400).json({ error: 'INVALID_ATTEMPT_ID' });
+    const result = await withTenant(req.user!.institutionId!, async client => {
+      const attempt = await client.query(
+        `SELECT status FROM exam_attempts
+         WHERE id=$1 AND student_id=$2 AND institution_id=$3`,
+        [id.data, req.user!.id, req.user!.institutionId]
+      );
+      if (!attempt.rowCount) return null;
+      const actions = await client.query(
+        `SELECT id,action_type,note,created_at FROM exam_teacher_actions
+         WHERE attempt_id=$1 AND student_id=$2 AND institution_id=$3
+           AND action_type='warning'
+         ORDER BY created_at DESC LIMIT 20`,
+        [id.data, req.user!.id, req.user!.institutionId]
+      );
+      return { status: attempt.rows[0].status, actions: actions.rows };
+    });
+    if (!result) return res.status(404).json({ error: 'ATTEMPT_NOT_FOUND' });
+    res.json(result);
+  } catch (error) { next(error); }
+});
+
+// Export a workbook with an attempt summary, proctoring events, and teacher actions.
+aiRouter.get('/proctoring/report.xlsx', requireAuth, teachers, async (req, res, next) => {
+  try {
+    const examParsed = req.query.examId === undefined ? null : uuid.safeParse(req.query.examId);
+    if (examParsed && !examParsed.success) return res.status(400).json({ error: 'INVALID_EXAM_ID' });
+    const examId = examParsed?.data ?? null;
+    const data = await withTenant(req.user!.institutionId!, async client => {
+      const attempts = await client.query(
+        `SELECT a.id AS attempt_id,u.sdms_code,u.full_name AS student_name,
+                e.title AS exam_title,a.status,a.started_at,a.submitted_at,a.ended_reason,
+                COALESCE(a.violation_count,0) AS violation_count,
+                r.status AS identity_status,p.last_seen_at,p.camera_healthy,
+                p.fullscreen_active,p.page_visible
+         FROM exam_attempts a
+         JOIN examinations e ON e.id=a.exam_id AND e.institution_id=a.institution_id
+         JOIN users u ON u.id=a.student_id AND u.institution_id=a.institution_id
+         LEFT JOIN student_identity_match_reviews r
+           ON r.attempt_id=a.id AND r.student_id=a.student_id AND r.institution_id=a.institution_id
+         LEFT JOIN exam_attempt_presence p ON p.attempt_id=a.id AND p.institution_id=a.institution_id
+         WHERE a.institution_id=$1 AND ($2::uuid IS NULL OR e.id=$2)
+         ORDER BY e.title,a.started_at DESC`,
+        [req.user!.institutionId, examId]
+      );
+      const signals = await client.query(
+        `SELECT e.title AS exam_title,u.sdms_code,u.full_name AS student_name,
+                s.event_type,s.confidence,s.detail,s.review_status,s.review_note,
+                s.created_at,s.reviewed_at
+         FROM exam_integrity_signals s
+         JOIN exam_attempts a ON a.id=s.attempt_id AND a.institution_id=s.institution_id
+         JOIN examinations e ON e.id=a.exam_id AND e.institution_id=a.institution_id
+         JOIN users u ON u.id=s.student_id AND u.institution_id=s.institution_id
+         WHERE s.institution_id=$1 AND ($2::uuid IS NULL OR e.id=$2)
+         ORDER BY s.created_at DESC`,
+        [req.user!.institutionId, examId]
+      );
+      const actions = await client.query(
+        `SELECT e.title AS exam_title,u.sdms_code,u.full_name AS student_name,
+                actor.full_name AS teacher_name,x.action_type,x.note,x.created_at
+         FROM exam_teacher_actions x
+         JOIN exam_attempts a ON a.id=x.attempt_id AND a.institution_id=x.institution_id
+         JOIN examinations e ON e.id=a.exam_id AND e.institution_id=a.institution_id
+         JOIN users u ON u.id=x.student_id AND u.institution_id=x.institution_id
+         JOIN users actor ON actor.id=x.actor_id AND actor.institution_id=x.institution_id
+         WHERE x.institution_id=$1 AND ($2::uuid IS NULL OR e.id=$2)
+         ORDER BY x.created_at DESC`,
+        [req.user!.institutionId, examId]
+      );
+      return { attempts: attempts.rows, signals: signals.rows, actions: actions.rows };
+    });
+    const workbook = new ExcelJS.Workbook();
+    workbook.creator = 'ExamGuard';
+    workbook.created = new Date();
+    const summary = workbook.addWorksheet('Attempt Summary', { views: [{ state: 'frozen', ySplit: 1 }] });
+    summary.columns = [
+      { header: 'SDMS Code', key: 'sdms', width: 20 },
+      { header: 'Student', key: 'student', width: 30 },
+      { header: 'Exam', key: 'exam', width: 30 },
+      { header: 'Status', key: 'status', width: 18 },
+      { header: 'Started At', key: 'started', width: 24 },
+      { header: 'Submitted At', key: 'submitted', width: 24 },
+      { header: 'Violation Count', key: 'violations', width: 18 },
+      { header: 'Identity Review', key: 'identity', width: 18 },
+      { header: 'Camera Healthy', key: 'camera', width: 16 },
+      { header: 'Fullscreen', key: 'fullscreen', width: 14 },
+      { header: 'Last Seen', key: 'seen', width: 24 },
+      { header: 'End Reason', key: 'reason', width: 24 }
+    ];
+    for (const row of data.attempts) summary.addRow({
+      sdms: row.sdms_code ?? '', student: row.student_name, exam: row.exam_title,
+      status: row.status, started: row.started_at ? new Date(row.started_at) : null,
+      submitted: row.submitted_at ? new Date(row.submitted_at) : null,
+      violations: Number(row.violation_count), identity: row.identity_status ?? 'not reviewed',
+      camera: row.camera_healthy === null ? 'unknown' : row.camera_healthy ? 'yes' : 'no',
+      fullscreen: row.fullscreen_active === null ? 'unknown' : row.fullscreen_active ? 'yes' : 'no',
+      seen: row.last_seen_at ? new Date(row.last_seen_at) : null, reason: row.ended_reason ?? ''
+    });
+    const events = workbook.addWorksheet('Proctoring Events', { views: [{ state: 'frozen', ySplit: 1 }] });
+    events.columns = [
+      { header: 'Exam', key: 'exam', width: 30 }, { header: 'SDMS Code', key: 'sdms', width: 20 },
+      { header: 'Student', key: 'student', width: 30 }, { header: 'Event', key: 'event', width: 24 },
+      { header: 'Confidence', key: 'confidence', width: 14 }, { header: 'Details', key: 'detail', width: 55 },
+      { header: 'Review Status', key: 'review', width: 18 }, { header: 'Teacher Note', key: 'note', width: 45 },
+      { header: 'Occurred At', key: 'created', width: 24 }, { header: 'Reviewed At', key: 'reviewed', width: 24 }
+    ];
+    for (const row of data.signals) events.addRow({
+      exam: row.exam_title, sdms: row.sdms_code ?? '', student: row.student_name, event: row.event_type,
+      confidence: Number(row.confidence), detail: row.detail ?? '', review: row.review_status,
+      note: row.review_note ?? '', created: row.created_at ? new Date(row.created_at) : null,
+      reviewed: row.reviewed_at ? new Date(row.reviewed_at) : null
+    });
+    const actions = workbook.addWorksheet('Teacher Actions', { views: [{ state: 'frozen', ySplit: 1 }] });
+    actions.columns = [
+      { header: 'Exam', key: 'exam', width: 30 }, { header: 'SDMS Code', key: 'sdms', width: 20 },
+      { header: 'Student', key: 'student', width: 30 }, { header: 'Teacher', key: 'teacher', width: 30 },
+      { header: 'Action', key: 'action', width: 20 }, { header: 'Note', key: 'note', width: 50 },
+      { header: 'Action Time', key: 'created', width: 24 }
+    ];
+    for (const row of data.actions) actions.addRow({
+      exam: row.exam_title, sdms: row.sdms_code ?? '', student: row.student_name,
+      teacher: row.teacher_name, action: row.action_type, note: row.note ?? '',
+      created: row.created_at ? new Date(row.created_at) : null
+    });
+    for (const sheet of workbook.worksheets) {
+      sheet.getRow(1).font = { bold: true };
+      sheet.autoFilter = { from: 'A1', to: `${String.fromCharCode(64 + sheet.columnCount)}${Math.max(1, sheet.rowCount)}` };
+      sheet.eachRow(row => { row.alignment = { vertical: 'top', wrapText: true }; });
+    }
+    const buffer = await workbook.xlsx.writeBuffer();
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="examguard-live-exam-report-${new Date().toISOString().slice(0,10)}.xlsx"`);
+    res.setHeader('Cache-Control', 'no-store');
+    res.send(Buffer.from(buffer));
   } catch (error) { next(error); }
 });
 
