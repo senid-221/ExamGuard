@@ -254,7 +254,7 @@ export function LocalProctorMonitor({ attemptId, accessToken, onCameraState, onT
           {responding ? 'Confirming request…' : 'Allow camera reconnect'}
         </button>
       </div>}
-      <small>Privacy: face landmarks are processed in this browser. Only event type and confidence are sent to ExamGuard; no camera frames are uploaded or saved.</small>
+      <small>Privacy: face landmarks are processed in this browser. Only event metadata and camera/fullscreen/page-status heartbeats are sent to ExamGuard; no camera frames are uploaded or saved.</small>
     </div>
     <video ref={videoRef} muted playsInline autoPlay aria-label="Local exam camera preview" />
   </section>;
