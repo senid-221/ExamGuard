@@ -135,8 +135,8 @@ export default function App() {
 
   if (session.mustChangePassword || session.user.mustChangePassword) return <div className="auth-shell"><div className="auth-card"><BrandLogo size="lg" tagline /><div className="auth-intro"><h1>Change temporary password</h1><p>For security, create a new password before continuing. Use at least 10 characters.</p></div>{error && <div className="error">{error}</div>}<form onSubmit={changePassword} className="stack"><label>Temporary password<Input type="password" value={currentPassword} onChange={e=>setCurrentPassword(e.target.value)} required/></label><label>New password<Input type="password" minLength={10} value={newPassword} onChange={e=>setNewPassword(e.target.value)} required/></label><Button type="submit" className="primary full" disabled={busy}>{busy?'Saving…':'Update password'}</Button></form><button className="text-button" onClick={logout}>Sign out</button></div></div>;
 
-  if (session.user.role === 'platform_admin') return <PlatformAdminDashboard accessToken={session.accessToken} />;
-  if (session.user.role === 'institution_admin') return <InstitutionAdminDashboard accessToken={session.accessToken} />;
+  if (session.user.role === 'platform_admin') return <PlatformAdminDashboard accessToken={session.accessToken} onLogout={logout} />;
+  if (session.user.role === 'institution_admin') return <InstitutionAdminDashboard accessToken={session.accessToken} onLogout={logout} />;
   if (session.user.role === 'student') return <StudentExamWorkspace accessToken={session.accessToken} fullName={session.user.fullName} pathname={pathname} onNavigate={navigate} onLogout={logout} />;
 
   const isIT = session.user.role === 'it_teacher';
