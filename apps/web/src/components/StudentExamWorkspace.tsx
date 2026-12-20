@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { BookOpenCheck, Clock3, LogOut, ShieldCheck } from 'lucide-react';
+import { BookOpenCheck, Clock3, LogOut } from 'lucide-react';
+import { BrandLogo } from './BrandLogo';
 import { ExamGuardMonitor } from './ExamGuardMonitor';
 import { LocalFaceMatch } from './LocalFaceMatch';
 import { LocalProctorMonitor } from './LocalProctorMonitor';
@@ -136,7 +137,7 @@ export function StudentExamWorkspace({ accessToken, fullName, pathname, onNaviga
 
   return <div className="student-workspace">
     <header className="student-workspace-header">
-      <div className="auth-brand"><span><ShieldCheck/></span><div><b>ExamGuard</b><small>STUDENT WORKSPACE</small></div></div>
+      <BrandLogo size="sm" />
       <nav className="student-route-nav">
         <button className={pathname === '/student/dashboard' ? 'active' : ''} onClick={() => onNavigate('/student/dashboard')}>Dashboard</button>
         <button className={pathname === '/student/exams' || showInstructions ? 'active' : ''} onClick={() => onNavigate('/student/exams')}>My exams</button>
