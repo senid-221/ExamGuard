@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Badge } from './ui/badge';
 import { Button } from './ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
-import { CheckCircle2, Clock3, RefreshCw, ScanFace, ShieldAlert, UserRoundCheck, XCircle } from 'lucide-react';
+import { Clock3, RefreshCw, ScanFace, ShieldAlert, UserRoundCheck, XCircle } from 'lucide-react';
 
 type Review = { id: string; student_name: string; sdms_code: string; exam_title: string; match_result: string; status: string; created_at: string; teacher_note: string | null };
 type Props = { accessToken: string };
