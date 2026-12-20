@@ -199,7 +199,7 @@ export function TeacherLiveExamCenter({ accessToken }: { accessToken: string }) 
               <span><Clock3 size={14}/>Remaining <b>{time(Number(attempt.seconds_remaining))}</b></span>
               <span>{attempt.page_visible ? <Wifi size={14}/> : <WifiOff size={14}/>}Page <b>{attempt.page_visible === null ? 'Unknown' : attempt.page_visible ? 'Visible' : 'Hidden'}</b></span>
             </div>
-            {attempt.latest_signal && <p className="module-footnote">Latest alert: <b>{attempt.latest_signal.replaceAll('_', ' ')}</b>{attempt.latest_signal_at ? ' · ' + new Date(attempt.latest_signal_at).toLocaleTimeString() : ''}</p>}
+            {attempt.latest_signal && <p className="module-footnote">Latest alert: <b>{attempt.latest_signal.replace(/_/g, ' ')}</b>{attempt.latest_signal_at ? ' · ' + new Date(attempt.latest_signal_at).toLocaleTimeString() : ''}</p>}
             <div className="live-exam-actions">
               <input value={notes[attempt.attempt_id] || ''} onChange={e => setNotes(current => ({ ...current, [attempt.attempt_id]: e.target.value }))} placeholder="Write a warning or action note…" aria-label={'Teacher note for ' + attempt.student_name}/>
               <Button size="sm" variant="outline" disabled={Boolean(busyId)} onClick={() => void runAction(attempt, 'warning')}>Send warning</Button>
