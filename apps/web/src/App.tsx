@@ -79,7 +79,7 @@ export default function App() {
     if (!session) return;
     const role = session.user.role;
     const studentRoutes = ['/student/dashboard', '/student/exams'];
-    const isStudentExamRoute = /^\\/student\\/exams\\/[^/]+\\/(instructions|take)$/.test(pathname);
+    const isStudentExamRoute = /^\/student\/exams\/[^/]+\/(instructions|take)$/.test(pathname);
     if (role === 'student' && !studentRoutes.includes(pathname) && !isStudentExamRoute) navigate('/student/dashboard');
     else if (role === 'platform_admin' && pathname !== '/platform/dashboard') navigate('/platform/dashboard');
     else if (role === 'institution_admin' && pathname !== '/institution/dashboard') navigate('/institution/dashboard');
