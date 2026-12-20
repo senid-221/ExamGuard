@@ -42,6 +42,12 @@ export default function App() {
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
+
+  useEffect(() => {
+    if (session) return;
+    if (pathname === '/teacher/login') navigate('/teacher-login');
+    else if (pathname === '/institution/register') navigate('/instution-registration');
+  }, [session, pathname]);
   const [identifier,setIdentifier] = useState('');
   const [password,setPassword] = useState('');
   const [fullName,setFullName] = useState('');
@@ -129,7 +135,7 @@ export default function App() {
 
   function logout() { localStorage.removeItem('examguard_session'); setSession(null); setTemporaryPassword(''); setError(''); }
 
-  if ((pathname === '/instution-registration' || pathname === '/institution/register') && !session) return <InstitutionRegistrationPage />;
+  if (pathname === '/instution-registration' && !session) return <InstitutionRegistrationPage />;
   if (!session) {
     const audienceTitle = loginAudience === 'student' ? 'Student Login' : loginAudience === 'teacher' ? 'Teacher Login' : 'Admin Login';
     const identifierLabel = loginAudience === 'student' ? 'Student SDMS code' : 'Email address';
