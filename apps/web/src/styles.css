@@ -336,3 +336,34 @@ button,a,input,textarea{outline-offset:2px}button:focus-visible,a:focus-visible,
 @media(max-width:640px){.institution-it-teachers-section{margin-top:24px}.institution-it-teachers-section>.admin-toolbar{align-items:center}}
 
 .it-back{display:inline-flex;align-items:center;gap:7px;border:0;background:transparent;color:#315b91;padding:8px 0;margin:0 0 12px;cursor:pointer;font-weight:700}.it-class-title{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}.it-class-title>span{font-size:12px;color:#5d6b80;white-space:nowrap}.it-import-box{display:grid;grid-template-columns:1fr minmax(180px,260px) auto;gap:12px;align-items:center;padding:14px;margin:14px 0;background:#f7f9fc;border:1px solid #e4eaf2;border-radius:10px}.it-import-box>div:first-child{display:grid;grid-template-columns:28px 1fr;align-items:center;gap:3px 8px}.it-import-box>div:first-child svg{grid-row:span 2;color:#315b91}.it-import-box small{font-size:11px;color:#778398}.it-file-drop.compact{min-height:58px;margin:0;padding:7px;text-align:center;font-size:11px}.it-search{display:flex;align-items:center;gap:8px;border:1px solid #dbe3ed;border-radius:8px;padding:0 10px;margin:16px 0}.it-search input{width:100%;border:0!important;outline:0;padding:11px 0!important}.it-student-list{display:grid;gap:6px}.it-student-row{display:flex;align-items:center;gap:11px;text-align:left;border:1px solid #e6ebf2;border-radius:9px;background:white;padding:10px;cursor:pointer}.it-student-row.selected{border-color:#648cc2;background:#f5f8fd}.it-student-avatar{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:#eef3fa;color:#43658d}.it-student-meta{display:grid;gap:3px;flex:1;min-width:0}.it-student-meta b{font-size:13px}.it-student-meta small{font-size:11px;color:#7c8798}.it-photo-status{display:inline-flex;align-items:center;gap:5px;font-size:11px;color:#946b20;background:#fff8e8;border-radius:20px;padding:6px 9px;white-space:nowrap}.it-photo-status.done{color:#277447;background:#eef9f1}.it-student-details{margin-top:16px}.it-photo-upload{display:grid;grid-template-columns:116px 1fr;gap:18px;align-items:start;margin-top:14px}.it-photo-placeholder{width:112px;height:112px;border:1px dashed #b8c5d6;border-radius:12px;display:grid;place-items:center;color:#7890ad;background:#f7f9fc;overflow:hidden}.it-photo-placeholder img{width:100%;height:100%;object-fit:cover}.it-photo-upload h3{font-size:14px;margin:0 0 5px}.it-photo-upload p,.it-privacy-note{font-size:12px;line-height:1.6;color:#738095}.it-photo-upload form{display:flex;flex-wrap:wrap;align-items:center;gap:10px}.it-file-button{position:relative;display:inline-flex;align-items:center;gap:7px;border:1px solid #d5dfec;border-radius:8px;padding:10px 12px;color:#315b91;font-size:12px;cursor:pointer}.it-file-button input{position:absolute;inset:0;width:100%;height:100%;opacity:0}.it-consent{display:flex;align-items:center;gap:7px;font-size:11px;color:#59677b}.it-privacy-note{display:block;margin-top:15px}.it-results small{display:block;margin-top:9px;color:#5e6f62;font-size:11px}@media(max-width:760px){.it-import-box{grid-template-columns:1fr}.it-photo-upload{grid-template-columns:1fr}.it-class-title{flex-direction:column}.it-student-row{flex-wrap:wrap}.it-photo-status{margin-left:auto}}
+
+
+/* Teacher Live Exam Control Center */
+.teacher-live-center{grid-column:1/-1}
+.live-exam-summary{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:4px 0 18px}
+.live-exam-summary>div{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px;border:1px solid #e8edf4;border-radius:9px;background:#fbfcfe;color:#75839a;font-size:10px}
+.live-exam-summary>div b{font-size:18px;color:#263750}
+.live-exam-summary>div span{width:100%;padding-left:25px;font-size:9px}
+.live-exam-toolbar{display:flex;justify-content:space-between;align-items:end;gap:12px;margin:12px 0 16px}
+.live-exam-toolbar label{display:grid;gap:6px;font-size:10px;font-weight:650;color:#56647b;min-width:min(100%,300px)}
+.live-exam-toolbar select,.live-exam-actions input{border:1px solid #dfe5ee;border-radius:7px;background:white;padding:9px 11px;color:#34415a;font:inherit;font-size:11px}
+.live-exam-list{display:grid;gap:12px}
+.live-exam-student{border:1px solid #e7ecf3;border-radius:10px;padding:15px;background:#fff;min-width:0}
+.live-exam-student-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.live-exam-student-head>div{display:grid;gap:4px;min-width:0}
+.live-exam-student-head b{font-size:13px;color:#263750}
+.live-exam-student-head span{font-size:10px;color:#8793a5;overflow-wrap:anywhere}
+.live-exam-status-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:13px 0}
+.live-exam-status-grid>span{display:flex;align-items:center;gap:6px;padding:8px 9px;border-radius:7px;background:#f6f8fb;color:#78869a;font-size:10px;min-width:0}
+.live-exam-status-grid b{color:#34445e;font-weight:650;overflow-wrap:anywhere}
+.live-exam-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px}
+.live-exam-actions input{flex:1 1 220px;min-width:160px}
+.live-exam-actions button{white-space:nowrap}
+@media(max-width:760px){
+ .live-exam-summary{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .live-exam-toolbar{align-items:stretch;flex-direction:column}
+ .live-exam-status-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .live-exam-actions{align-items:stretch}
+ .live-exam-actions button{flex:1 1 140px}
+ .live-exam-student-head{align-items:flex-start}
+}

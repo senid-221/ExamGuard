@@ -63,7 +63,22 @@ export function LocalProctorMonitor({ attemptId, accessToken, onCameraState }: P
     let stream: MediaStream | null = null;
     let landmarker: FaceLandmarker | null = null;
     let timer: number | undefined;
+    let heartbeatTimer: number | undefined;
     let cameraWasLost = false;
+
+    const sendHeartbeat = async () => {
+      try {
+        await fetch(`${API}/api/ai/proctoring/attempts/${attemptId}/heartbeat`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            cameraHealthy: cameraReadyRef.current,
+            fullscreenActive: Boolean(document.fullscreenElement),
+            pageVisible: document.visibilityState === 'visible'
+          })
+        });
+      } catch { /* Teacher dashboard will mark this student offline after 30 seconds. */ }
+    };
 
     const markCamera = (ready: boolean) => {
       if (stopped) return;
@@ -130,6 +145,8 @@ export function LocalProctorMonitor({ attemptId, accessToken, onCameraState }: P
         const track = stream.getVideoTracks()[0];
         const checkHealth = () => Boolean(track && track.readyState === 'live' && !track.muted && video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA);
         markCamera(checkHealth());
+        void sendHeartbeat();
+        heartbeatTimer = window.setInterval(() => void sendHeartbeat(), 10_000);
         if (track) {
           track.onended = () => markCamera(false);
           track.onmute = () => markCamera(false);
@@ -190,6 +207,7 @@ export function LocalProctorMonitor({ attemptId, accessToken, onCameraState }: P
       setCameraReady(false);
       onCameraState(false);
       if (timer !== undefined) window.clearInterval(timer);
+      if (heartbeatTimer !== undefined) window.clearInterval(heartbeatTimer);
       landmarker?.close();
       stream?.getTracks().forEach(track => track.stop());
       if (videoRef.current) videoRef.current.srcObject = null;
@@ -207,7 +225,7 @@ export function LocalProctorMonitor({ attemptId, accessToken, onCameraState }: P
           {responding ? 'Confirming request…' : 'Allow camera reconnect'}
         </button>
       </div>}
-      <small>Privacy: face landmarks are processed in this browser. Only event type and confidence are sent to ExamGuard; no camera frames are uploaded or saved.</small>
+      <small>Privacy: face landmarks are processed in this browser. Only event metadata and camera/fullscreen/page-status heartbeats are sent to ExamGuard; no camera frames are uploaded or saved.</small>
     </div>
     <video ref={videoRef} muted playsInline autoPlay aria-label="Local exam camera preview" />
   </section>;
