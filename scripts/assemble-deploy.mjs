@@ -1,0 +1,17 @@
+import { cp, mkdir, rm } from 'node:fs/promises';
+import path from 'node:path';
+
+const root = process.cwd();
+const output = path.join(root, 'dist');
+const apiBuild = path.join(root, 'apps', 'api', 'dist');
+const webBuild = path.join(root, 'apps', 'web', 'dist');
+
+await rm(output, { recursive: true, force: true });
+await mkdir(output, { recursive: true });
+
+// Keep the compiled Express application and its route modules at the output root.
+await cp(apiBuild, output, { recursive: true });
+// Serve the Vite frontend from the public directory beside server.js.
+await cp(webBuild, path.join(output, 'public'), { recursive: true });
+
+console.log('Deployment bundle assembled at dist/ (API entry + public frontend).');
