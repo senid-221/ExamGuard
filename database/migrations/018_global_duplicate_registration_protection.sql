@@ -111,14 +111,20 @@ BEGIN
       SELECT 1
       FROM public.institutions i
       WHERE lower(btrim(i.contact_email)) = normalized_email
-        AND (i.id IS DISTINCT FROM owning_institution_id OR TG_TABLE_NAME = 'users' AND NEW.role::text <> 'institution_admin')
+        AND (
+          i.id IS DISTINCT FROM owning_institution_id
+          OR NEW.role::text <> 'institution_admin'
+        )
     ) INTO duplicate_found;
   ELSE
     SELECT EXISTS (
       SELECT 1
       FROM public.users u
       WHERE lower(btrim(u.email)) = normalized_email
-        AND (u.institution_id IS DISTINCT FROM owning_institution_id OR u.role::text <> 'institution_admin')
+        AND (
+          u.institution_id IS DISTINCT FROM owning_institution_id
+          OR u.role::text <> 'institution_admin'
+        )
     ) INTO duplicate_found;
   END IF;
 
