@@ -1,4 +1,5 @@
-import { FormEvent, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
+import type { FormEvent, ReactNode } from 'react';
 import { Building2, CheckCircle2, Clock3, GraduationCap, Landmark, LoaderCircle, LogOut, Plus, ShieldCheck, Users, XCircle } from 'lucide-react';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
@@ -17,7 +18,7 @@ async function api(path: string, token?: string, body?: unknown) {
 }
 type Institution = { id: string; name: string; status: string; contactEmail: string; contactName: string; contactPhone: string; address: string; createdAt: string; itTeacherCount: number; teacherCount: number; studentCount: number; reviewNote?: string };
 type Staff = { id: string; fullName: string; email: string; role: string; createdAt: string };
-function Shell({title,subtitle,children,onLogout}:{title:string;subtitle:string;children:React.ReactNode;onLogout:()=>void}) {
+function Shell({title,subtitle,children,onLogout}:{title:string;subtitle:string;children:ReactNode;onLogout:()=>void}) {
   return <div className="admin-workspace"><aside className="admin-side"><BrandLogo size="sm"/><div className="admin-side-caption">EXAMGUARD MANAGEMENT</div><div className="admin-side-active"><ShieldCheck size={17}/> {title}</div><div className="admin-side-foot">Secure examination management</div></aside><main className="admin-main"><header className="admin-top"><span>ExamGuard / <b>{title}</b></span><span className="admin-top-actions"><span className="admin-live"><i/> Management portal</span><button className="admin-logout" onClick={onLogout}><LogOut size={15}/> Sign out</button></span></header><section className="admin-content"><div className="admin-page-heading"><div><span className="admin-eyebrow">EXAMGUARD MANAGEMENT</span><h1>{title}</h1><p>{subtitle}</p></div></div>{children}</section></main></div>;
 }
 export function InstitutionRegistrationPage() {
