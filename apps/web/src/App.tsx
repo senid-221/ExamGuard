@@ -69,7 +69,7 @@ export default function App() {
     const isStudent = session.user.role === 'student';
     const isTeacher = ['teacher', 'it_teacher', 'institution_admin', 'platform_admin'].includes(session.user.role);
     if (isStudent && (!pathname.startsWith('/student/') || pathname === '/student/login')) navigate('/student/dashboard');
-    else if (isTeacher && (!pathname.startsWith('/teacher/') || pathname === '/teacher/login')) navigate(session.user.role === 'it_teacher' ? '/teacher/students' : '/teacher/dashboard');
+    else if (isTeacher && (!pathname.startsWith('/teacher/') || pathname === '/teacher/login' || (pathname === '/teacher/students' && session.user.role !== 'it_teacher'))) navigate(session.user.role === 'it_teacher' ? '/teacher/students' : '/teacher/dashboard');
   }, [session, pathname]);
 
   async function login(event: FormEvent) {
