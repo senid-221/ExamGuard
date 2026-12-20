@@ -20,7 +20,7 @@ type LiveAttempt = {
   camera_healthy: boolean | null;
   fullscreen_active: boolean | null;
   page_visible: boolean | null;
-  identity_status: string | null;
+  identity_status: string | null;\n  reconnect_status: string | null;
   latest_signal: string | null;
   latest_signal_at: string | null;
   seconds_remaining: number;
