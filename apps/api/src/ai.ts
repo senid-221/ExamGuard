@@ -86,6 +86,14 @@ aiRouter.post('/proctoring/attempts/:attemptId/reconnect-request', requireAuth, 
         [id.data, req.user!.institutionId]
       );
       if (!active.rowCount) return null;
+      await client.query(
+        `UPDATE exam_camera_reconnect_requests
+         SET status='expired'
+         WHERE attempt_id=$1 AND institution_id=$2
+           AND status IN ('pending','accepted')
+           AND requested_at < now() - interval '2 minutes'`,
+        [id.data, req.user!.institutionId]
+      );
       const saved = await client.query(
         `INSERT INTO exam_camera_reconnect_requests
            (institution_id,attempt_id,student_id,requested_by,status)
@@ -205,6 +213,17 @@ const teacherActionSchema = z.object({
   note: z.string().trim().max(1000).optional()
 });
 
+aiRouter.get('/proctoring/exams', requireAuth, teachers, async (req, res, next) => {
+  try {
+    const result = await withTenant(req.user!.institutionId!, client => client.query(
+      `SELECT id,title,status,starts_at,ends_at FROM examinations
+       WHERE institution_id=$1 ORDER BY created_at DESC NULLS LAST,title`,
+      [req.user!.institutionId]
+    ));
+    res.json({ exams: result.rows });
+  } catch (error) { next(error); }
+});
+
 // Live roster for the teacher's institution. Presence is considered online only
 // when a heartbeat has arrived within the last 30 seconds.
 aiRouter.get('/proctoring/live-attempts', requireAuth, teachers, async (req, res, next) => {
@@ -216,8 +235,12 @@ aiRouter.get('/proctoring/live-attempts', requireAuth, teachers, async (req, res
               u.sdms_code, e.id AS exam_id, e.title AS exam_title, e.duration_minutes,
               p.last_seen_at, p.camera_healthy, p.fullscreen_active, p.page_visible,
               r.status AS identity_status,
-              (SELECT cr.status FROM exam_camera_reconnect_requests cr
-               WHERE cr.attempt_id=a.id ORDER BY cr.requested_at DESC LIMIT 1) AS reconnect_status,
+              (SELECT CASE WHEN cr.status IN ('pending','accepted')
+                       AND cr.requested_at < now() - interval '2 minutes'
+                       THEN 'expired' ELSE cr.status END
+               FROM exam_camera_reconnect_requests cr
+               WHERE cr.attempt_id=a.id AND cr.institution_id=a.institution_id
+               ORDER BY cr.requested_at DESC LIMIT 1) AS reconnect_status,
               (SELECT s.event_type FROM exam_integrity_signals s
                WHERE s.attempt_id=a.id AND s.institution_id=a.institution_id
                ORDER BY s.created_at DESC LIMIT 1) AS latest_signal,
