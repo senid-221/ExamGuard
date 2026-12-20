@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { FaceLandmarker, FilesetResolver } from '@mediapipe/tasks-vision';
 
-type Signal = 'no_face' | 'multiple_faces' | 'gaze_away' | 'head_turned_away';
-type Props = { attemptId: string; accessToken: string };
+type Signal = 'no_face' | 'multiple_faces' | 'gaze_away' | 'head_turned_away' | 'camera_lost';
+type Props = { attemptId: string; accessToken: string; onCameraState: (ready: boolean) => void };
 const API = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 
-export function LocalProctorMonitor({ attemptId, accessToken }: Props) {
+export function LocalProctorMonitor({ attemptId, accessToken, onCameraState }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const counters = useRef<Record<string, number>>({});
   const lastSent = useRef<Record<string, number>>({});
-  const [message, setMessage] = useState('Starting local camera integrity checks…');
+  const [message, setMessage] = useState('Starting continuous camera checks…');
   const [cameraReady, setCameraReady] = useState(false);
 
   useEffect(() => {
@@ -17,6 +17,23 @@ export function LocalProctorMonitor({ attemptId, accessToken }: Props) {
     let stream: MediaStream | null = null;
     let landmarker: FaceLandmarker | null = null;
     let timer: number | undefined;
+    let cameraWasLost = false;
+
+    const markCamera = (ready: boolean) => {
+      if (stopped) return;
+      setCameraReady(ready);
+      onCameraState(ready);
+      if (!ready) {
+        setMessage('Camera connection was interrupted. Exam questions are locked until the camera is restored.');
+        if (!cameraWasLost) {
+          cameraWasLost = true;
+          void sendSignal('camera_lost', 1, 'Camera track ended, muted, or stopped delivering live video.');
+        }
+      } else {
+        cameraWasLost = false;
+        setMessage('Camera monitoring is active. Video is processed locally and is not recorded.');
+      }
+    };
 
     async function sendSignal(event: Signal, confidence: number, detail: string) {
       const now = Date.now();
@@ -29,7 +46,7 @@ export function LocalProctorMonitor({ attemptId, accessToken }: Props) {
           body: JSON.stringify({ attemptId, event, confidence, detail })
         });
       } catch {
-        setMessage('Camera checks are running locally; signal upload is temporarily unavailable.');
+        setMessage('Camera checks are local; uploading the event is temporarily unavailable.');
       }
     }
 
@@ -47,6 +64,19 @@ export function LocalProctorMonitor({ attemptId, accessToken }: Props) {
         if (!video) throw new Error('Camera preview is unavailable.');
         video.srcObject = stream;
         await video.play();
+        const track = stream.getVideoTracks()[0];
+        if (!track || track.readyState !== 'live' || track.muted || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
+          markCamera(false);
+        } else {
+          markCamera(true);
+        }
+        if (track) {
+          track.onended = () => markCamera(false);
+          track.onmute = () => markCamera(false);
+          track.onunmute = () => {
+            if (track.readyState === 'live' && video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) markCamera(true);
+          };
+        }
         const vision = await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22/wasm');
         landmarker = await FaceLandmarker.createFromOptions(vision, {
           baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task' },
@@ -54,11 +84,16 @@ export function LocalProctorMonitor({ attemptId, accessToken }: Props) {
           minFacePresenceConfidence: 0.55, minTrackingConfidence: 0.55
         });
         if (stopped) return;
-        setCameraReady(true);
-        setMessage('Local camera monitoring is active. Video is not uploaded or recorded.');
         timer = window.setInterval(() => {
           const current = videoRef.current;
-          if (!landmarker || !current || current.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return;
+          const activeTrack = stream?.getVideoTracks()[0];
+          const videoHealthy = Boolean(activeTrack && activeTrack.readyState === 'live' && !activeTrack.muted && current && current.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA);
+          if (!videoHealthy) {
+            markCamera(false);
+            return;
+          }
+          if (!cameraReady) markCamera(true);
+          if (!landmarker || !current) return;
           try {
             const result = landmarker.detectForVideo(current, performance.now());
             const faces = result.faceLandmarks || [];
@@ -82,29 +117,33 @@ export function LocalProctorMonitor({ attemptId, accessToken }: Props) {
             const headOffset = Math.abs(nose.x - (eyeLeft.x + eyeRight.x) / 2) / eyeWidth;
             sustained('head_turned_away', headOffset > 0.19, 5, Math.min(0.95, 0.55 + headOffset), 'Head orientation appeared persistently turned away from the screen.');
           } catch {
-            setMessage('The local camera model encountered an error. Ask the teacher to check the camera.');
+            setMessage('The local camera model encountered an error. Keep the camera active and ask the teacher for help.');
           }
         }, 650);
       } catch (error) {
-        if (!stopped) setMessage(error instanceof Error ? error.message : 'Camera monitoring could not start.');
+        if (!stopped) {
+          markCamera(false);
+          setMessage(error instanceof Error ? error.message : 'Camera monitoring could not start.');
+        }
       }
     }
 
     void start();
     return () => {
       stopped = true;
+      onCameraState(false);
       if (timer !== undefined) window.clearInterval(timer);
       landmarker?.close();
       stream?.getTracks().forEach(track => track.stop());
       if (videoRef.current) videoRef.current.srcObject = null;
     };
-  }, [attemptId, accessToken]);
+  }, [attemptId, accessToken, onCameraState]);
 
   return <section className="local-face-monitor" aria-live="polite">
     <div className="local-face-copy">
-      <strong>{cameraReady ? 'AI-assisted camera monitoring' : 'Camera monitoring'}</strong>
+      <strong>{cameraReady ? 'Continuous AI-assisted camera monitoring' : 'Camera monitoring — exam locked'}</strong>
       <p>{message}</p>
-      <small>Privacy: face landmarks are processed in this browser. Only event type and confidence are sent to ExamGuard; no camera frames are uploaded or saved. Side-looking signals are approximate and must be reviewed by a teacher.</small>
+      <small>Privacy: face landmarks are processed in this browser. Only event type and confidence are sent to ExamGuard; no camera frames are uploaded or saved. Camera-loss and side-looking alerts are signals for teacher review.</small>
     </div>
     <video ref={videoRef} muted playsInline autoPlay aria-label="Local exam camera preview" />
   </section>;

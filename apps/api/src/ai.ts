@@ -12,7 +12,7 @@ const decisionSchema = z.object({
 });
 const signalSchema = z.object({
   attemptId: uuid,
-  event: z.enum(['no_face', 'multiple_faces', 'gaze_away', 'head_turned_away']),
+  event: z.enum(['no_face', 'multiple_faces', 'gaze_away', 'head_turned_away', 'camera_lost']),
   confidence: z.number().min(0).max(1),
   detail: z.string().trim().max(250).optional()
 });
