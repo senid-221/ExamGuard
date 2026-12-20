@@ -7,10 +7,10 @@ import { LocalProctorMonitor } from './LocalProctorMonitor';
 type Exam = { id: string; title: string; instructions: string | null; duration_minutes: number; attempt_id: string | null; attempt_status: string | null; started_at: string | null };
 type Question = { id: string; question_type: string; prompt: string; options: unknown; points: number; position: number; answer?: unknown };
 type Attempt = { id: string; started_at: string; status: string };
-type Props = { accessToken: string; fullName: string; onLogout: () => void };
+type Props = { accessToken: string; fullName: string; pathname: string; onNavigate: (path: string) => void; onLogout: () => void };
 const API = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 
-export function StudentExamWorkspace({ accessToken, fullName, onLogout }: Props) {
+export function StudentExamWorkspace({ accessToken, fullName, pathname, onNavigate, onLogout }: Props) {
   const [exams, setExams] = useState<Exam[]>([]);
   const [active, setActive] = useState<{ exam: Exam; attempt: Attempt; questions: Question[] } | null>(null);
   const [answers, setAnswers] = useState<Record<string, unknown>>({});
@@ -19,6 +19,7 @@ export function StudentExamWorkspace({ accessToken, fullName, onLogout }: Props)
   const [error, setError] = useState('');
   const [finished, setFinished] = useState('');
   const [identityApproved, setIdentityApproved] = useState(false);
+  const [routeOpeningId, setRouteOpeningId] = useState('');
 
   const request = useCallback(async (path: string, method = 'GET', body?: unknown) => {
     const response = await fetch(`${API}/api${path}`, {
@@ -40,6 +41,16 @@ export function StudentExamWorkspace({ accessToken, fullName, onLogout }: Props)
   }, [request]);
 
   useEffect(() => { void loadExams(); }, [loadExams]);
+
+  const routeMatch = pathname.match(/^\/student\/exams\/([^/]+)\/(instructions|take)$/);
+  const routeExamId = routeMatch?.[1];
+  const routeStep = routeMatch?.[2];
+
+  useEffect(() => {
+    if (routeStep !== 'take' || !routeExamId || loading || active || busy || routeOpeningId === routeExamId) return;
+    const exam = exams.find(item => item.id === routeExamId);
+    if (exam) { setRouteOpeningId(routeExamId); void openAttempt(exam); }
+  }, [routeStep, routeExamId, loading, active, busy, exams, routeOpeningId]);
 
   // Debounced autosave protects focused free-text answers if the timer expires.
   useEffect(() => {
@@ -64,12 +75,14 @@ export function StudentExamWorkspace({ accessToken, fullName, onLogout }: Props)
       if (exam.attempt_id && exam.attempt_status === 'in_progress') {
         const data = await request(`/exams/attempts/${exam.attempt_id}`);
         setActive({ exam, attempt: data.attempt, questions: data.questions });
+      onNavigate('/student/exams/' + exam.id + '/take');
         const initial: Record<string, unknown> = {};
         for (const q of data.questions as Question[]) if (q.answer !== null && q.answer !== undefined) initial[q.id] = q.answer;
         setAnswers(initial);
       } else {
         const data = await request(`/exams/${exam.id}/start`, 'POST', {});
         setActive({ exam: data.exam, attempt: data.attempt, questions: data.questions });
+      onNavigate('/student/exams/' + exam.id + '/take');
         const initial: Record<string, unknown> = {};
         for (const q of data.questions as Question[]) if (q.answer !== null && q.answer !== undefined) initial[q.id] = q.answer;
         setAnswers(initial);
@@ -91,7 +104,7 @@ export function StudentExamWorkspace({ accessToken, fullName, onLogout }: Props)
       }
       const data = await request(`/exam-security/attempts/${active.attempt.id}/submit`, 'POST', {});
       setFinished(data.status === 'auto_submitted' ? 'Time expired. Your exam was submitted automatically.' : 'Your exam has been submitted.');
-      setActive(null); await loadExams();
+      setActive(null); onNavigate('/student/dashboard'); await loadExams();
     } catch (e) { setError(e instanceof Error ? e.message : 'Submission failed. Keep this page open and retry.'); }
     finally { setBusy(false); }
   }
@@ -108,7 +121,7 @@ export function StudentExamWorkspace({ accessToken, fullName, onLogout }: Props)
       }).catch(e => setError(e instanceof Error ? e.message : 'Could not load approved exam questions.'));
     }} />
     {identityApproved && <LocalProctorMonitor attemptId={active.attempt.id} accessToken={accessToken} />}
-    {identityApproved && <ExamGuardMonitor attemptId={active.attempt.id} accessToken={accessToken} startedAt={active.attempt.started_at} durationMinutes={active.exam.duration_minutes} apiBaseUrl={API} onFinished={status => { setFinished(status === 'voided' ? 'Your attempt was ended after a second integrity incident.' : 'Your examination has been submitted.'); setActive(null); void loadExams(); }} />}
+    {identityApproved && <ExamGuardMonitor attemptId={active.attempt.id} accessToken={accessToken} startedAt={active.attempt.started_at} durationMinutes={active.exam.duration_minutes} apiBaseUrl={API} onFinished={status => { setFinished(status === 'voided' ? 'Your attempt was ended after a second integrity incident.' : 'Your examination has been submitted.'); setActive(null); onNavigate('/student/dashboard'); void loadExams(); }} />}
     <main className="student-exam-content"><div className="student-exam-heading"><div><span className="eyebrow">SECURE EXAMINATION</span><h1>{active.exam.title}</h1><p>{active.exam.instructions || 'Read each question carefully and submit before the timer ends.'}</p></div><button className="primary" onClick={submit} disabled={busy || !identityApproved}>Submit exam</button></div>
       {error && <div className="error">{error}</div>}
       {!identityApproved ? <div className="notice">Your exam questions are locked until your teacher confirms the SDMS identity check. Keep the camera page open or contact your supervisor.</div> : <>{active.questions.map((q, index) => <section className="student-question" key={q.id}><div className="student-question-meta"><b>Question {index + 1}</b><span>{q.points} points</span></div><h2>{q.prompt}</h2>
@@ -118,7 +131,36 @@ export function StudentExamWorkspace({ accessToken, fullName, onLogout }: Props)
     </main>
   </div>;
 
-  return <div className="student-workspace"><header className="student-workspace-header"><div className="auth-brand"><span><ShieldCheck/></span><div><b>ExamGuard</b><small>STUDENT WORKSPACE</small></div></div><div className="student-user"><span>{fullName}</span><button className="logout" onClick={onLogout}><LogOut size={16}/> Sign out</button></div></header><main className="student-workspace-content"><span className="eyebrow">YOUR EXAMINATIONS</span><h1>Available exams</h1><p>Choose an examination when your teacher makes it available.</p>{error && <div className="error">{error}</div>}{finished && <div className="notice">{finished}</div>}
-    {loading ? <p>Loading examinations…</p> : exams.length === 0 ? <div className="student-empty"><BookOpenCheck size={28}/><b>No examinations available</b><span>Your school has not published an exam for you yet.</span></div> : <div className="student-exam-list">{exams.map(exam => <article className="student-exam-card" key={exam.id}><div className="student-exam-card-icon"><BookOpenCheck/></div><div className="student-exam-card-body"><h2>{exam.title}</h2><p>{exam.instructions || 'Online examination'}</p><span><Clock3 size={14}/> {exam.duration_minutes} minutes</span></div><button className="primary" onClick={() => void openAttempt(exam)} disabled={busy || Boolean(exam.attempt_status && exam.attempt_status !== 'in_progress')}>{exam.attempt_status === 'in_progress' ? 'Resume exam' : exam.attempt_status ? 'Completed' : 'Start exam'}</button></article>)}</div>}
-  </main></div>;
+  const selectedExam = routeExamId ? exams.find(exam => exam.id === routeExamId) : undefined;
+  const showInstructions = routeStep === 'instructions';
+
+  return <div className="student-workspace">
+    <header className="student-workspace-header">
+      <div className="auth-brand"><span><ShieldCheck/></span><div><b>ExamGuard</b><small>STUDENT WORKSPACE</small></div></div>
+      <nav className="student-route-nav">
+        <button className={pathname === '/student/dashboard' ? 'active' : ''} onClick={() => onNavigate('/student/dashboard')}>Dashboard</button>
+        <button className={pathname === '/student/exams' || showInstructions ? 'active' : ''} onClick={() => onNavigate('/student/exams')}>My exams</button>
+      </nav>
+      <div className="student-user"><span>{fullName}</span><button className="logout" onClick={onLogout}><LogOut size={16}/> Sign out</button></div>
+    </header>
+    <main className="student-workspace-content">
+      {showInstructions ? <>
+        <span className="eyebrow">EXAMINATION INSTRUCTIONS</span><h1>{selectedExam?.title || 'Examination details'}</h1>
+        <p>Review these details before entering the secure examination.</p>
+        {error && <div className="error">{error}</div>}
+        {loading ? <p>Loading examination…</p> : selectedExam ? <section className="student-instructions-card">
+          <div className="student-instructions-row"><Clock3/><div><b>Duration</b><span>{selectedExam.duration_minutes} minutes</span></div></div>
+          <div className="student-instructions-copy"><b>Instructions from your teacher</b><p>{selectedExam.instructions || 'Read each question carefully. Your answers are saved as you work. Submit your examination before the timer ends.'}</p></div>
+          <div className="student-instructions-copy"><b>Before you begin</b><ul><li>Use a stable internet connection and keep this page open.</li><li>Allow camera access for identity verification.</li><li>Complete the examination independently.</li><li>Your answers will be submitted when the timer expires.</li></ul></div>
+          <button className="primary" onClick={() => onNavigate('/student/exams/' + selectedExam.id + '/take')} disabled={busy || Boolean(selectedExam.attempt_status && selectedExam.attempt_status !== 'in_progress')}>{selectedExam.attempt_status === 'in_progress' ? 'Resume examination' : selectedExam.attempt_status ? 'Already completed' : 'I understand — continue'}</button>
+        </section> : <div className="student-empty">This examination is not available.</div>}
+      </> : <>
+        <span className="eyebrow">{pathname === '/student/exams' ? 'YOUR EXAMINATIONS' : 'STUDENT OVERVIEW'}</span>
+        <h1>{pathname === '/student/exams' ? 'My examinations' : 'Welcome, ' + fullName}</h1>
+        <p>{pathname === '/student/exams' ? 'Review available examinations and their instructions.' : 'Your examination workspace. Select an exam when your teacher makes it available.'}</p>
+        {error && <div className="error">{error}</div>}{finished && <div className="notice">{finished}</div>}
+        {loading ? <p>Loading examinations…</p> : exams.length === 0 ? <div className="student-empty"><BookOpenCheck size={28}/><b>No examinations available</b><span>Your school has not published an exam for you yet.</span></div> : <div className="student-exam-list">{exams.map(exam => <article className="student-exam-card" key={exam.id}><div className="student-exam-card-icon"><BookOpenCheck/></div><div className="student-exam-card-body"><h2>{exam.title}</h2><p>{exam.instructions || 'Online examination'}</p><span><Clock3 size={14}/> {exam.duration_minutes} minutes</span></div><button className="primary" onClick={() => onNavigate('/student/exams/' + exam.id + '/instructions')} disabled={busy || Boolean(exam.attempt_status && exam.attempt_status !== 'in_progress')}>{exam.attempt_status === 'in_progress' ? 'Resume exam' : exam.attempt_status ? 'Completed' : 'View instructions'}</button></article>)}</div>}
+      </>}
+    </main>
+  </div>;
 }

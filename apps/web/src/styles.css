@@ -52,3 +52,17 @@ button,a,input,textarea{outline-offset:2px}button:focus-visible,a:focus-visible,
 .export-summary{display:flex;align-items:center;gap:11px;padding:13px;background:#f8fafc;border:1px solid #edf0f5;border-radius:10px;margin-bottom:17px}.export-summary>div{display:grid;gap:4px}.export-summary b{font-size:11px;color:#34415a}.export-summary span:not(.module-avatar){font-size:10px;color:#8793a5;line-height:1.45}.export-label{display:grid;gap:7px;font-size:11px;font-weight:600;color:#475467}.export-label select{width:100%;min-height:40px;border:1px solid #d0d5dd;border-radius:8px;background:white;padding:0 11px;color:#344054;font:inherit;font-size:11px}.export-button{width:100%;margin-top:13px}.export-loading{display:flex;align-items:center;gap:6px;font-size:10px;color:#8a96a8;margin-top:10px}.signal-summary{display:flex;align-items:center;gap:8px;padding:9px 11px;margin-bottom:12px;border:1px solid #f4dfbd;border-radius:8px;background:#fffbf3;color:#9a6a25;font-size:10px}.signal-summary b{font-size:13px}
 @media(max-width:900px){.dashboard-modules{grid-template-columns:1fr}.dashboard-module .ui-card-header{padding:18px 18px 0}.dashboard-module .ui-card-content{padding:16px 18px 18px}}
 @media(max-width:520px){.module-heading{gap:9px;flex-wrap:wrap}.module-heading-copy{flex-basis:calc(100% - 52px)}.module-heading>.ui-button{margin-left:49px}.module-list-item{grid-template-columns:minmax(0,1fr);gap:8px}.module-item-side{display:flex;justify-items:start;align-items:center;flex-wrap:wrap}.module-actions{gap:6px}.module-actions .ui-button{font-size:9px;padding:0 8px}.module-note{font-size:10px}.dashboard-module .ui-card-header{padding:16px 15px 0}.dashboard-module .ui-card-content{padding:14px 15px 16px}}
+
+/* Student route navigation and exam instruction page */
+.student-route-nav{display:flex;align-items:center;gap:6px;margin-left:auto;margin-right:18px}
+.student-route-nav button{border:0;background:transparent;color:#718096;padding:9px 12px;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer}
+.student-route-nav button.active,.student-route-nav button:hover{background:#edf3ff;color:#2458b7}
+.student-instructions-card{max-width:760px;margin-top:26px;padding:26px;background:#fff;border:1px solid #e1e8f2;border-radius:14px;box-shadow:0 8px 24px #243a5a08}
+.student-instructions-row{display:flex;align-items:center;gap:13px;padding-bottom:18px;border-bottom:1px solid #edf1f6;color:#2866dc}
+.student-instructions-row div,.student-instructions-row b,.student-instructions-row span{display:block}
+.student-instructions-row b{font-size:12px;color:#34415a}.student-instructions-row span{font-size:13px;color:#64748b;margin-top:4px}
+.student-instructions-copy{padding:18px 0;border-bottom:1px solid #edf1f6;font-size:12px;color:#34415a}
+.student-instructions-copy p,.student-instructions-copy li{font-size:12px;line-height:1.7;color:#68758a}
+.student-instructions-copy ul{padding-left:20px;margin-bottom:0}
+.student-instructions-card>.primary{margin-top:20px}
+@media(max-width:760px){.student-workspace-header{height:auto;min-height:76px;flex-wrap:wrap;padding:13px 16px;gap:10px}.student-route-nav{order:3;width:100%;margin:0}.student-user{margin-left:auto;gap:8px;font-size:11px}.student-instructions-card{padding:18px}}
