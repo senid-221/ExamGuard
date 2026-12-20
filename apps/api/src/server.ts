@@ -13,6 +13,7 @@ import { resultsRouter } from './results.js';
 import { aiRouter } from './ai.js';
 import { institutionsRouter } from './institutions.js';
 import { staffRouter } from './staff.js';
+import { bootstrapPlatformAdmin } from './platform-admin-bootstrap.js';
 
 const app = express();
 app.disable('x-powered-by');
@@ -52,4 +53,11 @@ app.use((err: unknown, _req: express.Request, res: express.Response, _next: expr
 });
 
 const port = Number(process.env.PORT ?? 4000);
-app.listen(port, '0.0.0.0', () => console.log(`ExamGuard listening on :${port}`));
+bootstrapPlatformAdmin()
+  .then(() => {
+    app.listen(port, '0.0.0.0', () => console.log(`ExamGuard listening on :${port}`));
+  })
+  .catch((error) => {
+    console.error('ExamGuard startup failed during Platform Admin bootstrap:', error);
+    process.exit(1);
+  });
