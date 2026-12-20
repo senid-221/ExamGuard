@@ -30,6 +30,7 @@ export default function App() {
   const [session,setSession] = useState<Session | null>(null);
   const [pathname,setPathname] = useState(window.location.pathname);
   const loginAudience: 'student' | 'teacher' | 'admin' = pathname === '/teacher-login' ? 'teacher' : pathname === '/admin' ? 'admin' : 'student';
+  const isKnownPublicRoute = ['/', '/student/login', '/teacher-login', '/admin', '/instution-registration'].includes(pathname);
 
   function navigate(path: string) {
     if (window.location.pathname !== path) window.history.pushState({}, '', path);
@@ -47,6 +48,9 @@ export default function App() {
     if (session) return;
     if (pathname === '/teacher/login') navigate('/teacher-login');
     else if (pathname === '/institution/register') navigate('/instution-registration');
+    else if (pathname === '/platform/dashboard' || pathname === '/institution/dashboard') navigate('/admin');
+    else if (pathname.startsWith('/teacher/')) navigate('/teacher-login');
+    else if (pathname.startsWith('/student/') && pathname !== '/student/login') navigate('/');
   }, [session, pathname]);
   const [identifier,setIdentifier] = useState('');
   const [password,setPassword] = useState('');
@@ -73,12 +77,14 @@ export default function App() {
 
   useEffect(() => {
     if (!session) return;
-    const isStudent = session.user.role === 'student';
-    if (isStudent && (!pathname.startsWith('/student/') || pathname === '/student/login')) navigate('/student/dashboard');
-    else if (session.user.role === 'platform_admin' && pathname !== '/platform/dashboard') navigate('/platform/dashboard');
-    else if (session.user.role === 'institution_admin' && pathname !== '/institution/dashboard') navigate('/institution/dashboard');
-    else if (session.user.role === 'it_teacher' && !['/teacher/students','/teacher/staff'].includes(pathname)) navigate('/teacher/students');
-    else if (session.user.role === 'teacher' && (!pathname.startsWith('/teacher/') || pathname === '/teacher/students' || pathname === '/teacher/staff')) navigate('/teacher/dashboard');
+    const role = session.user.role;
+    const studentRoutes = ['/student/dashboard', '/student/exams'];
+    const isStudentExamRoute = /^\/student\/exams\/[^/]+\/(instructions|take)$/.test(pathname);
+    if (role === 'student' && !studentRoutes.includes(pathname) && !isStudentExamRoute) navigate('/student/dashboard');
+    else if (role === 'platform_admin' && pathname !== '/platform/dashboard') navigate('/platform/dashboard');
+    else if (role === 'institution_admin' && pathname !== '/institution/dashboard') navigate('/institution/dashboard');
+    else if (role === 'it_teacher' && !['/teacher/dashboard', '/teacher/students', '/teacher/staff'].includes(pathname)) navigate('/teacher/students');
+    else if (role === 'teacher' && pathname !== '/teacher/dashboard') navigate('/teacher/dashboard');
   }, [session, pathname]);
 
   async function login(event: FormEvent) {
@@ -136,6 +142,7 @@ export default function App() {
   function logout() { localStorage.removeItem('examguard_session'); setSession(null); setTemporaryPassword(''); setError(''); }
 
   if (pathname === '/instution-registration' && !session) return <InstitutionRegistrationPage />;
+  if (!session && !isKnownPublicRoute) return <div className="auth-shell"><div className="auth-card"><BrandLogo size="lg" tagline /><div className="auth-intro"><h1>Page not found</h1><p>The page you requested does not exist or its address has changed.</p></div><Button className="primary full" onClick={() => navigate('/')}>Go to Student Login</Button></div></div>;
   if (!session) {
     const audienceTitle = loginAudience === 'student' ? 'Student Login' : loginAudience === 'teacher' ? 'Teacher Login' : 'Admin Login';
     const identifierLabel = loginAudience === 'student' ? 'Student SDMS code' : 'Email address';
