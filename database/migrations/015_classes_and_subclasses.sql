@@ -14,7 +14,7 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS class_id UUID REFERENCES institution_
 CREATE INDEX IF NOT EXISTS users_class_id_idx ON users(class_id) WHERE class_id IS NOT NULL;
 ALTER TABLE institution_classes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE institution_classes FORCE ROW LEVEL SECURITY;
-CREATE POLICY institution_classes_tenant_isolation ON institution_classes USING(institution_id=app_current_institution_id()) WITH CHECK(institution_id=app_current_institution_id());
+CREATE POLICY institution_classes_tenant_isolation ON institution_classes USING(institution_id=public.app_current_institution_id()) WITH CHECK(institution_id=public.app_current_institution_id());
 GRANT SELECT,INSERT ON institution_classes TO examguard_app;
 GRANT SELECT(class_id) ON users TO examguard_app;
 GRANT UPDATE(class_id) ON users TO examguard_app;
