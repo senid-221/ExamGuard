@@ -192,3 +192,125 @@ button,a,input,textarea{outline-offset:2px}button:focus-visible,a:focus-visible,
   .student-auth-card .stack{gap:10px}
   .student-auth-card .stack input{min-height:38px}
 }
+
+
+/* Dashboard readability and responsive layout refinement */
+.admin-workspace{min-width:0}
+.admin-side{min-height:100vh}
+.admin-top{gap:14px;min-width:0}
+.admin-top>span:first-child{min-width:0;overflow-wrap:anywhere}
+.admin-top-actions{display:flex;align-items:center;justify-content:flex-end;gap:18px;min-width:0}
+.admin-logout{display:inline-flex;align-items:center;gap:7px;border:1px solid #e2e8f0;background:#fff;border-radius:8px;padding:9px 12px;color:#475467;font:600 12px inherit;cursor:pointer}
+.admin-content{width:100%;min-width:0}
+.admin-page-heading h1{font-size:clamp(24px,2.2vw,30px);line-height:1.2}
+.admin-page-heading p,.admin-toolbar p,.admin-form-card>p,.admin-muted{font-size:13px;line-height:1.65;color:#667085}
+.admin-eyebrow{font-size:10px;letter-spacing:1.2px}
+.admin-stat{gap:10px;padding:20px}
+.admin-stat small{font-size:12px;line-height:1.4;color:#667085}
+.admin-stat b{font-size:24px;line-height:1.2}
+.admin-toolbar h2,.admin-form-card h2{font-size:17px;line-height:1.35}
+.admin-toolbar select{font-size:13px;max-width:100%}
+.institution-card,.admin-form-card{min-width:0}
+.institution-card-title h3{font-size:16px;line-height:1.35;overflow-wrap:anywhere}
+.institution-card-title span,.institution-meta,.institution-counts{font-size:12px;line-height:1.55}
+.admin-workspace label{font-size:13px;line-height:1.45}
+.admin-approval-fields .ui-input,.admin-form-card .ui-input,.register-card .ui-input{font-size:13px;min-height:42px}
+.institution-actions .ui-button{font-size:12px;min-height:40px}
+.status-pill{font-size:10px;line-height:1.35}
+.admin-alert{font-size:13px;line-height:1.6;overflow-wrap:anywhere}
+.admin-loading,.admin-empty{font-size:13px;line-height:1.55;text-align:center;padding:20px}
+.admin-empty b{font-size:14px}
+.admin-staff-list b{font-size:13px;overflow-wrap:anywhere}
+.admin-staff-list small{font-size:12px;overflow-wrap:anywhere}
+.admin-feature-row{font-size:13px;line-height:1.5}
+.register-intro>p{font-size:14px;line-height:1.75}
+.register-step b{font-size:13px}
+.register-step small{font-size:12px;line-height:1.5}
+.register-card{min-width:0}
+.register-card-heading h2{font-size:17px}
+.register-card-heading p,.register-footnote{font-size:11px;line-height:1.55}
+.dashboard-modules{gap:20px}
+.dashboard-module .ui-card-title{font-size:16px;line-height:1.35}
+.dashboard-module .ui-card-description{font-size:12px;line-height:1.55}
+.module-note{font-size:12px;line-height:1.6}
+.module-item-copy b{font-size:13px;line-height:1.4;overflow-wrap:anywhere}
+.module-item-copy span{font-size:12px;line-height:1.45;white-space:normal;overflow-wrap:anywhere}
+.module-item-copy small,.module-result,.module-footnote{font-size:11px;line-height:1.5}
+.module-actions .ui-button{font-size:12px;min-height:36px}
+.module-empty b{font-size:13px}
+.module-empty span{font-size:12px;line-height:1.5}
+.review-question p{font-size:12px;line-height:1.6}
+.review-question small{font-size:11px}
+.export-label{font-size:13px}
+.export-label select{font-size:13px}
+.signal-summary{font-size:12px;line-height:1.5}
+.portal-header{gap:12px}
+.portal-header>div{min-width:0;overflow-wrap:anywhere}
+.portal-content{min-width:0}
+.page-heading h1{line-height:1.2}
+.page-heading p{font-size:13px;line-height:1.65}
+.welcome-panel h2{font-size:18px;line-height:1.35}
+.welcome-panel p,.form-panel>p,.info-panel li span{font-size:13px;line-height:1.65}
+.info-panel li{font-size:13px;line-height:1.5}
+.info-panel li b{line-height:1.4}
+.stack label{font-size:13px;line-height:1.45}
+.stack label small{font-size:12px;line-height:1.5}
+.student-workspace-content>p,.student-exam-heading p{font-size:14px;line-height:1.7}
+.student-exam-card{min-width:0}
+.student-exam-card-body h2{font-size:17px;line-height:1.35;overflow-wrap:anywhere}
+.student-exam-card-body p{font-size:13px;line-height:1.55;overflow-wrap:anywhere}
+.student-exam-card-body span{font-size:13px}
+.student-empty{font-size:13px;line-height:1.6;text-align:center}
+.student-empty b{font-size:15px}
+.student-instructions-copy,.student-instructions-copy p,.student-instructions-copy li{font-size:13px;line-height:1.75}
+.student-instructions-row b{font-size:14px}
+.student-instructions-row span{font-size:14px;line-height:1.5}
+.student-question h2{font-size:18px;line-height:1.6;overflow-wrap:anywhere}
+.student-question-meta{font-size:13px}
+.student-options label{font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+.student-question textarea{font-size:14px;line-height:1.6}
+@media(max-width:760px){
+  .admin-workspace{display:flex;flex-direction:column}
+  .admin-side{display:flex;width:100%;min-height:0;flex:0 0 auto;padding:11px 16px;flex-direction:row;align-items:center;gap:12px}
+  .admin-side .brand-logo-image{height:38px;max-width:170px}
+  .admin-side-caption,.admin-side-foot{display:none}
+  .admin-side-active{margin-left:auto;padding:8px 10px;font-size:11px;white-space:nowrap}
+  .admin-top{height:auto;min-height:56px;padding:10px 14px;flex-wrap:wrap}
+  .admin-top-actions{gap:10px}
+  .admin-live{font-size:11px}
+  .admin-logout{padding:8px 10px;font-size:11px}
+  .admin-content{padding:22px 14px}
+  .admin-page-heading{margin-bottom:20px}
+  .admin-stat-grid{gap:10px;margin-bottom:22px}
+  .admin-stat{padding:14px}
+  .admin-two-column{grid-template-columns:minmax(0,1fr)}
+  .admin-approval-fields{grid-template-columns:minmax(0,1fr)}
+  .institution-card-top{align-items:flex-start}
+  .institution-card-title{min-width:0}
+  .institution-meta{gap:7px 12px}
+  .institution-actions{align-items:stretch}
+  .institution-actions .ui-button{flex:1 1 145px;white-space:normal}
+  .dashboard-modules{grid-template-columns:minmax(0,1fr);gap:14px}
+  .module-heading{align-items:flex-start}
+  .module-heading-copy{min-width:0}
+  .module-title-line{align-items:flex-start}
+  .student-workspace-header{gap:12px}
+  .student-route-nav{overflow-x:auto;white-space:nowrap}
+}
+@media(max-width:420px){
+  .admin-side{padding:9px 12px}
+  .admin-side .brand-logo-image{height:33px;max-width:145px}
+  .admin-side-active{font-size:10px;padding:7px 8px}
+  .admin-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .admin-stat:last-child{grid-column:1/-1}
+  .admin-stat b{font-size:21px}
+  .admin-top{align-items:flex-start}
+  .admin-top-actions{width:100%;justify-content:space-between}
+  .institution-card{padding:14px}
+  .institution-card-top .status-pill{margin-left:0}
+  .institution-meta{display:grid;grid-template-columns:minmax(0,1fr)}
+  .admin-staff-list>div{min-width:0;flex-wrap:wrap}
+  .student-user{font-size:12px}
+  .student-workspace-content{padding:25px 14px}
+  .student-exam-card{padding:15px}
+}
