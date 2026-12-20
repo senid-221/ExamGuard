@@ -52,7 +52,7 @@ export function ProctorSignalsPanel({ accessToken }: { accessToken: string }) {
             <Button size="sm" disabled={Boolean(busyId)} onClick={() => void review(signal.id, 'confirmed')}>Confirm alert</Button>
             <Button size="sm" variant="outline" disabled={Boolean(busyId)} onClick={() => void review(signal.id, 'dismissed')}>False alarm</Button>
           </div>}
-          {signal.review_note && <p className="module-footnote">Teacher review: {signal.review_note}</p>}}
+          {signal.review_note && <p className="module-footnote">Teacher review: {signal.review_note}</p>}
         </article>; })}</div>}
     </CardContent>
   </Card>;
