@@ -412,14 +412,24 @@ aiRouter.get('/proctoring/report.xlsx', requireAuth, teachers, async (req, res, 
          JOIN users u ON u.id=x.student_id AND u.institution_id=x.institution_id
          JOIN users actor ON actor.id=x.actor_id AND actor.institution_id=x.institution_id
          WHERE x.institution_id=$1 AND ($2::uuid IS NULL OR e.id=$2)
-         ORDER BY x.created_at DESC`,
+         UNION ALL
+         SELECT e.title AS exam_title,u.sdms_code,u.full_name AS student_name,
+                actor.full_name AS teacher_name,'camera_reconnect_request' AS action_type,
+                ('Request status: ' || cr.status) AS note,cr.requested_at AS created_at
+         FROM exam_camera_reconnect_requests cr
+         JOIN exam_attempts a ON a.id=cr.attempt_id AND a.institution_id=cr.institution_id
+         JOIN examinations e ON e.id=a.exam_id AND e.institution_id=a.institution_id
+         JOIN users u ON u.id=cr.student_id AND u.institution_id=cr.institution_id
+         JOIN users actor ON actor.id=cr.requested_by AND actor.institution_id=cr.institution_id
+         WHERE cr.institution_id=$1 AND ($2::uuid IS NULL OR e.id=$2)
+         ORDER BY created_at DESC`,
         [req.user!.institutionId, examId]
       );
       const audit = await client.query(
         `SELECT e.title AS exam_title,u.sdms_code,u.full_name AS student_name,
                 ae.event_type,ae.metadata,ae.created_at
          FROM audit_events ae
-         JOIN exam_attempts a ON a.id=ae.target_id AND a.institution_id=ae.institution_id
+         JOIN exam_attempts a ON a.id::text=ae.target_id::text AND a.institution_id=ae.institution_id
          JOIN examinations e ON e.id=a.exam_id AND e.institution_id=a.institution_id
          JOIN users u ON u.id=a.student_id AND u.institution_id=a.institution_id
          WHERE ae.institution_id=$1 AND ae.target_type='exam_attempt'
