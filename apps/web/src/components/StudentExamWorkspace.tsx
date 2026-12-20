@@ -41,7 +41,7 @@ export function StudentExamWorkspace({ accessToken, fullName, pathname, onNaviga
 
   useEffect(() => { void loadExams(); }, [loadExams]);
 
-  const routeMatch = pathname.match(/^\\/student\\/exams\\/([^/]+)\\/(instructions|take)$/);
+  const routeMatch = pathname.match(/^\/student\/exams\/([^/]+)\/(instructions|take)$/);
   const routeExamId = routeMatch?.[1];
   const routeStep = routeMatch?.[2];
 
