@@ -6,8 +6,8 @@ export const classesRouter=Router();
 const schema=z.object({section:z.string().trim().toUpperCase().regex(/^[A-Z]$/)});
 classesRouter.get('/',requireAuth,requireRoles('it_teacher'),async(req,res,next)=>{
  try{const id=req.user!.institutionId!;const data=await withTenant(id,async c=>{
-  await c.query("INSERT INTO institution_classes(institution_id,grade,name,created_by) SELECT $1,g,'S'||g::text,$2 FROM generate_series(1,6) g ON CONFLICT(institution_id,name) DO NOTHING",[id,req.user!.id]);
-  return c.query('SELECT c.id,c.name,c.grade,c.section,c.parent_id AS "parentId",count(u.id)::int AS "studentCount" FROM institution_classes c LEFT JOIN users u ON u.class_id=c.id AND u.role::text=\\'student\\' WHERE c.institution_id=$1 GROUP BY c.id ORDER BY c.grade,c.parent_id NULLS FIRST,c.section',[id]);
+  await c.query("INSERT INTO institution_classes(institution_id,grade,name,created_by) SELECT $1,grade,'S'||grade::text,$2 FROM generate_series(1,6) AS series(grade) ON CONFLICT(institution_id,name) DO NOTHING",[id,req.user!.id]);
+  return c.query('SELECT c.id,c.name,c.grade,c.section,c.parent_id AS "parentId",count(u.id)::int AS "studentCount" FROM institution_classes c LEFT JOIN users u ON u.class_id=c.id AND u.role::text=$2 WHERE c.institution_id=$1 GROUP BY c.id ORDER BY c.grade,c.parent_id NULLS FIRST,c.section',[id,'student']);
  });return res.json({classes:data.rows});}catch(e){next(e);}
 });
 classesRouter.post('/:classId/subclasses',requireAuth,requireRoles('it_teacher'),async(req,res,next)=>{
