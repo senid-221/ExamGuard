@@ -1,3 +1,10 @@
+-- Include camera-loss events in the metadata-only integrity event constraint.
+ALTER TABLE public.exam_integrity_signals
+  DROP CONSTRAINT IF EXISTS exam_integrity_signals_event_type_check;
+ALTER TABLE public.exam_integrity_signals
+  ADD CONSTRAINT exam_integrity_signals_event_type_check
+  CHECK (event_type IN ('no_face','multiple_faces','gaze_away','head_turned_away','camera_lost'));
+
 -- Teacher-initiated camera recovery requests. Students may only acknowledge
 -- a request for their own active attempt; camera access remains browser-controlled.
 CREATE TABLE IF NOT EXISTS public.exam_camera_reconnect_requests (
