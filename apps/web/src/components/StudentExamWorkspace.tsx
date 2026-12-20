@@ -104,7 +104,7 @@ export function StudentExamWorkspace({ accessToken, fullName, pathname, onNaviga
   }
 
   async function openAttempt(exam: Exam) {
-    setBusy(true); setError(''); setFinished(''); setIdentityApproved(false);
+    setBusy(true); setError(''); setFinished(''); setTeacherWarning(''); setIdentityApproved(false);
     try {
       if (exam.attempt_id && exam.attempt_status === 'in_progress') {
         const data = await request(`/exams/attempts/${exam.attempt_id}`);
