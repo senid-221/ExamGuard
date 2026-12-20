@@ -69,7 +69,6 @@ export default function App() {
   useEffect(() => {
     if (!session) return;
     const isStudent = session.user.role === 'student';
-    const isTeacher = ['teacher', 'it_teacher', 'institution_admin', 'platform_admin'].includes(session.user.role);
     if (isStudent && (!pathname.startsWith('/student/') || pathname === '/student/login')) navigate('/student/dashboard');
     else if (session.user.role === 'platform_admin' && pathname !== '/platform/dashboard') navigate('/platform/dashboard');
     else if (session.user.role === 'institution_admin' && pathname !== '/institution/dashboard') navigate('/institution/dashboard');
