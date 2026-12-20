@@ -2,50 +2,21 @@ import { useEffect, useRef, useState } from 'react';
 import { FaceLandmarker, FilesetResolver } from '@mediapipe/tasks-vision';
 
 type Signal = 'no_face' | 'multiple_faces' | 'gaze_away' | 'head_turned_away' | 'camera_lost';
-type Props = { attemptId: string; accessToken: string; onCameraState: (ready: boolean) => void; onTeacherWarning?: (note: string) => void; onAttemptEnded?: (status: string) => void };
+type Props = { attemptId: string; accessToken: string; onCameraState: (ready: boolean) => void };
 const API = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 
-export function LocalProctorMonitor({ attemptId, accessToken, onCameraState, onTeacherWarning, onAttemptEnded }: Props) {
+export function LocalProctorMonitor({ attemptId, accessToken, onCameraState }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const counters = useRef<Record<string, number>>({});
   const lastSent = useRef<Record<string, number>>({});
   const cameraReadyRef = useRef(false);
   const reconnectApprovedRef = useRef(false);
   const reconnectReportedRef = useRef(false);
-  const seenTeacherActions = useRef<Set<string>>(new Set());
   const [message, setMessage] = useState('Starting continuous camera checks…');
   const [cameraReady, setCameraReady] = useState(false);
   const [teacherRequest, setTeacherRequest] = useState(false);
   const [responding, setResponding] = useState(false);
   const [reconnectAttempt, setReconnectAttempt] = useState(0);
-
-  // Poll teacher actions and authoritative attempt status while the student is in the exam.
-  useEffect(() => {
-    let stopped = false;
-    const checkActions = async () => {
-      try {
-        const response = await fetch(`${API}/api/ai/proctoring/attempts/${attemptId}/student-actions`, {
-          headers: { Authorization: `Bearer ${accessToken}` }
-        });
-        if (!response.ok) return;
-        const data = await response.json();
-        if (stopped) return;
-        if (data.status !== 'in_progress') {
-          onAttemptEnded?.(data.status);
-          return;
-        }
-        for (const action of data.actions || []) {
-          if (action.action_type === 'warning' && !seenTeacherActions.current.has(action.id)) {
-            seenTeacherActions.current.add(action.id);
-            onTeacherWarning?.(action.note || 'Your teacher has sent you a warning. Please follow the examination rules.');
-          }
-        }
-      } catch { /* Keep checking; API/network interruptions do not unlock the exam. */ }
-    };
-    void checkActions();
-    const timer = window.setInterval(() => void checkActions(), 4000);
-    return () => { stopped = true; window.clearInterval(timer); };
-  }, [attemptId, accessToken, onTeacherWarning, onAttemptEnded]);
 
   // The student receives a prompt only after a teacher initiates a request in their dashboard.
   useEffect(() => {
