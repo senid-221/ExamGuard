@@ -314,3 +314,13 @@ button,a,input,textarea{outline-offset:2px}button:focus-visible,a:focus-visible,
   .student-workspace-content{padding:25px 14px}
   .student-exam-card{padding:15px}
 }
+
+
+/* Clear, accessible Admin sign-out control */
+.admin-top-actions{display:flex;align-items:center;justify-content:flex-end;gap:0}
+.admin-logout{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:0 15px;border:1px solid #d6deea;border-radius:9px;background:#fff;color:#34435d;font-family:inherit;font-size:13px;font-weight:700;line-height:1;white-space:nowrap;cursor:pointer;transition:background .15s ease,border-color .15s ease,color .15s ease,box-shadow .15s ease}
+.admin-logout svg{width:16px;height:16px;flex:0 0 auto}
+.admin-logout:hover{background:#fff1f0;border-color:#f2b8b5;color:#b42318}
+.admin-logout:active{background:#ffe4e2}
+.admin-logout:focus-visible{outline:3px solid #93c5fd;outline-offset:2px}
+@media(max-width:760px){.admin-top-actions{width:auto;margin-left:auto}.admin-logout{min-height:39px;padding:0 12px;font-size:12px}}
