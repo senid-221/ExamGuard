@@ -2,34 +2,27 @@ import { useEffect, useRef, useState } from 'react';
 import * as faceapi from '@vladmandic/face-api';
 
 type Result = 'possible_match' | 'uncertain' | 'possible_mismatch' | 'no_face' | 'multiple_faces' | 'model_error';
- feat/auth-multitenancy
 type Props = { accessToken: string; attemptId: string; onReviewPending: (pending: boolean) => void; onApproved: (startedAt: string) => void };
 const API = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/model/';
-=======
-type Props = { accessToken: string; attemptId: string; onReviewPending: (pending: boolean) => void; onApproved: () => void };
-const API = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
-const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model/';
- main
 
 export function LocalFaceMatch({ accessToken, attemptId, onReviewPending, onApproved }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const reviewPollRef = useRef<number | null>(null);
   const [status, setStatus] = useState('Preparing private identity check…');
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
- feat/auth-multitenancy
   const [reference, setReference] = useState<HTMLImageElement | null>(null);
-  const reviewPollRef = useRef<number | null>(null);
-=======
-  const [reference, setReference] = useState<HTMLImageElement | null>(null);\n  const [reviewState, setReviewState] = useState('');
- main
 
   useEffect(() => {
     let stopped = false;
     let stream: MediaStream | null = null;
     async function setup() {
       try {
-        const response = await fetch(`${API}/api/identity/my-reference-photo`, { headers: { Authorization: `Bearer ${accessToken}` }, cache: 'no-store' });
+        const response = await fetch(`${API}/api/identity/my-reference-photo`, {
+          headers: { Authorization: `Bearer ${accessToken}` },
+          cache: 'no-store'
+        });
         if (!response.ok) throw new Error('Your SDMS reference photo is unavailable. Ask the school IT Teacher.');
         const data = await response.json();
         const image = await faceapi.fetchImage(data.dataUrl);
@@ -41,8 +34,14 @@ export function LocalFaceMatch({ accessToken, attemptId, onReviewPending, onAppr
           faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL)
         ]);
         if (stopped) return;
-        stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } } });
-        if (stopped) { stream.getTracks().forEach(track => track.stop()); return; }
+        stream = await navigator.mediaDevices.getUserMedia({
+          audio: false,
+          video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }
+        });
+        if (stopped) {
+          stream.getTracks().forEach(track => track.stop());
+          return;
+        }
         if (!videoRef.current) throw new Error('Camera preview unavailable.');
         videoRef.current.srcObject = stream;
         await videoRef.current.play();
@@ -56,16 +55,14 @@ export function LocalFaceMatch({ accessToken, attemptId, onReviewPending, onAppr
       stopped = true;
       stream?.getTracks().forEach(track => track.stop());
       if (videoRef.current) videoRef.current.srcObject = null;
- feat/auth-multitenancy
       if (reviewPollRef.current !== null) window.clearInterval(reviewPollRef.current);
-=======
- main
     };
   }, [accessToken]);
 
   async function verify() {
     if (!reference || !videoRef.current || busy || result) return;
-    setBusy(true); setStatus('Comparing locally on this device…');
+    setBusy(true);
+    setStatus('Comparing locally on this device…');
     let outcome: Result = 'model_error';
     try {
       const options = new faceapi.SsdMobilenetv1Options({ minConfidence: 0.55 });
@@ -75,10 +72,13 @@ export function LocalFaceMatch({ accessToken, attemptId, onReviewPending, onAppr
       else if (liveFaces.length > 1 || referenceFaces.length > 1) outcome = 'multiple_faces';
       else {
         const distance = faceapi.euclideanDistance(referenceFaces[0].descriptor, liveFaces[0].descriptor);
-        // Conservative bands are advisory only; they are not a validated identity threshold.
+        // Conservative bands are advisory only; they are not validated biometric thresholds.
         outcome = distance <= 0.45 ? 'possible_match' : distance <= 0.60 ? 'uncertain' : 'possible_mismatch';
       }
-    } catch { outcome = 'model_error'; }
+    } catch {
+      outcome = 'model_error';
+    }
+
     try {
       const response = await fetch(`${API}/api/identity/match-reviews`, {
         method: 'POST',
@@ -91,11 +91,12 @@ export function LocalFaceMatch({ accessToken, attemptId, onReviewPending, onAppr
       setStatus(outcome === 'possible_match'
         ? 'The local comparison suggests a possible match. Your teacher will confirm the result.'
         : 'The comparison is uncertain or needs attention. Your teacher must review it before you continue.');
- feat/auth-multitenancy
+
       reviewPollRef.current = window.setInterval(async () => {
         try {
           const statusResponse = await fetch(`${API}/api/identity/match-reviews/attempt/${attemptId}`, {
-            headers: { Authorization: `Bearer ${accessToken}` }, cache: 'no-store'
+            headers: { Authorization: `Bearer ${accessToken}` },
+            cache: 'no-store'
           });
           if (!statusResponse.ok) return;
           const statusData = await statusResponse.json();
@@ -117,13 +118,15 @@ export function LocalFaceMatch({ accessToken, attemptId, onReviewPending, onAppr
             reviewPollRef.current = null;
             setStatus('Your identity could not be confirmed. Please speak to your teacher for a manual check.');
           }
-        } catch { /* Continue waiting for the teacher decision. */ }
+        } catch {
+          // Continue waiting for the teacher decision.
+        }
       }, 4000);
-=======
- main
     } catch (error) {
       setStatus(error instanceof Error ? error.message : 'Could not request teacher review.');
-    } finally { setBusy(false); }
+    } finally {
+      setBusy(false);
+    }
   }
 
   return <section className="local-face-monitor" aria-live="polite">
@@ -131,7 +134,9 @@ export function LocalFaceMatch({ accessToken, attemptId, onReviewPending, onAppr
       <strong>SDMS identity check</strong>
       <p>{status}</p>
       <small>Reference photo and camera frames are compared in this browser. No camera image or face descriptor is uploaded. Only the result category is sent for teacher review.</small>
-      <button className="primary" onClick={() => void verify()} disabled={busy || !reference || Boolean(result)}>{busy ? 'Checking…' : result ? 'Sent for teacher review' : 'Verify identity'}</button>
+      <button className="primary" onClick={() => void verify()} disabled={busy || !reference || Boolean(result)}>
+        {busy ? 'Checking…' : result ? 'Sent for teacher review' : 'Verify identity'}
+      </button>
     </div>
     <video ref={videoRef} muted playsInline autoPlay aria-label="Live identity verification camera" />
   </section>;
