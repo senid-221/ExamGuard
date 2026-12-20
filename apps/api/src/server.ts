@@ -2,6 +2,8 @@ import 'dotenv/config';
 import express from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { authRouter } from './routes/auth.js';
 import { studentsRouter } from './students.js';
 import { examSecurityRouter } from './exam-security.js';
@@ -12,8 +14,8 @@ import { aiRouter } from './ai.js';
 
 const app = express();
 app.disable('x-powered-by');
-app.use(helmet());
-app.use(cors({ origin: process.env.WEB_ORIGIN ?? 'http://localhost:5173', credentials: true }));
+app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
+app.use(cors({ origin: process.env.WEB_ORIGIN ?? true, credentials: true }));
 app.use(express.json({ limit: '2.5mb' }));
 
 app.get('/api/health', (_req, res) => res.json({ status: 'ok', service: 'examguard-api', version: '0.2.0' }));
@@ -29,10 +31,21 @@ app.use('/api/identity', identityRouter);
 app.use('/api/results', resultsRouter);
 app.use('/api/ai', aiRouter);
 
+// In the Hostinger deployment bundle, the Vite build is assembled into dist/public.
+const currentDirectory = path.dirname(fileURLToPath(import.meta.url));
+const webDirectory = path.join(currentDirectory, 'public');
+app.use(express.static(webDirectory));
+app.get('*', (req, res, next) => {
+  if (req.path.startsWith('/api/')) return next();
+  res.sendFile(path.join(webDirectory, 'index.html'), (error) => {
+    if (error) next(error);
+  });
+});
+
 app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
   console.error(err);
   res.status(500).json({ error: 'INTERNAL_SERVER_ERROR', message: 'An unexpected error occurred.' });
 });
 
 const port = Number(process.env.PORT ?? 4000);
-app.listen(port, '0.0.0.0', () => console.log(`ExamGuard API listening on :${port}`));
+app.listen(port, '0.0.0.0', () => console.log(`ExamGuard listening on :${port}`));
