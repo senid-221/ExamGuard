@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import ExcelJS from 'exceljs';
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
@@ -58,4 +59,29 @@ staffRouter.post('/', requireAuth, requireRoles('institution_admin', 'it_teacher
     if (error?.code === '23505') return res.status(409).json({ error: 'EMAIL_ALREADY_IN_USE', message: 'This email address is already in use.' });
     next(error);
   }
+});
+
+staffRouter.post('/import', requireAuth, requireRoles('it_teacher'), async (req, res, next) => {
+ try {
+  const encoded=z.string().min(1).max(2000000).safeParse(req.body?.fileBase64);
+  if(!encoded.success)return res.status(400).json({error:'INVALID_FILE',message:'Upload an Excel file smaller than 1.5 MB.'});
+  const workbook=new ExcelJS.Workbook(); await workbook.xlsx.load(Buffer.from(encoded.data,'base64'));
+  const sheet=workbook.worksheets[0]; if(!sheet||sheet.rowCount<2)return res.status(400).json({error:'EMPTY_WORKBOOK',message:'Add a header row and at least one teacher.'});
+  const headers=new Map<string,number>(); sheet.getRow(1).eachCell((c,n)=>headers.set(String(c.text||c.value||'').trim().toLowerCase(),n));
+  const nc=headers.get('full name')??headers.get('fullname'), ec=headers.get('email');
+  if(!nc||!ec)return res.status(400).json({error:'INVALID_COLUMNS',message:'Required columns: Full Name and Email.'});
+  const rows:Array<{row:number;name:string;email:string}>=[], failures:Array<{row:number;reason:string}>=[];
+  const seen=new Set<string>();
+  sheet.eachRow((row,n)=>{if(n===1)return;const name=String(row.getCell(nc).text||'').trim(),email=String(row.getCell(ec).text||'').trim().toLowerCase();if(!name&&!email)return;if(name.length<2||name.length>160||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){failures.push({row:n,reason:'Full Name or Email is invalid.'});return;}if(seen.has(email)){failures.push({row:n,reason:'Email is repeated in this file.'});return;}seen.add(email);rows.push({row:n,name,email});});
+  if(rows.length+failures.length>200)return res.status(413).json({error:'TOO_MANY_ROWS',message:'Import up to 200 teachers per file.'});
+  if(!rows.length)return res.status(400).json({error:'NO_VALID_ROWS',message:'No valid teacher rows were found.',failures});
+  const created:Array<{fullName:string;email:string;temporaryPassword:string}>=[];
+  await withTenant(req.user!.institutionId!,async client=>{for(const item of rows){const temporaryPassword=randomBytes(9).toString('base64url'),hash=await bcrypt.hash(temporaryPassword,12);
+   const result=await client.query('INSERT INTO users (institution_id,email,full_name,role,password_hash,is_active,must_change_password) VALUES ($1,$2,$3,\\'teacher\\',$4,true,true) ON CONFLICT (email) DO NOTHING RETURNING id,full_name AS "fullName",email',[req.user!.institutionId,item.email,item.name,hash]);
+   if(!result.rowCount){failures.push({row:item.row,reason:'This email is already registered.'});continue;}
+   const teacher=result.rows[0];await client.query("INSERT INTO audit_events (institution_id,actor_id,event_type,target_type,target_id,metadata) VALUES ($1,$2,'teacher.account.created','user',$3,$4::jsonb)",[req.user!.institutionId,req.user!.id,teacher.id,JSON.stringify({email:item.email,source:'excel_import'})]);
+   created.push({fullName:teacher.fullName,email:teacher.email,temporaryPassword});
+  }});
+  return res.status(201).json({imported:created.length,failed:failures.length,credentials:created,failures,passwordShownOnce:true});
+ }catch(error){next(error);}
 });

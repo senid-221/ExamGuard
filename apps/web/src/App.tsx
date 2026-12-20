@@ -9,6 +9,7 @@ import { ShieldCheck, Users, LogOut, Plus, Copy, GraduationCap, KeyRound, UserRo
 import { Button } from './components/ui/button';
 import { Input } from './components/ui/input';
 import { InstitutionRegistrationPage, PlatformAdminDashboard, InstitutionAdminDashboard, StaffManagementPage } from './components/AdminWorkspaces';
+import { ITTeacherManagement } from './components/ITTeacherManagement';
 
 type User = { id: string; email: string | null; fullName: string; role: string; institutionId: string | null; mustChangePassword?: boolean };
 type Session = { accessToken: string; user: User; mustChangePassword: boolean };
@@ -157,6 +158,7 @@ export default function App() {
   if (session.user.role === 'platform_admin') return <PlatformAdminDashboard accessToken={session.accessToken} onLogout={logout} />;
   if (session.user.role === 'institution_admin') return <InstitutionAdminDashboard accessToken={session.accessToken} onLogout={logout} />;
   if (session.user.role === 'student') return <StudentExamWorkspace accessToken={session.accessToken} fullName={session.user.fullName} pathname={pathname} onNavigate={navigate} onLogout={logout} />;
+  if (session.user.role === 'it_teacher') return <ITTeacherManagement accessToken={session.accessToken} fullName={session.user.fullName} pathname={pathname} onNavigate={navigate} onLogout={logout} />;
 
   const isIT = session.user.role === 'it_teacher';
   const teacherPage = pathname.endsWith('/students') ? 'students' : pathname.endsWith('/staff') ? 'staff' : 'dashboard';

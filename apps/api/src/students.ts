@@ -7,6 +7,7 @@ import { withTenant } from './db.js';
 
 export const studentsRouter = Router();
 const createStudentSchema = z.object({
+  classId: z.string().uuid(),
   sdmsCode: z.string().trim().min(2).max(40).regex(/^[A-Za-z0-9._/-]+$/),
   fullName: z.string().trim().min(2).max(160),
   identityPhotoDataUrl: z.string().max(2_000_000),
@@ -44,11 +45,13 @@ studentsRouter.post(
       const temporaryPassword = generateTemporaryPassword();
       const passwordHash = await bcrypt.hash(temporaryPassword, 12);
       const student = await withTenant(institutionId, async (client) => {
+        const classResult = await client.query('SELECT id FROM institution_classes WHERE id = $1 AND institution_id = $2 AND parent_id IS NOT NULL', [parsed.data.classId, institutionId]);
+        if (!classResult.rowCount) throw Object.assign(new Error('Choose a valid Sub-class.'), { status: 400 });
         const result = await client.query(
-          `INSERT INTO users (institution_id, email, sdms_code, full_name, role, password_hash, must_change_password)
-           VALUES ($1, NULL, $2, $3, 'student', $4, true)
+          `INSERT INTO users (institution_id, email, sdms_code, full_name, role, password_hash, must_change_password, class_id)
+           VALUES ($1, NULL, $2, $3, 'student', $4, true, $5)
            RETURNING id, sdms_code, full_name, role, institution_id, must_change_password, created_at`,
-          [institutionId, sdmsCode, parsed.data.fullName, passwordHash]
+          [institutionId, sdmsCode, parsed.data.fullName, passwordHash, parsed.data.classId]
         );
         await client.query(
           `INSERT INTO student_identity_photos (student_id, institution_id, encrypted_photo, iv, auth_tag, mime_type, photo_sha256, consent_recorded_at)\n           VALUES ($1,$2,$3,$4,$5,$6,$7,now())`,
@@ -68,6 +71,7 @@ studentsRouter.post(
         passwordShownOnce: true
       });
     } catch (error: any) {
+      if (error?.status === 400) return res.status(400).json({ error: 'INVALID_CLASS', message: error.message });
       if (error?.code === '23505') return res.status(409).json({ error: 'SDMS_CODE_ALREADY_EXISTS' });
       next(error);
     }
