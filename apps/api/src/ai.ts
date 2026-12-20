@@ -217,7 +217,7 @@ aiRouter.get('/proctoring/exams', requireAuth, teachers, async (req, res, next) 
   try {
     const result = await withTenant(req.user!.institutionId!, client => client.query(
       `SELECT id,title,status,starts_at,ends_at FROM examinations
-       WHERE institution_id=$1 ORDER BY created_at DESC NULLS LAST,title`,
+       WHERE institution_id=$1 ORDER BY title`,
       [req.user!.institutionId]
     ));
     res.json({ exams: result.rows });
