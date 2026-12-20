@@ -9,6 +9,9 @@ import { ShieldCheck, Users, LogOut, Plus, Copy, GraduationCap, KeyRound, UserRo
 type User = { id: string; email: string | null; fullName: string; role: string; institutionId: string | null; mustChangePassword?: boolean };
 type Session = { accessToken: string; user: User; mustChangePassword: boolean };
 const API = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
+const loginPath = window.location.pathname;
+const loginAudience: 'student' | 'teacher' = loginPath.startsWith('/student/') ? 'student' : 'teacher';
+const isLoginPath = loginPath === '/student/login' || loginPath === '/teacher/login';
 const roleName: Record<string,string> = { platform_admin: 'Platform Admin', institution_admin: 'Institution Admin', it_teacher: 'IT Teacher', teacher: 'Teacher', student: 'Student' };
 
 async function request(path: string, token?: string, body?: unknown) {
@@ -43,7 +46,7 @@ export default function App() {
     if (!raw) return;
     try {
       const saved = JSON.parse(raw) as Session;
-      request('/auth/me', saved.accessToken).then(() => setSession(saved)).catch(() => localStorage.removeItem('examguard_session'));
+      request('/auth/me', saved.accessToken).then(() => { const roles = loginPath === '/student/login' ? ['student'] : loginPath === '/teacher/login' ? ['teacher', 'it_teacher', 'institution_admin', 'platform_admin'] : null; if (roles && !roles.includes(saved.user.role)) { localStorage.removeItem('examguard_session'); return; } setSession(saved); }).catch(() => localStorage.removeItem('examguard_session'));
     } catch { localStorage.removeItem('examguard_session'); }
   }, []);
 
@@ -51,6 +54,8 @@ export default function App() {
     event.preventDefault(); setBusy(true); setError('');
     try {
       const data = await request('/auth/login', undefined, { identifier, password });
+      const allowedRoles = loginAudience === 'student' ? ['student'] : ['teacher', 'it_teacher', 'institution_admin', 'platform_admin'];
+      if (!allowedRoles.includes(data.user?.role)) throw new Error(loginAudience === 'student' ? 'This is not a student account. Use the Teacher Login page.' : 'This is not a teacher or administrator account. Use the Student Login page.');
       const next: Session = { accessToken: data.accessToken, user: data.user, mustChangePassword: data.mustChangePassword };
       localStorage.setItem('examguard_session', JSON.stringify(next)); setSession(next); setPassword('');
     } catch (e) { setError(e instanceof Error ? e.message : 'Unable to sign in.'); }
@@ -99,7 +104,7 @@ export default function App() {
 
   function logout() { localStorage.removeItem('examguard_session'); setSession(null); setTemporaryPassword(''); setError(''); }
 
-  if (!session) return <div className="auth-shell"><div className="auth-card"><div className="auth-brand"><span><ShieldCheck/></span><div><b>ExamGuard</b><small>SECURE EXAMINATION PLATFORM</small></div></div><div className="auth-intro"><h1>Welcome back</h1><p>Sign in to access your examination workspace.</p></div>{notice && <div className="notice">{notice}</div>}{error && <div className="error">{error}</div>}<form onSubmit={login} className="stack"><label>School email or student SDMS code<input value={identifier} onChange={e=>setIdentifier(e.target.value)} placeholder="Enter email or SDMS code" autoComplete="username" required/></label><label>Password<input type="password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="Enter your password" autoComplete="current-password" required/></label><button className="primary full" disabled={busy}>{busy?'Signing in…':'Sign in securely'}</button></form><p className="auth-foot"><ShieldCheck size={14}/> Your institution's data is protected by tenant isolation.</p></div></div>;
+  if (!session) return <div className="auth-shell"><div className="auth-card"><div className="auth-brand"><span><ShieldCheck/></span><div><b>ExamGuard</b><small>SECURE EXAMINATION PLATFORM</small></div></div>{!isLoginPath ? <><div className="auth-intro"><h1>Choose your sign-in</h1><p>Select the correct portal to continue.</p></div><div className="auth-portal-links"><a className="primary full" href="/teacher/login">Teacher / Admin Login</a><a className="secondary full" href="/student/login">Student Login</a></div></> : <><div className="auth-intro"><h1>{loginAudience === 'student' ? 'Student Login' : 'Teacher Login'}</h1><p>{loginAudience === 'student' ? 'Sign in using the SDMS code and password provided by your school.' : 'Sign in using the school email and password provided by your administrator.'}</p></div>{notice && <div className="notice">{notice}</div>}{error && <div className="error">{error}</div>}<form onSubmit={login} className="stack"><label>{loginAudience === 'student' ? 'Student SDMS code' : 'School email'}<input value={identifier} onChange={e=>setIdentifier(e.target.value)} placeholder={loginAudience === 'student' ? 'Enter your SDMS code' : 'Enter your school email'} autoComplete="username" required/></label><label>Password<input type="password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="Enter your password" autoComplete="current-password" required/></label><button className="primary full" disabled={busy}>{busy?'Signing in…':'Sign in securely'}</button></form><p className="auth-switch">{loginAudience === 'student' ? <>Are you a teacher? <a href="/teacher/login">Teacher Login</a></> : <>Are you a student? <a href="/student/login">Student Login</a></>}</p><p className="auth-foot"><ShieldCheck size={14}/> Your institution's data is protected by tenant isolation.</p></>}</div></div>;
 
   if (session.mustChangePassword || session.user.mustChangePassword) return <div className="auth-shell"><div className="auth-card"><div className="auth-brand"><span><KeyRound/></span><div><b>Set a new password</b><small>ACCOUNT SECURITY</small></div></div><div className="auth-intro"><h1>Change temporary password</h1><p>For security, create a new password before continuing. Use at least 10 characters.</p></div>{error && <div className="error">{error}</div>}<form onSubmit={changePassword} className="stack"><label>Temporary password<input type="password" value={currentPassword} onChange={e=>setCurrentPassword(e.target.value)} required/></label><label>New password<input type="password" minLength={10} value={newPassword} onChange={e=>setNewPassword(e.target.value)} required/></label><button className="primary full" disabled={busy}>{busy?'Saving…':'Update password'}</button></form><button className="text-button" onClick={logout}>Sign out</button></div></div>;
 

@@ -10,3 +10,6 @@
 
 /* On-device camera and face-presence monitor */
 .local-face-monitor{display:flex;align-items:center;justify-content:space-between;gap:16px;background:#f4f7fc;border:1px solid #dfe7f2;border-radius:10px;padding:12px 14px;margin:12px 0}.local-face-monitor strong{display:block;color:#30415e;font-size:12px}.local-face-monitor p{font-size:11px;color:#65748b;margin:5px 0}.local-face-monitor small{display:block;font-size:10px;color:#8390a3;line-height:1.5}.local-face-monitor video{width:112px;height:84px;object-fit:cover;border-radius:8px;background:#17243b;transform:scaleX(-1)}.local-face-monitor.no_face,.local-face-monitor.multiple_faces,.local-face-monitor.error,.local-face-monitor.unsupported{border-color:#e7c6a0;background:#fff9f1}@media(max-width:560px){.local-face-monitor{align-items:flex-start}.local-face-monitor video{width:88px;height:72px;flex-shrink:0}}
+
+/* Separate teacher and student authentication portals */
+.auth-portal-links{display:grid;gap:12px}.auth-portal-links a,.auth-switch a{ text-decoration:none }.secondary.full{display:flex;justify-content:center;align-items:center;width:100%;padding:13px;border:1px solid #dfe5ee;border-radius:8px;background:#fff;color:#2b4268;font-size:12px;font-weight:650}.auth-switch{margin:20px 0 0;text-align:center;font-size:11px;color:#8793a5}.auth-switch a{color:#2866dc;font-weight:700}
