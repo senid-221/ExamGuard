@@ -2,7 +2,7 @@ import { randomBytes, randomInt } from 'node:crypto';
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
-import { pool } from './db.js';
+import { pool, platformPool } from './db.js';
 import { requireAuth, requireRoles } from './auth.js';
 
 export const institutionsRouter = Router();
@@ -61,7 +61,8 @@ institutionsRouter.get('/admin', requireAuth, requireRoles('platform_admin'), as
     const status = typeof req.query.status === 'string' ? req.query.status : null;
     const allowed = ['pending', 'active', 'suspended', 'rejected'];
     if (status && !allowed.includes(status)) return res.status(400).json({ error: 'INVALID_STATUS_FILTER' });
-    const result = await pool.query(
+    if (!platformPool) return res.status(503).json({ error: 'PLATFORM_ADMIN_DATABASE_NOT_CONFIGURED' });
+    const result = await platformPool.query(
       'SELECT examguard_platform_list_institutions($1,$2) AS institutions',
       [req.user!.id, status]
     );
@@ -75,9 +76,10 @@ institutionsRouter.post('/admin/:institutionId/approve', requireAuth, requireRol
     if (!institutionId.success) return res.status(400).json({ error: 'INVALID_INSTITUTION_ID' });
     const parsed = approvalSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: 'INVALID_INPUT', details: parsed.error.flatten() });
+    if (!platformPool) return res.status(503).json({ error: 'PLATFORM_ADMIN_DATABASE_NOT_CONFIGURED' });
     const temporaryPassword = createTemporaryPassword();
     const passwordHash = await bcrypt.hash(temporaryPassword, 12);
-    const result = await pool.query(
+    const result = await platformPool.query(
       'SELECT examguard_platform_approve_institution($1,$2,$3,$4,$5) AS approval',
       [req.user!.id, institutionId.data, parsed.data.adminFullName, parsed.data.adminEmail.toLowerCase(), passwordHash]
     );
@@ -102,7 +104,8 @@ institutionsRouter.post('/admin/:institutionId/reject', requireAuth, requireRole
     if (!institutionId.success) return res.status(400).json({ error: 'INVALID_INSTITUTION_ID' });
     const parsed = rejectionSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: 'INVALID_INPUT', details: parsed.error.flatten() });
-    const result = await pool.query(
+    if (!platformPool) return res.status(503).json({ error: 'PLATFORM_ADMIN_DATABASE_NOT_CONFIGURED' });
+    const result = await platformPool.query(
       'SELECT examguard_platform_reject_institution($1,$2,$3) AS institution',
       [req.user!.id, institutionId.data, parsed.data.reviewNote]
     );
