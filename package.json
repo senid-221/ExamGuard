@@ -7,7 +7,7 @@
   ],
   "scripts": {
     "dev": "concurrently -n web,api -c cyan,green \"npm run dev -w @examguard/web\" \"npm run dev -w @examguard/api\"",
-    "build": "npm run build -w @examguard/web && npm run build -w @examguard/api"
+    "build": "npm run build -w @examguard/web && npm run build -w @examguard/api && node scripts/assemble-deploy.mjs"
   },
   "devDependencies": {
     "concurrently": "^9.1.2",
