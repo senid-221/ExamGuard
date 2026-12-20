@@ -88,3 +88,9 @@ button,a,input,textarea{outline-offset:2px}button:focus-visible,a:focus-visible,
   .brand-logo-lg .brand-logo-name{font-size:24px}
   .brand-logo-lg .brand-logo-tagline{font-size:7px;letter-spacing:.8px}
 }
+
+/* Use the original uploaded ExamGuard artwork for the wordmark. */
+.brand-logo-image{display:block;width:auto;max-width:100%;height:42px;object-fit:contain;object-position:left center}
+.brand-logo-image-sm{height:42px;max-width:190px}
+.brand-logo-image-lg{height:72px;max-width:100%;margin:0 auto}
+@media(max-width:420px){.brand-logo-image-lg{height:64px}}
