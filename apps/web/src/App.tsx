@@ -46,7 +46,7 @@ export default function App() {
     if (!raw) return;
     try {
       const saved = JSON.parse(raw) as Session;
-      request('/auth/me', saved.accessToken).then(() => setSession(saved)).catch(() => localStorage.removeItem('examguard_session'));
+      request('/auth/me', saved.accessToken).then(() => { const roles = loginPath === '/student/login' ? ['student'] : loginPath === '/teacher/login' ? ['teacher', 'it_teacher', 'institution_admin', 'platform_admin'] : null; if (roles && !roles.includes(saved.user.role)) { localStorage.removeItem('examguard_session'); return; } setSession(saved); }).catch(() => localStorage.removeItem('examguard_session'));
     } catch { localStorage.removeItem('examguard_session'); }
   }, []);
 
