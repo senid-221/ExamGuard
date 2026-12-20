@@ -56,6 +56,7 @@ aiRouter.get('/proctoring/signals', requireAuth, teachers, async (req, res, next
   try {
     const result = await withTenant(req.user!.institutionId!, client => client.query(
       `SELECT s.id,s.event_type,s.confidence,s.detail,s.created_at,
+              s.review_status,s.review_note,s.reviewed_at,
               u.full_name AS student_name,u.sdms_code,e.title AS exam_title,a.id AS attempt_id
        FROM exam_integrity_signals s
        JOIN exam_attempts a ON a.id=s.attempt_id AND a.institution_id=s.institution_id
@@ -66,6 +67,31 @@ aiRouter.get('/proctoring/signals', requireAuth, teachers, async (req, res, next
       [req.user!.institutionId]
     ));
     res.json({ signals: result.rows });
+  } catch (error) { next(error); }
+});
+
+const signalReviewSchema = z.object({
+  decision: z.enum(['confirmed', 'dismissed']),
+  note: z.string().trim().max(1000).optional()
+});
+
+aiRouter.patch('/proctoring/signals/:signalId/review', requireAuth, teachers, async (req, res, next) => {
+  try {
+    const id = uuid.safeParse(req.params.signalId);
+    const body = signalReviewSchema.safeParse(req.body);
+    if (!id.success || !body.success) return res.status(400).json({ error: 'INVALID_INPUT' });
+    const result = await withTenant(req.user!.institutionId!, async client => {
+      const saved = await client.query(
+        `UPDATE exam_integrity_signals
+         SET review_status=$1, review_note=$2, reviewed_by=$3, reviewed_at=now()
+         WHERE id=$4 AND institution_id=$5 AND review_status='pending'
+         RETURNING id, review_status, review_note, reviewed_at`,
+        [body.data.decision, body.data.note ?? null, req.user!.id, id.data, req.user!.institutionId]
+      );
+      return saved.rows[0] ?? null;
+    });
+    if (!result) return res.status(404).json({ error: 'PENDING_SIGNAL_NOT_FOUND' });
+    res.json({ saved: true, signal: result });
   } catch (error) { next(error); }
 });
 
