@@ -79,7 +79,7 @@ staffRouter.post('/import', requireAuth, requireRoles('it_teacher'), async (req,
   if(!rows.length)return res.status(400).json({error:'NO_VALID_ROWS',message:'No valid teacher rows were found.',failures});
   const created:Array<{fullName:string;email:string;temporaryPassword:string}>=[];
   await withTenant(req.user!.institutionId!,async client=>{for(const item of rows){const temporaryPassword=randomBytes(9).toString('base64url'),hash=await bcrypt.hash(temporaryPassword,12);
-   const result=await client.query('INSERT INTO users (institution_id,email,full_name,role,password_hash,is_active,must_change_password) VALUES ($1,$2,$3,$4,$5,true,true) ON CONFLICT (email) DO NOTHING RETURNING id,full_name AS "fullName",email',[req.user!.institutionId,item.email,item.name,'teacher',hash]);
+   const result=await client.query('INSERT INTO users (institution_id,email,full_name,role,password_hash,is_active,must_change_password) VALUES ($1,$2,$3,$4,$5,true,true) ON CONFLICT DO NOTHING RETURNING id,full_name AS "fullName",email',[req.user!.institutionId,item.email,item.name,'teacher',hash]);
    if(!result.rowCount){failures.push({row:item.row,reason:'This email is already registered.'});continue;}
    const teacher=result.rows[0];await client.query("INSERT INTO audit_events (institution_id,actor_id,event_type,target_type,target_id,metadata) VALUES ($1,$2,'teacher.account.created','user',$3,$4::jsonb)",[req.user!.institutionId,req.user!.id,teacher.id,JSON.stringify({email:item.email,source:'excel_import'})]);
    created.push({fullName:teacher.fullName,email:teacher.email,temporaryPassword});
