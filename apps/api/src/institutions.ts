@@ -15,6 +15,8 @@ const registrationSchema = z.object({
   address: z.string().trim().min(3).max(240)
 });
 
+const institutionIdSchema = z.string().uuid();
+
 const approvalSchema = z.object({
   adminFullName: z.string().trim().min(2).max(160),
   adminEmail: z.string().trim().email().max(254)
@@ -26,7 +28,7 @@ const rejectionSchema = z.object({
 
 const passwordWords = ['River', 'Maple', 'Cloud', 'Cedar', 'Bright', 'Silver', 'Coral', 'Forest', 'Amber', 'Summit'];
 function createTemporaryPassword() {
-  return `${passwordWords[randomInt(passwordWords.length)]}${passwordWords[randomInt(passwordWords.length)]}#${randomInt(1000, 10000)}`;
+  return randomBytes(12).toString('base64url');
 }
 function createSlug(name: string) {
   const base = name.normalize('NFKD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase()
@@ -70,13 +72,15 @@ institutionsRouter.get('/admin', requireAuth, requireRoles('platform_admin'), as
 
 institutionsRouter.post('/admin/:institutionId/approve', requireAuth, requireRoles('platform_admin'), async (req, res, next) => {
   try {
+    const institutionId = institutionIdSchema.safeParse(req.params.institutionId);
+    if (!institutionId.success) return res.status(400).json({ error: 'INVALID_INSTITUTION_ID' });
     const parsed = approvalSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: 'INVALID_INPUT', details: parsed.error.flatten() });
     const temporaryPassword = createTemporaryPassword();
     const passwordHash = await bcrypt.hash(temporaryPassword, 12);
     const result = await pool.query(
       'SELECT examguard_platform_approve_institution($1,$2,$3,$4,$5) AS approval',
-      [req.user!.id, req.params.institutionId, parsed.data.adminFullName, parsed.data.adminEmail.toLowerCase(), passwordHash]
+      [req.user!.id, institutionId.data, parsed.data.adminFullName, parsed.data.adminEmail.toLowerCase(), passwordHash]
     );
     return res.json({
       message: 'Institution approved and Institution Admin account created.',
@@ -95,11 +99,13 @@ institutionsRouter.post('/admin/:institutionId/approve', requireAuth, requireRol
 
 institutionsRouter.post('/admin/:institutionId/reject', requireAuth, requireRoles('platform_admin'), async (req, res, next) => {
   try {
+    const institutionId = institutionIdSchema.safeParse(req.params.institutionId);
+    if (!institutionId.success) return res.status(400).json({ error: 'INVALID_INSTITUTION_ID' });
     const parsed = rejectionSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: 'INVALID_INPUT', details: parsed.error.flatten() });
     const result = await pool.query(
       'SELECT examguard_platform_reject_institution($1,$2,$3) AS institution',
-      [req.user!.id, req.params.institutionId, parsed.data.reviewNote]
+      [req.user!.id, institutionId.data, parsed.data.reviewNote]
     );
     return res.json({ message: 'Institution registration rejected.', institution: result.rows[0].institution });
   } catch (error: any) {
