@@ -57,7 +57,8 @@ aiRouter.get('/proctoring/signals', requireAuth, teachers, async (req, res, next
     const result = await withTenant(req.user!.institutionId!, client => client.query(
       `SELECT s.id,s.event_type,s.confidence,s.detail,s.created_at,
               s.review_status,s.review_note,s.reviewed_at,
-              u.full_name AS student_name,u.sdms_code,e.title AS exam_title,a.id AS attempt_id,a.status AS attempt_status
+              u.full_name AS student_name,u.sdms_code,e.title AS exam_title,a.id AS attempt_id,a.status AS attempt_status,
+              (SELECT r.status FROM exam_camera_reconnect_requests r WHERE r.attempt_id=a.id ORDER BY r.requested_at DESC LIMIT 1) AS reconnect_status
        FROM exam_integrity_signals s
        JOIN exam_attempts a ON a.id=s.attempt_id AND a.institution_id=s.institution_id
        JOIN examinations e ON e.id=a.exam_id AND e.institution_id=a.institution_id
