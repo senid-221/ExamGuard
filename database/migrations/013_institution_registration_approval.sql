@@ -15,7 +15,7 @@ CREATE INDEX IF NOT EXISTS institutions_status_created_idx
 
 -- Platform-wide operations are isolated behind SECURITY DEFINER functions.
 -- The runtime app role receives EXECUTE, not direct cross-tenant table access.
-DO $
+DO $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'examguard_platform_app') THEN
     CREATE ROLE examguard_platform_app NOLOGIN;
