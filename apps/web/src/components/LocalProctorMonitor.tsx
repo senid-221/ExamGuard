@@ -187,6 +187,7 @@ export function LocalProctorMonitor({ attemptId, accessToken, onCameraState }: P
     return () => {
       stopped = true;
       cameraReadyRef.current = false;
+      setCameraReady(false);
       onCameraState(false);
       if (timer !== undefined) window.clearInterval(timer);
       landmarker?.close();
