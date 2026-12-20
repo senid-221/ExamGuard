@@ -19,6 +19,7 @@ export function StudentExamWorkspace({ accessToken, fullName, pathname, onNaviga
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [finished, setFinished] = useState('');
+  const [teacherWarning, setTeacherWarning] = useState('');
   const [identityApproved, setIdentityApproved] = useState(false);
   const [cameraHealthy, setCameraHealthy] = useState(false);
   const handleCameraState = useCallback((ready: boolean) => setCameraHealthy(ready), []);
@@ -45,6 +46,14 @@ export function StudentExamWorkspace({ accessToken, fullName, pathname, onNaviga
   }, [request]);
 
   useEffect(() => { void loadExams(); }, [loadExams]);
+  const handleTeacherWarning = useCallback((note: string) => setTeacherWarning(note), []);
+  const handleTeacherEnded = useCallback((status: string) => {
+    setFinished(status === 'voided' ? 'Your teacher ended this examination. Contact your teacher for details.' : 'Your examination has ended.');
+    setActive(null);
+    onNavigate('/student/dashboard');
+    void loadExams();
+  }, [loadExams, onNavigate]);
+
 
   const routeMatch = pathname.match(/^\/student\/exams\/([^/]+)\/(instructions|take)$/);
   const routeExamId = routeMatch?.[1];
@@ -167,10 +176,11 @@ export function StudentExamWorkspace({ accessToken, fullName, pathname, onNaviga
         setIdentityApproved(true);
       }).catch(e => setError(e instanceof Error ? e.message : 'Could not load approved exam questions.'));
     }} />
-    {identityApproved && <LocalProctorMonitor attemptId={active.attempt.id} accessToken={accessToken} onCameraState={handleCameraState} />}
+    {identityApproved && <LocalProctorMonitor attemptId={active.attempt.id} accessToken={accessToken} onCameraState={handleCameraState} onTeacherWarning={handleTeacherWarning} onAttemptEnded={handleTeacherEnded} />}
     {identityApproved && <ExamGuardMonitor attemptId={active.attempt.id} accessToken={accessToken} startedAt={active.attempt.started_at} durationMinutes={active.exam.duration_minutes} apiBaseUrl={API} onFinished={status => { setFinished(status === 'voided' ? 'Your attempt was ended after a second integrity incident.' : 'Your examination has been submitted.'); setActive(null); onNavigate('/student/dashboard'); void loadExams(); }} />}
     <main className="student-exam-content"><div className="student-exam-heading"><div><span className="eyebrow">SECURE EXAMINATION</span><h1>{active.exam.title}</h1><p>{active.exam.instructions || 'Read each question carefully and submit before the timer ends.'}</p></div><button className="primary" onClick={submit} disabled={busy || !identityApproved || !cameraHealthy}>Submit exam</button></div>
       {error && <div className="error">{error}</div>}
+      {teacherWarning && <div className="notice" role="alert"><b>Teacher warning</b><p>{teacherWarning}</p></div>}
       {!identityApproved ? <div className="notice">Your exam questions are locked until your teacher confirms the SDMS identity check. Keep the camera page open or contact your supervisor.</div> : !cameraHealthy ? <div className="notice">Camera connection lost. Your exam questions are locked until your teacher requests a reconnect and you confirm camera access. The exam timer continues.</div> : <>{active.questions.map((q, index) => <section className="student-question" key={q.id}><div className="student-question-meta"><b>Question {index + 1}</b><span>{q.points} points</span></div><h2>{q.prompt}</h2>
         {Array.isArray(q.options) && q.options.length > 0 ? <div className="student-options">{q.options.map((option: any, i) => { const value = typeof option === 'string' ? option : String(option.value ?? option.id ?? option.label ?? i); const label = typeof option === 'string' ? option : String(option.label ?? option.text ?? value); return <label key={value}><input type={q.question_type === 'multiple_choice' ? 'checkbox' : 'radio'} name={q.id} checked={q.question_type === 'multiple_choice' ? Array.isArray(answers[q.id]) && (answers[q.id] as unknown[]).includes(value) : answers[q.id] === value} onChange={e => { if (q.question_type === 'multiple_choice') { const prev = Array.isArray(answers[q.id]) ? answers[q.id] as string[] : []; void saveAnswer(q.id, e.target.checked ? [...prev, value] : prev.filter(x => x !== value)); } else void saveAnswer(q.id, value); }} /><span>{label}</span></label>; })}</div> : <textarea value={String(answers[q.id] ?? '')} onChange={e => { setAnswers(current => ({ ...current, [q.id]: e.target.value })); }}  placeholder="Type your answer here…" rows={4} />}
       </section>)}
