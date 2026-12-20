@@ -38,7 +38,7 @@ const time = (seconds: number) => {
 };
 
 export function TeacherLiveExamCenter({ accessToken }: { accessToken: string }) {
-  const [attempts, setAttempts] = useState<LiveAttempt[]>([]);
+  const [attempts, setAttempts] = useState<LiveAttempt[]>([]);\n  const [examOptions, setExamOptions] = useState<Array<{ id: string; title: string }>>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
@@ -50,12 +50,17 @@ export function TeacherLiveExamCenter({ accessToken }: { accessToken: string }) 
     if (!quiet) setRefreshing(true);
     setError('');
     try {
-      const response = await fetch(API + '/api/ai/proctoring/live-attempts', {
-        headers: { Authorization: 'Bearer ' + accessToken }
-      });
+      const headers = { Authorization: 'Bearer ' + accessToken };
+      const [response, examsResponse] = await Promise.all([
+        fetch(API + '/api/ai/proctoring/live-attempts', { headers }),
+        fetch(API + '/api/ai/proctoring/exams', { headers })
+      ]);
       const data = await response.json().catch(() => ({}));
+      const examsData = await examsResponse.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || 'Could not load live examination sessions.');
+      if (!examsResponse.ok) throw new Error(examsData.error || 'Could not load examination filters.');
       setAttempts(data.attempts || []);
+      setExamOptions(examsData.exams || []);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not load live examination sessions.');
     } finally {
@@ -70,11 +75,6 @@ export function TeacherLiveExamCenter({ accessToken }: { accessToken: string }) 
     return () => window.clearInterval(timer);
   }, [load]);
 
-  const exams = useMemo(() => {
-    const options = new Map<string, string>();
-    for (const attempt of attempts) options.set(attempt.exam_id, attempt.exam_title);
-    return Array.from(options.entries());
-  }, [attempts]);
   const visible = useMemo(() => examFilter === 'all' ? attempts : attempts.filter(a => a.exam_id === examFilter), [attempts, examFilter]);
   const onlineCount = visible.filter(a => a.online).length;
   const cameraIssues = visible.filter(a => a.camera_healthy === false || !a.online).length;
@@ -174,7 +174,7 @@ export function TeacherLiveExamCenter({ accessToken }: { accessToken: string }) 
         <label>Examination
           <select value={examFilter} onChange={e => setExamFilter(e.target.value)}>
             <option value="all">All active examinations</option>
-            {exams.map(([id, title]) => <option key={id} value={id}>{title}</option>)}
+            {examOptions.map(exam => <option key={exam.id} value={exam.id}>{exam.title}</option>)}
           </select>
         </label>
         <span className="module-footnote">Online = heartbeat received in the last 30 seconds.</span>
