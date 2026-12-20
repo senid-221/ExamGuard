@@ -11,6 +11,7 @@ import { examsRouter } from './exams.js';
 import { identityRouter } from './identity.js';
 import { resultsRouter } from './results.js';
 import { aiRouter } from './ai.js';
+import { institutionsRouter } from './institutions.js';
 
 const app = express();
 app.disable('x-powered-by');
@@ -24,6 +25,7 @@ app.get('/api/platform', (_req, res) => res.json({
   modules: ['institutions', 'users', 'question-bank', 'examinations', 'results']
 }));
 app.use('/api/auth', authRouter);
+app.use('/api/institutions', institutionsRouter);
 app.use('/api/students', studentsRouter);
 app.use('/api/exam-security', examSecurityRouter);
 app.use('/api/exams', examsRouter);
