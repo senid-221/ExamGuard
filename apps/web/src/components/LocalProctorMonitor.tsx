@@ -2,21 +2,49 @@ import { useEffect, useRef, useState } from 'react';
 import { FaceLandmarker, FilesetResolver } from '@mediapipe/tasks-vision';
 
 type Signal = 'no_face' | 'multiple_faces' | 'gaze_away' | 'head_turned_away' | 'camera_lost';
-type Props = { attemptId: string; accessToken: string; onCameraState: (ready: boolean) => void };
+type Props = { attemptId: string; accessToken: string; onCameraState: (ready: boolean) => void; onTeacherWarning?: (note: string) => void; onAttemptEnded?: (status: string) => void };
 const API = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 
-export function LocalProctorMonitor({ attemptId, accessToken, onCameraState }: Props) {
+export function LocalProctorMonitor({ attemptId, accessToken, onCameraState, onTeacherWarning, onAttemptEnded }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const counters = useRef<Record<string, number>>({});
   const lastSent = useRef<Record<string, number>>({});
   const cameraReadyRef = useRef(false);
   const reconnectApprovedRef = useRef(false);
-  const reconnectReportedRef = useRef(false);
+  const reconnectReportedRef = useRef(false);\n  const seenTeacherActions = useRef<Set<string>>(new Set());
   const [message, setMessage] = useState('Starting continuous camera checks…');
   const [cameraReady, setCameraReady] = useState(false);
   const [teacherRequest, setTeacherRequest] = useState(false);
   const [responding, setResponding] = useState(false);
   const [reconnectAttempt, setReconnectAttempt] = useState(0);
+
+  // Poll teacher actions and authoritative attempt status while the student is in the exam.
+  useEffect(() => {
+    let stopped = false;
+    const checkActions = async () => {
+      try {
+        const response = await fetch(`${API}/api/ai/proctoring/attempts/${attemptId}/student-actions`, {
+          headers: { Authorization: `Bearer ${accessToken}` }
+        });
+        if (!response.ok) return;
+        const data = await response.json();
+        if (stopped) return;
+        if (data.status !== 'in_progress') {
+          onAttemptEnded?.(data.status);
+          return;
+        }
+        for (const action of data.actions || []) {
+          if (action.action_type === 'warning' && !seenTeacherActions.current.has(action.id)) {
+            seenTeacherActions.current.add(action.id);
+            onTeacherWarning?.(action.note || 'Your teacher has sent you a warning. Please follow the examination rules.');
+          }
+        }
+      } catch { /* Keep checking; API/network interruptions do not unlock the exam. */ }
+    };
+    void checkActions();
+    const timer = window.setInterval(() => void checkActions(), 4000);
+    return () => { stopped = true; window.clearInterval(timer); };
+  }, [attemptId, accessToken, onTeacherWarning, onAttemptEnded]);
 
   // The student receives a prompt only after a teacher initiates a request in their dashboard.
   useEffect(() => {
@@ -62,8 +90,21 @@ export function LocalProctorMonitor({ attemptId, accessToken, onCameraState }: P
     let stopped = false;
     let stream: MediaStream | null = null;
     let landmarker: FaceLandmarker | null = null;
-    let timer: number | undefined;
-    let cameraWasLost = false;
+    let timer: number | undefined;\n    let heartbeatTimer: number | undefined;\n    let cameraWasLost = false;
+
+    const sendHeartbeat = async () => {
+      try {
+        await fetch(`${API}/api/ai/proctoring/attempts/${attemptId}/heartbeat`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            cameraHealthy: cameraReadyRef.current,
+            fullscreenActive: Boolean(document.fullscreenElement),
+            pageVisible: document.visibilityState === 'visible'
+          })
+        });
+      } catch { /* Teacher dashboard will mark this student offline after 30 seconds. */ }
+    };
 
     const markCamera = (ready: boolean) => {
       if (stopped) return;
@@ -129,7 +170,7 @@ export function LocalProctorMonitor({ attemptId, accessToken, onCameraState }: P
         await video.play();
         const track = stream.getVideoTracks()[0];
         const checkHealth = () => Boolean(track && track.readyState === 'live' && !track.muted && video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA);
-        markCamera(checkHealth());
+        markCamera(checkHealth());\n        void sendHeartbeat();\n        heartbeatTimer = window.setInterval(() => void sendHeartbeat(), 10_000);
         if (track) {
           track.onended = () => markCamera(false);
           track.onmute = () => markCamera(false);
@@ -189,7 +230,7 @@ export function LocalProctorMonitor({ attemptId, accessToken, onCameraState }: P
       cameraReadyRef.current = false;
       setCameraReady(false);
       onCameraState(false);
-      if (timer !== undefined) window.clearInterval(timer);
+      if (timer !== undefined) window.clearInterval(timer);\n      if (heartbeatTimer !== undefined) window.clearInterval(heartbeatTimer);
       landmarker?.close();
       stream?.getTracks().forEach(track => track.stop());
       if (videoRef.current) videoRef.current.srcObject = null;
