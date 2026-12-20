@@ -19,7 +19,8 @@ export function StudentExamWorkspace({ accessToken, fullName, pathname, onNaviga
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [finished, setFinished] = useState('');
-  const [teacherWarning, setTeacherWarning] = useState('');\n  const seenTeacherActions = useRef<Set<string>>(new Set());
+  const [teacherWarning, setTeacherWarning] = useState('');
+  const seenTeacherActions = useRef<Set<string>>(new Set());
   const [identityApproved, setIdentityApproved] = useState(false);
   const [cameraHealthy, setCameraHealthy] = useState(false);
   const handleCameraState = useCallback((ready: boolean) => setCameraHealthy(ready), []);
