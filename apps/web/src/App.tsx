@@ -28,7 +28,6 @@ export default function App() {
   const [session,setSession] = useState<Session | null>(null);
   const [pathname,setPathname] = useState(window.location.pathname);
   const loginAudience: 'student' | 'teacher' = pathname.startsWith('/student/') ? 'student' : 'teacher';
-  const isLoginPath = pathname === '/student/login' || pathname === '/teacher/login';
   const isPortalPath = pathname.startsWith('/student/') || pathname.startsWith('/teacher/');
 
   function navigate(path: string) {
@@ -69,8 +68,8 @@ export default function App() {
     if (!session) return;
     const isStudent = session.user.role === 'student';
     const isTeacher = ['teacher', 'it_teacher', 'institution_admin', 'platform_admin'].includes(session.user.role);
-    if (isStudent && !pathname.startsWith('/student/')) navigate('/student/dashboard');
-    else if (isTeacher && !pathname.startsWith('/teacher/')) navigate(session.user.role === 'it_teacher' ? '/teacher/students' : '/teacher/dashboard');
+    if (isStudent && (!pathname.startsWith('/student/') || pathname === '/student/login')) navigate('/student/dashboard');
+    else if (isTeacher && (!pathname.startsWith('/teacher/') || pathname === '/teacher/login')) navigate(session.user.role === 'it_teacher' ? '/teacher/students' : '/teacher/dashboard');
   }, [session, pathname]);
 
   async function login(event: FormEvent) {
