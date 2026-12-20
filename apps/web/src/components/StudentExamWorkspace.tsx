@@ -19,6 +19,7 @@ export function StudentExamWorkspace({ accessToken, fullName, pathname, onNaviga
   const [error, setError] = useState('');
   const [finished, setFinished] = useState('');
   const [identityApproved, setIdentityApproved] = useState(false);
+  const [routeOpeningId, setRouteOpeningId] = useState('');
 
   const request = useCallback(async (path: string, method = 'GET', body?: unknown) => {
     const response = await fetch(`${API}/api${path}`, {
@@ -46,10 +47,10 @@ export function StudentExamWorkspace({ accessToken, fullName, pathname, onNaviga
   const routeStep = routeMatch?.[2];
 
   useEffect(() => {
-    if (routeStep !== 'take' || !routeExamId || loading || active || busy) return;
+    if (routeStep !== 'take' || !routeExamId || loading || active || busy || routeOpeningId === routeExamId) return;
     const exam = exams.find(item => item.id === routeExamId);
-    if (exam) void openAttempt(exam);
-  }, [routeStep, routeExamId, loading, active, busy, exams]);
+    if (exam) { setRouteOpeningId(routeExamId); void openAttempt(exam); }
+  }, [routeStep, routeExamId, loading, active, busy, exams, routeOpeningId]);
 
   // Debounced autosave protects focused free-text answers if the timer expires.
   useEffect(() => {
