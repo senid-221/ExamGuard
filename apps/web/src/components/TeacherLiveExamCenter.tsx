@@ -20,7 +20,8 @@ type LiveAttempt = {
   camera_healthy: boolean | null;
   fullscreen_active: boolean | null;
   page_visible: boolean | null;
-  identity_status: string | null;\n  reconnect_status: string | null;
+  identity_status: string | null;
+  reconnect_status: string | null;
   latest_signal: string | null;
   latest_signal_at: string | null;
   seconds_remaining: number;
@@ -181,7 +182,6 @@ export function TeacherLiveExamCenter({ accessToken }: { accessToken: string }) 
           const cameraOk = attempt.camera_healthy === true;
           const fullOk = attempt.fullscreen_active === true;
           const online = attempt.online;
-          const reconnectPending = false;
           return <article className="live-exam-student" key={attempt.attempt_id}>
             <div className="live-exam-student-head">
               <div><b>{attempt.student_name}</b><span>{attempt.sdms_code || 'No SDMS code'} · {attempt.exam_title}</span></div>
@@ -199,7 +199,7 @@ export function TeacherLiveExamCenter({ accessToken }: { accessToken: string }) 
             <div className="live-exam-actions">
               <input value={notes[attempt.attempt_id] || ''} onChange={e => setNotes(current => ({ ...current, [attempt.attempt_id]: e.target.value }))} placeholder="Write a warning or action note…" aria-label={'Teacher note for ' + attempt.student_name}/>
               <Button size="sm" variant="outline" disabled={Boolean(busyId)} onClick={() => void runAction(attempt, 'warning')}>Send warning</Button>
-              <Button size="sm" variant="outline" disabled={Boolean(busyId) || (cameraOk && online)} onClick={() => void requestReconnect(attempt)}>Request camera reconnect</Button>
+              <Button size="sm" variant="outline" disabled={Boolean(busyId) || (cameraOk && online) || attempt.reconnect_status === 'pending' || attempt.reconnect_status === 'accepted'} onClick={() => void requestReconnect(attempt)}>{attempt.reconnect_status === 'pending' || attempt.reconnect_status === 'accepted' ? 'Reconnect requested' : attempt.reconnect_status === 'completed' ? 'Camera reconnected' : 'Request camera reconnect'}</Button>
               <Button size="sm" variant="destructive" disabled={Boolean(busyId)} onClick={() => void runAction(attempt, 'end_exam')}><StopCircle size={14}/>End exam</Button>
             </div>
           </article>;
