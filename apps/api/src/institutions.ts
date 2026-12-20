@@ -26,12 +26,11 @@ const rejectionSchema = z.object({
   reviewNote: z.string().trim().min(5).max(1000)
 });
 
-const passwordWords = ['River', 'Maple', 'Cloud', 'Cedar', 'Bright', 'Silver', 'Coral', 'Forest', 'Amber', 'Summit'];
 function createTemporaryPassword() {
   return randomBytes(12).toString('base64url');
 }
 function createSlug(name: string) {
-  const base = name.normalize('NFKD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase()
+  const base = name.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
     .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48) || 'institution';
   return `${base}-${randomBytes(3).toString('hex')}`;
 }
