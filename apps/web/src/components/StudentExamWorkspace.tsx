@@ -230,7 +230,7 @@ export function StudentExamWorkspace({ accessToken, fullName, pathname, onNaviga
         if (!sessionId) throw new Error('The server did not create a kiosk session.');
         // Wait for the local Agent to receive the signed lease and enter kiosk mode.
         let kioskReady = false;
-        for (let i = 0; i < 35; i++) {
+        for (let i = 0; i < 60; i++) {
           const statusResponse = await fetch('http://127.0.0.1:17831/status', { mode: 'cors', cache: 'no-store' });
           if (statusResponse.ok) {
             const status = await statusResponse.json();
