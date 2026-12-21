@@ -9,6 +9,7 @@ $EnrollmentPath = Join-Path $StatePath 'enrollment-token.dpapi'
 $LogPath = Join-Path $StatePath 'agent.log'
 $ProfilePath = Join-Path $StatePath 'EdgeProfile'
 $ActiveSessionPath = Join-Path $StatePath 'active-session.json'
+$PendingReleasePath = Join-Path $StatePath 'pending-release.json'
 $LocalPort = 17831
 $TaskScriptPath = $MyInvocation.MyCommand.Path
 $script:ActiveSessionId = $null
@@ -98,11 +99,29 @@ function Remove-LocalReleaseTask([string]$SessionId) {
   $taskName="ExamGuard-Kiosk-Release-$SessionId"
   try { Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction SilentlyContinue } catch {}
 }
-function Send-ReleaseAck([string]$SessionId,[string]$Reason) {try{Invoke-AgentApi '/agent/released' $script:DeviceToken @{sessionId=$SessionId;reason=$Reason}|Out-Null}catch{Write-AgentLog "Release acknowledgement deferred: $($_.Exception.Message)"}}
+function Send-ReleaseAck([string]$SessionId,[string]$Reason) {
+  try {
+    $result=Invoke-AgentApi '/agent/released' $script:DeviceToken @{sessionId=$SessionId;reason=$Reason}
+    return [bool]$result.released
+  } catch { Write-AgentLog "Release acknowledgement deferred: $($_.Exception.Message)"; return $false }
+}
+function Save-PendingRelease([string]$SessionId,[string]$Reason) {
+  @{sessionId=$SessionId;reason=$Reason}|ConvertTo-Json|Set-Content -LiteralPath $PendingReleasePath -Encoding UTF8
+}
+function Retry-PendingRelease {
+  if(-not(Test-Path -LiteralPath $PendingReleasePath)){return}
+  try {
+    $pending=Get-Content -LiteralPath $PendingReleasePath -Raw|ConvertFrom-Json
+    if(Send-ReleaseAck ([string]$pending.sessionId) ([string]$pending.reason)){
+      Remove-Item -LiteralPath $PendingReleasePath -Force
+      Write-AgentLog "Deferred release acknowledgement delivered for $($pending.sessionId)."
+    }
+  } catch { Write-AgentLog "Pending release retry failed: $($_.Exception.Message)" }
+}
 function Release-ActiveSession([string]$Reason) {
   if(-not $script:ActiveSessionId){return}
   $id=$script:ActiveSessionId; Write-AgentLog "Releasing kiosk session $id ($Reason)."
-  Stop-ManagedEdge; Clear-EdgeProfile; Send-ReleaseAck $id $Reason; Remove-LocalReleaseTask $id
+  Stop-ManagedEdge; Clear-EdgeProfile; if(-not (Send-ReleaseAck $id $Reason)){Save-PendingRelease $id $Reason}; Remove-LocalReleaseTask $id
   $script:ActiveSessionId=$null; $script:ActiveStopwatch=$null; $script:ActiveRemainingMs=0
   if(Test-Path -LiteralPath $ActiveSessionPath){Remove-Item -LiteralPath $ActiveSessionPath -Force}
 }
@@ -156,7 +175,7 @@ try {
     if(Test-Path -LiteralPath $ActiveSessionPath){
       $saved=Get-Content -LiteralPath $ActiveSessionPath -Raw|ConvertFrom-Json
       if([string]$saved.sessionId -eq $ReleaseSessionId){
-        Stop-ManagedEdge; Clear-EdgeProfile; Send-ReleaseAck $ReleaseSessionId 'scheduled_local_lease_watchdog'
+        Stop-ManagedEdge; Clear-EdgeProfile; if(-not (Send-ReleaseAck $ReleaseSessionId 'scheduled_local_lease_watchdog')){Save-PendingRelease $ReleaseSessionId 'scheduled_local_lease_watchdog'}
         Remove-Item -LiteralPath $ActiveSessionPath -Force
         Write-AgentLog "Scheduled watchdog released kiosk session $ReleaseSessionId."
       }
@@ -173,8 +192,8 @@ try {
     if($script:ActiveSessionId -and $script:ActiveStopwatch -and $script:ActiveStopwatch.ElapsedMilliseconds -ge $script:ActiveRemainingMs){Release-ActiveSession 'local_monotonic_lease_expired'}
     if($asyncContext.IsCompleted){try{$ctx=$script:Listener.EndGetContext($asyncContext);Handle-LocalRequest $ctx}catch{Write-AgentLog "Local status error: $($_.Exception.Message)"};$asyncContext=$script:Listener.BeginGetContext($null,$null)}
     if(([DateTimeOffset]::UtcNow-$script:LastHeartbeat).TotalSeconds -ge 15){
-      try{$state=if($script:ActiveSessionId){'active'}else{'idle'};$reply=Invoke-AgentApi '/agent/heartbeat' $script:DeviceToken @{agentState=$state;sessionId=$script:ActiveSessionId};$script:LastHeartbeat=[DateTimeOffset]::UtcNow
-        if($reply.command -eq 'start'){Start-KioskSession $reply}elseif($reply.command -eq 'release' -and $reply.session){Release-ActiveSession ([string]$reply.session.reason)}
+      try{Retry-PendingRelease;$state=if($script:ActiveSessionId){'active'}else{'idle'};$reply=Invoke-AgentApi '/agent/heartbeat' $script:DeviceToken @{agentState=$state;sessionId=$script:ActiveSessionId};$script:LastHeartbeat=[DateTimeOffset]::UtcNow
+        if($reply.command -eq 'start'){Start-KioskSession $reply}elseif($reply.command -eq 'release' -and $reply.session){if($script:ActiveSessionId){Release-ActiveSession ([string]$reply.session.reason)}elseif(-not (Send-ReleaseAck ([string]$reply.session.id) ([string]$reply.session.reason))){Save-PendingRelease ([string]$reply.session.id) ([string]$reply.session.reason)}}
       }catch{Write-AgentLog "Heartbeat/command error: $($_.Exception.Message)";$script:LastHeartbeat=[DateTimeOffset]::UtcNow}
     }
     Start-Sleep -Milliseconds 250
