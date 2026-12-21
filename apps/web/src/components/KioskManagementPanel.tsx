@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Activity, AlertTriangle, CheckCircle2, Clock3, Copy, Laptop, LoaderCircle, MonitorCog, Plus, RefreshCw, ShieldAlert, ShieldCheck, Wifi, WifiOff, XCircle } from 'lucide-react';
+import { Activity, AlertTriangle, CheckCircle2, Clock3, Copy, Laptop, LoaderCircle, MonitorCog, Plus, RefreshCw, ShieldAlert, ShieldCheck, Wifi, WifiOff } from 'lucide-react';
 
 const API = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 type Device = {
