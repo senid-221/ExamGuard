@@ -25,7 +25,8 @@ test('canonical bytes match the Windows fixed-schema property order', () => {
 
 test('optional reason is omitted when absent', () => {
   const { reason, ...withoutReason } = payload;
-  assert.equal(canonicalizeRecoveryCommand(withoutReason).toString('utf8').includes('"reason"'), false);
+  const statusCommand = { ...withoutReason, command: 'GetStatus' };
+  assert.equal(canonicalizeRecoveryCommand(statusCommand).toString('utf8').includes('"reason"'), false);
 });
 
 test('RSA-PSS SHA-256 envelope verifies with the Windows-compatible public key', () => {
