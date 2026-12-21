@@ -134,7 +134,7 @@ public sealed class ProtectedRecoveryTransactionStoreTests : IDisposable
     [Fact]
     public async Task VerifiedCompletionRequiresBothAdaptersToHavePassedProgressVerification()
     {
-        var store = new ProtectedRecoveryTransactionStore(_root, "Local\\\\ExamGuardTest-" + Guid.NewGuid().ToString("N"));
+        var store = new ProtectedRecoveryTransactionStore(_root, "Local\\ExamGuardTest-" + Guid.NewGuid().ToString("N"));
         var manifest = CreateManifest();
         await store.CreateAsync(manifest, CancellationToken.None);
         await store.TransitionAsync(manifest.TransactionId, "LockdownApplying", CancellationToken.None);
