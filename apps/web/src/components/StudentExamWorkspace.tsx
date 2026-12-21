@@ -25,7 +25,9 @@ export function StudentExamWorkspace({ accessToken, fullName, pathname, onNaviga
   const [cameraHealthy, setCameraHealthy] = useState(false);
   const handleCameraState = useCallback((ready: boolean) => setCameraHealthy(ready), []);
   const [routeOpeningId, setRouteOpeningId] = useState('');
-  const [securePreflightPassed, setSecurePreflightPassed] = useState(false);
+  const kioskSessionFromUrl = new URLSearchParams(window.location.search).get('egKioskSession');
+  const [securePreflightPassed, setSecurePreflightPassed] = useState(Boolean(kioskSessionFromUrl));
+  const [kioskSessionVerified, setKioskSessionVerified] = useState(Boolean(kioskSessionFromUrl));
 
   const request = useCallback(async (path: string, method = 'GET', body?: unknown) => {
     const response = await fetch(`${API}/api${path}`, {
@@ -89,14 +91,32 @@ export function StudentExamWorkspace({ accessToken, fullName, pathname, onNaviga
   const routeStep = routeMatch?.[2];
 
   useEffect(() => {
+    const sessionId = new URLSearchParams(window.location.search).get('egKioskSession');
+    if (!sessionId) { setKioskSessionVerified(true); return; }
+    let cancelled = false;
+    fetch('http://127.0.0.1:17831/status', { mode: 'cors', cache: 'no-store' })
+      .then(response => { if (!response.ok) throw new Error('Windows Kiosk Agent is unavailable.'); return response.json(); })
+      .then(data => {
+        if (cancelled) return;
+        if (data.activeSessionId !== sessionId) throw new Error('This exam window is not attached to the active Windows kiosk session.');
+        setKioskSessionVerified(true);
+        setSecurePreflightPassed(true);
+      })
+      .catch(error => { if (!cancelled) setError(error instanceof Error ? error.message : 'Could not verify the Windows kiosk session.'); });
+    return () => { cancelled = true; };
+  }, []);
+
+  useEffect(() => {
+    const kioskSessionId = new URLSearchParams(window.location.search).get('egKioskSession');
     if (routeStep !== 'take' || !routeExamId || loading || active || busy || routeOpeningId === routeExamId) return;
-    if (!securePreflightPassed || !document.fullscreenElement) {
+    if (kioskSessionId && !kioskSessionVerified) return;
+    if (!securePreflightPassed || (kioskSessionId ? !kioskSessionVerified : !document.fullscreenElement)) {
       setError('Secure Exam Mode is required. Return to the exam instructions and complete the device check before starting.');
       return;
     }
     const exam = exams.find(item => item.id === routeExamId);
     if (exam) { setRouteOpeningId(routeExamId); void openAttempt(exam); }
-  }, [routeStep, routeExamId, loading, active, busy, exams, routeOpeningId]);
+  }, [routeStep, routeExamId, loading, active, busy, exams, routeOpeningId, securePreflightPassed, kioskSessionVerified]);
 
   // Debounced autosave protects focused free-text answers if the timer expires.
   useEffect(() => {
@@ -196,14 +216,39 @@ export function StudentExamWorkspace({ accessToken, fullName, pathname, onNaviga
 
   if (active) return <div className="student-exam-shell">
     <LocalFaceMatch accessToken={accessToken} attemptId={active.attempt.id} onReviewPending={() => setIdentityApproved(false)} onApproved={(startedAt) => {
-      void request(`/exams/attempts/${active.attempt.id}`).then(data => {
+      void (async () => {
+        // Require the managed Microsoft Edge profile; the local Agent will relaunch this exact profile in kiosk mode.
+        if (!navigator.userAgent.includes('Edg/')) throw new Error('Open ExamGuard using the ExamGuard desktop shortcut in Microsoft Edge.');
+        // Device identity comes from the loopback-only Windows Agent, never from a user-entered device ID.
+        const challengeBytes = crypto.getRandomValues(new Uint8Array(32));
+        const challenge = Array.from(challengeBytes, value => value.toString(16).padStart(2, '0')).join('');
+        const localResponse = await fetch(`http://127.0.0.1:17831/status?challenge=${challenge}`, { mode: 'cors', cache: 'no-store' });
+        if (!localResponse.ok) throw new Error('ExamGuard Windows Kiosk Agent is not responding. Contact the school IT Teacher.');
+        const localAgent = await localResponse.json();
+        if (!localAgent.deviceId) throw new Error('This Windows PC is not enrolled in ExamGuard Kiosk Management.');
+        if (!localAgent.challengeSignature) throw new Error('The local Agent could not prove this school device identity.');
+        const kiosk = await request('/kiosk/sessions/start', 'POST', { attemptId: active.attempt.id, deviceId: localAgent.deviceId, challenge, challengeSignature: localAgent.challengeSignature });
+        const sessionId = kiosk.session?.id;
+        if (!sessionId) throw new Error('The server did not create a kiosk session.');
+        // Wait for the local Agent to receive the signed lease and enter kiosk mode.
+        let kioskReady = false;
+        for (let i = 0; i < 60; i++) {
+          const statusResponse = await fetch('http://127.0.0.1:17831/status', { mode: 'cors', cache: 'no-store' });
+          if (statusResponse.ok) {
+            const status = await statusResponse.json();
+            if (status.activeSessionId === sessionId) { kioskReady = true; break; }
+          }
+          await new Promise(resolve => window.setTimeout(resolve, 500));
+        }
+        if (!kioskReady) throw new Error('Windows Kiosk did not confirm the exam session. Do not continue; ask the IT Teacher to check the enrolled PC.');
+        const data = await request(`/exams/attempts/${active.attempt.id}`);
         if (data.identityApprovalRequired) throw new Error('Teacher approval is not yet available.');
         const initial: Record<string, unknown> = {};
         for (const q of data.questions as Question[]) if (q.answer !== null && q.answer !== undefined) initial[q.id] = q.answer;
         setAnswers(initial);
         setActive(current => current ? { ...current, attempt: { ...data.attempt, started_at: startedAt }, questions: data.questions } : current);
         setIdentityApproved(true);
-      }).catch(e => setError(e instanceof Error ? e.message : 'Could not load approved exam questions.'));
+      })().catch(e => setError(e instanceof Error ? e.message : 'Could not activate the approved exam and Windows kiosk.'));
     }} />
     {identityApproved && <LocalProctorMonitor attemptId={active.attempt.id} accessToken={accessToken} onCameraState={handleCameraState} />}
     {identityApproved && <ExamGuardMonitor attemptId={active.attempt.id} accessToken={accessToken} startedAt={active.attempt.started_at} durationMinutes={active.exam.duration_minutes} apiBaseUrl={API} onFinished={status => { setFinished(status === 'voided' ? 'Your attempt was ended after a second integrity incident.' : 'Your examination has been submitted.'); setActive(null); onNavigate('/student/dashboard'); void loadExams(); }} />}

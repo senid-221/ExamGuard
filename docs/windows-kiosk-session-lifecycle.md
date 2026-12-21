@@ -1,56 +1,63 @@
 # Time-Bound ExamGuard Windows Kiosk Sessions
 
-## Status
+## Current implementation stage
 
-Design specification only. This document does not install, enable, or remotely control Windows kiosk mode. The existing PowerShell preflight remains read-only. A signed Windows endpoint agent and a tested Windows configuration workflow are required before any device can be reported as enrolled or locked down.
+The repository now contains a first interactive Windows Agent workflow in addition to the Platform Admin control plane:
 
-## Product requirement
+- institution-scoped one-time enrollment tokens and device registration;
+- local device proof from the loopback agent before a student attempt is bound to a PC;
+- server-calculated attempt deadline and a per-device HMAC-signed lease;
+- heartbeat start/release commands and audited emergency release;
+- an interactive PowerShell agent that verifies the lease, switches its dedicated Edge profile into fullscreen kiosk mode, and closes only that managed profile at release;
+- a local monotonic deadline plus a Task Scheduler release watchdog;
+- clearing the dedicated Edge profile after release so the next student must sign in again.
 
-A school computer must be in its ordinary state outside an examination. ExamGuard kiosk restrictions are activated only for an authorized student exam session and are released automatically when the server-authoritative exam deadline is reached and submission has been finalized. Platform Admin must also have an audited emergency release/revoke action.
+This is a functional implementation stage for review, not yet a signed production Windows lockdown product.
 
 ## Session lifecycle
 
-1. **Idle / ordinary desktop** — no ExamGuard exam kiosk session is active. A dedicated, non-administrator student Windows account is used for exam sessions; a separate administrator recovery account remains available to authorized school IT staff.
-2. **Preflight** — the endpoint agent verifies device enrollment, signed policy, supported Windows edition/build, agent health, Edge availability, and the assigned exam account. Failure is fail-closed: do not claim kiosk protection and do not start a protected exam.
-3. **Arm session** — the student authenticates to ExamGuard and the server authorizes a specific attempt. The API issues a short-lived, device-bound session authorization containing the attempt ID, device ID, server deadline, and nonce. It must be signed by the backend; no reusable shared secret is embedded in the installer.
-4. **Kiosk active** — a least-privilege launcher starts the approved ExamGuard exam URL in Edge kiosk mode. The agent reports authenticated heartbeat and actual process/policy state. Browser fullscreen alone is never reported as OS-level kiosk enforcement.
-5. **Deadline / submit** — the server remains authoritative for the deadline and attempt status. The web client submits answers and the API finalizes the attempt. The agent independently enforces the signed deadline using a monotonic clock, so loss of connectivity cannot extend the session indefinitely. The endpoint must not mark an exam submitted merely because the local timer elapsed.
-6. **Release** — after receiving a verifiable finalized/expired session state, or reaching the locally cached signed deadline when offline, the agent closes the exam kiosk process and returns the device to the configured ordinary state. The release action is idempotent and logged. The UI must clearly distinguish submitted, expired_pending_sync, and released.
-7. **Emergency release** — Platform Admin can issue an authenticated, audited release/revoke command. The agent validates the command, records the actor/reason/time, ends the kiosk session, and reports the result. Local school IT recovery remains possible if the device is offline or the agent fails.
+1. **Idle / ordinary desktop** — a dedicated non-administrator \`ExamGuardStudent\` account runs the agent. The student opens the ExamGuard desktop shortcut; the browser uses a dedicated profile.
+2. **Identity approval** — after teacher approval, the browser calls the loopback agent. The agent returns the device ID and a fresh HMAC challenge proof. The API checks that proof against the enrolled device credential and verifies that the device belongs to the student's institution.
+3. **Arm session** — the API verifies the attempt and approved identity, calculates \`started_at + duration_minutes\`, creates a device-bound kiosk session, and signs a lease using the per-device credential hash.
+4. **Kiosk active** — the agent receives the lease over authenticated heartbeat, verifies the signature and device ID, closes its normal Edge process, and starts the same profile at the exact exam route using Edge fullscreen kiosk mode. The browser verifies the active local session before unlocking questions.
+5. **Deadline / submit** — the server remains authoritative. The student workspace auto-submits at the deadline; heartbeat also finalizes an expired attempt and applies the one-hour block. The agent uses a monotonic Stopwatch so a network outage cannot extend the local kiosk window.
+6. **Release** — server release, normal submission, expiry, or Platform Admin emergency release closes only the managed Edge profile. The profile is cleared, the local desktop is exposed, and the agent acknowledges release. A one-time Task Scheduler task is also registered as a secondary local deadline watchdog.
+7. **Emergency release** — Platform Admin requests an audited release. The command is delivered on the next authenticated heartbeat. If the reason is emergency release, the server voids the in-progress attempt and records an audit event.
 
-## Important security and reliability rules
+## Database and deployment
 
-- The backend exam attempt deadline and status are authoritative for grading and submission. A local Windows timer is a kiosk-release safety control, not a substitute for server-side auto-submit.
-- Never unlock the device early merely because the browser tab closed, a heartbeat was missed, or a student supplied a client-side event.
-- Never keep a device locked indefinitely because the network, browser, API, or agent crashed. Use a bounded signed lease/deadline and a documented local recovery procedure.
-- Do not run the student exam account as a local Administrator.
-- Keep an independent administrator recovery account and test recovery before enabling kiosk on any production school PC.
-- Device enrollment uses per-device credentials/certificates with rotation and revocation. Do not place platform-admin credentials, database credentials, or a shared fleet secret in the installer.
-- All enrollment, start, stop, release, policy change, and emergency actions are tenant-scoped and audited. Platform-wide enrollment and emergency management are restricted to Platform Admin.
-- Treat Windows Home and unsupported/old Windows builds as incompatible unless the exact kiosk configuration has been verified. Do not infer support from the presence of a PowerShell cmdlet.
-- The agent must be code-signed, delivered through a versioned installer, securely updated, and protected against downgrade/tampering before production rollout.
+Apply migrations in order:
+- \`database/migrations/021_windows_kiosk_control_plane.sql\`
+- \`database/migrations/022_kiosk_tenant_sessions_and_leases.sql\`
 
-## Components still required
+Deploy the matching API and web build. Platform Admin must choose an active institution when creating an enrollment token.
 
-- A signed Windows agent/service and least-privilege interactive launcher.
-- A supported Windows kiosk configuration profile for each validated edition/build. The implementation must use Microsoft's documented Assigned Access / Edge kiosk deployment path; do not assume Set-AssignedAccess -AppName configures the desktop Edge executable.
-- Device enrollment API, one-time enrollment codes, certificate issuance/rotation/revocation, and device-to-institution ownership.
-- Attempt-session authorization and server-signed deadline/lease.
-- Authenticated agent heartbeat and reported effective kiosk state.
-- Idempotent release protocol and audited Platform Admin emergency release.
-- Installer packaging, signing, update channel, uninstall/recovery workflow, and automated tests on disposable Windows 10/11 test VMs/devices.
+## Windows installation
 
-## Acceptance tests before production
+Prerequisites:
+- Windows Pro, Education, or Enterprise; Windows Home is rejected by the installer.
+- Microsoft Edge installed.
+- Enabled local \`ExamGuardStudent\` account that is not an administrator.
+- A separate administrator recovery account.
+- Administrator PowerShell for the installer.
 
-1. Outside an exam, the machine returns to the normal desktop and the student account cannot administer Windows.
-2. Starting an authorized attempt activates the configured kiosk restrictions and reports verified policy state.
-3. A normal server-side submission releases kiosk only after the attempt is finalized.
-4. At the server deadline, the attempt is auto-submitted server-side; the endpoint releases kiosk even if the network is unavailable, then syncs the result when connectivity returns.
-5. Browser crash, API outage, agent restart, device reboot, clock change, and power loss do not create an indefinite lock or extend the signed session deadline.
-6. Platform Admin emergency release is authenticated, audited, and works when online; local recovery works when offline.
-7. A non-enrolled or incompatible device is never displayed as protected.
-8. Test the full workflow on each supported Windows edition/build with a separate recovery administrator before school-wide deployment.
+Keep \`ExamGuard-Kiosk-Agent.ps1\` and \`Install-ExamGuard-Kiosk.ps1\` together. Run:
 
-## Current implementation boundary
+\`\`\`powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\\Install-ExamGuard-Kiosk.ps1 -ApiBaseUrl "https://YOUR-EXAMGUARD-DOMAIN" -WebOrigin "https://YOUR-EXAMGUARD-DOMAIN" -EnrollmentToken "ONE-TIME-TOKEN" -KioskUserName "ExamGuardStudent"
+\`\`\`
 
-The repository currently contains a Platform Admin Kiosk Management planning panel and a read-only PowerShell preflight script. Neither is a Windows kiosk installer, enrollment agent, policy applier, nor remote management service. The current student browser timer and server submission flow do not yet control Windows kiosk state. Keep these distinctions visible in the product until the endpoint components and acceptance tests are complete.
+The installer protects the device credential with Windows DPAPI LocalMachine, restricts the ProgramData ACL to SYSTEM, Administrators, and the dedicated kiosk account, reserves the loopback status URL, and registers an interactive logon task. On the next sign-in as \`ExamGuardStudent\`, open the ExamGuard desktop shortcut and log in.
+
+## Important boundaries still outstanding
+
+- The PowerShell scripts are **not code-signed** and are not packaged as a signed MSI/MSIX. Do not roll them out to all school devices yet.
+- This stage manages a dedicated Edge process/profile. It does **not** configure Windows Assigned Access, Shell Launcher, or Keyboard Filter. It cannot guarantee blocking Alt+Tab, Ctrl+Alt+Del, Windows shell access, power controls, or another local administrator.
+- The Task Scheduler watchdog is secondary. The monotonic timer in the running agent is the primary offline release. If both the agent and Task Scheduler are disabled, or the PC is forcibly powered off, software cannot promise an exact-time release.
+- Browser access to loopback may require local-network permission depending on Edge policy; test the actual managed browser.
+- Server auto-submit occurs on the normal submit request or the next authenticated heartbeat after an offline expiry. The local deadline releases the kiosk; it does not itself grade or submit answers.
+- Confirm Windows 10/11 builds, Edge kiosk behavior, dedicated account permissions, recovery, emergency release, reboot, clock changes, offline deadline, and repeated exam sessions on disposable test machines before production.
+
+## Recovery
+
+The agent does not replace the Windows shell or change the sign-in account. A technician with a separate administrator account can stop the scheduled task and recover the PC. Never make \`ExamGuardStudent\` an administrator.
