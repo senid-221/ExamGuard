@@ -27,6 +27,7 @@ public interface IProtectedRecoveryTransactionStore
 {
     Task CreateAsync(RecoveryTransactionManifest manifest, CancellationToken cancellationToken);
     Task<RecoveryTransactionManifest?> ReadActiveAsync(CancellationToken cancellationToken);
+    Task<IReadOnlyList<RecoveryTransactionJournalEntry>> ReadJournalAsync(string transactionId, CancellationToken cancellationToken);
     Task<RecoveryTransactionJournalEntry> TransitionAsync(
         string transactionId, string nextState, CancellationToken cancellationToken);
 }
@@ -42,6 +43,20 @@ public sealed class ProtectedRecoveryTransactionStore : IProtectedRecoveryTransa
         "Captured", "LockdownApplying", "Locked", "ReleaseRequested",
         "Restoring", "Restored", "RecoveryRequired", "EmergencyReleased"
     };
+    private static readonly IReadOnlyDictionary<string, HashSet<string>> AllowedTransitions =
+        new Dictionary<string, HashSet<string>>(StringComparer.Ordinal)
+        {
+            ["Captured"] = Set("LockdownApplying", "RecoveryRequired", "EmergencyReleased"),
+            ["LockdownApplying"] = Set("Locked", "RecoveryRequired", "EmergencyReleased"),
+            ["Locked"] = Set("ReleaseRequested", "RecoveryRequired", "EmergencyReleased"),
+            ["ReleaseRequested"] = Set("Restoring", "RecoveryRequired", "EmergencyReleased"),
+            ["Restoring"] = Set("Restored", "RecoveryRequired", "EmergencyReleased"),
+            ["RecoveryRequired"] = Set("Restoring", "EmergencyReleased"),
+            ["Restored"] = Set(),
+            ["EmergencyReleased"] = Set()
+        };
+
+    private static HashSet<string> Set(params string[] values) => new(values, StringComparer.Ordinal);
     private readonly string _root;
     private readonly string _mutexName;
     private readonly JsonSerializerOptions _json = new(JsonSerializerDefaults.Web);
@@ -72,9 +87,12 @@ public sealed class ProtectedRecoveryTransactionStore : IProtectedRecoveryTransa
             if (File.Exists(activePath))
                 throw new InvalidOperationException("An active recovery transaction already exists.");
 
+            // Write the immutable manifest and its first journal record before publishing
+            // the active pointer. A crash can leave harmless orphan files, never an active
+            // transaction whose initial journal entry was not durably recorded.
             await AtomicWriteAsync(manifestPath, JsonSerializer.Serialize(manifest, _json), cancellationToken);
-            await AtomicWriteAsync(activePath, JsonSerializer.Serialize(new ActivePointer(manifest.TransactionId), _json), cancellationToken);
             await AppendJournalAsync(manifest.TransactionId, "Captured", cancellationToken);
+            await AtomicWriteAsync(activePath, JsonSerializer.Serialize(new ActivePointer(manifest.TransactionId), _json), cancellationToken);
         }, cancellationToken);
     }
 
@@ -96,6 +114,9 @@ public sealed class ProtectedRecoveryTransactionStore : IProtectedRecoveryTransa
             ValidateManifest(manifest);
             if (!string.Equals(manifest.TransactionId, pointer.TransactionId, StringComparison.Ordinal))
                 throw new InvalidDataException("Active pointer and manifest do not match.");
+            var journal = await ReadJournalWithoutLockAsync(pointer.TransactionId, cancellationToken);
+            if (journal.Count == 0 || journal[^1].State is "Restored" or "EmergencyReleased")
+                throw new InvalidDataException("Active pointer conflicts with the terminal or missing journal state.");
             return manifest;
         }, cancellationToken);
 
@@ -109,11 +130,59 @@ public sealed class ProtectedRecoveryTransactionStore : IProtectedRecoveryTransa
             var active = await ReadActiveWithoutLockAsync(cancellationToken);
             if (active is null || !string.Equals(active.TransactionId, transactionId, StringComparison.Ordinal))
                 throw new InvalidOperationException("Only the active transaction can change state.");
+            var history = await ReadJournalWithoutLockAsync(transactionId, cancellationToken);
+            if (history.Count == 0)
+                throw new InvalidDataException("Transaction journal has no initial state.");
+            var currentState = history[^1].State;
+            if (!AllowedTransitions.TryGetValue(currentState, out var allowed) || !allowed.Contains(nextState))
+                throw new InvalidOperationException($"Illegal recovery state transition: {currentState} -> {nextState}.");
             var entry = await AppendJournalAsync(transactionId, nextState, cancellationToken);
             if (nextState is "Restored" or "EmergencyReleased")
                 File.Delete(Path.Combine(_root, "active-transaction.json"));
             return entry;
         }, cancellationToken);
+    }
+
+    public Task<IReadOnlyList<RecoveryTransactionJournalEntry>> ReadJournalAsync(
+        string transactionId, CancellationToken cancellationToken)
+    {
+        if (!Guid.TryParse(transactionId, out _))
+            throw new InvalidDataException("Transaction ID is invalid.");
+        return WithLockAsync<IReadOnlyList<RecoveryTransactionJournalEntry>>(
+            () => ReadJournalWithoutLockAsync(transactionId, cancellationToken), cancellationToken);
+    }
+
+    private async Task<IReadOnlyList<RecoveryTransactionJournalEntry>> ReadJournalWithoutLockAsync(
+        string transactionId, CancellationToken token)
+    {
+        var path = JournalPath(transactionId);
+        if (!File.Exists(path)) return Array.Empty<RecoveryTransactionJournalEntry>();
+        var lines = await File.ReadAllLinesAsync(path, token);
+        if (lines.Length == 0) throw new InvalidDataException("Transaction journal is empty/corrupt.");
+        var entries = new List<RecoveryTransactionJournalEntry>(lines.Length);
+        var expectedSequence = 1L;
+        var previousHash = new string('0', 64);
+        foreach (var line in lines)
+        {
+            if (string.IsNullOrWhiteSpace(line))
+                throw new InvalidDataException("Transaction journal contains an empty record.");
+            var entry = JsonSerializer.Deserialize<RecoveryTransactionJournalEntry>(line, _json)
+                ?? throw new InvalidDataException("Transaction journal contains an invalid record.");
+            if (entry.Sequence != expectedSequence || entry.TransactionId != transactionId ||
+                !States.Contains(entry.State) || entry.PreviousEntrySha256 != previousHash || !VerifyEntry(entry))
+                throw new InvalidDataException("Transaction journal chain integrity check failed.");
+            if (!DateTimeOffset.TryParse(entry.RecordedAtUtc, out var recorded) || recorded.Offset != TimeSpan.Zero)
+                throw new InvalidDataException("Transaction journal timestamp is invalid.");
+            if (entries.Count == 0 && entry.State != "Captured")
+                throw new InvalidDataException("Transaction journal must begin with Captured.");
+            if (entries.Count > 0 &&
+                (!AllowedTransitions.TryGetValue(entries[^1].State, out var allowed) || !allowed.Contains(entry.State)))
+                throw new InvalidDataException("Transaction journal contains an illegal state transition.");
+            entries.Add(entry);
+            previousHash = entry.EntrySha256;
+            expectedSequence = checked(expectedSequence + 1);
+        }
+        return entries;
     }
 
     private async Task<RecoveryTransactionManifest?> ReadActiveWithoutLockAsync(CancellationToken token)
@@ -128,6 +197,11 @@ public sealed class ProtectedRecoveryTransactionStore : IProtectedRecoveryTransa
             await File.ReadAllTextAsync(manifestPath, token), _json)
             ?? throw new InvalidDataException("Manifest is corrupt.");
         ValidateManifest(manifest);
+        if (manifest.TransactionId != pointer.TransactionId)
+            throw new InvalidDataException("Active pointer and manifest do not match.");
+        var history = await ReadJournalWithoutLockAsync(pointer.TransactionId, token);
+        if (history.Count == 0 || history[^1].State is "Restored" or "EmergencyReleased")
+            throw new InvalidDataException("Active pointer conflicts with the journal state.");
         return manifest;
     }
 
@@ -135,19 +209,14 @@ public sealed class ProtectedRecoveryTransactionStore : IProtectedRecoveryTransa
         string transactionId, string state, CancellationToken token)
     {
         var path = JournalPath(transactionId);
-        var previousHash = new string('0', 64);
-        long sequence = 1;
-        if (File.Exists(path))
-        {
-            var lines = await File.ReadAllLinesAsync(path, token);
-            if (lines.Length == 0) throw new InvalidDataException("Transaction journal is empty/corrupt.");
-            var previous = JsonSerializer.Deserialize<RecoveryTransactionJournalEntry>(lines[^1], _json)
-                ?? throw new InvalidDataException("Transaction journal is corrupt.");
-            if (!VerifyEntry(previous) || previous.TransactionId != transactionId)
-                throw new InvalidDataException("Transaction journal integrity check failed.");
-            previousHash = previous.EntrySha256;
-            sequence = checked(previous.Sequence + 1);
-        }
+        var history = await ReadJournalWithoutLockAsync(transactionId, token);
+        var previousHash = history.Count == 0 ? new string('0', 64) : history[^1].EntrySha256;
+        var sequence = history.Count == 0 ? 1 : checked(history[^1].Sequence + 1);
+        if (history.Count == 0 && state != "Captured")
+            throw new InvalidDataException("The first transaction journal state must be Captured.");
+        if (history.Count > 0 &&
+            (!AllowedTransitions.TryGetValue(history[^1].State, out var allowed) || !allowed.Contains(state)))
+            throw new InvalidOperationException($"Illegal recovery state transition: {history[^1].State} -> {state}.");
         var timestamp = DateTimeOffset.UtcNow.ToString("O");
         var hashInput = $"{sequence}\n{transactionId}\n{state}\n{timestamp}\n{previousHash}";
         var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(hashInput))).ToLowerInvariant();
@@ -174,7 +243,8 @@ public sealed class ProtectedRecoveryTransactionStore : IProtectedRecoveryTransa
 
     private static void ValidateManifest(RecoveryTransactionManifest m)
     {
-        if (m.SchemaVersion != 1 || !Guid.TryParse(m.TransactionId, out _) ||
+        if (m is null || m.BaselineSha256 is null || m.CreatedAtUtc is null || m.BaselineSnapshotJson is null ||
+            m.SchemaVersion != 1 || !Guid.TryParse(m.TransactionId, out _) ||
             string.IsNullOrWhiteSpace(m.DeviceId) || m.DeviceId.Length > 256 ||
             !Guid.TryParse(m.SessionId, out _) || string.IsNullOrWhiteSpace(m.BaselineSnapshotJson) ||
             !DateTimeOffset.TryParse(m.CreatedAtUtc, out var created) ||
