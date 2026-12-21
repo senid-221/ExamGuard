@@ -24,12 +24,24 @@ public sealed class RecoveryStatusDiagnosticCoordinator
     private readonly IProtectedRecoveryTransactionStore _store;
     private readonly RecoveryReleaseOrchestrationCoordinator _orchestration;
 
+    private readonly RecoveryReleaseReadinessCoordinator _readiness;
+
     public RecoveryStatusDiagnosticCoordinator(
         IProtectedRecoveryTransactionStore store,
         RecoveryReleaseOrchestrationCoordinator orchestration)
+        : this(store, orchestration,
+            new RecoveryReleaseReadinessCoordinator(new UnverifiedWindowsReleaseAcceptanceProvider()))
+    {
+    }
+
+    public RecoveryStatusDiagnosticCoordinator(
+        IProtectedRecoveryTransactionStore store,
+        RecoveryReleaseOrchestrationCoordinator orchestration,
+        RecoveryReleaseReadinessCoordinator readiness)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _orchestration = orchestration ?? throw new ArgumentNullException(nameof(orchestration));
+        _readiness = readiness ?? throw new ArgumentNullException(nameof(readiness));
     }
 
     public async Task<RecoveryStatusDiagnostic> GetStatusAsync(CancellationToken cancellationToken)
@@ -95,13 +107,20 @@ public sealed class RecoveryStatusDiagnosticCoordinator
         try
         {
             var plan = _orchestration.CreatePlan(manifest, journal, progress);
+            var blockingReasons = plan.BlockingReasons.ToList();
+            if (plan.ObservedState is "ReleaseRequested" or "EmergencyReleaseRequested")
+            {
+                var readiness = await _readiness.AssessAsync(manifest, journal, cancellationToken);
+                blockingReasons.AddRange(readiness.BlockingReasons);
+            }
+
             var requiresReview = plan.NextSafeStep == "PlatformAdminReviewRequired";
             return new RecoveryStatusDiagnostic(
                 true,
                 plan.TransactionId,
                 plan.ObservedState,
                 plan.AdapterProgress,
-                plan.BlockingReasons,
+                blockingReasons.Distinct(StringComparer.Ordinal).ToArray(),
                 plan.NextSafeStep,
                 requiresReview,
                 RestoreExecutionEnabled: false,
