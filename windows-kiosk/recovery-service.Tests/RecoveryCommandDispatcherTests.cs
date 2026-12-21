@@ -59,11 +59,28 @@ public sealed class RecoveryCommandDispatcherTests
     }
 
     [Fact]
-    public async Task RejectsWhenActiveTransactionDisappears()
+    public async Task GetStatus_ReturnsReadOnlyEmptyDiagnosticWhenNoTransactionExists()
     {
-        var dispatcher = new RecoveryCommandDispatcher(new FakeStore(null));
-        await Assert.ThrowsAsync<InvalidDataException>(() =>
-            dispatcher.DispatchAsync(Command("GetStatus"), CancellationToken.None));
+        var store = new FakeStore(null);
+        var diagnostics = new RecoveryStatusDiagnosticCoordinator(
+            store, new RecoveryReleaseOrchestrationCoordinator());
+        var dispatcher = new RecoveryCommandDispatcher(
+            store,
+            new RecoveryReleaseReadinessCoordinator(new UnverifiedWindowsReleaseAcceptanceProvider()),
+            diagnostics);
+
+        var response = await dispatcher.DispatchAsync(Command("GetStatus"), CancellationToken.None);
+
+        Assert.Equal("Executed", response.Status);
+        Assert.Null(response.CurrentState);
+        Assert.Null(response.ErrorCode);
+        Assert.NotNull(response.Diagnostic);
+        Assert.False(response.Diagnostic!.HasActiveTransaction);
+        Assert.Equal("NoActiveRecoveryTransaction", response.Diagnostic.RecommendedNextStep);
+        Assert.False(response.Diagnostic.RestoreExecutionEnabled);
+        Assert.False(response.Diagnostic.RebootRequested);
+        Assert.False(response.Diagnostic.TerminalCompletionAllowed);
+        Assert.Equal(0, store.Transitions);
     }
 
     private static VerifiedRecoveryCommand Command(string name)

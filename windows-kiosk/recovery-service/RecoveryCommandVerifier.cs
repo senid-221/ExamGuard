@@ -91,7 +91,11 @@ public sealed class RecoveryCommandVerifier : IRecoveryCommandVerifier
         if (!string.Equals(payload.DeviceId, _deviceId, StringComparison.Ordinal))
             throw new InvalidDataException("The recovery command targets a different device.");
 
-        await ValidateActiveTransactionAsync(payload, cancellationToken);
+        // Status is read-only and must remain available when no transaction exists.
+        // If a transaction is active, the dispatcher still enforces manifest/journal
+        // binding before returning its details. Release commands always require a binding.
+        if (payload.Command != "GetStatus")
+            await ValidateActiveTransactionAsync(payload, cancellationToken);
 
         await _replayStore.ReserveAsync(
             payload.CommandId, payload.Nonce, expiresAt, now, cancellationToken);
