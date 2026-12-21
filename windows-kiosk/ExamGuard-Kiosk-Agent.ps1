@@ -142,7 +142,52 @@ function Handle-LocalRequest($Context) {
   if($origin -eq $script:Config.WebOrigin){$res.Headers.Add('Access-Control-Allow-Origin',$origin);$res.Headers.Add('Vary','Origin');$res.Headers.Add('Access-Control-Allow-Methods','GET, OPTIONS');$res.Headers.Add('Access-Control-Allow-Headers','Content-Type');if($req.Headers['Access-Control-Request-Private-Network'] -eq 'true'){$res.Headers.Add('Access-Control-Allow-Private-Network','true')}}
   if($req.HttpMethod -eq 'OPTIONS'){$res.StatusCode=204;$res.Close();return}
   if($req.HttpMethod -ne 'GET' -or $req.Url.AbsolutePath -ne '/status'){$res.StatusCode=404;$res.Close();return}
-  $body=@{deviceId=$script:DeviceId;agentVersion=$AgentVersion;activeSessionId=$script:ActiveSessionId;state=$(if($script:ActiveSessionId){'kiosk_active'}else{'idle'})}|ConvertTo-Json -Compress
+  if($origin -ne $script:Config.WebOrigin){$res.StatusCode=403;$res.Close();return}
+  $challenge=[string]$req.QueryString['challenge']
+  $signature=$null
+  if($challenge -match '^[a-f0-9]{64}
+  $bytes=[Text.Encoding]::UTF8.GetBytes($body);$res.ContentType='application/json';$res.ContentLength64=$bytes.Length;$res.OutputStream.Write($bytes,0,$bytes.Length);$res.Close()
+}
+New-Item -ItemType Directory -Path $StatePath -Force|Out-Null
+try {
+  $script:Config=Get-Content -LiteralPath $ConfigPath -Raw|ConvertFrom-Json
+  $script:EdgePath=Get-EdgePath; Initialize-Enrollment
+  if($ReleaseOnly){
+    if(Test-Path -LiteralPath $ActiveSessionPath){
+      $saved=Get-Content -LiteralPath $ActiveSessionPath -Raw|ConvertFrom-Json
+      if([string]$saved.sessionId -eq $ReleaseSessionId){
+        Stop-ManagedEdge; Clear-EdgeProfile; Send-ReleaseAck $ReleaseSessionId 'scheduled_local_lease_watchdog'
+        Remove-Item -LiteralPath $ActiveSessionPath -Force
+        Write-AgentLog "Scheduled watchdog released kiosk session $ReleaseSessionId."
+      }
+    }
+    Remove-LocalReleaseTask $ReleaseSessionId
+    exit 0
+  }
+  if(Test-Path -LiteralPath $ActiveSessionPath){Clear-EdgeProfile;Remove-Item -LiteralPath $ActiveSessionPath -Force;Write-AgentLog 'Interrupted session closed locally during recovery.'}
+  New-Item -ItemType Directory -Path $ProfilePath -Force|Out-Null
+  $script:Listener=[Net.HttpListener]::new();$script:Listener.Prefixes.Add("http://127.0.0.1:$LocalPort/");$script:Listener.Start()
+  $asyncContext=$script:Listener.BeginGetContext($null,$null)
+  Write-AgentLog "Agent ready. DeviceId=$($script:DeviceId); local status port=$LocalPort"
+  while($true){
+    if($script:ActiveSessionId -and $script:ActiveStopwatch -and $script:ActiveStopwatch.ElapsedMilliseconds -ge $script:ActiveRemainingMs){Release-ActiveSession 'local_monotonic_lease_expired'}
+    if($asyncContext.IsCompleted){try{$ctx=$script:Listener.EndGetContext($asyncContext);Handle-LocalRequest $ctx}catch{Write-AgentLog "Local status error: $($_.Exception.Message)"};$asyncContext=$script:Listener.BeginGetContext($null,$null)}
+    if(([DateTimeOffset]::UtcNow-$script:LastHeartbeat).TotalSeconds -ge 15){
+      try{$state=if($script:ActiveSessionId){'active'}else{'idle'};$reply=Invoke-AgentApi '/agent/heartbeat' $script:DeviceToken @{agentState=$state;sessionId=$script:ActiveSessionId};$script:LastHeartbeat=[DateTimeOffset]::UtcNow
+        if($reply.command -eq 'start'){Start-KioskSession $reply}elseif($reply.command -eq 'release' -and $reply.session){Release-ActiveSession ([string]$reply.session.reason)}
+      }catch{Write-AgentLog "Heartbeat/command error: $($_.Exception.Message)";$script:LastHeartbeat=[DateTimeOffset]::UtcNow}
+    }
+    Start-Sleep -Milliseconds 250
+  }
+}catch{Write-AgentLog "Agent stopped: $($_.Exception.Message)";throw}
+finally{if($script:Listener -and $script:Listener.IsListening){$script:Listener.Stop();$script:Listener.Close()}}
+){
+    $sha=[Security.Cryptography.SHA256]::Create()
+    try{$key=([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($script:DeviceToken)))).Replace('-','').ToLowerInvariant()}finally{$sha.Dispose()}
+    $hmac=[Security.Cryptography.HMACSHA256]::new([Text.Encoding]::UTF8.GetBytes($key))
+    try{$signature=[Convert]::ToBase64String($hmac.ComputeHash([Text.Encoding]::UTF8.GetBytes($challenge))).TrimEnd('=').Replace('+','-').Replace('/','_')}finally{$hmac.Dispose()}
+  }
+  $body=@{deviceId=$script:DeviceId;agentVersion=$AgentVersion;activeSessionId=$script:ActiveSessionId;challengeSignature=$signature;state=$(if($script:ActiveSessionId){'kiosk_active'}else{'idle'})}|ConvertTo-Json -Compress
   $bytes=[Text.Encoding]::UTF8.GetBytes($body);$res.ContentType='application/json';$res.ContentLength64=$bytes.Length;$res.OutputStream.Write($bytes,0,$bytes.Length);$res.Close()
 }
 New-Item -ItemType Directory -Path $StatePath -Force|Out-Null
