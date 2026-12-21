@@ -56,7 +56,7 @@ public sealed class ProtectedRecoveryTransactionStore : IProtectedRecoveryTransa
 {
     private static readonly HashSet<string> States = new(StringComparer.Ordinal)
     {
-        "Captured", "LockdownApplying", "Locked", "ReleaseRequested",
+        "Captured", "LockdownApplying", "Locked", "ReleaseRequested", "EmergencyReleaseRequested",
         "Restoring", "Restored", "RecoveryRequired", "EmergencyReleased"
     };
     private static readonly IReadOnlyDictionary<string, HashSet<string>> AllowedTransitions =
@@ -64,10 +64,11 @@ public sealed class ProtectedRecoveryTransactionStore : IProtectedRecoveryTransa
         {
             ["Captured"] = Set("LockdownApplying", "RecoveryRequired"),
             ["LockdownApplying"] = Set("Locked", "RecoveryRequired"),
-            ["Locked"] = Set("ReleaseRequested", "RecoveryRequired"),
+            ["Locked"] = Set("ReleaseRequested", "EmergencyReleaseRequested", "RecoveryRequired"),
             ["ReleaseRequested"] = Set("Restoring", "RecoveryRequired"),
+            ["EmergencyReleaseRequested"] = Set("RecoveryRequired"),
             ["Restoring"] = Set("Restored", "RecoveryRequired"),
-            ["RecoveryRequired"] = Set("Restoring"),
+            ["RecoveryRequired"] = Set("Restoring", "EmergencyReleaseRequested"),
             ["Restored"] = Set(),
             ["EmergencyReleased"] = Set()
         };
