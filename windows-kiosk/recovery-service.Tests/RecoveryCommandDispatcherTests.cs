@@ -19,13 +19,40 @@ public sealed class RecoveryCommandDispatcherTests
     [Theory]
     [InlineData("ReleaseExam")]
     [InlineData("EmergencyRelease")]
-    public async Task ReleaseCommands_AreNotExecutedUntilRestoreWorkflowIsWired(string commandName)
+    public async Task SignedReleaseCommand_RecordsDurableIntentButDoesNotExecuteRestore(string commandName)
     {
-        var store = new FakeStore("RecoveryRequired");
+        var store = new FakeStore("Locked");
         var response = await new RecoveryCommandDispatcher(store).DispatchAsync(Command(commandName), CancellationToken.None);
+        Assert.Equal("ReleaseIntentRecorded", response.Status);
+        Assert.Equal("RestoreExecutionNotEnabled", response.ErrorCode);
+        Assert.Equal("ReleaseRequested", response.CurrentState);
+        Assert.Equal(1, store.Transitions);
+        Assert.Equal(new[] { "Captured", "Locked", "ReleaseRequested" }, store.States);
+    }
+
+    [Theory]
+    [InlineData("ReleaseExam")]
+    [InlineData("EmergencyRelease")]
+    public async Task RepeatedReleaseCommand_DoesNotDuplicateReleaseIntent(string commandName)
+    {
+        var store = new FakeStore("ReleaseRequested");
+        var response = await new RecoveryCommandDispatcher(store).DispatchAsync(Command(commandName), CancellationToken.None);
+        Assert.Equal("ReleaseIntentRecorded", response.Status);
+        Assert.Equal("ReleaseRequested", response.CurrentState);
+        Assert.Equal(0, store.Transitions);
+    }
+
+    [Theory]
+    [InlineData("RecoveryRequired", "RecoveryRequiresAdministratorReview")]
+    [InlineData("Restoring", "RecoveryAlreadyInProgress")]
+    public async Task UnresolvedOrInProgressRecovery_IsNotAdvancedByAnotherReleaseCommand(
+        string state, string expectedReason)
+    {
+        var store = new FakeStore(state);
+        var response = await new RecoveryCommandDispatcher(store).DispatchAsync(Command("EmergencyRelease"), CancellationToken.None);
         Assert.Equal("VerifiedNotExecuted", response.Status);
-        Assert.Equal("ReleaseExecutionNotEnabled", response.ErrorCode);
-        Assert.Equal("RecoveryRequired", response.CurrentState);
+        Assert.Equal(expectedReason, response.ErrorCode);
+        Assert.Equal(state, response.CurrentState);
         Assert.Equal(0, store.Transitions);
     }
 
@@ -39,47 +66,65 @@ public sealed class RecoveryCommandDispatcherTests
 
     private static VerifiedRecoveryCommand Command(string name)
     {
+        var now = DateTimeOffset.UtcNow;
         var payload = new RecoveryCommandPayload(
             1, "33333333-3333-4333-8333-333333333333", "device-01",
             "11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222",
-            name, DateTimeOffset.UtcNow.ToString("O"), DateTimeOffset.UtcNow.AddMinutes(1).ToString("O"),
+            name, now.ToString("O"), now.AddMinutes(1).ToString("O"),
             new string('n', 32), name == "EmergencyRelease" ? "Approved emergency recovery" : null);
-        return new VerifiedRecoveryCommand("test-key", payload, DateTimeOffset.UtcNow);
+        return new VerifiedRecoveryCommand("test-key", payload, now);
     }
 
-    private sealed class FakeStore(string? state) : IProtectedRecoveryTransactionStore
+    private sealed class FakeStore : IProtectedRecoveryTransactionStore
     {
+        private string? _state;
         public int Transitions { get; private set; }
+        public List<string> States { get; } = new();
+
+        public FakeStore(string? state)
+        {
+            _state = state;
+            if (state is not null)
+            {
+                States.Add("Captured");
+                if (state != "Captured") States.Add(state);
+            }
+        }
+
         public Task CreateAsync(RecoveryTransactionManifest manifest, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<RecoveryTransactionManifest?> ReadActiveAsync(CancellationToken cancellationToken) =>
-            Task.FromResult(state is null ? null : new RecoveryTransactionManifest(
+            Task.FromResult(_state is null ? null : new RecoveryTransactionManifest(
                 1, "11111111-1111-4111-8111-111111111111", "device-01",
                 "22222222-2222-4222-8222-222222222222", DateTimeOffset.UtcNow.ToString("O"),
                 "{}", new string('a', 64)));
+
         public Task<IReadOnlyList<RecoveryTransactionJournalEntry>> ReadJournalAsync(string transactionId, CancellationToken cancellationToken)
         {
-            IReadOnlyList<RecoveryTransactionJournalEntry> entries = state is null
+            IReadOnlyList<RecoveryTransactionJournalEntry> entries = _state is null
                 ? Array.Empty<RecoveryTransactionJournalEntry>()
-                : new[] { new RecoveryTransactionJournalEntry(
-                    1, transactionId, state, DateTimeOffset.UtcNow.ToString("O"),
-                    new string('0', 64), new string('b', 64)) };
+                : States.Select((state, index) => new RecoveryTransactionJournalEntry(
+                    index + 1, transactionId, state, DateTimeOffset.UtcNow.ToString("O"),
+                    new string('0', 64), new string('b', 64))).ToArray();
             return Task.FromResult(entries);
         }
+
         public Task<RecoveryTransactionJournalEntry> TransitionAsync(string transactionId, string nextState, CancellationToken cancellationToken)
         {
+            if (_state != "Locked" || nextState != "ReleaseRequested")
+                throw new InvalidOperationException("Unexpected test transition.");
+            _state = nextState;
+            States.Add(nextState);
             Transitions++;
-            throw new InvalidOperationException("Dispatcher must not mutate journal state.");
+            return Task.FromResult(new RecoveryTransactionJournalEntry(
+                States.Count, transactionId, nextState, DateTimeOffset.UtcNow.ToString("O"),
+                new string('0', 64), new string('b', 64)));
         }
 
         public Task<RecoveryTransactionJournalEntry> CompleteVerifiedRestorationAsync(
             string transactionId, long expectedJournalSequence, string expectedJournalEntrySha256,
-            CancellationToken cancellationToken) =>
-            throw new InvalidOperationException("Dispatcher must not complete recovery transactions.");
-
+            CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<RecoveryAdapterProgressEntry> RecordAdapterProgressAsync(
-            string transactionId, string adapterId, string stage, CancellationToken cancellationToken) =>
-            throw new InvalidOperationException("Dispatcher must not record adapter progress.");
-
+            string transactionId, string adapterId, string stage, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<IReadOnlyList<RecoveryAdapterProgressEntry>> ReadAdapterProgressAsync(
             string transactionId, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<RecoveryAdapterProgressEntry>>(Array.Empty<RecoveryAdapterProgressEntry>());
