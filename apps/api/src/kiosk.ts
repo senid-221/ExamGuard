@@ -6,14 +6,7 @@ import { requireAuth, requireRoles } from './auth.js';
 
 export const kioskRouter = Router();
 const hash = (value: string) => createHash('sha256').update(value).digest('hex');
-const safeEqual = (a: string, b: string) => {
-  const left = Buffer.from(a, 'hex'); const right = Buffer.from(b, 'hex');
-  return left.length === right.length && timingSafeEqual(left, right);
-};
-const db = () => {
-  if (!platformPool) throw Object.assign(new Error('PLATFORM_DATABASE_UNAVAILABLE'), { statusCode: 503 });
-  return platformPool;
-};
+const db = () => pool;
 const admin = [requireAuth, requireRoles('platform_admin')];
 
 kioskRouter.get('/devices', ...admin, async (_req, res, next) => {
