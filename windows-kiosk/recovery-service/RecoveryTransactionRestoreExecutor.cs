@@ -28,9 +28,13 @@ public sealed class RecoveryTransactionRestoreExecutor
     };
 
     private readonly IReadOnlyDictionary<string, IRecoveryPolicyRestoreAdapter> _adapters;
+    private readonly IProtectedRecoveryTransactionStore _transactionStore;
 
-    public RecoveryTransactionRestoreExecutor(IEnumerable<IRecoveryPolicyRestoreAdapter> adapters)
+    public RecoveryTransactionRestoreExecutor(
+        IEnumerable<IRecoveryPolicyRestoreAdapter> adapters,
+        IProtectedRecoveryTransactionStore transactionStore)
     {
+        _transactionStore = transactionStore ?? throw new ArgumentNullException(nameof(transactionStore));
         var map = new Dictionary<string, IRecoveryPolicyRestoreAdapter>(StringComparer.Ordinal);
         foreach (var adapter in adapters)
         {
@@ -124,9 +128,67 @@ public sealed class RecoveryTransactionRestoreExecutor
         foreach (var step in restorePlan)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            await step.Adapter.RestoreBaselineAsync(step.State, cancellationToken);
-            if (!await step.Adapter.VerifyBaselineAsync(step.State, cancellationToken))
+
+            // Persist intent before touching Windows. If this write fails, no adapter
+            // mutation is allowed to begin.
+            await _transactionStore.RecordAdapterProgressAsync(
+                request.TransactionId, step.Adapter.AdapterId, "RestoreStarted", cancellationToken);
+
+            try
+            {
+                await step.Adapter.RestoreBaselineAsync(step.State, cancellationToken);
+            }
+            catch (Exception restoreError)
+            {
+                try
+                {
+                    await _transactionStore.RecordAdapterProgressAsync(
+                        request.TransactionId, step.Adapter.AdapterId, "RestoreFailed", CancellationToken.None);
+                }
+                catch (Exception journalError)
+                {
+                    throw new AggregateException(
+                        $"Restore failed for {step.Adapter.AdapterId}, and its failure could not be journaled.",
+                        restoreError, journalError);
+                }
+                throw;
+            }
+
+            // Never continue to verification or the next adapter unless the durable
+            // completion record was successfully written.
+            await _transactionStore.RecordAdapterProgressAsync(
+                request.TransactionId, step.Adapter.AdapterId, "RestoreCompleted", cancellationToken);
+
+            bool verified;
+            try
+            {
+                verified = await step.Adapter.VerifyBaselineAsync(step.State, cancellationToken);
+            }
+            catch (Exception verificationError)
+            {
+                try
+                {
+                    await _transactionStore.RecordAdapterProgressAsync(
+                        request.TransactionId, step.Adapter.AdapterId, "VerificationFailed", CancellationToken.None);
+                }
+                catch (Exception journalError)
+                {
+                    throw new AggregateException(
+                        $"Verification failed for {step.Adapter.AdapterId}, and its failure could not be journaled.",
+                        verificationError, journalError);
+                }
+                throw;
+            }
+
+            if (!verified)
+            {
+                await _transactionStore.RecordAdapterProgressAsync(
+                    request.TransactionId, step.Adapter.AdapterId, "VerificationFailed", CancellationToken.None);
                 throw new InvalidOperationException($"Baseline verification failed for {step.Adapter.AdapterId}.");
+            }
+
+            await _transactionStore.RecordAdapterProgressAsync(
+                request.TransactionId, step.Adapter.AdapterId, "VerificationPassed", cancellationToken);
             restored.Add(step.Adapter.AdapterId);
         }
 
