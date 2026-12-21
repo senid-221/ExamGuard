@@ -6,6 +6,7 @@ builder.Services.AddWindowsService(options =>
     options.ServiceName = "ExamGuard Protected Recovery";
 });
 builder.Services.AddSingleton<IReplayProtectionStore, ReplayProtectionStore>();
+builder.Services.AddSingleton<IProtectedRecoveryTransactionStore, ProtectedRecoveryTransactionStore>();
 builder.Services.AddSingleton<IRecoveryCommandVerifier, RecoveryCommandVerifier>();
 builder.Services.AddHostedService<RecoveryWorker>();
 builder.Services.AddHostedService<RecoveryCommandPipeServer>();
