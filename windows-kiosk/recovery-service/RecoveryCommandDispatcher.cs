@@ -43,32 +43,30 @@ public sealed class RecoveryCommandDispatcher : IRecoveryCommandDispatcher
         ArgumentNullException.ThrowIfNull(command);
         var payload = command.Payload;
 
-        // GetStatus is signed and device-bound by the verifier. It is deliberately
-        // independent of active-transaction availability so diagnostics can report
-        // corrupt/unreadable metadata instead of failing before a response is sent.
-        if (payload.Command == "GetStatus")
+        // When the diagnostic coordinator is available, it owns the complete
+        // read-only status path and converts unreadable metadata into an explicit
+        // fail-closed diagnostic. Keep the legacy verified-journal path for callers
+        // that construct the dispatcher without diagnostics.
+        if (payload.Command == "GetStatus" && _diagnostics is not null)
         {
-            var diagnostic = _diagnostics is null
-                ? null
-                : await _diagnostics.GetStatusAsync(cancellationToken);
+            var diagnostic = await _diagnostics.GetStatusAsync(cancellationToken);
             return new RecoveryPipeResponse(
                 "Executed", payload.CommandId, payload.Command, null,
-                diagnostic?.CurrentState, diagnostic);
+                diagnostic.CurrentState, diagnostic);
         }
 
         var manifest = await _store.ReadActiveAsync(cancellationToken);
         if (manifest is null)
+        {
+            if (payload.Command == "GetStatus")
+                return new RecoveryPipeResponse("Executed", payload.CommandId, payload.Command, null);
             throw new InvalidDataException("No active recovery transaction exists.");
+        }
         var journal = await _store.ReadJournalAsync(manifest.TransactionId, cancellationToken);
         var currentState = RecoveryCommandTransactionBinding.Validate(payload, manifest, journal);
 
         if (payload.Command == "GetStatus")
-        {
-            var diagnostic = _diagnostics is null
-                ? null
-                : await _diagnostics.GetStatusAsync(cancellationToken);
-            return new RecoveryPipeResponse("Executed", payload.CommandId, payload.Command, null, currentState, diagnostic);
-        }
+            return new RecoveryPipeResponse("Executed", payload.CommandId, payload.Command, null, currentState);
 
         if (payload.Command is not ("ReleaseExam" or "EmergencyRelease"))
             throw new InvalidDataException("The recovery command is not supported by the dispatcher.");

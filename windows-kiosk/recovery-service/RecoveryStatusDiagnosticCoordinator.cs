@@ -34,6 +34,7 @@ public sealed class RecoveryStatusDiagnosticCoordinator
 
     public async Task<RecoveryStatusDiagnostic> GetStatusAsync(CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         RecoveryTransactionManifest? manifest;
         try
         {
@@ -44,6 +45,7 @@ public sealed class RecoveryStatusDiagnosticCoordinator
             return Unavailable("ActiveTransactionReadFailed");
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         if (manifest is null)
         {
             return new RecoveryStatusDiagnostic(
@@ -57,6 +59,7 @@ public sealed class RecoveryStatusDiagnosticCoordinator
                 TerminalCompletionAllowed: false);
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         IReadOnlyList<RecoveryTransactionJournalEntry> journal;
         try
         {
@@ -67,6 +70,7 @@ public sealed class RecoveryStatusDiagnosticCoordinator
             return Unavailable("JournalReadFailed", manifest.TransactionId);
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         IReadOnlyList<RecoveryAdapterProgressEntry> progress;
         try
         {
@@ -77,6 +81,7 @@ public sealed class RecoveryStatusDiagnosticCoordinator
             return Unavailable("AdapterProgressReadFailed", manifest.TransactionId);
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         try
         {
             var plan = _orchestration.CreatePlan(manifest, journal, progress);
