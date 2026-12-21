@@ -292,7 +292,7 @@ kioskRouter.post('/agent/released', authenticateAgent, async (req: any, res, nex
       return res.status(409).json({ error: 'RELEASE_NOT_AUTHORIZED_YET' });
     }
     const effectiveReason = emergencyRequested ? 'platform_admin_emergency_release' :
-      (info.release_reason || (deadlineReached ? 'lease_deadline_reached' : (parsed.data.reason || 'attempt_finished')));
+      (info.release_reason || (deadlineReached ? 'lease_deadline_reached' : (attemptFinished ? 'attempt_finished' : 'server_release_requested')));
     if (emergencyRequested) {
       await withTenant(info.institution_id,async client=>{
         await client.query(
