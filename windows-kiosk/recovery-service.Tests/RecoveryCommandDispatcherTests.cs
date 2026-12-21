@@ -48,11 +48,16 @@ public sealed class RecoveryCommandDispatcherTests
     [Theory]
     [InlineData("ReleaseExam", "EmergencyReleaseRequested")]
     [InlineData("EmergencyRelease", "ReleaseRequested")]
-    public async Task NormalAndEmergencyReleaseCannotReuseEachOthersIntent(string commandName, string existingIntent)
+    public async Task ConflictingReleaseCommand_IsRejectedWithoutChangingTheRecordedIntent(
+        string commandName, string existingIntent)
     {
         var store = new FakeStore(existingIntent);
-        await Assert.ThrowsAsync<InvalidDataException>(() =>
-            new RecoveryCommandDispatcher(store).DispatchAsync(Command(commandName), CancellationToken.None));
+        var response = await new RecoveryCommandDispatcher(store).DispatchAsync(
+            Command(commandName), CancellationToken.None);
+
+        Assert.Equal("VerifiedNotExecuted", response.Status);
+        Assert.Equal("ConflictingReleaseIntentAlreadyRecorded", response.ErrorCode);
+        Assert.Equal(existingIntent, response.CurrentState);
         Assert.Equal(0, store.Transitions);
     }
 
