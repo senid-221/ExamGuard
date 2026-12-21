@@ -154,4 +154,4 @@ public sealed class RecoveryReleaseOrchestrationCoordinatorTests
         }
         return entries.ToArray();
     }
-}}
+}
