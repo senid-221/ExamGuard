@@ -242,7 +242,10 @@ public sealed class ProtectedRecoveryTransactionStore : IProtectedRecoveryTransa
                 _ when adapterHistory[^1].Stage == "VerificationFailed" => null,
                 _ => null
             };
-            if (expected is null || stage != expected)
+            var validStage = expected == "VerificationPassed"
+                ? stage is "VerificationPassed" or "VerificationFailed"
+                : stage == expected;
+            if (expected is null || !validStage)
                 throw new InvalidOperationException("Adapter progress stage is out of order or already terminal.");
 
             var previousHash = history.Count == 0 ? new string('0', 64) : history[^1].EntrySha256;
