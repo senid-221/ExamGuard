@@ -160,7 +160,7 @@ public sealed class RecoveryReleaseOrchestrationCoordinator
 
     private static bool VerifyProgressEntryHash(RecoveryAdapterProgressEntry entry)
     {
-        var input = $"{entry.Sequence}\\n{entry.TransactionId}\\n{entry.AdapterId}\\n{entry.Stage}\\n{entry.RecordedAtUtc}\\n{entry.PreviousEntrySha256}";
+        var input = $"{entry.Sequence}\n{entry.TransactionId}\n{entry.AdapterId}\n{entry.Stage}\n{entry.RecordedAtUtc}\n{entry.PreviousEntrySha256}";
         var expected = SHA256.HashData(Encoding.UTF8.GetBytes(input));
         byte[] actual;
         try
