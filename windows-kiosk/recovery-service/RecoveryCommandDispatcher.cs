@@ -96,10 +96,11 @@ public sealed class RecoveryCommandDispatcher : IRecoveryCommandDispatcher
 
         if (currentState == intendedState)
         {
-            _ = await _readinessCoordinator.AssessAsync(manifest, journal, cancellationToken);
+            var readiness = await _readinessCoordinator.AssessAsync(manifest, journal, cancellationToken);
             return new RecoveryPipeResponse(
                 "ReleaseIntentRecorded", payload.CommandId, payload.Command,
-                "RestoreExecutionNotEnabled", currentState);
+                "RestoreExecutionNotEnabled", currentState,
+                Readiness: readiness);
         }
 
         var reason = currentState switch
