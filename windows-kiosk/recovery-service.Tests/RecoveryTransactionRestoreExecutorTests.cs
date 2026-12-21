@@ -105,6 +105,87 @@ public sealed class RecoveryTransactionRestoreExecutorTests
     }
 
     [Fact]
+    public async Task ResumesAfterCrashAtRestoreStartedWithoutDuplicatingStartRecord()
+    {
+        var progress = new InMemoryProgressStore();
+        progress.Seed("KeyboardFilter", "RestoreStarted");
+        var calls = new List<string>();
+        var executor = new RecoveryTransactionRestoreExecutor(new IRecoveryPolicyRestoreAdapter[]
+        {
+            new RecordingAdapter("KeyboardFilter", calls),
+            new RecordingAdapter("AssignedAccess", calls)
+        }, progress);
+
+        var result = await executor.RestoreAsync(Request(), CancellationToken.None);
+
+        Assert.True(result.RestoredAndVerified);
+        Assert.Equal(new[] { "restore:KeyboardFilter", "verify:KeyboardFilter", "restore:AssignedAccess", "verify:AssignedAccess" }, calls);
+        Assert.Equal(new[]
+        {
+            "KeyboardFilter:RestoreCompleted",
+            "KeyboardFilter:VerificationPassed",
+            "AssignedAccess:RestoreStarted",
+            "AssignedAccess:RestoreCompleted",
+            "AssignedAccess:VerificationPassed"
+        }, progress.Stages);
+    }
+
+    [Fact]
+    public async Task ResumesAtVerificationAfterCrashFollowingRestoreCompleted()
+    {
+        var progress = new InMemoryProgressStore();
+        progress.Seed("KeyboardFilter", "RestoreStarted");
+        progress.Seed("KeyboardFilter", "RestoreCompleted");
+        var calls = new List<string>();
+        var executor = new RecoveryTransactionRestoreExecutor(new IRecoveryPolicyRestoreAdapter[]
+        {
+            new RecordingAdapter("KeyboardFilter", calls),
+            new RecordingAdapter("AssignedAccess", calls)
+        }, progress);
+
+        await executor.RestoreAsync(Request(), CancellationToken.None);
+
+        Assert.Equal(new[] { "verify:KeyboardFilter", "restore:AssignedAccess", "verify:AssignedAccess" }, calls);
+    }
+
+    [Fact]
+    public async Task SkipsAdapterAlreadyDurablyVerifiedAfterRestart()
+    {
+        var progress = new InMemoryProgressStore();
+        progress.Seed("KeyboardFilter", "RestoreStarted");
+        progress.Seed("KeyboardFilter", "RestoreCompleted");
+        progress.Seed("KeyboardFilter", "VerificationPassed");
+        var calls = new List<string>();
+        var executor = new RecoveryTransactionRestoreExecutor(new IRecoveryPolicyRestoreAdapter[]
+        {
+            new RecordingAdapter("KeyboardFilter", calls),
+            new RecordingAdapter("AssignedAccess", calls)
+        }, progress);
+
+        await executor.RestoreAsync(Request(), CancellationToken.None);
+
+        Assert.Equal(new[] { "restore:AssignedAccess", "verify:AssignedAccess" }, calls);
+    }
+
+    [Fact]
+    public async Task RefusesToResumeAdapterWithTerminalFailureProgress()
+    {
+        var progress = new InMemoryProgressStore();
+        progress.Seed("KeyboardFilter", "RestoreStarted");
+        progress.Seed("KeyboardFilter", "RestoreFailed");
+        var calls = new List<string>();
+        var executor = new RecoveryTransactionRestoreExecutor(new IRecoveryPolicyRestoreAdapter[]
+        {
+            new RecordingAdapter("KeyboardFilter", calls),
+            new RecordingAdapter("AssignedAccess", calls)
+        }, progress);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            executor.RestoreAsync(Request(), CancellationToken.None));
+        Assert.Empty(calls);
+    }
+
+    [Fact]
     public async Task RejectsSnapshotHashMismatchBeforeCallingAdapter()
     {
         var order = new List<string>();
@@ -253,6 +334,15 @@ public sealed class RecoveryTransactionRestoreExecutorTests
     private sealed class InMemoryProgressStore : IProtectedRecoveryTransactionStore
     {
         public List<string> Stages { get; } = new();
+        private readonly List<RecoveryAdapterProgressEntry> _entries = new();
+
+        public void Seed(string adapterId, string stage)
+        {
+            var sequence = _entries.Count + 1;
+            _entries.Add(new RecoveryAdapterProgressEntry(
+                sequence, "transaction-123456", adapterId, stage, DateTimeOffset.UtcNow.ToString("O"),
+                new string('0', 64), new string('a', 64)));
+        }
 
         public Task CreateAsync(RecoveryTransactionManifest manifest, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
@@ -270,16 +360,19 @@ public sealed class RecoveryTransactionRestoreExecutorTests
             string transactionId, string adapterId, string stage, CancellationToken cancellationToken)
         {
             Stages.Add(adapterId + ":" + stage);
-            var sequence = Stages.Count;
-            var previous = new string('0', 64);
-            var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(sequence + transactionId + adapterId + stage))).ToLowerInvariant();
-            return Task.FromResult(new RecoveryAdapterProgressEntry(
-                sequence, transactionId, adapterId, stage, DateTimeOffset.UtcNow.ToString("O"), previous, hash));
+            var sequence = _entries.Count + 1;
+            var previous = _entries.Count == 0 ? new string('0', 64) : _entries[^1].EntrySha256;
+            var timestamp = DateTimeOffset.UtcNow.ToString("O");
+            var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(sequence + transactionId + adapterId + stage + timestamp + previous))).ToLowerInvariant();
+            var entry = new RecoveryAdapterProgressEntry(sequence, transactionId, adapterId, stage, timestamp, previous, hash);
+            _entries.Add(entry);
+            return Task.FromResult(entry);
         }
 
         public Task<IReadOnlyList<RecoveryAdapterProgressEntry>> ReadAdapterProgressAsync(
             string transactionId, CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlyList<RecoveryAdapterProgressEntry>>(Array.Empty<RecoveryAdapterProgressEntry>());
+            Task.FromResult<IReadOnlyList<RecoveryAdapterProgressEntry>>(
+                _entries.Where(entry => entry.TransactionId == transactionId).ToArray());
     }
 
     private sealed class ThrowingRestoreAdapter(string adapterId, List<string> calls) : IRecoveryPolicyRestoreAdapter
