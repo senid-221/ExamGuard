@@ -188,13 +188,16 @@ function Start-KioskSession($Reply) {
   $remaining = [Math]::Max(0,[int64]$claims.deadline - $serverNow)
   if ($remaining -le 0) { throw 'No remaining lease time.' }
   $url = "$($script:Config.WebOrigin.TrimEnd('/'))/student/exams/$($claims.examId)/take?egKioskSession=$($claims.sessionId)"
+  $leaseClock = [Diagnostics.Stopwatch]::StartNew()
   $edgePid = Start-ManagedEdge $url $true
+  $elapsedDuringLaunch = $leaseClock.ElapsedMilliseconds
+  if ($elapsedDuringLaunch -ge $remaining) { Stop-ManagedEdge; throw 'The signed kiosk lease expired while Edge was launching.' }
   $script:ActiveSessionId = [string]$session.id
   $script:ActiveRemainingMs = $remaining
-  $script:ActiveStopwatch = [Diagnostics.Stopwatch]::StartNew()
+  $script:ActiveStopwatch = $leaseClock
   @{ sessionId=$script:ActiveSessionId; processId=$edgePid; deadline=[int64]$claims.deadline } |
     ConvertTo-Json | Set-Content -LiteralPath $ActiveSessionPath -Encoding UTF8
-  Schedule-LocalRelease $script:ActiveSessionId $remaining
+  Schedule-LocalRelease $script:ActiveSessionId ($remaining - $elapsedDuringLaunch)
   Invoke-AgentApi '/agent/started' $script:DeviceToken @{ sessionId=$script:ActiveSessionId; processId=$edgePid } | Out-Null
   Write-AgentLog "Kiosk session started. SessionId=$($script:ActiveSessionId), EdgePID=$edgePid, leaseMs=$remaining"
 }
