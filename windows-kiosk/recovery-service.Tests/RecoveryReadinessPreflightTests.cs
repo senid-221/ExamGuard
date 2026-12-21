@@ -24,7 +24,9 @@ public sealed class RecoveryReadinessPreflightTests
         var result = RecoveryReadinessPreflight.Evaluate(ReadyFacts() with { EditionId = edition });
 
         Assert.False(result.CanBeginLockdown);
-        Assert.Contains(result.BlockingReasons, reason => reason.Contains("allowlist", StringComparison.Ordinal));
+        Assert.Contains(result.BlockingReasons, reason => edition.Length == 0
+            ? reason.Contains("could not be identified", StringComparison.Ordinal)
+            : reason.Contains("allowlist", StringComparison.Ordinal));
     }
 
     [Fact]
