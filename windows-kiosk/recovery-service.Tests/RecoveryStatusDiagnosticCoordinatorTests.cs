@@ -97,6 +97,43 @@ public sealed class RecoveryStatusDiagnosticCoordinatorTests
         AssertAllExecutionDisabled(status);
     }
 
+    [Theory]
+    [InlineData("schema")]
+    [InlineData("device")]
+    [InlineData("created")]
+    [InlineData("baseline-hash")]
+    [InlineData("baseline-content")]
+    public async Task InvalidManifestReturnsUnavailableAndRequiresAdminReview(string invalidField)
+    {
+        const string transactionId = "11111111-1111-4111-8111-111111111111";
+        const string snapshot = "{}";
+        var validHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(snapshot))).ToLowerInvariant();
+        var manifest = new RecoveryTransactionManifest(
+            1, transactionId, "device-01", "22222222-2222-4222-8222-222222222222",
+            DateTimeOffset.UtcNow.ToString("O"), snapshot, validHash);
+        manifest = invalidField switch
+        {
+            "schema" => manifest with { SchemaVersion = 2 },
+            "device" => manifest with { DeviceId = " " },
+            "created" => manifest with { CreatedAtUtc = "invalid" },
+            "baseline-hash" => manifest with { BaselineSha256 = new string('0', 64) },
+            "baseline-content" => manifest with { BaselineSnapshotJson = "{\"changed\":true}" },
+            _ => throw new ArgumentOutOfRangeException(nameof(invalidField))
+        };
+        var store = new FakeStore(transactionId, "ReleaseRequested",
+            Array.Empty<RecoveryAdapterProgressEntry>(), manifestOverride: manifest);
+        var coordinator = new RecoveryStatusDiagnosticCoordinator(
+            store, new RecoveryReleaseOrchestrationCoordinator());
+
+        var status = await coordinator.GetStatusAsync(CancellationToken.None);
+
+        Assert.False(status.ReadSucceeded);
+        Assert.Equal("RecoveryManifestValidationFailed", status.DiagnosticErrorCode);
+        Assert.True(status.PlatformAdminReviewRequired);
+        Assert.Equal("PlatformAdminReviewRequired", status.RecommendedNextStep);
+        AssertAllExecutionDisabled(status);
+    }
+
     [Fact]
     public async Task CancellationIsNotConvertedIntoUnavailableDiagnostic()
     {
@@ -134,19 +171,24 @@ public sealed class RecoveryStatusDiagnosticCoordinatorTests
         private readonly string _state;
         private readonly IReadOnlyList<RecoveryAdapterProgressEntry> _progress;
         private readonly string? _failure;
+        private readonly RecoveryTransactionManifest? _manifestOverride;
 
-        public FakeStore(string? transactionId, string state, IReadOnlyList<RecoveryAdapterProgressEntry> progress, string? failure = null)
+        public FakeStore(string? transactionId, string state, IReadOnlyList<RecoveryAdapterProgressEntry> progress,
+            string? failure = null, RecoveryTransactionManifest? manifestOverride = null)
         {
             _transactionId = transactionId;
             _state = state;
             _progress = progress;
             _failure = failure;
+            _manifestOverride = manifestOverride;
         }
 
         public Task<RecoveryTransactionManifest?> ReadActiveAsync(CancellationToken token)
         {
             if (_failure == "active") throw new IOException("Simulated active pointer read failure.");
             if (_transactionId is null) return Task.FromResult<RecoveryTransactionManifest?>(null);
+            if (_manifestOverride is not null)
+                return Task.FromResult<RecoveryTransactionManifest?>(_manifestOverride);
             const string snapshot = "{}";
             var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(snapshot))).ToLowerInvariant();
             return Task.FromResult<RecoveryTransactionManifest?>(new RecoveryTransactionManifest(

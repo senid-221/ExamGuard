@@ -36,11 +36,9 @@ public sealed class RecoveryReleaseOrchestrationCoordinator
         ArgumentNullException.ThrowIfNull(journal);
         ArgumentNullException.ThrowIfNull(progress);
 
-        if (!Guid.TryParse(manifest.TransactionId, out _) ||
-            !Guid.TryParse(manifest.SessionId, out _) ||
-            string.IsNullOrWhiteSpace(manifest.DeviceId) ||
-            journal.Count == 0)
-            throw new InvalidDataException("Recovery orchestration identity or journal is invalid.");
+        ValidateManifestIdentity(manifest);
+        if (journal.Count == 0)
+            throw new InvalidDataException("Recovery orchestration journal is empty.");
 
         ValidateJournalChain(manifest.TransactionId, journal);
 
@@ -145,6 +143,36 @@ public sealed class RecoveryReleaseOrchestrationCoordinator
             RebootRequested: false,
             TerminalCompletionAllowed: false);
     }
+    internal static void ValidateManifestIdentity(RecoveryTransactionManifest manifest)
+    {
+        ArgumentNullException.ThrowIfNull(manifest);
+        if (manifest.SchemaVersion != 1 ||
+            !Guid.TryParse(manifest.TransactionId, out _) ||
+            !Guid.TryParse(manifest.SessionId, out _) ||
+            string.IsNullOrWhiteSpace(manifest.DeviceId) ||
+            manifest.DeviceId.Length > 256 ||
+            string.IsNullOrWhiteSpace(manifest.BaselineSnapshotJson) ||
+            !DateTimeOffset.TryParse(manifest.CreatedAtUtc, CultureInfo.InvariantCulture,
+                DateTimeStyles.RoundtripKind, out var createdAt) ||
+            createdAt.Offset != TimeSpan.Zero ||
+            !IsSha256(manifest.BaselineSha256))
+            throw new InvalidDataException("Recovery transaction manifest identity or baseline metadata is invalid.");
+
+        var expected = SHA256.HashData(Encoding.UTF8.GetBytes(manifest.BaselineSnapshotJson));
+        byte[] actual;
+        try
+        {
+            actual = Convert.FromHexString(manifest.BaselineSha256);
+        }
+        catch (FormatException)
+        {
+            throw new InvalidDataException("Recovery transaction baseline SHA-256 is invalid.");
+        }
+
+        if (!CryptographicOperations.FixedTimeEquals(actual, expected))
+            throw new InvalidDataException("Recovery transaction baseline snapshot hash does not match its content.");
+    }
+
     private static readonly IReadOnlyDictionary<string, HashSet<string>> AllowedJournalTransitions =
         new Dictionary<string, HashSet<string>>(StringComparer.Ordinal)
         {
