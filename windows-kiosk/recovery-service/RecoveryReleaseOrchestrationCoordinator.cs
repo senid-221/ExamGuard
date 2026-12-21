@@ -143,4 +143,37 @@ public sealed class RecoveryReleaseOrchestrationCoordinator
             RebootRequested: false,
             TerminalCompletionAllowed: false);
     }
+    private static bool IsSha256(string? value)
+    {
+        if (value is null || value.Length != 64)
+            return false;
+
+        try
+        {
+            return Convert.FromHexString(value).Length == 32;
+        }
+        catch (FormatException)
+        {
+            return false;
+        }
+    }
+
+    private static bool VerifyProgressEntryHash(RecoveryAdapterProgressEntry entry)
+    {
+        var input = $"{entry.Sequence}\\n{entry.TransactionId}\\n{entry.AdapterId}\\n{entry.Stage}\\n{entry.RecordedAtUtc}\\n{entry.PreviousEntrySha256}";
+        var expected = SHA256.HashData(Encoding.UTF8.GetBytes(input));
+        byte[] actual;
+        try
+        {
+            actual = Convert.FromHexString(entry.EntrySha256);
+        }
+        catch (FormatException)
+        {
+            return false;
+        }
+
+        return actual.Length == expected.Length &&
+            CryptographicOperations.FixedTimeEquals(actual, expected);
+    }
+
 }
