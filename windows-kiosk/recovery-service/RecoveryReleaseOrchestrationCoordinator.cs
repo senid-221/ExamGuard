@@ -42,6 +42,8 @@ public sealed class RecoveryReleaseOrchestrationCoordinator
             journal.Count == 0)
             throw new InvalidDataException("Recovery orchestration identity or journal is invalid.");
 
+        ValidateJournalChain(manifest.TransactionId, journal);
+
         var latestJournal = journal[^1];
         if (latestJournal.TransactionId != manifest.TransactionId ||
             latestJournal.Sequence <= 0 ||
@@ -143,6 +145,78 @@ public sealed class RecoveryReleaseOrchestrationCoordinator
             RebootRequested: false,
             TerminalCompletionAllowed: false);
     }
+    private static readonly IReadOnlyDictionary<string, HashSet<string>> AllowedJournalTransitions =
+        new Dictionary<string, HashSet<string>>(StringComparer.Ordinal)
+        {
+            ["Captured"] = new(StringComparer.Ordinal) { "LockdownApplying", "RecoveryRequired" },
+            ["LockdownApplying"] = new(StringComparer.Ordinal) { "Locked", "RecoveryRequired" },
+            ["Locked"] = new(StringComparer.Ordinal) { "ReleaseRequested", "RecoveryRequired" },
+            ["ReleaseRequested"] = new(StringComparer.Ordinal) { "Restoring", "RecoveryRequired" },
+            ["Restoring"] = new(StringComparer.Ordinal) { "Restored", "RecoveryRequired" },
+            ["RecoveryRequired"] = new(StringComparer.Ordinal) { "Restoring" },
+            ["Restored"] = new(StringComparer.Ordinal),
+            ["EmergencyReleased"] = new(StringComparer.Ordinal)
+        };
+
+    private static void ValidateJournalChain(
+        string transactionId, IReadOnlyList<RecoveryTransactionJournalEntry> journal)
+    {
+        if (journal.Count == 0)
+            throw new InvalidDataException("Recovery transaction journal is empty.");
+
+        var expectedSequence = 1L;
+        var previousHash = new string('0', 64);
+        string? previousState = null;
+        foreach (var entry in journal)
+        {
+            if (entry.Sequence != expectedSequence ||
+                entry.TransactionId != transactionId ||
+                entry.State is not ("Captured" or "LockdownApplying" or "Locked" or "ReleaseRequested" or
+                    "Restoring" or "Restored" or "RecoveryRequired" or "EmergencyReleased") ||
+                !DateTimeOffset.TryParse(entry.RecordedAtUtc, CultureInfo.InvariantCulture,
+                    DateTimeStyles.RoundtripKind, out var recordedAt) ||
+                recordedAt.Offset != TimeSpan.Zero ||
+                !IsSha256(entry.PreviousEntrySha256) ||
+                !IsSha256(entry.EntrySha256) ||
+                !string.Equals(entry.PreviousEntrySha256, previousHash, StringComparison.Ordinal) ||
+                !VerifyJournalEntryHash(entry))
+                throw new InvalidDataException("Recovery transaction journal identity, sequence, timestamp, or hash-chain integrity is invalid.");
+
+            if (previousState is null)
+            {
+                if (entry.State != "Captured")
+                    throw new InvalidDataException("Recovery transaction journal must begin with Captured.");
+            }
+            else if (!AllowedJournalTransitions.TryGetValue(previousState, out var allowed) ||
+                !allowed.Contains(entry.State))
+            {
+                throw new InvalidDataException("Recovery transaction journal contains an illegal state transition.");
+            }
+
+            previousState = entry.State;
+            previousHash = entry.EntrySha256;
+            expectedSequence = checked(expectedSequence + 1);
+        }
+    }
+
+    private static bool VerifyJournalEntryHash(RecoveryTransactionJournalEntry entry)
+    {
+        var input = $"{entry.Sequence}\n{entry.TransactionId}\n{entry.State}\n{entry.RecordedAtUtc}\n{entry.PreviousEntrySha256}";
+        var expected = SHA256.HashData(Encoding.UTF8.GetBytes(input));
+        byte[] actual;
+        try
+        {
+            actual = Convert.FromHexString(entry.EntrySha256);
+        }
+        catch (FormatException)
+        {
+            return false;
+        }
+
+        return actual.Length == expected.Length &&
+            CryptographicOperations.FixedTimeEquals(actual, expected);
+    }
+
     private static bool IsSha256(string? value)
     {
         if (value is null || value.Length != 64)
