@@ -181,8 +181,7 @@ public sealed class ProtectedRecoveryTransactionStore : IProtectedRecoveryTransa
             if (!string.Equals(latest.State, "Restoring", StringComparison.Ordinal) ||
                 latest.Sequence != expectedJournalSequence ||
                 !CryptographicOperations.FixedTimeEquals(
-                    Encoding.ASCII.GetBytes(latest.EntrySha256),
-                    Encoding.ASCII.GetBytes(expectedJournalEntrySha256.ToLowerInvariant())))
+                    Convert.FromHexString(latest.EntrySha256), expectedHash))
                 throw new InvalidOperationException("The verified Restoring journal entry is no longer current; completion was refused.");
             var entry = await AppendJournalAsync(transactionId, "Restored", cancellationToken);
             File.Delete(Path.Combine(_root, "active-transaction.json"));
