@@ -32,13 +32,8 @@ async function finalizeExpiredAttempt(institutionId: string, attemptId: string, 
         [attemptId]
       );
       await client.query(
-        `UPDATE users SET blocked_until=GREATEST(COALESCE(blocked_until,now()),now()+interval '1 hour')
-         WHERE id=$1 AND institution_id=$2`,
-        [studentId,institutionId]
-      );
-      await client.query(
         `INSERT INTO audit_events(institution_id,actor_id,event_type,target_type,target_id,metadata)
-         VALUES($1,$2,'exam.auto_submitted','exam_attempt',$3,'{"reason":"time_expired","source":"kiosk_agent","lockout_minutes":60}'::jsonb)`,
+         VALUES($1,$2,'exam.auto_submitted','exam_attempt',$3,'{"reason":"time_expired","source":"kiosk_agent"}'::jsonb)`,
         [institutionId,studentId,attemptId]
       );
       return { exists: true, expired: true, status: 'auto_submitted', deadline };
