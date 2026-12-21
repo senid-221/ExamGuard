@@ -59,11 +59,9 @@ public sealed class RecoveryStatusDiagnosticCoordinatorTests
     public async Task RestoringReportsLatestProgressPerAdapterWithoutExecuting()
     {
         var transactionId = "11111111-1111-4111-8111-111111111111";
-        var progress = new[]
-        {
-            Progress(1, transactionId, "AssignedAccess", "RestoreStarted"),
-            Progress(2, transactionId, "AssignedAccess", "RestoreCompleted")
-        };
+        var first = Progress(1, transactionId, "AssignedAccess", "RestoreStarted");
+        var second = Progress(2, transactionId, "AssignedAccess", "RestoreCompleted", first.EntrySha256);
+        var progress = new[] { first, second };
         var store = new FakeStore(transactionId, "Restoring", progress);
         var coordinator = new RecoveryStatusDiagnosticCoordinator(store, new RecoveryReleaseOrchestrationCoordinator());
 
@@ -119,9 +117,16 @@ public sealed class RecoveryStatusDiagnosticCoordinatorTests
         Assert.False(status.TerminalCompletionAllowed);
     }
 
-    private static RecoveryAdapterProgressEntry Progress(long sequence, string transactionId, string adapter, string stage) =>
-        new(sequence, transactionId, adapter, stage, DateTimeOffset.UtcNow.ToString("O"),
-            new string('0', 64), new string('b', 64));
+    private static RecoveryAdapterProgressEntry Progress(
+        long sequence, string transactionId, string adapter, string stage, string? previousHash = null)
+    {
+        var timestamp = DateTimeOffset.UtcNow.ToString("O");
+        var previous = previousHash ?? new string('0', 64);
+        var input = $"{sequence}\n{transactionId}\n{adapter}\n{stage}\n{timestamp}\n{previous}";
+        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(input))).ToLowerInvariant();
+        return new RecoveryAdapterProgressEntry(sequence, transactionId, adapter, stage,
+            timestamp, previous, hash);
+    }
 
     private sealed class FakeStore : IProtectedRecoveryTransactionStore
     {

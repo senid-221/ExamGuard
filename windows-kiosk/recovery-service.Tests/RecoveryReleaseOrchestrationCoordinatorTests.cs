@@ -26,11 +26,7 @@ public sealed class RecoveryReleaseOrchestrationCoordinatorTests
     public void RestoringPlanIdentifiesDurableProgressNeededAfterCrash()
     {
         var manifest = Manifest();
-        var progress = new[]
-        {
-            Progress(1, manifest, "KeyboardFilter", "RestoreStarted"),
-            Progress(2, manifest, "KeyboardFilter", "RestoreCompleted", Progress(1, manifest, "KeyboardFilter", "RestoreStarted").EntrySha256)
-        };
+        var progress = ProgressChain(manifest, ("KeyboardFilter", "RestoreStarted"), ("KeyboardFilter", "RestoreCompleted"));
 
         var plan = _coordinator.CreatePlan(manifest, Journal(manifest, "Restoring"), progress);
 
@@ -44,11 +40,7 @@ public sealed class RecoveryReleaseOrchestrationCoordinatorTests
     public void FailedAdapterRequiresPlatformAdminReview()
     {
         var manifest = Manifest();
-        var progress = new[]
-        {
-            Progress(1, manifest, "AssignedAccess", "RestoreStarted"),
-            Progress(2, manifest, "AssignedAccess", "RestoreFailed", Progress(1, manifest, "AssignedAccess", "RestoreStarted").EntrySha256)
-        };
+        var progress = ProgressChain(manifest, ("AssignedAccess", "RestoreStarted"), ("AssignedAccess", "RestoreFailed"));
 
         var plan = _coordinator.CreatePlan(manifest, Journal(manifest, "Restoring"), progress);
 
@@ -62,10 +54,7 @@ public sealed class RecoveryReleaseOrchestrationCoordinatorTests
     public void RestoringPlanShowsMissingAdapterExplicitly(string startedAdapter, string missingAdapter)
     {
         var manifest = Manifest();
-        var progress = new[]
-        {
-            Progress(1, manifest, startedAdapter, "RestoreStarted")
-        };
+        var progress = ProgressChain(manifest, (startedAdapter, "RestoreStarted"));
 
         var plan = _coordinator.CreatePlan(manifest, Journal(manifest, "Restoring"), progress);
 
@@ -85,17 +74,8 @@ public sealed class RecoveryReleaseOrchestrationCoordinatorTests
     {
         var manifest = Manifest();
         var progress = failedStage == "RestoreFailed"
-            ? new[]
-            {
-                Progress(1, manifest, adapter, "RestoreStarted"),
-                Progress(2, manifest, adapter, failedStage, Progress(1, manifest, adapter, "RestoreStarted").EntrySha256)
-            }
-            : new[]
-            {
-                Progress(1, manifest, adapter, "RestoreStarted"),
-                Progress(2, manifest, adapter, "RestoreCompleted", Progress(1, manifest, adapter, "RestoreStarted").EntrySha256),
-                Progress(3, manifest, adapter, failedStage, Progress(2, manifest, adapter, "RestoreCompleted", Progress(1, manifest, adapter, "RestoreStarted").EntrySha256).EntrySha256)
-            };
+            ? ProgressChain(manifest, (adapter, "RestoreStarted"), (adapter, failedStage))
+            : ProgressChain(manifest, (adapter, "RestoreStarted"), (adapter, "RestoreCompleted"), (adapter, failedStage));
 
         var plan = _coordinator.CreatePlan(manifest, Journal(manifest, "Restoring"), progress);
 
@@ -123,7 +103,7 @@ public sealed class RecoveryReleaseOrchestrationCoordinatorTests
     public void RejectsProgressBeforeRestoringState()
     {
         var manifest = Manifest();
-        var progress = new[] { Progress(1, manifest, "AssignedAccess", "RestoreStarted") };
+        var progress = ProgressChain(manifest, ("AssignedAccess", "RestoreStarted"));
 
         Assert.Throws<InvalidDataException>(() =>
             _coordinator.CreatePlan(manifest, Journal(manifest, "ReleaseRequested"), progress));
@@ -133,11 +113,11 @@ public sealed class RecoveryReleaseOrchestrationCoordinatorTests
     public void RejectsUnknownAdapterAndInvalidSequence()
     {
         var manifest = Manifest();
-        var unknown = Progress(1, manifest, "UnknownAdapter", "RestoreStarted");
+        var unknown = ProgressChain(manifest, ("UnknownAdapter", "RestoreStarted"))[0];
         Assert.Throws<InvalidDataException>(() =>
             _coordinator.CreatePlan(manifest, Journal(manifest, "Restoring"), new[] { unknown }));
 
-        var skippedSequence = Progress(2, manifest, "AssignedAccess", "RestoreStarted");
+        var skippedSequence = ProgressChain(manifest, ("AssignedAccess", "RestoreStarted"))[0] with { Sequence = 2 };
         Assert.Throws<InvalidDataException>(() =>
             _coordinator.CreatePlan(manifest, Journal(manifest, "Restoring"), new[] { skippedSequence }));
     }
@@ -156,15 +136,22 @@ public sealed class RecoveryReleaseOrchestrationCoordinatorTests
         new[] { new RecoveryTransactionJournalEntry(1, manifest.TransactionId, state,
             DateTimeOffset.UtcNow.ToString("O"), new string('0', 64), new string('a', 64)) };
 
-    private static RecoveryAdapterProgressEntry Progress(
-        long sequence, RecoveryTransactionManifest manifest, string adapter, string stage,
-        string? previousHash = null)
+    private static RecoveryAdapterProgressEntry[] ProgressChain(
+        RecoveryTransactionManifest manifest, params (string Adapter, string Stage)[] stages)
     {
-        var timestamp = DateTimeOffset.UtcNow.ToString("O");
-        var previous = previousHash ?? new string('0', 64);
-        var input = $"{sequence}\n{manifest.TransactionId}\n{adapter}\n{stage}\n{timestamp}\n{previous}";
-        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(input))).ToLowerInvariant();
-        return new RecoveryAdapterProgressEntry(sequence, manifest.TransactionId, adapter, stage,
-            timestamp, previous, hash);
+        var entries = new List<RecoveryAdapterProgressEntry>(stages.Length);
+        var previousHash = new string('0', 64);
+        for (var index = 0; index < stages.Length; index++)
+        {
+            var sequence = index + 1L;
+            var timestamp = DateTimeOffset.UtcNow.ToString("O");
+            var (adapter, stage) = stages[index];
+            var input = $"{sequence}\n{manifest.TransactionId}\n{adapter}\n{stage}\n{timestamp}\n{previousHash}";
+            var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(input))).ToLowerInvariant();
+            entries.Add(new RecoveryAdapterProgressEntry(sequence, manifest.TransactionId, adapter, stage,
+                timestamp, previousHash, hash));
+            previousHash = hash;
+        }
+        return entries.ToArray();
     }
-}
+}}
