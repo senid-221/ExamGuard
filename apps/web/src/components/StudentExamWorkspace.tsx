@@ -217,6 +217,8 @@ export function StudentExamWorkspace({ accessToken, fullName, pathname, onNaviga
   if (active) return <div className="student-exam-shell">
     <LocalFaceMatch accessToken={accessToken} attemptId={active.attempt.id} onReviewPending={() => setIdentityApproved(false)} onApproved={(startedAt) => {
       void (async () => {
+        // Require the managed Microsoft Edge profile; the local Agent will relaunch this exact profile in kiosk mode.
+        if (!navigator.userAgent.includes('Edg/')) throw new Error('Open ExamGuard using the ExamGuard desktop shortcut in Microsoft Edge.');
         // Device identity comes from the loopback-only Windows Agent, never from a user-entered device ID.
         const challengeBytes = crypto.getRandomValues(new Uint8Array(32));
         const challenge = Array.from(challengeBytes, value => value.toString(16).padStart(2, '0')).join('');
