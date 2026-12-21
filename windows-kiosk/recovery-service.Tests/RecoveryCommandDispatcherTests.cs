@@ -57,13 +57,14 @@ public sealed class RecoveryCommandDispatcherTests
     }
 
     [Fact]
-    public async Task EmergencyRelease_FromRecoveryRequired_RecordsDistinctIntent()
+    public async Task EmergencyRelease_FromRecoveryRequired_RequiresAdministratorReview()
     {
         var store = new FakeStore("RecoveryRequired");
         var response = await new RecoveryCommandDispatcher(store).DispatchAsync(Command("EmergencyRelease"), CancellationToken.None);
-        Assert.Equal("ReleaseIntentRecorded", response.Status);
-        Assert.Equal("EmergencyReleaseRequested", response.CurrentState);
-        Assert.Equal(new[] { "Captured", "RecoveryRequired", "EmergencyReleaseRequested" }, store.States);
+        Assert.Equal("VerifiedNotExecuted", response.Status);
+        Assert.Equal("RecoveryRequiresAdministratorReview", response.ErrorCode);
+        Assert.Equal("RecoveryRequired", response.CurrentState);
+        Assert.Equal(0, store.Transitions);
     }
 
     [Theory]
