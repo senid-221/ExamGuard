@@ -23,8 +23,8 @@ Prerequisites:
 
 1. In Platform Admin → Kiosk Command Center, choose the institution and create a one-time enrollment token.
 2. Copy the token immediately. It is shown once and expires after 20 minutes.
-3. Put \`ExamGuard-Kiosk-Agent.ps1\` and \`Install-ExamGuard-Kiosk.ps1\` together in a local folder on the test PC.
-4. Open PowerShell **as Administrator** and run (replace the token; do not share screenshots containing it):
+3. Download the self-contained \`Install-ExamGuard-Kiosk.ps1\` from Platform Admin → Kiosk Command Center. The dashboard download embeds the matching agent, so no second file is needed. (When running directly from source files in the repository, keep the installer and agent together.)
+4. Open PowerShell **as Administrator** in the download folder and run (replace the token; do not share screenshots containing it):
 
 \`\`\`powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\\Install-ExamGuard-Kiosk.ps1 -ApiBaseUrl "https://YOUR-EXAMGUARD-DOMAIN" -WebOrigin "https://YOUR-EXAMGUARD-DOMAIN" -EnrollmentToken "ONE-TIME-TOKEN" -KioskUserName "ExamGuardStudent"
@@ -33,6 +33,31 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\\Install-ExamGuard-Kio
 5. Sign in to Windows as \`ExamGuardStudent\`. The scheduled task starts the agent in that interactive desktop. Use the \`ExamGuard\` desktop shortcut to open the student workspace and sign in.
 6. When a teacher approves the student's identity, the browser proves the local device identity and requests a server-signed kiosk lease. The agent switches the managed Edge profile into fullscreen kiosk mode for the exam.
 7. At server finalization, the local lease deadline, or Platform Admin emergency release, the agent closes the managed Edge process and clears the student browser profile. The PC returns to the normal desktop; the next student signs in again.
+
+## Windows lockdown compatibility decision
+
+The installer must not apply one generic policy to every Windows edition. The final policy engine must detect the exact SKU/build and choose only features supported by that device:
+
+| Windows SKU | Assigned Access | Keyboard Filter | ExamGuard decision |
+| --- | --- | --- | --- |
+| Windows 11 Pro | Supported for Edge kiosk | Not supported | Edge kiosk only; cannot promise system-wide shortcut suppression |
+| Windows 11 Education / Enterprise | Supported | Supported | Candidate for full exam lockdown after policy and recovery tests |
+| Windows 10 Pro | Supported for Edge kiosk | Not supported | Legacy only; Windows 10 22H2 is out of support unless covered by an applicable ESU path |
+| Windows 10 Education / Enterprise | Supported | Supported | Only supported LTSC/ESU servicing paths may be considered; verify exact SKU/build |
+
+Important platform constraints:
+- Microsoft documents that Assigned Access alone does not block Alt+Tab, Alt+F4, or Ctrl+Alt+Delete. Keyboard Filter is the supported Windows feature for suppressing key combinations, and is limited to Education, Enterprise, and IoT Enterprise editions.
+- Shell Launcher is not a shortcut-filter substitute; Microsoft notes it does not itself prevent access to other desktop applications and system components. Its supported editions are narrower than Assigned Access.
+- Keyboard Filter policy can affect other standard accounts on the PC. The implementation must scope and test policy effects carefully and retain a separate administrator recovery account.
+- Windows 10 version 22H2 reached end of servicing on 14 October 2025. Windows 10 machines must be checked for a valid LTSC lifecycle or applicable ESU coverage before school deployment.
+- The exam-only lifecycle needs a tested transition design. Assigned Access configuration changes may take effect at the next sign-in; therefore the implementation must prove how it enters and exits exam mode without leaving the PC restricted after the exam. Do not simulate this with undocumented registry edits or claim instant policy reversal without device testing.
+
+References:
+- [Assigned Access editions and behavior](https://learn.microsoft.com/en-us/windows/configuration/assigned-access/configure-single-app-kiosk)
+- [Assigned Access shortcut limitations](https://learn.microsoft.com/en-us/windows/configuration/assigned-access/recommendations)
+- [Keyboard Filter supported editions](https://learn.microsoft.com/en-us/windows/configuration/keyboard-filter)
+- [Shell Launcher limitations](https://learn.microsoft.com/en-us/windows/configuration/shell-launcher/)
+- [Windows 10 servicing status](https://learn.microsoft.com/en-us/windows/release-health/supported-versions-windows-client)
 
 ## Important security and deployment boundaries
 
