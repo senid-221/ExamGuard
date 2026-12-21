@@ -8,5 +8,6 @@ builder.Services.AddWindowsService(options =>
 builder.Services.AddSingleton<IReplayProtectionStore, ReplayProtectionStore>();
 builder.Services.AddSingleton<IRecoveryCommandVerifier, RecoveryCommandVerifier>();
 builder.Services.AddHostedService<RecoveryWorker>();
+builder.Services.AddHostedService<RecoveryCommandPipeServer>();
 
 await builder.Build().RunAsync();
