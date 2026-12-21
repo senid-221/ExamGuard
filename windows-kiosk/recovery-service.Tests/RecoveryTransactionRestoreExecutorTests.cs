@@ -186,6 +186,38 @@ public sealed class RecoveryTransactionRestoreExecutorTests
     }
 
     [Fact]
+    public async Task RejectsTamperedProgressHashBeforeCallingAdapter()
+    {
+        var progress = new InMemoryProgressStore();
+        progress.Seed("KeyboardFilter", "RestoreStarted");
+        progress.TamperLastHash();
+        var calls = new List<string>();
+        var executor = new RecoveryTransactionRestoreExecutor(new IRecoveryPolicyRestoreAdapter[]
+        {
+            new RecordingAdapter("KeyboardFilter", calls),
+            new RecordingAdapter("AssignedAccess", calls)
+        }, progress);
+        await Assert.ThrowsAsync<InvalidDataException>(() => executor.RestoreAsync(Request(), CancellationToken.None));
+        Assert.Empty(calls);
+    }
+
+    [Fact]
+    public async Task RejectsIllegalProgressTransitionBeforeCallingAdapter()
+    {
+        var progress = new InMemoryProgressStore();
+        progress.Seed("KeyboardFilter", "RestoreStarted");
+        progress.Seed("KeyboardFilter", "VerificationPassed");
+        var calls = new List<string>();
+        var executor = new RecoveryTransactionRestoreExecutor(new IRecoveryPolicyRestoreAdapter[]
+        {
+            new RecordingAdapter("KeyboardFilter", calls),
+            new RecordingAdapter("AssignedAccess", calls)
+        }, progress);
+        await Assert.ThrowsAsync<InvalidDataException>(() => executor.RestoreAsync(Request(), CancellationToken.None));
+        Assert.Empty(calls);
+    }
+
+    [Fact]
     public async Task RejectsSnapshotHashMismatchBeforeCallingAdapter()
     {
         var order = new List<string>();
@@ -339,9 +371,17 @@ public sealed class RecoveryTransactionRestoreExecutorTests
         public void Seed(string adapterId, string stage)
         {
             var sequence = _entries.Count + 1;
-            _entries.Add(new RecoveryAdapterProgressEntry(
-                sequence, "transaction-123456", adapterId, stage, DateTimeOffset.UtcNow.ToString("O"),
-                new string('0', 64), new string('a', 64)));
+            var previous = _entries.Count == 0 ? new string('0', 64) : _entries[^1].EntrySha256;
+            var timestamp = DateTimeOffset.UtcNow.ToString("O");
+            var input = $"{sequence}\ntransaction-123456\n{adapterId}\n{stage}\n{timestamp}\n{previous}";
+            var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(input))).ToLowerInvariant();
+            _entries.Add(new RecoveryAdapterProgressEntry(sequence, "transaction-123456", adapterId, stage, timestamp, previous, hash));
+        }
+
+        public void TamperLastHash()
+        {
+            var last = _entries[^1];
+            _entries[^1] = last with { EntrySha256 = new string('b', 64) };
         }
 
         public Task CreateAsync(RecoveryTransactionManifest manifest, CancellationToken cancellationToken) =>
@@ -363,7 +403,8 @@ public sealed class RecoveryTransactionRestoreExecutorTests
             var sequence = _entries.Count + 1;
             var previous = _entries.Count == 0 ? new string('0', 64) : _entries[^1].EntrySha256;
             var timestamp = DateTimeOffset.UtcNow.ToString("O");
-            var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(sequence + transactionId + adapterId + stage + timestamp + previous))).ToLowerInvariant();
+            var input = $"{sequence}\n{transactionId}\n{adapterId}\n{stage}\n{timestamp}\n{previous}";
+            var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(input))).ToLowerInvariant();
             var entry = new RecoveryAdapterProgressEntry(sequence, transactionId, adapterId, stage, timestamp, previous, hash);
             _entries.Add(entry);
             return Task.FromResult(entry);
