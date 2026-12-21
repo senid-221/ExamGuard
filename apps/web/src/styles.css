@@ -367,3 +367,17 @@ button,a,input,textarea{outline-offset:2px}button:focus-visible,a:focus-visible,
  .live-exam-actions button{flex:1 1 140px}
  .live-exam-student-head{align-items:flex-start}
 }
+
+
+/* Manual single-student entry */
+.it-manual-student{margin:16px 0;padding:16px;border:1px solid #e2e8f0;border-radius:10px;background:#fff}
+.it-manual-student>div:first-child{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.it-manual-student h3{display:flex;align-items:center;gap:8px;margin:0;font-size:14px;color:#263750}
+.it-manual-student h3 svg{color:#315b91}
+.it-manual-student p{width:100%;margin:5px 0 10px;font-size:12px;color:#748196}
+.it-manual-student form{display:grid;grid-template-columns:1fr 1fr auto;align-items:end;gap:10px}
+.it-manual-student label{display:grid;gap:6px;font-size:12px;font-weight:650;color:#56647b}
+.it-manual-student input{width:100%;min-width:0;min-height:40px;padding:9px 10px;border:1px solid #d5dfec;border-radius:7px;background:#fff;color:#263750;font:inherit;font-weight:400}
+.it-manual-student input:focus{outline:2px solid #b8d2f5;border-color:#648cc2}
+.it-manual-student form button{min-height:40px;white-space:nowrap}
+@media(max-width:760px){.it-manual-student form{grid-template-columns:1fr}.it-manual-student form button{width:100%;justify-content:center}}
