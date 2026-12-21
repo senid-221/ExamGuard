@@ -146,7 +146,7 @@ public sealed class RecoveryWorker : BackgroundService
             InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit,
             PropagationFlags.None,
             AccessControlType.Allow));
-        Directory.SetAccessControl(path, security);
+        new DirectoryInfo(path).SetAccessControl(security);
     }
 
     private static void ProtectFile(string path)
@@ -161,6 +161,6 @@ public sealed class RecoveryWorker : BackgroundService
             new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null),
             FileSystemRights.FullControl,
             AccessControlType.Allow));
-        File.SetAccessControl(path, security);
+        new FileInfo(path).SetAccessControl(security);
     }
 }
