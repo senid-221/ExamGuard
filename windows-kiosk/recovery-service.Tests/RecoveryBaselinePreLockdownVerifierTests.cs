@@ -58,8 +58,7 @@ public sealed class RecoveryBaselinePreLockdownVerifierTests : IDisposable
     [Fact]
     public async Task RejectsSnapshotWithUnknownOrDuplicateAdapter()
     {
-        const string snapshot = "{\"schemaVersion\":1,\"transactionId\":\"00000000-0000-0000-0000-000000000001\",\"deviceId\":\"device-1\",\"sessionId\":\"00000000-0000-0000-0000-000000000002\",\"capturedAtUtc\":\"2026-12-21T00:00:00+00:00\",\"adapters\":[{\"adapter\":\"AssignedAccess\",\"originalState\":{\"wasConfigured\":false,\"profileXml\":null}},{\"adapter\":\"AssignedAccess\",\"originalState\":{\"wasConfigured\":false,\"profileXml\":null}}]}";
-        var manifest = CreateManifest(snapshot);
+        var manifest = CreateManifest(duplicateAdapters: true);
         var store = NewStore();
         await store.CreateAsync(manifest, CancellationToken.None);
         var verifier = new RecoveryBaselinePreLockdownVerifier(store);
@@ -84,14 +83,16 @@ public sealed class RecoveryBaselinePreLockdownVerifierTests : IDisposable
     private ProtectedRecoveryTransactionStore NewStore() =>
         new(_root, "Local\\ExamGuardPreLockdown-" + Guid.NewGuid().ToString("N"));
 
-    private static RecoveryTransactionManifest CreateManifest(string? snapshotOverride = null)
+    private static RecoveryTransactionManifest CreateManifest(string? snapshotOverride = null, bool duplicateAdapters = false)
     {
         var transactionId = Guid.NewGuid().ToString();
         var sessionId = Guid.NewGuid().ToString();
-        var snapshot = snapshotOverride ?? $$"""
-            {"schemaVersion":1,"transactionId":"{{transactionId}}","deviceId":"device-1","sessionId":"{{sessionId}}","capturedAtUtc":"2026-12-21T00:00:00+00:00","adapters":[{"adapter":"AssignedAccess","originalState":{"wasConfigured":false,"profileXml":null}},{"adapter":"KeyboardFilter","originalState":{"featureEnabled":false,"rules":[]}}]}
+        var adaptersJson = duplicateAdapters
+            ? "{\\\"adapter\\\":\\\"AssignedAccess\\\",\\\"originalState\\\":{\\\"wasConfigured\\\":false,\\\"profileXml\\\":null}},{\\\"adapter\\\":\\\"AssignedAccess\\\",\\\"originalState\\\":{\\\"wasConfigured\\\":false,\\\"profileXml\\\":null}}"
+            : "{\\\"adapter\\\":\\\"AssignedAccess\\\",\\\"originalState\\\":{\\\"wasConfigured\\\":false,\\\"profileXml\\\":null}},{\\\"adapter\\\":\\\"KeyboardFilter\\\",\\\"originalState\\\":{\\\"featureEnabled\\\":false,\\\"rules\\\":[]}}";
+        var snapshot = snapshotOverride ?? $$$"""
+            {"schemaVersion":1,"transactionId":"{{{transactionId}}}","deviceId":"device-1","sessionId":"{{{sessionId}}}","capturedAtUtc":"2026-12-21T00:00:00+00:00","adapters":[{{{adaptersJson}}}]}
             """;
-        return new RecoveryTransactionManifest(
             1, transactionId, "device-1", sessionId, DateTimeOffset.UtcNow.ToString("O"),
             snapshot, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(snapshot))).ToLowerInvariant());
     }
