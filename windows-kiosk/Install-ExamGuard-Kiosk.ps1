@@ -15,7 +15,7 @@ if($edition -match '^(Core|CoreN|CoreSingleLanguage)$'){throw 'Windows Home has 
 if(-not (Get-LocalUser -Name $KioskUserName -ErrorAction SilentlyContinue)){throw "Local account $KioskUserName does not exist. Create and verify the dedicated standard kiosk account first."}
 $member=Get-LocalGroupMember -Group 'Administrators' -ErrorAction Stop | Where-Object {$_.Name -match "\\$([regex]::Escape($KioskUserName))$"}
 if($member){throw "$KioskUserName is an administrator. Kiosk account must remain a standard user."}
-$edgeCandidates=@("${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe","$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe")
+$edgeCandidates=@((Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Microsoft\Edge\Application\msedge.exe'),(Join-Path $env:ProgramFiles 'Microsoft\Edge\Application\msedge.exe'))
 if(-not ($edgeCandidates|Where-Object {Test-Path -LiteralPath $_})){throw 'Microsoft Edge is not installed. Install Edge before continuing.'}
 $agentSource=Join-Path $PSScriptRoot 'ExamGuard-Kiosk-Agent.ps1'
 if(-not (Test-Path -LiteralPath $agentSource)){throw "Agent script not found beside installer: $agentSource"}
