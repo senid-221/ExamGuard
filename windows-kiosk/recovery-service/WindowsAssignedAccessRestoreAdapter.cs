@@ -14,9 +14,18 @@ namespace ExamGuard.RecoveryService;
 public sealed class WindowsAssignedAccessRestoreAdapter : IRecoveryPolicyRestoreAdapter
 {
     private readonly IReadOnlyCommandRunner _runner;
+    private readonly IWindowsRecoveryExecutionContext _executionContext;
 
-    public WindowsAssignedAccessRestoreAdapter(IReadOnlyCommandRunner runner) =>
+    public WindowsAssignedAccessRestoreAdapter(IReadOnlyCommandRunner runner)
+        : this(runner, new WindowsRecoveryExecutionContext()) { }
+
+    public WindowsAssignedAccessRestoreAdapter(
+        IReadOnlyCommandRunner runner,
+        IWindowsRecoveryExecutionContext executionContext)
+    {
         _runner = runner ?? throw new ArgumentNullException(nameof(runner));
+        _executionContext = executionContext ?? throw new ArgumentNullException(nameof(executionContext));
+    }
 
     public string AdapterId => "AssignedAccess";
 
@@ -47,6 +56,7 @@ public sealed class WindowsAssignedAccessRestoreAdapter : IRecoveryPolicyRestore
 
     private async Task<CommandResult> RunAsync(JsonElement originalState, bool apply, CancellationToken cancellationToken)
     {
+        _executionContext.EnsureLocalSystem();
         var payload = Convert.ToBase64String(Encoding.UTF8.GetBytes(originalState.GetRawText()));
         var script = BuildScript(payload, apply);
         var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));

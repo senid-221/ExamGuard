@@ -17,6 +17,12 @@ Microsoft documents that Assigned Access configuration changes take effect after
 
 Deleting Assigned Access configuration may not revert every secondary UI customization (for example, some Start menu layout changes). Those side effects are outside this adapter's captured baseline and must not be described as fully restored.
 
+## Execution identity gate
+
+- Every restore and verification invocation checks that the process is Windows and runs under the LocalSystem identity before starting PowerShell.
+- The guard is enforced in code, not only documented as an installation requirement. A non-SYSTEM process fails before the command runner is invoked.
+- Unit tests use an injected test execution context to exercise script construction; they do not prove the actual MDM Bridge provider works on a Windows device.
+
 ## Safety boundary
 
 - This adapter is not registered in Program.cs.
