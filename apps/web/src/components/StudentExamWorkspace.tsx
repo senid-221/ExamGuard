@@ -27,7 +27,7 @@ export function StudentExamWorkspace({ accessToken, fullName, pathname, onNaviga
   const [routeOpeningId, setRouteOpeningId] = useState('');
   const kioskSessionFromUrl = new URLSearchParams(window.location.search).get('egKioskSession');
   const [securePreflightPassed, setSecurePreflightPassed] = useState(Boolean(kioskSessionFromUrl));
-  const [kioskSessionVerified, setKioskSessionVerified] = useState(!kioskSessionFromUrl);
+  const [kioskSessionVerified, setKioskSessionVerified] = useState(Boolean(kioskSessionFromUrl));
 
   const request = useCallback(async (path: string, method = 'GET', body?: unknown) => {
     const response = await fetch(`${API}/api${path}`, {
@@ -110,7 +110,7 @@ export function StudentExamWorkspace({ accessToken, fullName, pathname, onNaviga
     const kioskSessionId = new URLSearchParams(window.location.search).get('egKioskSession');
     if (routeStep !== 'take' || !routeExamId || loading || active || busy || routeOpeningId === routeExamId) return;
     if (kioskSessionId && !kioskSessionVerified) return;
-    if (!securePreflightPassed || (!document.fullscreenElement && !kioskSessionVerified)) {
+    if (!securePreflightPassed || (kioskSessionId ? !kioskSessionVerified : !document.fullscreenElement)) {
       setError('Secure Exam Mode is required. Return to the exam instructions and complete the device check before starting.');
       return;
     }
