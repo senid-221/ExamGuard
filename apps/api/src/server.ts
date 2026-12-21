@@ -15,6 +15,7 @@ import { institutionsRouter } from './institutions.js';
 import { staffRouter } from './staff.js';
 import { classesRouter } from './classes.js';
 import { bootstrapPlatformAdmin } from './platform-admin-bootstrap.js';
+import { kioskRouter } from './kiosk.js';
 
 const app = express();
 app.disable('x-powered-by');
@@ -37,6 +38,7 @@ app.use('/api/exams', examsRouter);
 app.use('/api/identity', identityRouter);
 app.use('/api/results', resultsRouter);
 app.use('/api/ai', aiRouter);
+app.use('/api/kiosk', kioskRouter);
 
 // In the Hostinger deployment bundle, the Vite build is assembled into dist/public.
 const currentDirectory = path.dirname(fileURLToPath(import.meta.url));
