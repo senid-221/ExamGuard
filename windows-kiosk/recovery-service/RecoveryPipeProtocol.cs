@@ -41,12 +41,10 @@ public static class RecoveryPipeProtocol
     public static byte[] SerializeResponse(RecoveryPipeResponse response) =>
         JsonSerializer.SerializeToUtf8Bytes(response);
 
-    public static bool IsAuthorizedClient(string? userSid, IEnumerable<string> groupSids)
+    public static bool IsAuthorizedClient(string? userSid, bool isLocalAdministrator)
     {
         const string localSystemSid = "S-1-5-18";
-        const string administratorsSid = "S-1-5-32-544";
-        return string.Equals(userSid, localSystemSid, StringComparison.Ordinal) ||
-               groupSids.Contains(administratorsSid, StringComparer.Ordinal);
+        return string.Equals(userSid, localSystemSid, StringComparison.Ordinal) || isLocalAdministrator;
     }
 }
 
