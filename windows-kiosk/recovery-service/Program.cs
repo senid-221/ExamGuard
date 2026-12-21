@@ -1,0 +1,10 @@
+using ExamGuard.RecoveryService;
+
+var builder = Host.CreateApplicationBuilder(args);
+builder.Services.AddWindowsService(options =>
+{
+    options.ServiceName = "ExamGuard Protected Recovery";
+});
+builder.Services.AddHostedService<RecoveryWorker>();
+
+await builder.Build().RunAsync();
