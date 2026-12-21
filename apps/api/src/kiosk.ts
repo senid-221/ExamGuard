@@ -62,7 +62,7 @@ kioskRouter.get('/devices', ...admin, async (_req, res, next) => {
              d.last_seen_at,d.enrolled_at,
              s.id AS session_id,s.status AS session_status,s.lease_expires_at,s.attempt_id
       FROM kiosk_devices d
-      JOIN institutions i ON i.id=d.institution_id
+      LEFT JOIN institutions i ON i.id=d.institution_id
       LEFT JOIN LATERAL (
         SELECT id,status,lease_expires_at,attempt_id FROM kiosk_sessions
         WHERE device_id=d.id AND status IN ('arming','active','release_requested')
@@ -175,6 +175,16 @@ kioskRouter.post('/sessions/start', requireAuth, requireRoles('student'), async 
       [parsed.data.deviceId,req.user!.institutionId]
     );
     if (!device.rowCount) return res.status(409).json({ error: 'KIOSK_DEVICE_NOT_ONLINE_OR_WRONG_INSTITUTION' });
+    const existing = await db().query(
+      `SELECT id,device_id,status,lease_expires_at FROM kiosk_sessions
+       WHERE attempt_id=$1 AND status IN ('arming','active','release_requested') LIMIT 1`,
+      [parsed.data.attemptId]
+    );
+    if (existing.rowCount) {
+      if (existing.rows[0].device_id !== parsed.data.deviceId) return res.status(409).json({ error: 'ATTEMPT_ALREADY_BOUND_TO_ANOTHER_DEVICE' });
+      if (existing.rows[0].status === 'release_requested') return res.status(409).json({ error: 'KIOSK_RELEASE_ALREADY_REQUESTED' });
+      return res.json({ session: existing.rows[0], reused: true });
+    }
     const inserted = await db().query(
       `INSERT INTO kiosk_sessions(device_id,attempt_id,status,lease_expires_at)
        VALUES($1,$2,'arming',$3) RETURNING id,status,lease_expires_at`,
@@ -195,7 +205,7 @@ kioskRouter.post('/agent/heartbeat', authenticateAgent, async (req: any, res, ne
     await db().query(`UPDATE kiosk_devices SET status='online',last_seen_at=now(),last_ip=$2,metadata=metadata || $3::jsonb WHERE id=$1`,
       [req.kioskDevice.id, req.ip, JSON.stringify({ agentState: state.data.agentState, detail: state.data.detail ?? null })]);
     const sessions = await db().query(`
-      SELECT s.id,s.status,s.lease_expires_at,s.attempt_id,a.student_id,a.status AS attempt_status,a.started_at,e.duration_minutes
+      SELECT s.id,s.status,s.lease_expires_at,s.attempt_id,a.student_id,a.status AS attempt_status,a.started_at,a.exam_id,e.duration_minutes
       FROM kiosk_sessions s JOIN exam_attempts a ON a.id=s.attempt_id
       JOIN examinations e ON e.id=a.exam_id
       WHERE s.device_id=$1 AND s.status IN ('arming','active','release_requested')
@@ -216,9 +226,9 @@ kioskRouter.post('/agent/heartbeat', authenticateAgent, async (req: any, res, ne
     }
     const lease = signLease(req.kioskDevice.device_token_hash,{
       v:1,sessionId:session.id,deviceId:req.kioskDevice.id,attemptId:session.attempt_id,
-      institutionId:req.kioskDevice.institution_id,issuedAt:Date.now(),deadline:deadline.getTime()
+      institutionId:req.kioskDevice.institution_id,examId:session.exam_id,issuedAt:Date.now(),deadline:deadline.getTime()
     });
-    res.json({ serverTime: new Date().toISOString(), command: 'start', session: { id: session.id, status: session.status, lease, leaseExpiresAt: deadline.toISOString(), attemptId: session.attempt_id } });
+    res.json({ serverTime: new Date().toISOString(), command: 'start', session: { id: session.id, status: session.status, lease, leaseExpiresAt: deadline.toISOString(), attemptId: session.attempt_id, examId: session.exam_id } });
   } catch (error) { next(error); }
 });
 
