@@ -135,7 +135,32 @@ studentsRouter.post('/import', requireAuth, requireRoles('it_teacher'), async(re
         const result=await withTenant(institutionId,client=>createStudent(client,institutionId,req.user!.id,body.data.classId,row.code,row.name));
         credentials.push({row:row.row,sdmsCode:result.student.sdms_code,fullName:result.student.full_name,temporaryPassword:result.temporaryPassword});
       }catch(e:any){
-        failures.push({row:row.row,sdmsCode:row.code,reason:e?.code==='23505'?'This SDMS Code is already registered.':'Could not create this student.'});
+        // Keep database details in server logs only; return a safe, actionable
+        // explanation to the IT Teacher instead of hiding every failure.
+        console.error('[students/import] row creation failed', {
+          row: row.row,
+          code: e?.code ?? null,
+          constraint: e?.constraint ?? null,
+          table: e?.table ?? null,
+          column: e?.column ?? null
+        });
+        let reason = 'Could not create this student. Please contact your administrator with the import row number.';
+        if (e?.code === '23505') {
+          reason = ['users_institution_sdms_code_unique','students_sdms_code_global_unique'].includes(e?.constraint)
+            ? 'This SDMS Code is already registered.'
+            : 'This record conflicts with an existing database record.';
+        } else if (e?.code === '23503') {
+          reason = 'The selected class or account reference is no longer valid. Refresh the class list and try again.';
+        } else if (e?.code === '23502') {
+          reason = 'A required student field is missing. Check the SDMS Code and Full Name.';
+        } else if (e?.code === '23514') {
+          reason = 'One of the student details does not meet the database validation rules. Check the SDMS Code and Full Name.';
+        } else if (e?.code === '42501') {
+          reason = 'The database denied permission to create this student. Contact the system administrator.';
+        } else if (e?.code) {
+          reason = `The database rejected this student (error ${e.code}). Contact the system administrator.`;
+        }
+        failures.push({row:row.row,sdmsCode:row.code,reason});
       }
     }
     res.status(201).json({imported:credentials.length,failed:failures.length,credentials,failures,photoStep:'Add each student face photo from their student details.'});
