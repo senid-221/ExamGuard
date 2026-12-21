@@ -40,7 +40,7 @@ function Get-Fingerprint {
   finally { $sha.Dispose() }
 }
 function Get-EdgePath {
-  foreach($path in @("$env:ProgramFiles(x86)\Microsoft\Edge\Application\msedge.exe","$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe")){ if(Test-Path -LiteralPath $path){ return $path } }
+  foreach($path in @("${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe","$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe")){ if(Test-Path -LiteralPath $path){ return $path } }
   throw 'Microsoft Edge was not found. Install the current stable Microsoft Edge.'
 }
 function Invoke-AgentApi([string]$Path,[string]$Token,$Body) {
@@ -105,8 +105,8 @@ function Start-KioskSession($Reply) {
   $s=$Reply.session; if(-not $s -or -not $s.lease){throw 'Missing signed kiosk lease.'}
   $claims=Test-SignedLease $s.lease $script:DeviceToken
   if([string]$claims.sessionId -ne [string]$s.id){throw 'Lease session does not match the command.'}
-  if($script:ActiveSessionId -eq [string]$s.id -and @(Get-ManagedEdgeProcesses).Count -gt 0){return}
-  if($script:ActiveSessionId){Release-ActiveSession 'replaced_by_new_session'}
+  if($script:ActiveSessionId -eq [string]$s.id){if(@(Get-ManagedEdgeProcesses).Count -gt 0){return};$script:ActiveStopwatch=$null;$script:ActiveRemainingMs=0}
+  elseif($script:ActiveSessionId){Release-ActiveSession 'replaced_by_new_session'}
   Stop-ManagedEdge
   $serverNow=[DateTimeOffset]::Parse([string]$Reply.serverTime).ToUnixTimeMilliseconds()
   $remaining=[Math]::Max(0,[int64]$claims.deadline-$serverNow); if($remaining -le 0){throw 'No remaining lease time.'}
@@ -134,7 +134,7 @@ function Initialize-Enrollment {
 }
 function Handle-LocalRequest($Context) {
   $req=$Context.Request; $res=$Context.Response; $origin=[string]$req.Headers['Origin']
-  if($origin -eq $script:Config.WebOrigin){$res.Headers.Add('Access-Control-Allow-Origin',$origin);$res.Headers.Add('Vary','Origin');$res.Headers.Add('Access-Control-Allow-Methods','GET, OPTIONS');$res.Headers.Add('Access-Control-Allow-Headers','Content-Type')}
+  if($origin -eq $script:Config.WebOrigin){$res.Headers.Add('Access-Control-Allow-Origin',$origin);$res.Headers.Add('Vary','Origin');$res.Headers.Add('Access-Control-Allow-Methods','GET, OPTIONS');$res.Headers.Add('Access-Control-Allow-Headers','Content-Type');if($req.Headers['Access-Control-Request-Private-Network'] -eq 'true'){$res.Headers.Add('Access-Control-Allow-Private-Network','true')}}
   if($req.HttpMethod -eq 'OPTIONS'){$res.StatusCode=204;$res.Close();return}
   if($req.HttpMethod -ne 'GET' -or $req.Url.AbsolutePath -ne '/status'){$res.StatusCode=404;$res.Close();return}
   $body=@{deviceId=$script:DeviceId;agentVersion=$AgentVersion;activeSessionId=$script:ActiveSessionId;state=$(if($script:ActiveSessionId){'kiosk_active'}else{'idle'})}|ConvertTo-Json -Compress
