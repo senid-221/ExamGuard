@@ -191,6 +191,8 @@ public sealed class ProtectedRecoveryTransactionStore : IProtectedRecoveryTransa
         if (!File.Exists(path)) return null;
         var pointer = JsonSerializer.Deserialize<ActivePointer>(await File.ReadAllTextAsync(path, token), _json)
             ?? throw new InvalidDataException("Active pointer is corrupt.");
+        if (!Guid.TryParse(pointer.TransactionId, out _))
+            throw new InvalidDataException("Active transaction pointer has an invalid identifier.");
         var manifestPath = ManifestPath(pointer.TransactionId);
         if (!File.Exists(manifestPath)) throw new InvalidDataException("Active manifest is missing.");
         var manifest = JsonSerializer.Deserialize<RecoveryTransactionManifest>(
