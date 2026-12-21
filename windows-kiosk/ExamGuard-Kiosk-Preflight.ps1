@@ -27,7 +27,7 @@ $windows10StandardServicing = $isWindows10 -and $editionId -notmatch '(Enterpris
 $windows10SupportWarning = $windows10StandardServicing -and $buildNumber -ge 19045
 
 $edgeCandidates = @(
-    "$env:ProgramFiles(x86)\Microsoft\Edge\Application\msedge.exe",
+    "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe",
     "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe"
 )
 $edgePath = $edgeCandidates | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
