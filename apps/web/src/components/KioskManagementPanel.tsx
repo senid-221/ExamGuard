@@ -1,69 +1,101 @@
-import { MonitorCog, ShieldCheck, ShieldAlert, Laptop, Info } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { Activity, AlertTriangle, CheckCircle2, Clock3, Copy, Laptop, LoaderCircle, MonitorCog, Plus, RefreshCw, ShieldAlert, ShieldCheck, Wifi, WifiOff, XCircle } from 'lucide-react';
 
+const API = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
+type Device = {
+  id: string; device_name: string; windows_edition: string; windows_build: string;
+  agent_version: string; status: string; last_seen_at: string | null; enrolled_at: string;
+  session_id: string | null; session_status: string | null; lease_expires_at: string | null; attempt_id: string | null;
+};
 const editions = [
   { edition: 'Windows 11 Pro', support: 'Assigned Access + Microsoft Edge kiosk', level: 'Supported' },
   { edition: 'Windows 11 Education / Enterprise', support: 'Assigned Access + Edge kiosk; Keyboard Filter may be available', level: 'Best fit' },
-  { edition: 'Windows 10 Pro', support: 'Assigned Access + Microsoft Edge kiosk', level: 'Supported with lifecycle caution' },
-  { edition: 'Windows 10 Education / Enterprise', support: 'Assigned Access + Edge kiosk; Keyboard Filter may be available', level: 'Best fit with lifecycle caution' },
-  { edition: 'Windows Home', support: 'No equivalent full managed kiosk guarantee', level: 'Limited' }
+  { edition: 'Windows 10 Pro', support: 'Assigned Access + Microsoft Edge kiosk', level: 'Lifecycle caution' },
+  { edition: 'Windows 10 Education / Enterprise', support: 'Assigned Access + Edge kiosk; Keyboard Filter may be available', level: 'Lifecycle caution' },
+  { edition: 'Windows Home', support: 'Limited managed kiosk capabilities', level: 'Limited' }
 ];
 
-export function KioskManagementPanel() {
-  return (
-    <section className="admin-form-card" style={{ marginTop: 24 }}>
-      <div className="register-card-heading">
-        <MonitorCog size={23} />
-        <div>
-          <h2>Kiosk Management</h2>
-          <p>Platform-wide Windows exam-device lockdown planning and compatibility.</p>
-        </div>
-      </div>
-      <div className="admin-alert" style={{ marginTop: 16 }}>
-        <Info size={17} />
-        <span><b>Deployment agent not connected yet.</b> This panel currently checks requirements and explains supported configurations. It does not yet lock a Windows device or report live device status.</span>
-      </div>
-      <div className="admin-stat-grid" style={{ marginTop: 16 }}>
-        <div className="admin-stat"><span><Laptop /></span><small>Target devices</small><b>School-owned Windows PCs</b></div>
-        <div className="admin-stat"><span><ShieldCheck /></span><small>Recommended mode</small><b>Assigned Access + Edge Kiosk</b></div>
-        <div className="admin-stat"><span><ShieldAlert /></span><small>Platform scope</small><b>Platform Admin only</b></div>
-      </div>
-      <div className="admin-toolbar" style={{ marginTop: 20 }}>
-        <div><h2>Windows compatibility</h2><p>Confirm the exact edition on each school PC before choosing a lockdown method.</p></div>
-      </div>
-      <div style={{ overflowX: 'auto' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
-          <thead><tr><th style={{ padding: 10 }}>Windows edition</th><th style={{ padding: 10 }}>Recommended configuration</th><th style={{ padding: 10 }}>Assessment</th></tr></thead>
-          <tbody>{editions.map(item => <tr key={item.edition} style={{ borderTop: '1px solid var(--border, #ddd)' }}>
-            <td style={{ padding: 10, fontWeight: 600 }}>{item.edition}</td>
-            <td style={{ padding: 10 }}>{item.support}</td>
-            <td style={{ padding: 10 }}>{item.level}</td>
-          </tr>)}</tbody>
-        </table>
-      </div>
-      <div className="admin-two-column" style={{ marginTop: 18 }}>
-        <div>
-          <h3>Planned deployment workflow</h3>
-          <ol>
-            <li>Identify Windows version and edition.</li>
-            <li>Prepare a school-owned device with a dedicated exam account.</li>
-            <li>Apply Assigned Access and launch ExamGuard in Microsoft Edge kiosk mode.</li>
-            <li>Validate exam launch, camera permission, network recovery and administrator exit.</li>
-            <li>Only then enroll the device for managed status reporting.</li>
-          </ol>
-        </div>
-        <div>
-          <h3>Important safeguards</h3>
-          <ul>
-            <li>Keep a documented administrator recovery / exit method.</li>
-            <li>Do not assume browser fullscreen alone blocks Windows shortcuts or other apps.</li>
-            <li>Keyboard Filter availability depends on supported Windows editions.</li>
-            <li>Windows 10 requires a separate lifecycle/support decision.</li>
-          </ul>
-        </div>
-      </div>
-      <div className="admin-feature-row" style={{ marginTop: 14 }}>
-        <ShieldCheck /> Kiosk controls are intentionally not exposed to Institution Admins, IT Teachers or Teachers.
-      </div>
-    </section>
-  );
+async function api(path: string, token: string, body?: unknown) {
+  const response = await fetch(`${API}/api/kiosk${path}`, {
+    method: body ? 'POST' : 'GET',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    ...(body ? { body: JSON.stringify(body) } : {})
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.message || data.error || 'Kiosk request could not be completed.');
+  return data;
+}
+function timeAgo(value: string | null) {
+  if (!value) return 'Never connected';
+  const seconds = Math.max(0, Math.floor((Date.now() - new Date(value).getTime()) / 1000));
+  if (seconds < 60) return 'Just now';
+  if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
+  return `${Math.floor(seconds / 3600)}h ago`;
+}
+
+export function KioskManagementPanel({ accessToken }: { accessToken: string }) {
+  const [devices, setDevices] = useState<Device[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [enrollmentToken, setEnrollmentToken] = useState('');
+  const [expires, setExpires] = useState(0);
+  const [releasing, setReleasing] = useState('');
+
+  const load = useCallback(async (quiet = false) => {
+    if (!quiet) setLoading(true); else setRefreshing(true);
+    setError('');
+    try { const data = await api('/devices', accessToken); setDevices(data.devices || []); }
+    catch (e) { setError(e instanceof Error ? e.message : 'Could not load managed devices.'); }
+    finally { setLoading(false); setRefreshing(false); }
+  }, [accessToken]);
+
+  useEffect(() => { void load(); const timer = window.setInterval(() => void load(true), 15000); return () => window.clearInterval(timer); }, [load]);
+
+  async function createToken() {
+    setCreating(true); setError(''); setNotice(''); setEnrollmentToken('');
+    try { const data = await api('/enrollment-tokens', accessToken, { ttlMinutes: 20 }); setEnrollmentToken(data.token); setExpires(data.expiresInMinutes); setNotice('One-time enrollment token created. Copy it now; it will not be shown again.'); }
+    catch (e) { setError(e instanceof Error ? e.message : 'Could not create an enrollment token.'); }
+    finally { setCreating(false); }
+  }
+
+  async function release(device: Device) {
+    if (!window.confirm(`Request emergency kiosk release for ${device.device_name}? The PC must be online to receive the command.`)) return;
+    setReleasing(device.id); setError(''); setNotice('');
+    try { const data = await api(`/devices/${device.id}/release`, accessToken, {}); setNotice(data.message || 'Release request queued.'); await load(true); }
+    catch (e) { setError(e instanceof Error ? e.message : 'Release request failed.'); }
+    finally { setReleasing(''); }
+  }
+
+  const online = devices.filter(d => d.status === 'online' && d.last_seen_at && Date.now() - new Date(d.last_seen_at).getTime() < 45000).length;
+  const active = devices.filter(d => ['active','arming','release_requested'].includes(d.session_status || '')).length;
+
+  return <section className="kiosk-shell">
+    <style>{`
+      .kiosk-shell{margin-top:28px;padding:26px;background:linear-gradient(145deg,#f8fbff 0%,#f2f6ff 55%,#fbfcff 100%);border:1px solid #e2eaf6;border-radius:22px;box-shadow:0 16px 45px #1c3a6410;color:#172b49}
+      .kiosk-head{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;margin-bottom:22px}.kiosk-brand{display:flex;gap:13px;align-items:center}.kiosk-mark{width:48px;height:48px;display:grid;place-items:center;border-radius:15px;background:linear-gradient(135deg,#2563eb,#4f8cf7);color:white;box-shadow:0 8px 20px #2563eb38}.kiosk-head h2{margin:0;font-size:21px;letter-spacing:-.5px}.kiosk-head p{margin:5px 0 0;color:#72819a;font-size:12px;line-height:1.5}.kiosk-eyebrow{font-size:9px;letter-spacing:1.5px;font-weight:800;color:#6380ad;margin-bottom:5px}
+      .kiosk-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:12px;padding:11px 15px;background:linear-gradient(110deg,#2463df,#4386f5);color:#fff;font-weight:700;font-size:11px;cursor:pointer;box-shadow:0 7px 18px #2463df2e;transition:transform .2s,box-shadow .2s,filter .2s}.kiosk-btn:hover{transform:translateY(-2px);box-shadow:0 11px 24px #2463df40;filter:saturate(1.1)}.kiosk-btn:active{transform:translateY(0) scale(.98)}.kiosk-btn:disabled{opacity:.55;cursor:not-allowed;transform:none}.kiosk-btn.secondary{background:#fff;color:#365477;border:1px solid #dce6f3;box-shadow:none}.kiosk-btn.danger{background:linear-gradient(110deg,#d94b58,#ef6873);box-shadow:0 7px 18px #d94b5828}
+      .kiosk-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin-bottom:18px}.kiosk-stat{background:#fff;border:1px solid #e5edf7;border-radius:16px;padding:17px;box-shadow:0 5px 18px #1d3c6410}.kiosk-stat-top{display:flex;justify-content:space-between;align-items:center;color:#7e8da5;font-size:10px}.kiosk-stat-icon{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:#edf4ff;color:#3474e5}.kiosk-stat strong{display:block;font-size:26px;margin-top:10px;letter-spacing:-.8px}.kiosk-stat small{color:#92a0b4;font-size:10px}
+      .kiosk-notice{display:flex;gap:10px;align-items:flex-start;padding:13px 15px;border-radius:13px;margin:12px 0;font-size:11px;line-height:1.55}.kiosk-notice.info{background:#eaf2ff;color:#345d9c;border:1px solid #d9e7ff}.kiosk-notice.error{background:#fff0f0;color:#a53d47;border:1px solid #f7d9dc}.kiosk-token{background:#101f39;color:#e9f1ff;border-radius:16px;padding:17px;margin:14px 0;box-shadow:0 12px 25px #14294a22}.kiosk-token small{display:block;color:#9db3d4;font-size:10px;margin-bottom:8px}.kiosk-token code{display:block;overflow-wrap:anywhere;font-size:12px;line-height:1.7;color:#fff}.kiosk-token-row{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:12px}.kiosk-token-row span{font-size:10px;color:#a9bddb}
+      .kiosk-section{background:#fff;border:1px solid #e5edf7;border-radius:17px;padding:19px;margin-top:15px;box-shadow:0 5px 18px #1d3c6409}.kiosk-section-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px}.kiosk-section-head h3{margin:0;font-size:14px}.kiosk-section-head p{margin:4px 0 0;color:#8997aa;font-size:10px}.kiosk-device-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.kiosk-device{border:1px solid #e7edf5;border-radius:15px;padding:16px;transition:transform .2s,border-color .2s,box-shadow .2s}.kiosk-device:hover{transform:translateY(-2px);border-color:#cbdcf5;box-shadow:0 10px 24px #1b3a6410}.kiosk-device-top{display:flex;align-items:center;gap:10px}.kiosk-device-icon{width:38px;height:38px;display:grid;place-items:center;background:#edf4ff;color:#3474e5;border-radius:12px}.kiosk-device-title{min-width:0;flex:1}.kiosk-device-title b{display:block;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.kiosk-device-title small{display:block;color:#8795a9;font-size:10px;margin-top:4px}.kiosk-pill{font-size:9px;font-weight:800;border-radius:30px;padding:6px 9px;background:#edf1f6;color:#6d7d92;white-space:nowrap}.kiosk-pill.online{background:#e6f8ef;color:#208456}.kiosk-pill.offline{background:#fff3e5;color:#b47a2c}.kiosk-device-meta{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0;color:#8996a9;font-size:10px}.kiosk-device-meta b{display:block;color:#43536c;font-size:10px;margin-top:4px}.kiosk-device-actions{display:flex;justify-content:flex-end;border-top:1px solid #eff2f7;padding-top:12px}.kiosk-empty{padding:32px 15px;text-align:center;color:#8b9ab0}.kiosk-empty svg{margin-bottom:10px;color:#8aa9d9}.kiosk-empty b{display:block;color:#3b4f6c;font-size:12px}.kiosk-empty span{display:block;font-size:10px;margin-top:5px}.kiosk-skeleton{height:122px;border-radius:14px;background:linear-gradient(90deg,#f1f4f9 25%,#e8eef7 38%,#f1f4f9 60%);background-size:400% 100%;animation:kioskShimmer 1.4s ease infinite}@keyframes kioskShimmer{0%{background-position:100% 0}100%{background-position:0 0}}.kiosk-spin{animation:kioskSpin 1s linear infinite}@keyframes kioskSpin{to{transform:rotate(360deg)}}.kiosk-editions{width:100%;border-collapse:collapse;min-width:520px}.kiosk-editions th,.kiosk-editions td{text-align:left;padding:12px 10px;border-bottom:1px solid #edf1f6;font-size:10px}.kiosk-editions th{color:#8997aa;font-size:9px;letter-spacing:.7px}.kiosk-editions td{color:#5c6c83}.kiosk-footnote{font-size:10px;color:#8492a7;line-height:1.6;margin-top:14px}
+      @media(max-width:800px){.kiosk-shell{padding:17px;border-radius:17px}.kiosk-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.kiosk-device-grid{grid-template-columns:1fr}.kiosk-head{align-items:flex-start;flex-direction:column}.kiosk-head>.kiosk-btn{width:100%}}@media(prefers-reduced-motion:reduce){.kiosk-shell *{animation:none!important;transition:none!important}}
+    `}</style>
+    <div className="kiosk-head"><div className="kiosk-brand"><span className="kiosk-mark"><MonitorCog size={24}/></span><div><div className="kiosk-eyebrow">PLATFORM SECURITY / WINDOWS DEVICES</div><h2>Kiosk Command Center</h2><p>Enroll school-owned PCs, monitor agent check-ins and request a safe emergency release.</p></div></div><button className="kiosk-btn" onClick={createToken} disabled={creating}><Plus size={15}/>{creating?'Creating secure token…':'Enroll a Windows device'}</button></div>
+    <div className="kiosk-stats">
+      <div className="kiosk-stat"><div className="kiosk-stat-top">Registered devices<span className="kiosk-stat-icon"><Laptop size={16}/></span></div><strong>{devices.length}</strong><small>Enrolled with ExamGuard</small></div>
+      <div className="kiosk-stat"><div className="kiosk-stat-top">Online now<span className="kiosk-stat-icon"><Wifi size={16}/></span></div><strong>{online}</strong><small>Heartbeat within 45 seconds</small></div>
+      <div className="kiosk-stat"><div className="kiosk-stat-top">Kiosk sessions<span className="kiosk-stat-icon"><ShieldCheck size={16}/></span></div><strong>{active}</strong><small>Active or awaiting release</small></div>
+      <div className="kiosk-stat"><div className="kiosk-stat-top">Security events<span className="kiosk-stat-icon"><Activity size={16}/></span></div><strong>Audit</strong><small>Enrollment and release actions</small></div>
+    </div>
+    {error&&<div className="kiosk-notice error"><AlertTriangle size={17}/><span>{error}</span></div>}
+    {notice&&<div className="kiosk-notice info"><CheckCircle2 size={17}/><span>{notice}</span></div>}
+    {enrollmentToken&&<div className="kiosk-token"><small>ONE-TIME DEVICE ENROLLMENT TOKEN · EXPIRES IN {expires} MINUTES</small><code>{enrollmentToken}</code><div className="kiosk-token-row"><span>Copy now. This token is displayed only once.</span><button className="kiosk-btn secondary" onClick={()=>{void navigator.clipboard.writeText(enrollmentToken);setNotice('Enrollment token copied to clipboard.')}}><Copy size={14}/> Copy token</button></div></div>}
+    <div className="kiosk-section"><div className="kiosk-section-head"><div><h3>Managed Windows devices</h3><p>Live status is based on authenticated agent heartbeats, not browser activity.</p></div><button className="kiosk-btn secondary" onClick={()=>void load(true)} disabled={refreshing}><RefreshCw size={14} className={refreshing?'kiosk-spin':''}/>{refreshing?'Refreshing':'Refresh'}</button></div>
+      {loading?<div className="kiosk-device-grid"><div className="kiosk-skeleton"/><div className="kiosk-skeleton"/></div>:devices.length===0?<div className="kiosk-empty"><Laptop size={30}/><b>No Windows devices enrolled yet</b><span>Create a one-time token, then enroll a school-owned PC using the signed ExamGuard Agent.</span></div>:<div className="kiosk-device-grid">{devices.map(device=>{const isOnline=device.status==='online'&&device.last_seen_at&&Date.now()-new Date(device.last_seen_at).getTime()<45000;const hasSession=['active','arming','release_requested'].includes(device.session_status||'');return <article className="kiosk-device" key={device.id}><div className="kiosk-device-top"><span className="kiosk-device-icon"><Laptop size={19}/></span><div className="kiosk-device-title"><b>{device.device_name}</b><small>{device.windows_edition} · Build {device.windows_build}</small></div><span className={'kiosk-pill '+(isOnline?'online':'offline')}>{isOnline?'● Online':'○ Offline'}</span></div><div className="kiosk-device-meta"><span>Agent version<b>{device.agent_version}</b></span><span>Last check-in<b>{timeAgo(device.last_seen_at)}</b></span><span>Exam session<b>{device.session_status||'No active session'}</b></span><span>Lease deadline<b>{device.lease_expires_at?new Date(device.lease_expires_at).toLocaleString():'—'}</b></span></div>{hasSession&&<div className="kiosk-device-actions"><button className="kiosk-btn danger" disabled={!isOnline||releasing===device.id} onClick={()=>void release(device)}>{releasing===device.id?<LoaderCircle size={14} className="kiosk-spin"/>:<ShieldAlert size={14}/>} Request emergency release</button></div>}</article>})}</div>}
+    </div>
+    <div className="kiosk-section"><div className="kiosk-section-head"><div><h3>Windows compatibility</h3><p>Verify each school's edition before deploying managed kiosk policies.</p></div><ShieldCheck size={20} color="#3978df"/></div><div style={{overflowX:'auto'}}><table className="kiosk-editions"><thead><tr><th>EDITION</th><th>CONFIGURATION</th><th>ASSESSMENT</th></tr></thead><tbody>{editions.map(item=><tr key={item.edition}><td><b>{item.edition}</b></td><td>{item.support}</td><td>{item.level}</td></tr>)}</tbody></table></div><p className="kiosk-footnote"><WifiOff size={13} style={{verticalAlign:'middle',marginRight:5}}/>A release request is queued until the device checks in. The signed local agent must also enforce its own bounded lease so a network outage cannot leave a PC locked indefinitely. Browser fullscreen alone is not Windows kiosk enforcement.</p></div>
+    <div className="kiosk-footnote"><Clock3 size={13} style={{verticalAlign:'middle',marginRight:5}}/>Platform Admin only. Institution Admins, IT Teachers, Teachers and Students cannot access these controls. This control-plane stage supports enrollment and authenticated heartbeat; signed Windows lockdown/release execution is a separate agent deliverable.</div>
+  </section>;
 }
