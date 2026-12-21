@@ -96,6 +96,33 @@ identityRouter.get('/match-reviews', requireAuth, requireRoles('it_teacher','tea
   } catch (error) { next(error); }
 });
 
+identityRouter.get('/match-reviews/:reviewId/reference-photo', requireAuth, requireRoles('it_teacher','teacher','institution_admin'), async (req, res, next) => {
+  try {
+    const id = uuid.safeParse(req.params.reviewId);
+    if (!id.success) return res.status(400).json({ error: 'INVALID_REVIEW_ID' });
+    const result = await withTenant(req.user!.institutionId!, client => client.query(
+      `SELECT p.encrypted_photo,p.iv,p.auth_tag,p.mime_type
+       FROM student_identity_match_reviews r
+       JOIN student_identity_photos p
+         ON p.student_id=r.student_id AND p.institution_id=r.institution_id
+       WHERE r.id=$1 AND r.institution_id=$2`,
+      [id.data, req.user!.institutionId]
+    ));
+    if (!result.rowCount) return res.status(404).json({ error: 'REFERENCE_PHOTO_NOT_FOUND' });
+    const mimeType = String(result.rows[0].mime_type || '').toLowerCase();
+    if (!['image/jpeg','image/png','image/webp'].includes(mimeType)) {
+      return res.status(415).json({ error: 'UNSUPPORTED_REFERENCE_PHOTO_TYPE' });
+    }
+    const photo = decryptPhoto(result.rows[0]);
+    res.setHeader('Content-Type', mimeType);
+    res.setHeader('Content-Length', String(photo.length));
+    res.setHeader('Content-Disposition', 'inline; filename="sdms-reference-photo"');
+    res.setHeader('Cache-Control', 'no-store, private, max-age=0');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.send(photo);
+  } catch (error) { next(error); }
+});
 identityRouter.patch('/match-reviews/:reviewId', requireAuth, requireRoles('it_teacher','teacher','institution_admin'), async (req, res, next) => {
   try {
     const id = uuid.safeParse(req.params.reviewId);

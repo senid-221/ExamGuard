@@ -5,12 +5,14 @@ on:
     paths:
       - "windows-kiosk/recovery-service/**"
       - "windows-kiosk/recovery-service.Tests/**"
+      - "windows-kiosk/*.ps1"
       - ".github/workflows/kiosk-recovery-service.yml"
   push:
     branches: [main]
     paths:
       - "windows-kiosk/recovery-service/**"
       - "windows-kiosk/recovery-service.Tests/**"
+      - "windows-kiosk/*.ps1"
       - ".github/workflows/kiosk-recovery-service.yml"
 
 permissions:
@@ -24,6 +26,20 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "8.0.x"
+      - name: Parse kiosk PowerShell scripts (syntax only)
+        shell: pwsh
+        run: |
+          $files = Get-ChildItem windows-kiosk -Filter *.ps1 -File
+          foreach ($file in $files) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$tokens, [ref]$errors) | Out-Null
+            if ($errors.Count -gt 0) {
+              $errors | ForEach-Object { Write-Error "$($file.Name): $($_.Message)" }
+              throw "PowerShell syntax validation failed for $($file.Name)"
+            }
+            Write-Host "PowerShell syntax OK: $($file.Name)"
+          }
       - name: Restore
         run: dotnet restore windows-kiosk/recovery-service/ExamGuard.RecoveryService.csproj
       - name: Build

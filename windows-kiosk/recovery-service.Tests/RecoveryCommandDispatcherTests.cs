@@ -19,12 +19,12 @@ public sealed class RecoveryCommandDispatcherTests
     [Theory]
     [InlineData("ReleaseExam")]
     [InlineData("EmergencyRelease")]
-    public async Task ReleaseCommands_AreNotExecutedWithoutRestoreAdapters(string commandName)
+    public async Task ReleaseCommands_AreNotExecutedUntilRestoreWorkflowIsWired(string commandName)
     {
         var store = new FakeStore("RecoveryRequired");
         var response = await new RecoveryCommandDispatcher(store).DispatchAsync(Command(commandName), CancellationToken.None);
         Assert.Equal("VerifiedNotExecuted", response.Status);
-        Assert.Equal("RestoreAdaptersUnavailable", response.ErrorCode);
+        Assert.Equal("ReleaseExecutionNotEnabled", response.ErrorCode);
         Assert.Equal("RecoveryRequired", response.CurrentState);
         Assert.Equal(0, store.Transitions);
     }
