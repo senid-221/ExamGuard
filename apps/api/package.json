@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/server.ts",
-    "build": "tsc -p tsconfig.json"
+    "build": "tsc -p tsconfig.json",
+    "test:tenant-isolation": "node --import tsx --test test/tenant-isolation.test.ts"
   },
   "dependencies": {
     "cors": "^2.8.5",
