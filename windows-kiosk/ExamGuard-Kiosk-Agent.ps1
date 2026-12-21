@@ -275,7 +275,6 @@ function Handle-LocalRequest($Context) {
 New-Item -ItemType Directory -Path $StatePath -Force | Out-Null
 try {
   $script:Config = Get-Content -LiteralPath $ConfigPath -Raw | ConvertFrom-Json
-  $script:EdgePath = Get-EdgePath
   Initialize-Enrollment
   if ($ReleaseOnly) {
     if (Test-Path -LiteralPath $ActiveSessionPath) {
@@ -292,6 +291,7 @@ try {
     Remove-LocalReleaseTask $ReleaseSessionId
     exit 0
   }
+  $script:EdgePath = Get-EdgePath
   if (Test-Path -LiteralPath $ActiveSessionPath) {
     Clear-EdgeProfile
     Remove-Item -LiteralPath $ActiveSessionPath -Force
