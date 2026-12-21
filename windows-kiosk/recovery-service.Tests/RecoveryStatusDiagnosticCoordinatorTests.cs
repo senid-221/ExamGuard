@@ -45,6 +45,26 @@ public sealed class RecoveryStatusDiagnosticCoordinatorTests
     }
 
     [Fact]
+    public async Task EmergencyReleaseRequestedAlsoReportsAcceptanceBlockers()
+    {
+        var store = new FakeStore("11111111-1111-4111-8111-111111111111",
+            "EmergencyReleaseRequested", Array.Empty<RecoveryAdapterProgressEntry>());
+        var coordinator = new RecoveryStatusDiagnosticCoordinator(store, new RecoveryReleaseOrchestrationCoordinator());
+
+        var status = await coordinator.GetStatusAsync(CancellationToken.None);
+
+        Assert.True(status.HasActiveTransaction);
+        Assert.Equal("EmergencyReleaseRequested", status.CurrentState);
+        Assert.NotEmpty(status.BlockingReasons);
+        Assert.Contains(status.BlockingReasons,
+            reason => reason.Contains("Representative Windows 10/11", StringComparison.Ordinal));
+        Assert.Contains(status.BlockingReasons,
+            reason => reason.Contains("Platform Admin emergency recovery path", StringComparison.Ordinal));
+        Assert.False(status.PlatformAdminReviewRequired);
+        AssertAllExecutionDisabled(status);
+    }
+
+    [Fact]
     public async Task RecoveryRequiredFlagsPlatformAdminReview()
     {
         var store = new FakeStore("11111111-1111-4111-8111-111111111111",
@@ -206,6 +226,7 @@ public sealed class RecoveryStatusDiagnosticCoordinatorTests
             var states = _state switch
             {
                 "ReleaseRequested" => new[] { "Captured", "LockdownApplying", "Locked", "ReleaseRequested" },
+                "EmergencyReleaseRequested" => new[] { "Captured", "LockdownApplying", "Locked", "EmergencyReleaseRequested" },
                 "Restoring" => new[] { "Captured", "LockdownApplying", "Locked", "ReleaseRequested", "Restoring" },
                 "RecoveryRequired" => new[] { "Captured", "RecoveryRequired" },
                 _ => throw new ArgumentOutOfRangeException()
