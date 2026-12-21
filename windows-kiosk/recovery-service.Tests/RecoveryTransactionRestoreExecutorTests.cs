@@ -51,6 +51,26 @@ public sealed class RecoveryTransactionRestoreExecutorTests
     }
 
     [Fact]
+    public async Task RejectsIncompleteBaselineBeforeAnyAdapterIsCalled()
+    {
+        var incomplete = Snapshot.Replace(
+            """        { "adapter": "KeyboardFilter", "originalState": { "featureEnabled": false, "rules": [] } },
+    """,
+            "",
+            StringComparison.Ordinal);
+        var calls = new List<string>();
+        var executor = new RecoveryTransactionRestoreExecutor(new IRecoveryPolicyRestoreAdapter[]
+        {
+            new FakeAdapter("AssignedAccess", calls),
+            new FakeAdapter("KeyboardFilter", calls)
+        });
+
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            executor.RestoreAsync(Request(incomplete), CancellationToken.None));
+        Assert.Empty(calls);
+    }
+
+    [Fact]
     public async Task RejectsWrongDeviceOrSessionBinding()
     {
         var executor = new RecoveryTransactionRestoreExecutor(new[] { new FakeAdapter("AssignedAccess", new List<string>()) });
