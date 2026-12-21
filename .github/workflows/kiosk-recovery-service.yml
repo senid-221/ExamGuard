@@ -12,6 +12,7 @@ on:
     paths:
       - "windows-kiosk/recovery-service/**"
       - "windows-kiosk/recovery-service.Tests/**"
+      - "windows-kiosk/*.ps1"
       - ".github/workflows/kiosk-recovery-service.yml"
 
 permissions:
