@@ -63,6 +63,11 @@ export default function App() {
 
   useEffect(() => {
     if (session) return;
+    // Kiosk profiles may use only student sign-in and student exam routes.
+    if (kioskMode) {
+      if (!localStorage.getItem('examguard_session') && pathname !== '/student/login') navigate('/student/login');
+      return;
+    }
     // Preserve deep links while a saved login is being restored (required for the kiosk agent's exam URL).
     if (localStorage.getItem('examguard_session')) return;
     if (pathname === '/teacher/login') navigate('/teacher-login');
@@ -93,9 +98,9 @@ export default function App() {
     if (!raw) return;
     try {
       const saved = JSON.parse(raw) as Session;
-      request('/auth/me', saved.accessToken).then(() => { setSession(saved); }).catch(() => { localStorage.removeItem('examguard_session'); navigate('/'); });
+      request('/auth/me', saved.accessToken).then(() => { setSession(saved); }).catch(() => { localStorage.removeItem('examguard_session'); navigate(kioskMode ? '/student/login' : '/'); });
     } catch { localStorage.removeItem('examguard_session'); }
-  }, []);
+  }, [kioskMode]);
 
   useEffect(() => {
     if (!session) return;
