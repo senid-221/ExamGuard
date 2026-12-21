@@ -212,7 +212,7 @@ kioskRouter.post('/agent/heartbeat', authenticateAgent, async (req: any, res, ne
     await db().query(`UPDATE kiosk_devices SET status='online',last_seen_at=now(),last_ip=$2,metadata=metadata || $3::jsonb WHERE id=$1`,
       [req.kioskDevice.id, req.ip, JSON.stringify({ agentState: state.data.agentState, detail: state.data.detail ?? null })]);
     const sessions = await db().query(`
-      SELECT s.id,s.status,s.lease_expires_at,s.attempt_id,a.student_id,a.status AS attempt_status,a.started_at,a.exam_id,e.duration_minutes
+      SELECT s.id,s.status,s.lease_expires_at,s.release_reason,s.attempt_id,a.student_id,a.status AS attempt_status,a.started_at,a.exam_id,e.duration_minutes
       FROM kiosk_sessions s JOIN exam_attempts a ON a.id=s.attempt_id
       JOIN examinations e ON e.id=a.exam_id
       WHERE s.device_id=$1 AND s.status IN ('arming','active','release_requested')
@@ -275,6 +275,32 @@ kioskRouter.post('/agent/released', authenticateAgent, async (req: any, res, nex
   try {
     const parsed = z.object({ sessionId: z.string().uuid(), reason: z.string().max(100).default('agent_released') }).safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: 'INVALID_RELEASE_ACK' });
+    const sessionInfo = await db().query(
+      `SELECT s.attempt_id,a.student_id,d.institution_id
+       FROM kiosk_sessions s JOIN exam_attempts a ON a.id=s.attempt_id
+       JOIN kiosk_devices d ON d.id=s.device_id
+       WHERE s.id=$1 AND s.device_id=$2`,
+      [parsed.data.sessionId,req.kioskDevice.id]
+    );
+    if(sessionInfo.rowCount){
+      const info=sessionInfo.rows[0];
+      if(parsed.data.reason === 'platform_admin_emergency_release'){
+        await withTenant(info.institution_id,async client=>{
+          await client.query(
+            `UPDATE exam_attempts SET status='voided',submitted_at=now(),ended_reason='platform_admin_emergency_release'
+             WHERE id=$1 AND student_id=$2 AND status='in_progress'`,
+            [info.attempt_id,info.student_id]
+          );
+          await client.query(
+            `INSERT INTO audit_events(institution_id,actor_id,event_type,target_type,target_id,metadata)
+             VALUES($1,$2,'exam.kiosk_emergency_release','exam_attempt',$3,'{"source":"platform_admin"}'::jsonb)`,
+            [info.institution_id,info.student_id,info.attempt_id]
+          );
+        });
+      } else {
+        await finalizeExpiredAttempt(info.institution_id,info.attempt_id,info.student_id);
+      }
+    }
     const result = await db().query(`
       UPDATE kiosk_sessions SET status='released',released_at=now(),release_reason=$3
       WHERE id=$1 AND device_id=$2 AND status IN ('release_requested','active','arming')
