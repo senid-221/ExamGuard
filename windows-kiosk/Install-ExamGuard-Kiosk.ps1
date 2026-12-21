@@ -18,7 +18,15 @@ if($member){throw "$KioskUserName is an administrator. Kiosk account must remain
 $edgeCandidates=@((Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Microsoft\Edge\Application\msedge.exe'),(Join-Path $env:ProgramFiles 'Microsoft\Edge\Application\msedge.exe'))
 if(-not ($edgeCandidates|Where-Object {Test-Path -LiteralPath $_})){throw 'Microsoft Edge is not installed. Install Edge before continuing.'}
 $agentSource=Join-Path $PSScriptRoot 'ExamGuard-Kiosk-Agent.ps1'
-if(-not (Test-Path -LiteralPath $agentSource)){throw "Agent script not found beside installer: $agentSource"}
+$embeddedAgentBase64='__EXAMGUARD_EMBEDDED_AGENT_BASE64__'
+New-Item -ItemType Directory -Path $installPath -Force|Out-Null
+if(Test-Path -LiteralPath $agentSource){
+  Copy-Item -LiteralPath $agentSource -Destination (Join-Path $installPath 'ExamGuard-Kiosk-Agent.ps1') -Force
+} elseif($embeddedAgentBase64 -ne '__EXAMGUARD_EMBEDDED_AGENT_BASE64__'){
+  [IO.File]::WriteAllBytes((Join-Path $installPath 'ExamGuard-Kiosk-Agent.ps1'),[Convert]::FromBase64String($embeddedAgentBase64))
+} else {
+  throw "Agent script not found beside installer and no embedded agent payload is present."
+}
 New-Item -ItemType Directory -Path $statePath -Force|Out-Null
 $systemSid=New-Object Security.Principal.SecurityIdentifier('S-1-5-18')
 $adminsSid=New-Object Security.Principal.SecurityIdentifier('S-1-5-32-544')
@@ -28,7 +36,6 @@ $stateAcl.SetAccessRule((New-Object Security.AccessControl.FileSystemAccessRule(
 $stateAcl.SetAccessRule((New-Object Security.AccessControl.FileSystemAccessRule($adminsSid,'FullControl','ContainerInherit,ObjectInherit','None','Allow')))
 $stateAcl.SetAccessRule((New-Object Security.AccessControl.FileSystemAccessRule($account,'Modify','ContainerInherit,ObjectInherit','None','Allow')))
 Set-Acl -LiteralPath $statePath -AclObject $stateAcl
-New-Item -ItemType Directory -Path $installPath -Force|Out-Null
 $installAcl=Get-Acl $installPath
 $installAcl.SetAccessRuleProtection($true,$false)
 $installAcl.SetAccessRule((New-Object Security.AccessControl.FileSystemAccessRule($systemSid,'FullControl','ContainerInherit,ObjectInherit','None','Allow')))
