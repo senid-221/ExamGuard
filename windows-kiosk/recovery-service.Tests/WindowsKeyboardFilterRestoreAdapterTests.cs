@@ -45,7 +45,7 @@ public sealed class WindowsKeyboardFilterRestoreAdapterTests
     {
         using var state = JsonDocument.Parse(State);
         var runner = new RecordingRunner("""{"featureEnabled":false,"rules":[{"key":"Predefined:Ctrl+Alt+Del","action":"Enabled","originalValue":false}]}""");
-        var adapter = new WindowsKeyboardFilterRestoreAdapter(runner);
+        var adapter = new WindowsKeyboardFilterRestoreAdapter(runner, new TestExecutionContext());
 
         Assert.True(await adapter.VerifyBaselineAsync(state.RootElement, CancellationToken.None));
         Assert.Equal("powershell.exe", runner.FileName);
@@ -57,7 +57,7 @@ public sealed class WindowsKeyboardFilterRestoreAdapterTests
     {
         using var state = JsonDocument.Parse(State);
         var runner = new RecordingRunner("""{"featureEnabled":true,"rules":[]}""");
-        var adapter = new WindowsKeyboardFilterRestoreAdapter(runner);
+        var adapter = new WindowsKeyboardFilterRestoreAdapter(runner, new TestExecutionContext());
 
         Assert.False(await adapter.VerifyBaselineAsync(state.RootElement, CancellationToken.None));
     }
@@ -67,12 +67,35 @@ public sealed class WindowsKeyboardFilterRestoreAdapterTests
     {
         using var state = JsonDocument.Parse(State);
         var runner = new RecordingRunner(string.Empty);
-        var adapter = new WindowsKeyboardFilterRestoreAdapter(runner);
+        var adapter = new WindowsKeyboardFilterRestoreAdapter(runner, new TestExecutionContext());
 
         await adapter.RestoreBaselineAsync(state.RootElement, CancellationToken.None);
 
         Assert.Equal("powershell.exe", runner.FileName);
         Assert.Contains("-EncodedCommand", runner.Arguments, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task RefusesToRunOutsideLocalSystemBeforeStartingPowerShell()
+    {
+        using var state = JsonDocument.Parse(State);
+        var runner = new RecordingRunner(string.Empty);
+        var adapter = new WindowsKeyboardFilterRestoreAdapter(runner, new NonSystemExecutionContext());
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            adapter.VerifyBaselineAsync(state.RootElement, CancellationToken.None));
+        Assert.Null(runner.FileName);
+    }
+
+    private sealed class NonSystemExecutionContext : IWindowsRecoveryExecutionContext
+    {
+        public void EnsureLocalSystem() =>
+            throw new UnauthorizedAccessException("LocalSystem is required.");
+    }
+
+    private sealed class TestExecutionContext : IWindowsRecoveryExecutionContext
+    {
+        public void EnsureLocalSystem() { }
     }
 
     private sealed class RecordingRunner(string output) : IReadOnlyCommandRunner

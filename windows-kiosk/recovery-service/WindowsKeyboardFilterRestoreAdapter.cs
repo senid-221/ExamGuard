@@ -11,9 +11,18 @@ namespace ExamGuard.RecoveryService;
 public sealed class WindowsKeyboardFilterRestoreAdapter : IRecoveryPolicyRestoreAdapter
 {
     private readonly IReadOnlyCommandRunner _runner;
+    private readonly IWindowsRecoveryExecutionContext _executionContext;
 
-    public WindowsKeyboardFilterRestoreAdapter(IReadOnlyCommandRunner runner) =>
+    public WindowsKeyboardFilterRestoreAdapter(IReadOnlyCommandRunner runner)
+        : this(runner, new WindowsRecoveryExecutionContext()) { }
+
+    public WindowsKeyboardFilterRestoreAdapter(
+        IReadOnlyCommandRunner runner,
+        IWindowsRecoveryExecutionContext executionContext)
+    {
         _runner = runner ?? throw new ArgumentNullException(nameof(runner));
+        _executionContext = executionContext ?? throw new ArgumentNullException(nameof(executionContext));
+    }
 
     public string AdapterId => "KeyboardFilter";
 
@@ -52,8 +61,7 @@ public sealed class WindowsKeyboardFilterRestoreAdapter : IRecoveryPolicyRestore
 
     private async Task<CommandResult> RunAsync(JsonElement originalState, bool apply, CancellationToken cancellationToken)
     {
-        if (!OperatingSystem.IsWindows())
-            throw new PlatformNotSupportedException("Keyboard Filter restoration is Windows-only.");
+        _executionContext.EnsureLocalSystem();
 
         var stateBase64 = Convert.ToBase64String(Encoding.UTF8.GetBytes(originalState.GetRawText()));
         var script = BuildScript(stateBase64, apply);

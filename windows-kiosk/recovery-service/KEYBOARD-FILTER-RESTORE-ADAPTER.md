@@ -10,6 +10,12 @@ Status: **first concrete policy adapter implemented; not registered for producti
 - Is idempotent: repeated restore attempts converge on the same captured rule inventory.
 - Requires the Keyboard Filter optional feature state to already match the captured state. It deliberately refuses to enable/disable the feature because Windows requires a restart for feature installation-state changes.
 
+## Execution identity gate
+
+- Every restore and verification invocation checks that the process is Windows and runs under the LocalSystem identity before starting PowerShell.
+- A non-SYSTEM process fails closed before any Keyboard Filter WMI command is launched.
+- Automated tests inject a test-only execution context; live provider behavior and effective keyboard behavior still require Windows VM/device testing.
+
 ## Safety boundary
 
 - This adapter does not change the Keyboard Filter optional feature state.

@@ -68,6 +68,34 @@ public sealed class WindowsAssignedAccessRestoreAdapterTests
     }
 
     [Fact]
+    public async Task RefusesToRunOutsideLocalSystemBeforeStartingPowerShell()
+    {
+        using var state = JsonDocument.Parse("""{"wasConfigured":false,"profileXml":null}""");
+        var runner = new DeniedRunner();
+        var adapter = new WindowsAssignedAccessRestoreAdapter(runner, new NonSystemExecutionContext());
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            adapter.VerifyBaselineAsync(state.RootElement, CancellationToken.None));
+        Assert.False(runner.WasCalled);
+    }
+
+    private sealed class NonSystemExecutionContext : IWindowsRecoveryExecutionContext
+    {
+        public void EnsureLocalSystem() =>
+            throw new UnauthorizedAccessException("LocalSystem is required.");
+    }
+
+    private sealed class DeniedRunner : IReadOnlyCommandRunner
+    {
+        public bool WasCalled { get; private set; }
+        public Task<CommandResult> RunAsync(string fileName, string arguments, CancellationToken cancellationToken)
+        {
+            WasCalled = true;
+            throw new InvalidOperationException("PowerShell must not start.");
+        }
+    }
+
+    [Fact]
     public void RejectsUnsafeBase64Payload()
     {
         Assert.Throws<ArgumentException>(() => WindowsAssignedAccessRestoreAdapter.BuildScript("bad'; exit", apply: true));
