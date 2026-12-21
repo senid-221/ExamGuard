@@ -25,12 +25,23 @@ public sealed class ReplayProtectionStore : IReplayProtectionStore
     private static readonly TimeSpan Retention = TimeSpan.FromDays(90);
     private readonly string _directory;
     private readonly string _ledgerPath;
+    private readonly string _mutexName;
 
     public ReplayProtectionStore()
+        : this(
+            Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
+                "ExamGuard", "Recovery"),
+            @"Global\ExamGuard.Recovery.ReplayLedger")
     {
-        _directory = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
-            "ExamGuard", "Recovery");
+    }
+
+    internal ReplayProtectionStore(string directory, string mutexName)
+    {
+        _directory = directory ?? throw new ArgumentNullException(nameof(directory));
+        _mutexName = string.IsNullOrWhiteSpace(mutexName)
+            ? throw new ArgumentException("A mutex name is required.", nameof(mutexName))
+            : mutexName;
         _ledgerPath = Path.Combine(_directory, "replay-ledger.tsv");
     }
 
@@ -43,9 +54,8 @@ public sealed class ReplayProtectionStore : IReplayProtectionStore
     {
         cancellationToken.ThrowIfCancellationRequested();
         Directory.CreateDirectory(_directory);
-        ProtectDirectory(_directory);
 
-        using var mutex = new Mutex(false, @"Global\ExamGuard.Recovery.ReplayLedger");
+        using var mutex = new Mutex(false, _mutexName);
         var acquired = false;
         try
         {
@@ -54,6 +64,7 @@ public sealed class ReplayProtectionStore : IReplayProtectionStore
             if (!acquired)
                 throw new IOException("Timed out acquiring the recovery replay ledger lock.");
 
+            ProtectDirectory(_directory);
             var entries = ReadEntries();
             var retained = entries
                 .Where(entry => entry.ExpiresAtUtc >= nowUtc - Retention)
