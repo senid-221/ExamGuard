@@ -84,11 +84,18 @@ public sealed class RecoveryReleaseOrchestrationCoordinatorTests
     public void FailedAdapterIsNamedForPlatformAdminReview(string adapter, string failedStage)
     {
         var manifest = Manifest();
-        var progress = new[]
-        {
-            Progress(1, manifest, adapter, "RestoreStarted"),
-            Progress(2, manifest, adapter, failedStage)
-        };
+        var progress = failedStage == "RestoreFailed"
+            ? new[]
+            {
+                Progress(1, manifest, adapter, "RestoreStarted"),
+                Progress(2, manifest, adapter, failedStage)
+            }
+            : new[]
+            {
+                Progress(1, manifest, adapter, "RestoreStarted"),
+                Progress(2, manifest, adapter, "RestoreCompleted"),
+                Progress(3, manifest, adapter, failedStage)
+            };
 
         var plan = _coordinator.CreatePlan(manifest, Journal(manifest, "Restoring"), progress);
 
