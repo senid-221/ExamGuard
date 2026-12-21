@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([string]$StatePath = "$env:ProgramData\ExamGuard\Agent")
+param([string]$StatePath = "$env:ProgramData\ExamGuard\Agent",[switch]$ReleaseOnly,[string]$ReleaseSessionId)
 $ErrorActionPreference = 'Stop'
 $AgentVersion = '0.2.0'
 $ConfigPath = Join-Path $StatePath 'agent-config.json'
