@@ -3,8 +3,6 @@ using System.Text.Json;
 
 namespace ExamGuard.RecoveryService;
 
-namespace ExamGuard.RecoveryService;
-
 public sealed record RecoveryEffectiveStateEvidence(
     bool IsVerified,
     string EvidenceSource,
