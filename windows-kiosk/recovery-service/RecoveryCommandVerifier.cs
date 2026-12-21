@@ -95,6 +95,8 @@ public sealed class RecoveryCommandVerifier : IRecoveryCommandVerifier
         if (!string.Equals(payload.DeviceId, _deviceId, StringComparison.Ordinal))
             throw new InvalidDataException("The recovery command targets a different device.");
 
+        await ValidateActiveTransactionAsync(payload, cancellationToken);
+
         await _replayStore.ReserveAsync(
             payload.CommandId, payload.Nonce, expiresAt, now, cancellationToken);
 
@@ -107,14 +109,85 @@ public sealed class RecoveryCommandVerifier : IRecoveryCommandVerifier
 
     private void VerifySignature(string keyId, byte[] canonicalPayload, byte[] signature)
     {
+        Directory.CreateDirectory(_trustedKeyDirectory);
+        ProtectKeyDirectory(_trustedKeyDirectory);
         var keyPath = Path.Combine(_trustedKeyDirectory, keyId + ".pem");
         if (!File.Exists(keyPath))
             throw new CryptographicException("The recovery command signing key is not trusted on this device.");
+        ProtectKeyFile(keyPath);
 
         using var rsa = RSA.Create();
         rsa.ImportFromPem(File.ReadAllText(keyPath));
         if (!rsa.VerifyData(canonicalPayload, signature, HashAlgorithmName.SHA256, RSASignaturePadding.Pss))
             throw new CryptographicException("The recovery command signature is invalid.");
+    }
+
+
+    private async Task ValidateActiveTransactionAsync(
+        RecoveryCommandPayload payload,
+        CancellationToken cancellationToken)
+    {
+        var manifestPath = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
+            "ExamGuard", "Recovery", "active-transaction.json");
+        if (!File.Exists(manifestPath))
+            throw new InvalidDataException("No active recovery transaction exists for this command.");
+
+        var manifestJson = await File.ReadAllTextAsync(manifestPath, cancellationToken);
+        using var manifest = JsonDocument.Parse(manifestJson, new JsonDocumentOptions
+        {
+            AllowTrailingCommas = false,
+            CommentHandling = JsonCommentHandling.Disallow,
+            MaxDepth = 32
+        });
+        RejectDuplicateProperties(manifest.RootElement);
+        var root = manifest.RootElement;
+        RequireObject(root, "active transaction");
+        var transactionId = RequiredString(root, "transactionId", 16, 256);
+        var sessionId = RequiredString(root, "sessionId", 1, 256);
+        var state = RequiredString(root, "state", 1, 64);
+
+        if (!string.Equals(transactionId, payload.TransactionId, StringComparison.Ordinal) ||
+            !string.Equals(sessionId, payload.SessionId, StringComparison.Ordinal))
+            throw new InvalidDataException("The recovery command does not match the active transaction and session.");
+
+        if (payload.Command is "ReleaseExam" or "EmergencyRelease" &&
+            state is not ("ApplyInProgress" or "Active" or "RestoreInProgress" or "RollbackInProgress" or "RecoveryRequired"))
+            throw new InvalidDataException("The active transaction is not in a releasable state.");
+    }
+
+    private static void ProtectKeyDirectory(string path)
+    {
+        var security = new DirectorySecurity();
+        security.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
+        security.AddAccessRule(new FileSystemAccessRule(
+            new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null),
+            FileSystemRights.FullControl,
+            InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit,
+            PropagationFlags.None,
+            AccessControlType.Allow));
+        security.AddAccessRule(new FileSystemAccessRule(
+            new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null),
+            FileSystemRights.FullControl,
+            InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit,
+            PropagationFlags.None,
+            AccessControlType.Allow));
+        new DirectoryInfo(path).SetAccessControl(security);
+    }
+
+    private static void ProtectKeyFile(string path)
+    {
+        var security = new FileSecurity();
+        security.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
+        security.AddAccessRule(new FileSystemAccessRule(
+            new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null),
+            FileSystemRights.FullControl,
+            AccessControlType.Allow));
+        security.AddAccessRule(new FileSystemAccessRule(
+            new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null),
+            FileSystemRights.FullControl,
+            AccessControlType.Allow));
+        new FileInfo(path).SetAccessControl(security);
     }
 
     private static RecoveryCommandPayload ParsePayload(JsonElement element)
