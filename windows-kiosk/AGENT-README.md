@@ -32,7 +32,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\\Install-ExamGuard-Kio
 
 5. Sign in to Windows as \`ExamGuardStudent\`. The scheduled task starts the agent in that interactive desktop. Use the \`ExamGuard\` desktop shortcut to open the student workspace and sign in.
 6. When a teacher approves the student's identity, the browser proves the local device identity and requests a server-signed kiosk lease. The agent switches the managed Edge profile into fullscreen kiosk mode for the exam.
-7. At server finalization, the local lease deadline, or Platform Admin emergency release, the agent closes the managed Edge process and clears the student browser profile. The PC returns to the normal desktop; the next student signs in again.
+7. At server finalization, the local lease deadline, or a Platform Admin emergency release received by the online agent, the agent closes the managed Edge process and clears the student browser profile. The PC returns to the normal desktop; the next student signs in again. This is Edge-agent release only, not system-wide Windows policy restoration.
 
 ## Windows lockdown compatibility decision
 
@@ -72,7 +72,7 @@ References:
 
 ## Policy transaction and recovery design
 
-Before adding Windows Assigned Access or Keyboard Filter changes, follow [`KIOSK-RECOVERY-TRANSACTION.md`](./KIOSK-RECOVERY-TRANSACTION.md) and validate every manifest against [`kiosk-recovery-transaction.schema.json`](./kiosk-recovery-transaction.schema.json). These files define a reversible, journaled transaction and protected recovery requirements. They are design artifacts only; no Windows policy is applied by the current agent.
+Before adding Windows Assigned Access or Keyboard Filter changes, follow [`KIOSK-RECOVERY-TRANSACTION.md`](./KIOSK-RECOVERY-TRANSACTION.md) and validate every manifest against [`kiosk-recovery-transaction.schema.json`](./kiosk-recovery-transaction.schema.json). These files define a reversible, journaled transaction and protected recovery requirements. The Recovery Service contains baseline capture, restore adapters, and post-reboot verification, but signed release commands are still `VerifiedNotExecuted`; no Windows policy is applied by the current Edge agent.
 
 ## Manual recovery
 
