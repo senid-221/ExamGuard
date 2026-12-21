@@ -6,8 +6,8 @@ public interface IRecoveryCommandDispatcher
 }
 
 /// <summary>
-/// Fail-closed router. GetStatus is read-only. Release commands remain unexecuted
-/// because the signed release path is not yet wired to the restore transaction executor.
+/// Validates signed recovery commands and durably records release intent.
+/// It deliberately does not invoke Windows restore adapters or claim a release.
 /// </summary>
 public sealed class RecoveryCommandDispatcher : IRecoveryCommandDispatcher
 {
@@ -28,11 +28,36 @@ public sealed class RecoveryCommandDispatcher : IRecoveryCommandDispatcher
         if (payload.Command == "GetStatus")
             return new RecoveryPipeResponse("Executed", payload.CommandId, payload.Command, null, currentState);
 
-        if (payload.Command is "ReleaseExam" or "EmergencyRelease")
-            return new RecoveryPipeResponse(
-                "VerifiedNotExecuted", payload.CommandId, payload.Command,
-                "ReleaseExecutionNotEnabled", currentState);
+        if (payload.Command is not ("ReleaseExam" or "EmergencyRelease"))
+            throw new InvalidDataException("The recovery command is not supported by the dispatcher.");
 
-        throw new InvalidDataException("The recovery command is not supported by the dispatcher.");
+        // A signed release request is durable intent only. Do not advance to Restoring:
+        // the Windows restore coordinator is not authorized until live adapter,
+        // reboot-boundary and independent effective-state acceptance gates pass.
+        if (currentState == "Locked")
+        {
+            var requested = await _store.TransitionAsync(
+                manifest.TransactionId, "ReleaseRequested", cancellationToken);
+            return new RecoveryPipeResponse(
+                "ReleaseIntentRecorded", payload.CommandId, payload.Command,
+                "RestoreExecutionNotEnabled", requested.State);
+        }
+
+        if (currentState == "ReleaseRequested")
+        {
+            // Idempotent retry: the durable intent already exists.
+            return new RecoveryPipeResponse(
+                "ReleaseIntentRecorded", payload.CommandId, payload.Command,
+                "RestoreExecutionNotEnabled", currentState);
+        }
+
+        var reason = currentState switch
+        {
+            "RecoveryRequired" => "RecoveryRequiresAdministratorReview",
+            "Restoring" => "RecoveryAlreadyInProgress",
+            _ => "ReleaseNotAllowedInCurrentState"
+        };
+        return new RecoveryPipeResponse(
+            "VerifiedNotExecuted", payload.CommandId, payload.Command, reason, currentState);
     }
 }
