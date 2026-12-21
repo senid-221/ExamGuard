@@ -13,7 +13,12 @@ public sealed record WindowsRecoveryBaselineCapture(
 /// rule values. This creates only an in-memory candidate; it never writes OS
 /// settings or a protected recovery transaction.
 /// </summary>
-public sealed class WindowsReadOnlyRecoveryBaselineCapture
+public interface IWindowsReadOnlyRecoveryBaselineCapture
+{
+    Task<WindowsRecoveryBaselineCapture> CaptureAsync(CancellationToken cancellationToken);
+}
+
+public sealed class WindowsReadOnlyRecoveryBaselineCapture : IWindowsReadOnlyRecoveryBaselineCapture
 {
     private const string CaptureScript = """
         $ErrorActionPreference = 'Stop'
