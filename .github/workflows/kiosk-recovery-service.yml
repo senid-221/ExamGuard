@@ -10,6 +10,7 @@ on:
     branches: [main]
     paths:
       - "windows-kiosk/recovery-service/**"
+      - "windows-kiosk/recovery-service.Tests/**"
       - ".github/workflows/kiosk-recovery-service.yml"
 
 permissions:
@@ -27,5 +28,5 @@ jobs:
         run: dotnet restore windows-kiosk/recovery-service/ExamGuard.RecoveryService.csproj
       - name: Build
         run: dotnet build windows-kiosk/recovery-service/ExamGuard.RecoveryService.csproj --configuration Release --no-restore
-      - name: Run replay protection tests
+      - name: Run recovery service tests
         run: dotnet test windows-kiosk/recovery-service.Tests/ExamGuard.RecoveryService.Tests.csproj --configuration Release
