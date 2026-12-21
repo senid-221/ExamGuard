@@ -110,15 +110,19 @@ public sealed class RecoveryTransactionRestoreExecutorTests
     }
 
     [Fact]
-    public async Task DoesNotReportSuccessWhenEffectiveStateVerificationFails()
+    public async Task StopsBeforeRestoringNextAdapterWhenFirstAdapterVerificationFails()
     {
-        var executor = new RecoveryTransactionRestoreExecutor(new[]
+        var calls = new List<string>();
+        var executor = new RecoveryTransactionRestoreExecutor(new IRecoveryPolicyRestoreAdapter[]
         {
-            new FakeAdapter("KeyboardFilter", new List<string>(), verify: false),
-            new FakeAdapter("AssignedAccess", new List<string>())
+            new RecordingAdapter("KeyboardFilter", calls, verify: false),
+            new RecordingAdapter("AssignedAccess", calls)
         });
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => executor.RestoreAsync(Request(), CancellationToken.None));
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            executor.RestoreAsync(Request(), CancellationToken.None));
+
+        Assert.Equal(new[] { "restore:KeyboardFilter", "verify:KeyboardFilter" }, calls);
     }
 
     [Fact]
@@ -176,6 +180,24 @@ public sealed class RecoveryTransactionRestoreExecutorTests
         var content = snapshot ?? Snapshot;
         var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(content))).ToLowerInvariant();
         return new RecoveryRestoreRequest("transaction-123456", "device-123", "session-123", content, hash);
+    }
+
+    private sealed class RecordingAdapter(string adapterId, List<string> calls, bool verify = true)
+        : IRecoveryPolicyRestoreAdapter
+    {
+        public string AdapterId => adapterId;
+
+        public Task RestoreBaselineAsync(JsonElement originalState, CancellationToken cancellationToken)
+        {
+            calls.Add("restore:" + adapterId);
+            return Task.CompletedTask;
+        }
+
+        public Task<bool> VerifyBaselineAsync(JsonElement originalState, CancellationToken cancellationToken)
+        {
+            calls.Add("verify:" + adapterId);
+            return Task.FromResult(verify);
+        }
     }
 
     private sealed class FakeAdapter(string adapterId, List<string> order, bool verify = true)
