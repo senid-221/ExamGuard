@@ -18,5 +18,6 @@ await cp(webBuild, path.join(output, 'public'), { recursive: true });
 // Platform Admins can download a matching installer/agent pair from the dashboard.
 const kioskDownloads = path.join(output, 'public', 'downloads', 'examguard-kiosk');
 await cp(path.join(root, 'windows-kiosk'), kioskDownloads, { recursive: true });
+await import('./build-kiosk-installer.mjs');
 
 console.log('Deployment bundle assembled at dist/ (API entry + public frontend + Windows kiosk setup files).');
