@@ -12,8 +12,9 @@ public sealed record RecoveryEffectiveStateVerificationResult(
 
 /// <summary>
 /// Read-only post-reboot verifier. It validates the protected baseline snapshot,
-/// requires the post-reboot gate, and asks each installed adapter to read back
-/// effective Windows state. It never restores policy or changes the journal.
+/// requires the post-reboot gate, and asks each installed adapter for a dedicated
+/// effective-behavior verification. Provider configuration read-back alone is not
+/// accepted. It never restores policy or changes the journal.
 /// </summary>
 public sealed class RecoveryEffectiveStateVerifier
 {
@@ -65,7 +66,7 @@ public sealed class RecoveryEffectiveStateVerifier
 
             try
             {
-                if (await adapter.VerifyBaselineAsync(states[adapterId], cancellationToken))
+                if (await adapter.VerifyEffectiveStateAsync(states[adapterId], cancellationToken))
                     verified.Add(adapterId);
                 else
                     reasons.Add(adapterId + " effective Windows state does not match the captured baseline.");

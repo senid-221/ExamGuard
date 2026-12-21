@@ -44,6 +44,24 @@ public sealed class RecoveryEffectiveStateVerifierTests
     }
 
     [Fact]
+    public async Task ProviderReadBackAloneCannotAuthorizeEffectiveRestoration()
+    {
+        var calls = new List<string>();
+        var verifier = new RecoveryEffectiveStateVerifier(new IRecoveryPolicyRestoreAdapter[]
+        {
+            new ProviderOnlyAdapter("AssignedAccess", calls),
+            new ProviderOnlyAdapter("KeyboardFilter", calls)
+        });
+
+        var result = await verifier.VerifyAsync(Manifest(), Journal(), RestoreAt.AddMinutes(2), CancellationToken.None);
+
+        Assert.Equal("RecoveryRequired", result.Status);
+        Assert.Empty(result.VerifiedAdapters);
+        Assert.Equal(2, result.BlockingReasons.Count);
+        Assert.Empty(calls);
+    }
+
+    [Fact]
     public async Task KeepsRecoveryRequiredWhenAnyAdapterReportsMismatch()
     {
         var calls = new List<string>();
@@ -145,8 +163,27 @@ public sealed class RecoveryEffectiveStateVerifierTests
 
         public Task<bool> VerifyBaselineAsync(JsonElement originalState, CancellationToken cancellationToken)
         {
+            calls.Add(id + ":provider");
+            return Task.FromResult(matches);
+        }
+
+        public Task<bool> VerifyEffectiveStateAsync(JsonElement originalState, CancellationToken cancellationToken)
+        {
             calls.Add(id);
             return Task.FromResult(matches);
         }
+    }
+
+    private sealed class ProviderOnlyAdapter(string id, List<string> calls) : IRecoveryPolicyRestoreAdapter
+    {
+        public string AdapterId => id;
+        public Task RestoreBaselineAsync(JsonElement originalState, CancellationToken cancellationToken) =>
+            throw new InvalidOperationException("Effective-state verification must be read-only.");
+        public Task<bool> VerifyBaselineAsync(JsonElement originalState, CancellationToken cancellationToken)
+        {
+            calls.Add(id + ":provider");
+            return Task.FromResult(true);
+        }
+        // Deliberately relies on the fail-closed default VerifyEffectiveStateAsync.
     }
 }
