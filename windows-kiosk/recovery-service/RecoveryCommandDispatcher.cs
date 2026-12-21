@@ -12,8 +12,20 @@ public interface IRecoveryCommandDispatcher
 public sealed class RecoveryCommandDispatcher : IRecoveryCommandDispatcher
 {
     private readonly IProtectedRecoveryTransactionStore _store;
+    private readonly RecoveryReleaseReadinessCoordinator _readinessCoordinator;
 
-    public RecoveryCommandDispatcher(IProtectedRecoveryTransactionStore store) => _store = store;
+    public RecoveryCommandDispatcher(IProtectedRecoveryTransactionStore store)
+        : this(store, new RecoveryReleaseReadinessCoordinator(new UnverifiedWindowsReleaseAcceptanceProvider()))
+    {
+    }
+
+    public RecoveryCommandDispatcher(
+        IProtectedRecoveryTransactionStore store,
+        RecoveryReleaseReadinessCoordinator readinessCoordinator)
+    {
+        _store = store ?? throw new ArgumentNullException(nameof(store));
+        _readinessCoordinator = readinessCoordinator ?? throw new ArgumentNullException(nameof(readinessCoordinator));
+    }
 
     public async Task<RecoveryPipeResponse> DispatchAsync(
         VerifiedRecoveryCommand command, CancellationToken cancellationToken)
@@ -31,21 +43,19 @@ public sealed class RecoveryCommandDispatcher : IRecoveryCommandDispatcher
         if (payload.Command is not ("ReleaseExam" or "EmergencyRelease"))
             throw new InvalidDataException("The recovery command is not supported by the dispatcher.");
 
-        // A signed release request is durable intent only. Do not advance to Restoring:
-        // the Windows restore coordinator is not authorized until live adapter,
-        // reboot-boundary and independent effective-state acceptance gates pass.
+        // A signed release request is durable intent only. Assess readiness after the
+        // intent is durable, but never advance to Restoring in this coordinator.
         if (currentState == "Locked")
         {
             var requested = await _store.TransitionAsync(
                 manifest.TransactionId, "ReleaseRequested", cancellationToken);
-            return new RecoveryPipeResponse(
-                "ReleaseIntentRecorded", payload.CommandId, payload.Command,
-                "RestoreExecutionNotEnabled", requested.State);
+            currentState = requested.State;
+            journal = await _store.ReadJournalAsync(manifest.TransactionId, cancellationToken);
         }
 
         if (currentState == "ReleaseRequested")
         {
-            // Idempotent retry: the durable intent already exists.
+            _ = await _readinessCoordinator.AssessAsync(manifest, journal, cancellationToken);
             return new RecoveryPipeResponse(
                 "ReleaseIntentRecorded", payload.CommandId, payload.Command,
                 "RestoreExecutionNotEnabled", currentState);

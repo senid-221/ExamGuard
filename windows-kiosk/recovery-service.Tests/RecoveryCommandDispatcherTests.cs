@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using ExamGuard.RecoveryService;
 using Xunit;
 
@@ -92,11 +94,15 @@ public sealed class RecoveryCommandDispatcherTests
         }
 
         public Task CreateAsync(RecoveryTransactionManifest manifest, CancellationToken cancellationToken) => throw new NotSupportedException();
-        public Task<RecoveryTransactionManifest?> ReadActiveAsync(CancellationToken cancellationToken) =>
-            Task.FromResult(_state is null ? null : new RecoveryTransactionManifest(
+        public Task<RecoveryTransactionManifest?> ReadActiveAsync(CancellationToken cancellationToken)
+        {
+            const string snapshot = "{}";
+            var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(snapshot))).ToLowerInvariant();
+            return Task.FromResult(_state is null ? null : new RecoveryTransactionManifest(
                 1, "11111111-1111-4111-8111-111111111111", "device-01",
                 "22222222-2222-4222-8222-222222222222", DateTimeOffset.UtcNow.ToString("O"),
-                "{}", new string('a', 64)));
+                snapshot, hash));
+        }
 
         public Task<IReadOnlyList<RecoveryTransactionJournalEntry>> ReadJournalAsync(string transactionId, CancellationToken cancellationToken)
         {
