@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { createHash, createHmac, randomBytes } from 'node:crypto';
+import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import { pool, platformPool, withTenant } from './db.js';
 import { requireAuth, requireRoles } from './auth.js';
@@ -149,12 +149,12 @@ async function authenticateAgent(req: any, res: any, next: any) {
 
 kioskRouter.post('/sessions/start', requireAuth, requireRoles('student'), async (req,res,next) => {
   try {
-    const parsed = z.object({ attemptId: z.string().uuid(), deviceId: z.string().uuid() }).safeParse(req.body);
+    const parsed = z.object({ attemptId: z.string().uuid(), deviceId: z.string().uuid(), challenge: z.string().regex(/^[a-f0-9]{64}$/), challengeSignature: z.string().min(20).max(100) }).safeParse(req.body);
     if (!parsed.success || !req.user!.institutionId) return res.status(400).json({ error: 'INVALID_SESSION_START' });
     const attemptResult = await withTenant(req.user!.institutionId, async client => {
       const result = await client.query(
         `SELECT a.id,a.status,a.started_at,e.duration_minutes,
-          (SELECT status FROM student_identity_match_reviews r WHERE r.attempt_id=a.id AND r.student_id=a.student_id AND r.institution_id=a.institution_id ORDER BY created_at DESC LIMIT 1) AS identity_status
+          (SELECT status FROM student_identity_match_reviews r WHERE r.attempt_id=a.id AND r.student_id=a.student_id AND r.institution_id=a.institution_id LIMIT 1) AS identity_status
          FROM exam_attempts a JOIN examinations e ON e.id=a.exam_id
          WHERE a.id=$1 AND a.student_id=$2 AND a.institution_id=$3`,
         [parsed.data.attemptId,req.user!.id,req.user!.institutionId]
@@ -170,11 +170,18 @@ kioskRouter.post('/sessions/start', requireAuth, requireRoles('student'), async 
       return res.status(409).json({ error: 'ATTEMPT_EXPIRED' });
     }
     const device = await db().query(
-      `SELECT id FROM kiosk_devices WHERE id=$1 AND institution_id=$2 AND status='online'
+      `SELECT id,device_token_hash FROM kiosk_devices WHERE id=$1 AND institution_id=$2 AND status='online'
        AND last_seen_at > now()-interval '45 seconds'`,
       [parsed.data.deviceId,req.user!.institutionId]
     );
     if (!device.rowCount) return res.status(409).json({ error: 'KIOSK_DEVICE_NOT_ONLINE_OR_WRONG_INSTITUTION' });
+    const expectedSignature = createHmac('sha256',device.rows[0].device_token_hash).update(parsed.data.challenge).digest();
+    let suppliedSignature: Buffer;
+    try { suppliedSignature = Buffer.from(parsed.data.challengeSignature.replace(/-/g,'+').replace(/_/g,'/'),'base64'); }
+    catch { return res.status(401).json({ error: 'KIOSK_DEVICE_PROOF_INVALID' }); }
+    if (suppliedSignature.length !== expectedSignature.length || !timingSafeEqual(suppliedSignature,expectedSignature)) {
+      return res.status(401).json({ error: 'KIOSK_DEVICE_PROOF_INVALID' });
+    }
     const existing = await db().query(
       `SELECT id,device_id,status,lease_expires_at FROM kiosk_sessions
        WHERE attempt_id=$1 AND status IN ('arming','active','release_requested') LIMIT 1`,
