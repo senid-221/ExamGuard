@@ -18,15 +18,18 @@ public sealed class RecoveryCommandVerifier : IRecoveryCommandVerifier
     private static readonly TimeSpan ClockSkew = TimeSpan.FromSeconds(30);
     private readonly ILogger<RecoveryCommandVerifier> _logger;
     private readonly IReplayProtectionStore _replayStore;
+    private readonly IProtectedRecoveryTransactionStore _transactionStore;
     private readonly string _deviceId;
     private readonly string _trustedKeyDirectory;
 
     public RecoveryCommandVerifier(
         ILogger<RecoveryCommandVerifier> logger,
-        IReplayProtectionStore replayStore)
+        IReplayProtectionStore replayStore,
+        IProtectedRecoveryTransactionStore transactionStore)
     {
         _logger = logger;
         _replayStore = replayStore;
+        _transactionStore = transactionStore;
         _deviceId = Environment.GetEnvironmentVariable("EXAMGUARD_DEVICE_ID")?.Trim() ?? "";
         _trustedKeyDirectory = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
@@ -120,33 +123,12 @@ public sealed class RecoveryCommandVerifier : IRecoveryCommandVerifier
         RecoveryCommandPayload payload,
         CancellationToken cancellationToken)
     {
-        var manifestPath = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
-            "ExamGuard", "Recovery", "active-transaction.json");
-        if (!File.Exists(manifestPath))
-            throw new InvalidDataException("No active recovery transaction exists for this command.");
-
-        var manifestJson = await File.ReadAllTextAsync(manifestPath, cancellationToken);
-        using var manifest = JsonDocument.Parse(manifestJson, new JsonDocumentOptions
-        {
-            AllowTrailingCommas = false,
-            CommentHandling = JsonCommentHandling.Disallow,
-            MaxDepth = 32
-        });
-        RejectDuplicateProperties(manifest.RootElement);
-        var root = manifest.RootElement;
-        RequireObject(root, "active transaction");
-        var transactionId = RequiredString(root, "transactionId", 16, 256);
-        var sessionId = RequiredString(root, "sessionId", 1, 256);
-        var state = RequiredString(root, "state", 1, 64);
-
-        if (!string.Equals(transactionId, payload.TransactionId, StringComparison.Ordinal) ||
-            !string.Equals(sessionId, payload.SessionId, StringComparison.Ordinal))
-            throw new InvalidDataException("The recovery command does not match the active transaction and session.");
-
-        if (payload.Command is "ReleaseExam" or "EmergencyRelease" &&
-            state is not ("ApplyInProgress" or "Active" or "RestoreInProgress" or "RollbackInProgress" or "RecoveryRequired"))
-            throw new InvalidDataException("The active transaction is not in a releasable state.");
+        // The protected store validates the immutable manifest and complete journal
+        // chain. No legacy active-transaction JSON is trusted by the verifier.
+        var manifest = await _transactionStore.ReadActiveAsync(cancellationToken)
+            ?? throw new InvalidDataException("No active recovery transaction exists for this command.");
+        var journal = await _transactionStore.ReadJournalAsync(manifest.TransactionId, cancellationToken);
+        RecoveryCommandTransactionBinding.Validate(payload, manifest, journal);
     }
 
     private static void ProtectKeyDirectory(string path)
