@@ -70,6 +70,10 @@ References:
 - The browser profile is cleared after release to remove the previous student's saved login. The student must sign in again for the next exam.
 - Do not deploy to production devices until the CI build, database migrations, Windows script behavior, recovery path, and all target Windows editions have been tested.
 
+## Policy transaction and recovery design
+
+Before adding Windows Assigned Access or Keyboard Filter changes, follow [`KIOSK-RECOVERY-TRANSACTION.md`](./KIOSK-RECOVERY-TRANSACTION.md) and validate every manifest against [`kiosk-recovery-transaction.schema.json`](./kiosk-recovery-transaction.schema.json). These files define a reversible, journaled transaction and protected recovery requirements. They are design artifacts only; no Windows policy is applied by the current agent.
+
 ## Manual recovery
 
 The agent does not change Windows shell policy or replace the normal Windows account. A school technician with a separate administrator account can sign in, stop the \`ExamGuard Windows Kiosk Agent\` scheduled task, and remove the managed Edge process. Never use the student kiosk account as the administrator recovery account.
