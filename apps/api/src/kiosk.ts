@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { z } from 'zod';
-import { pool, withTenant } from './db.js';
+import { pool, platformPool, withTenant } from './db.js';
 import { requireAuth, requireRoles } from './auth.js';
 
 export const kioskRouter = Router();
@@ -49,10 +49,9 @@ async function finalizeExpiredAttempt(institutionId: string, attemptId: string, 
 
 kioskRouter.get('/institutions', ...admin, async (_req,res,next) => {
   try {
-    const result = await pool.query(
-      `SELECT id,name FROM institutions WHERE status='active' ORDER BY name`
-    );
-    res.json({ institutions: result.rows });
+    if (!platformPool) return res.status(503).json({ error: 'PLATFORM_ADMIN_DATABASE_NOT_CONFIGURED' });
+    const result = await platformPool.query('SELECT examguard_platform_list_institutions($1,$2) AS institutions',[_req.user!.id,'active']);
+    res.json({ institutions: result.rows[0]?.institutions ?? [] });
   } catch(error) { next(error); }
 });
 
