@@ -58,6 +58,7 @@ public sealed class RecoveryEffectiveStateVerifierTests
         Assert.Equal("RecoveryRequired", result.Status);
         Assert.Empty(result.VerifiedAdapters);
         Assert.Equal(2, result.BlockingReasons.Count);
+        Assert.Contains(result.BlockingReasons, reason => reason.Contains("No adapter-specific effective Windows behavior check is implemented.", StringComparison.Ordinal));
         Assert.Empty(calls);
     }
 
@@ -167,10 +168,13 @@ public sealed class RecoveryEffectiveStateVerifierTests
             return Task.FromResult(matches);
         }
 
-        public Task<bool> VerifyEffectiveStateAsync(JsonElement originalState, CancellationToken cancellationToken)
+        public Task<RecoveryEffectiveStateEvidence> VerifyEffectiveStateWithEvidenceAsync(
+            JsonElement originalState, CancellationToken cancellationToken)
         {
             calls.Add(id);
-            return Task.FromResult(matches);
+            return Task.FromResult(matches
+                ? new RecoveryEffectiveStateEvidence(true, "test:effective-runtime", null)
+                : RecoveryEffectiveStateEvidence.Unsupported("Test runtime state did not match."));
         }
     }
 

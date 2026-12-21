@@ -66,10 +66,26 @@ public sealed class RecoveryEffectiveStateVerifier
 
             try
             {
-                if (await adapter.VerifyEffectiveStateAsync(states[adapterId], cancellationToken))
+                var evidence = await adapter.VerifyEffectiveStateWithEvidenceAsync(
+                    states[adapterId], cancellationToken);
+                if (evidence is null)
+                    throw new InvalidDataException("Adapter returned no effective-state evidence.");
+
+                if (evidence.IsVerified &&
+                    !string.IsNullOrWhiteSpace(evidence.EvidenceSource) &&
+                    !string.Equals(evidence.EvidenceSource, "provider-readback", StringComparison.OrdinalIgnoreCase) &&
+                    string.IsNullOrWhiteSpace(evidence.BlockingReason))
+                {
                     verified.Add(adapterId);
+                }
                 else
-                    reasons.Add(adapterId + " effective Windows state does not match the captured baseline.");
+                {
+                    var detail = string.IsNullOrWhiteSpace(evidence.BlockingReason)
+                        ? "No independently verified runtime evidence was supplied."
+                        : evidence.BlockingReason.Trim();
+                    if (detail.Length > 300) detail = detail[..300];
+                    reasons.Add(adapterId + " effective-state evidence unavailable: " + detail);
+                }
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
