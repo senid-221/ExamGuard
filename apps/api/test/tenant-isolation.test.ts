@@ -93,7 +93,7 @@ test('tenant context fails closed when no institution is supplied', {
 }, async () => {
   await withTenant(null, async (client) => {
     const result = await client.query(`
-      SELECT app_current_institution_id()::text AS institution_id,
+      SELECT (SELECT app_current_institution_id()::text) AS institution_id,
              count(*)::int AS visible_attempts
       FROM exam_attempts
     `);
