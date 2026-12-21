@@ -88,11 +88,12 @@ public sealed class RecoveryBaselinePreLockdownVerifierTests : IDisposable
         var transactionId = Guid.NewGuid().ToString();
         var sessionId = Guid.NewGuid().ToString();
         var adaptersJson = duplicateAdapters
-            ? "{\\\"adapter\\\":\\\"AssignedAccess\\\",\\\"originalState\\\":{\\\"wasConfigured\\\":false,\\\"profileXml\\\":null}},{\\\"adapter\\\":\\\"AssignedAccess\\\",\\\"originalState\\\":{\\\"wasConfigured\\\":false,\\\"profileXml\\\":null}}"
-            : "{\\\"adapter\\\":\\\"AssignedAccess\\\",\\\"originalState\\\":{\\\"wasConfigured\\\":false,\\\"profileXml\\\":null}},{\\\"adapter\\\":\\\"KeyboardFilter\\\",\\\"originalState\\\":{\\\"featureEnabled\\\":false,\\\"rules\\\":[]}}";
+            ? """{"adapter":"AssignedAccess","originalState":{"wasConfigured":false,"profileXml":null}},{"adapter":"AssignedAccess","originalState":{"wasConfigured":false,"profileXml":null}}"""
+            : """{"adapter":"AssignedAccess","originalState":{"wasConfigured":false,"profileXml":null}},{"adapter":"KeyboardFilter","originalState":{"featureEnabled":false,"rules":[]}}""";
         var snapshot = snapshotOverride ?? $$$"""
             {"schemaVersion":1,"transactionId":"{{{transactionId}}}","deviceId":"device-1","sessionId":"{{{sessionId}}}","capturedAtUtc":"2026-12-21T00:00:00+00:00","adapters":[{{{adaptersJson}}}]}
             """;
+        return new RecoveryTransactionManifest(
             1, transactionId, "device-1", sessionId, DateTimeOffset.UtcNow.ToString("O"),
             snapshot, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(snapshot))).ToLowerInvariant());
     }
