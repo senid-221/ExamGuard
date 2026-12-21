@@ -10,6 +10,7 @@ $LogPath = Join-Path $StatePath 'agent.log'
 $ProfilePath = Join-Path $StatePath 'EdgeProfile'
 $ActiveSessionPath = Join-Path $StatePath 'active-session.json'
 $LocalPort = 17831
+$TaskScriptPath = $MyInvocation.MyCommand.Path
 $script:ActiveSessionId = $null
 $script:ActiveStopwatch = $null
 $script:ActiveRemainingMs = 0
@@ -77,11 +78,26 @@ function Test-SignedLease([string]$Lease,[string]$DeviceToken) {
   if([int64]$claims.deadline -le [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()){throw 'Lease has expired.'}
   return $claims
 }
+function Schedule-LocalRelease([string]$SessionId,[int64]$RemainingMs) {
+  try {
+    $taskName="ExamGuard-Kiosk-Release-$SessionId"
+    $releaseAt=(Get-Date).AddMilliseconds([Math]::Max(1000,$RemainingMs))
+    $action=New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$TaskScriptPath`" -StatePath `"$StatePath`" -ReleaseOnly -ReleaseSessionId $SessionId"
+    $trigger=New-ScheduledTaskTrigger -Once -At $releaseAt
+    $principal=New-ScheduledTaskPrincipal -UserId ([Security.Principal.WindowsIdentity]::GetCurrent().Name) -LogonType Interactive -RunLevel Limited
+    Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Principal $principal -Force | Out-Null
+    Write-AgentLog "Independent scheduled release watchdog registered for $SessionId at $releaseAt."
+  } catch { Write-AgentLog "Could not register scheduled release watchdog: $($_.Exception.Message)" }
+}
+function Remove-LocalReleaseTask([string]$SessionId) {
+  $taskName="ExamGuard-Kiosk-Release-$SessionId"
+  try { Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction SilentlyContinue } catch {}
+}
 function Send-ReleaseAck([string]$SessionId,[string]$Reason) {try{Invoke-AgentApi '/agent/released' $script:DeviceToken @{sessionId=$SessionId;reason=$Reason}|Out-Null}catch{Write-AgentLog "Release acknowledgement deferred: $($_.Exception.Message)"}}
 function Release-ActiveSession([string]$Reason) {
   if(-not $script:ActiveSessionId){return}
   $id=$script:ActiveSessionId; Write-AgentLog "Releasing kiosk session $id ($Reason)."
-  Stop-ManagedEdge; Send-ReleaseAck $id $Reason
+  Stop-ManagedEdge; Send-ReleaseAck $id $Reason; Remove-LocalReleaseTask $id
   $script:ActiveSessionId=$null; $script:ActiveStopwatch=$null; $script:ActiveRemainingMs=0
   if(Test-Path -LiteralPath $ActiveSessionPath){Remove-Item -LiteralPath $ActiveSessionPath -Force}
 }
@@ -95,11 +111,12 @@ function Start-KioskSession($Reply) {
   $serverNow=[DateTimeOffset]::Parse([string]$Reply.serverTime).ToUnixTimeMilliseconds()
   $remaining=[Math]::Max(0,[int64]$claims.deadline-$serverNow); if($remaining -le 0){throw 'No remaining lease time.'}
   $url="$($script:Config.WebOrigin.TrimEnd('/'))/student/exams/$($claims.examId)/take?egKioskSession=$($claims.sessionId)"
-  $pid=Start-ManagedEdge $url $true
+  $edgePid=Start-ManagedEdge $url $true
   $script:ActiveSessionId=[string]$s.id; $script:ActiveRemainingMs=$remaining; $script:ActiveStopwatch=[Diagnostics.Stopwatch]::StartNew()
-  @{sessionId=$script:ActiveSessionId;processId=$pid;deadline=[int64]$claims.deadline}|ConvertTo-Json|Set-Content -LiteralPath $ActiveSessionPath -Encoding UTF8
-  Invoke-AgentApi '/agent/started' $script:DeviceToken @{sessionId=$script:ActiveSessionId;processId=$pid}|Out-Null
-  Write-AgentLog "Kiosk session started. SessionId=$($script:ActiveSessionId), EdgePID=$pid, leaseMs=$remaining"
+  @{sessionId=$script:ActiveSessionId;processId=$edgePid;deadline=[int64]$claims.deadline}|ConvertTo-Json|Set-Content -LiteralPath $ActiveSessionPath -Encoding UTF8
+  Schedule-LocalRelease $script:ActiveSessionId $remaining
+  Invoke-AgentApi '/agent/started' $script:DeviceToken @{sessionId=$script:ActiveSessionId;processId=$edgePid}|Out-Null
+  Write-AgentLog "Kiosk session started. SessionId=$($script:ActiveSessionId), EdgePID=$edgePid, leaseMs=$remaining"
 }
 function Initialize-Enrollment {
   if(Test-Path -LiteralPath $TokenPath){
@@ -127,6 +144,18 @@ New-Item -ItemType Directory -Path $StatePath -Force|Out-Null
 try {
   $script:Config=Get-Content -LiteralPath $ConfigPath -Raw|ConvertFrom-Json
   $script:EdgePath=Get-EdgePath; Initialize-Enrollment
+  if($ReleaseOnly){
+    if(Test-Path -LiteralPath $ActiveSessionPath){
+      $saved=Get-Content -LiteralPath $ActiveSessionPath -Raw|ConvertFrom-Json
+      if([string]$saved.sessionId -eq $ReleaseSessionId){
+        Stop-ManagedEdge; Send-ReleaseAck $ReleaseSessionId 'scheduled_local_lease_watchdog'
+        Remove-Item -LiteralPath $ActiveSessionPath -Force
+        Write-AgentLog "Scheduled watchdog released kiosk session $ReleaseSessionId."
+      }
+    }
+    Remove-LocalReleaseTask $ReleaseSessionId
+    exit 0
+  }
   if(Test-Path -LiteralPath $ActiveSessionPath){Stop-ManagedEdge;Remove-Item -LiteralPath $ActiveSessionPath -Force;Write-AgentLog 'Interrupted session closed locally during recovery.'}
   New-Item -ItemType Directory -Path $ProfilePath -Force|Out-Null
   $script:Listener=[Net.HttpListener]::new();$script:Listener.Prefixes.Add("http://127.0.0.1:$LocalPort/");$script:Listener.Start()
