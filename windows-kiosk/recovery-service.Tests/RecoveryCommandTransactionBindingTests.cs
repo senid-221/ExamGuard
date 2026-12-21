@@ -1,4 +1,5 @@
 using ExamGuard.RecoveryService;
+using Xunit;
 
 namespace ExamGuard.RecoveryService.Tests;
 
