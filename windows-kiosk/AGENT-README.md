@@ -15,7 +15,7 @@
 ## Install on a school-owned Windows PC
 
 Prerequisites:
-- Windows Pro, Education, or Enterprise (Home is rejected by the installer).
+- Windows Pro, Education, or Enterprise (Home is rejected by this bootstrap). This is only the Edge-agent prerequisite; full Keyboard Filter support requires Education or Enterprise editions, and exact feature availability must be checked per build.
 - Microsoft Edge installed.
 - A dedicated local \`ExamGuardStudent\` account that is enabled and is **not** a member of Administrators.
 - The current signed-in technician has Administrator rights.
@@ -38,7 +38,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\\Install-ExamGuard-Kio
 
 - This is a **self-contained PowerShell bootstrap / interactive Edge process agent**, not a signed production MSI/MSIX or Windows service. The deployment build embeds the agent script into the downloadable installer. It must be code-signed and packaged before broad school rollout.
 - It manages a dedicated Edge profile only. It does not yet apply Windows Assigned Access, Shell Launcher, or Keyboard Filter policy. Therefore it does not guarantee blocking Alt+Tab, Ctrl+Alt+Del, Windows shell access, power controls, or another local administrator. Do not describe it as full OS lockdown.
-- The Task Scheduler watchdog is a secondary local release path; the running agent's monotonic timer is the primary offline deadline. If both the agent and Windows Task Scheduler are disabled or the machine is forcibly powered off, software cannot guarantee an on-time release.
+- The Task Scheduler watchdog is a secondary local release path; the running agent's monotonic timer is the primary offline deadline. The watchdog currently runs in the dedicated student's interactive logon context; it is not a protected SYSTEM service and must not be treated as tamper-proof. If both the agent and Windows Task Scheduler are disabled or the machine is forcibly powered off, software cannot guarantee an on-time release.
 - The server is authoritative for attempt submission. The local agent can release the desktop at deadline while offline; server auto-submit is reconciled at the next authenticated heartbeat.
 - The local status endpoint is loopback-only and accepts the configured web origin. Browser local-network permission/CORS behavior varies by browser policy and must be tested on the managed Edge version.
 - The browser profile is cleared after release to remove the previous student's saved login. The student must sign in again for the next exam.
