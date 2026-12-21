@@ -54,4 +54,5 @@ public sealed record RecoveryPipeResponse(
     string? Command,
     string? ErrorCode,
     string? CurrentState = null,
-    RecoveryStatusDiagnostic? Diagnostic = null);
+    RecoveryStatusDiagnostic? Diagnostic = null,
+    RecoveryReleaseReadiness? Readiness = null);

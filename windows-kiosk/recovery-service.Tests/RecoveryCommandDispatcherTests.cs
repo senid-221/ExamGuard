@@ -31,6 +31,11 @@ public sealed class RecoveryCommandDispatcherTests
         Assert.Equal(expectedIntent, response.CurrentState);
         Assert.Equal(1, store.Transitions);
         Assert.Equal(new[] { "Captured", "Locked", expectedIntent }, store.States);
+        Assert.NotNull(response.Readiness);
+        Assert.False(response.Readiness!.IsReady);
+        Assert.NotEmpty(response.Readiness.BlockingReasons);
+        Assert.Contains(response.Readiness.BlockingReasons,
+            reason => reason.Contains("Windows 10/11", StringComparison.Ordinal));
     }
 
     [Theory]
