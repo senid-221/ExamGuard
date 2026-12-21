@@ -106,7 +106,7 @@ public sealed class RecoveryReleaseOrchestrationCoordinator
             if (failed.Length > 0)
             {
                 nextStep = "PlatformAdminReviewRequired";
-                blockers.Add("Adapter(s) requiring Platform Admin review: " + string.Join(", ", failed) + ".");
+                blockers.Add("A terminal failure requires Platform Admin review for adapter(s): " + string.Join(", ", failed) + ".");
             }
             else if (pending.Length > 0)
             {
