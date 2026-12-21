@@ -36,6 +36,10 @@ public sealed class RecoveryStatusDiagnosticCoordinatorTests
         Assert.Equal("ReleaseRequested", status.CurrentState);
         Assert.Equal("AwaitWindowsAcceptanceEvidence", status.RecommendedNextStep);
         Assert.NotEmpty(status.BlockingReasons);
+        Assert.Contains(status.BlockingReasons,
+            reason => reason.Contains("Representative Windows 10/11", StringComparison.Ordinal));
+        Assert.Contains(status.BlockingReasons,
+            reason => reason.Contains("Assigned Access and Keyboard Filter", StringComparison.Ordinal));
         Assert.False(status.PlatformAdminReviewRequired);
         AssertAllExecutionDisabled(status);
     }
