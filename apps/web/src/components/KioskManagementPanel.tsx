@@ -9,10 +9,10 @@ type Device = {
 };
 type Institution = { id: string; name: string };
 const editions = [
-  { edition: 'Windows 11 Pro', support: 'Assigned Access + Microsoft Edge kiosk', level: 'Supported' },
-  { edition: 'Windows 11 Education / Enterprise', support: 'Assigned Access + Edge kiosk; Keyboard Filter may be available', level: 'Best fit' },
-  { edition: 'Windows 10 Pro', support: 'Assigned Access + Microsoft Edge kiosk', level: 'Lifecycle caution' },
-  { edition: 'Windows 10 Education / Enterprise', support: 'Assigned Access + Edge kiosk; Keyboard Filter may be available', level: 'Lifecycle caution' },
+  { edition: 'Windows 11 Pro', support: 'Assigned Access + Edge; no Keyboard Filter', level: 'Limited lockdown' },
+  { edition: 'Windows 11 Education / Enterprise', support: 'Assigned Access + Edge + Keyboard Filter', level: 'Best fit' },
+  { edition: 'Windows 10 Pro', support: 'Assigned Access + Edge; no Keyboard Filter; ESU check required', level: 'Legacy / limited' },
+  { edition: 'Windows 10 Education / Enterprise', support: 'Assigned Access + Edge + Keyboard Filter; LTSC/ESU check required', level: 'Legacy / conditional' },
   { edition: 'Windows Home', support: 'Limited managed kiosk capabilities', level: 'Limited' }
 ];
 

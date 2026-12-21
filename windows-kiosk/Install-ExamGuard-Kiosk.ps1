@@ -42,7 +42,6 @@ $installAcl.SetAccessRule((New-Object Security.AccessControl.FileSystemAccessRul
 $installAcl.SetAccessRule((New-Object Security.AccessControl.FileSystemAccessRule($adminsSid,'FullControl','ContainerInherit,ObjectInherit','None','Allow')))
 $installAcl.SetAccessRule((New-Object Security.AccessControl.FileSystemAccessRule($account,'ReadAndExecute','ContainerInherit,ObjectInherit','None','Allow')))
 Set-Acl -LiteralPath $installPath -AclObject $installAcl
-Copy-Item -LiteralPath $agentSource -Destination (Join-Path $installPath 'ExamGuard-Kiosk-Agent.ps1') -Force
 @{ApiBaseUrl=$ApiBaseUrl.TrimEnd('/');WebOrigin=$WebOrigin.TrimEnd('/')}|ConvertTo-Json|Set-Content -LiteralPath (Join-Path $statePath 'agent-config.json') -Encoding UTF8
 Add-Type -AssemblyName System.Security
 $entropy=[Text.Encoding]::UTF8.GetBytes('ExamGuard-Windows-Agent-v1')
