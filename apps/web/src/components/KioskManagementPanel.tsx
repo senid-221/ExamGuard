@@ -7,7 +7,8 @@ type Device = {
   agent_version: string; status: string; last_seen_at: string | null; enrolled_at: string;
   session_id: string | null; session_status: string | null; lease_expires_at: string | null; attempt_id: string | null;
 };
-type Institution = { id: string; name: string };\nconst editions = [
+type Institution = { id: string; name: string };
+const editions = [
   { edition: 'Windows 11 Pro', support: 'Assigned Access + Microsoft Edge kiosk', level: 'Supported' },
   { edition: 'Windows 11 Education / Enterprise', support: 'Assigned Access + Edge kiosk; Keyboard Filter may be available', level: 'Best fit' },
   { edition: 'Windows 10 Pro', support: 'Assigned Access + Microsoft Edge kiosk', level: 'Lifecycle caution' },
@@ -34,7 +35,9 @@ function timeAgo(value: string | null) {
 }
 
 export function KioskManagementPanel({ accessToken }: { accessToken: string }) {
-  const [devices, setDevices] = useState<Device[]>([]);\n  const [institutions, setInstitutions] = useState<Institution[]>([]);\n  const [institutionId, setInstitutionId] = useState('');
+  const [devices, setDevices] = useState<Device[]>([]);
+  const [institutions, setInstitutions] = useState<Institution[]>([]);
+  const [institutionId, setInstitutionId] = useState('');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -50,13 +53,18 @@ export function KioskManagementPanel({ accessToken }: { accessToken: string }) {
     try { const data = await api('/devices', accessToken); setDevices(data.devices || []); }
     catch (e) { setError(e instanceof Error ? e.message : 'Could not load managed devices.'); }
     finally { setLoading(false); setRefreshing(false); }
-  }, [accessToken, institutionId]);
+  }, [accessToken]);
 
-  useEffect(() => {\n    void load();\n    void api('/institutions', accessToken).then(data => { const rows = (data.institutions || []) as Institution[]; setInstitutions(rows); if (rows.length) setInstitutionId(rows[0].id); }).catch(e => setError(e instanceof Error ? e.message : 'Could not load institutions.'));\n    const timer = window.setInterval(() => void load(true), 15000); return () => window.clearInterval(timer);\n  }, [load, accessToken]);
+  useEffect(() => {
+    void load();
+    void api('/institutions', accessToken).then(data => { const rows = (data.institutions || []) as Institution[]; setInstitutions(rows); if (rows.length) setInstitutionId(rows[0].id); }).catch(e => setError(e instanceof Error ? e.message : 'Could not load institutions.'));
+    const timer = window.setInterval(() => void load(true), 15000); return () => window.clearInterval(timer);
+  }, [load, accessToken]);
 
   async function createToken() {
     setCreating(true); setError(''); setNotice(''); setEnrollmentToken('');
-    try { if (!institutionId) throw new Error('Select an institution before creating an enrollment token.');\n    const data = await api('/enrollment-tokens', accessToken, { institutionId, ttlMinutes: 20 }); setEnrollmentToken(data.token); setExpires(data.expiresInMinutes); setNotice('One-time enrollment token created. Copy it now; it will not be shown again.'); }
+    try { if (!institutionId) throw new Error('Select an institution before creating an enrollment token.');
+    const data = await api('/enrollment-tokens', accessToken, { institutionId, ttlMinutes: 20 }); setEnrollmentToken(data.token); setExpires(data.expiresInMinutes); setNotice('One-time enrollment token created. Copy it now; it will not be shown again.'); }
     catch (e) { setError(e instanceof Error ? e.message : 'Could not create an enrollment token.'); }
     finally { setCreating(false); }
   }
