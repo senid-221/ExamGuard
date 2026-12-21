@@ -15,7 +15,7 @@ await cp(apiBuild, output, { recursive: true });
 await cp(webBuild, path.join(output, 'public'), { recursive: true });
 
 // Ship the non-secret Windows kiosk bootstrap files with the web application so
-// Platform Admins can download a matching installer/agent pair from the dashboard.
+// Platform Admins can download a self-contained Windows installer and supporting setup files from the dashboard.
 const kioskDownloads = path.join(output, 'public', 'downloads', 'examguard-kiosk');
 await cp(path.join(root, 'windows-kiosk'), kioskDownloads, { recursive: true });
 await import('./build-kiosk-installer.mjs');
