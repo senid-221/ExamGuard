@@ -42,8 +42,21 @@ public sealed class RecoveryCommandDispatcher : IRecoveryCommandDispatcher
     {
         ArgumentNullException.ThrowIfNull(command);
         var payload = command.Payload;
-        var manifest = await _store.ReadActiveAsync(cancellationToken)
-            ?? throw new InvalidDataException("No active recovery transaction exists.");
+        var manifest = await _store.ReadActiveAsync(cancellationToken);
+
+        // GetStatus is a signed, device-bound, read-only query. It remains useful
+        // before the first transaction and after a transaction has been cleared.
+        // When a transaction exists, retain the normal manifest/journal binding.
+        if (payload.Command == "GetStatus" && manifest is null)
+        {
+            var emptyDiagnostic = _diagnostics is null
+                ? null
+                : await _diagnostics.GetStatusAsync(cancellationToken);
+            return new RecoveryPipeResponse(
+                "Executed", payload.CommandId, payload.Command, null, null, emptyDiagnostic);
+        }
+
+        manifest ??= throw new InvalidDataException("No active recovery transaction exists.");
         var journal = await _store.ReadJournalAsync(manifest.TransactionId, cancellationToken);
         var currentState = RecoveryCommandTransactionBinding.Validate(payload, manifest, journal);
 
