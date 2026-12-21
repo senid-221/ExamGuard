@@ -102,7 +102,7 @@ function Remove-LocalReleaseTask([string]$SessionId) {
 function Send-ReleaseAck([string]$SessionId,[string]$Reason) {
   try {
     $result=Invoke-AgentApi '/agent/released' $script:DeviceToken @{sessionId=$SessionId;reason=$Reason}
-    return [bool]$result.released
+    return $true
   } catch { Write-AgentLog "Release acknowledgement deferred: $($_.Exception.Message)"; return $false }
 }
 function Save-PendingRelease([string]$SessionId,[string]$Reason) {
