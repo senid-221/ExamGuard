@@ -229,6 +229,19 @@ public interface IRecoveryPolicyRestoreAdapter
     string AdapterId { get; }
     /// <summary>Must be idempotent and restore only the supplied captured baseline.</summary>
     Task RestoreBaselineAsync(JsonElement originalState, CancellationToken cancellationToken);
-    /// <summary>Must inspect effective OS state; never return true without verification.</summary>
+
+    /// <summary>
+    /// Reads back the adapter/provider configuration immediately after applying a restore.
+    /// This is not proof that Windows has activated the configuration for the signed-in
+    /// user or session; implementations must not describe provider read-back as effective state.
+    /// </summary>
     Task<bool> VerifyBaselineAsync(JsonElement originalState, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Independently verifies effective Windows behavior after the required reboot/sign-in
+    /// boundary. The default is deliberately fail-closed so an adapter that only supports
+    /// provider read-back can never authorize the transaction's Restored terminal state.
+    /// </summary>
+    Task<bool> VerifyEffectiveStateAsync(JsonElement originalState, CancellationToken cancellationToken) =>
+        Task.FromResult(false);
 }

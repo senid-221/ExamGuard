@@ -5,11 +5,11 @@ Status: **strict baseline validation and concrete Windows adapters implemented; 
 ## Implemented components
 
 - The restore executor validates the baseline snapshot SHA-256, transaction/device/session binding, UTC capture time, exact adapter allowlist, and strict adapter-state schemas.
-- The executor restores in reverse snapshot order and writes protected per-adapter progress before and after each operation: `RestoreStarted`, `RestoreCompleted`, then `VerificationPassed` or `VerificationFailed`. A failed restore is recorded as `RestoreFailed`. It requires each adapter to verify the restored effective state before proceeding. It stops on missing adapters, cancellation, journal failure, adapter failure, or failed verification.
+- The executor restores in reverse snapshot order and writes protected per-adapter progress before and after each operation: `RestoreStarted`, `RestoreCompleted`, then `VerificationPassed` or `VerificationFailed`. A failed restore is recorded as `RestoreFailed`. Its immediate `VerifyBaselineAsync` call is provider/configuration read-back only; it is not proof of effective Windows behavior. It stops on missing adapters, cancellation, journal failure, adapter failure, or failed provider read-back.
 - Concrete `WindowsAssignedAccessRestoreAdapter` and `WindowsKeyboardFilterRestoreAdapter` implementations exist and are registered in the Recovery Service host.
 - Both adapters require LocalSystem execution and use the bounded PowerShell runner.
 - The service captures a read-only baseline candidate, validates it, and persists a protected transaction manifest/journal.
-- For a transaction already in `Restoring`, the worker waits for a later boot and verifies both adapters' effective state. The protected store additionally requires durable `VerificationPassed` progress for both Assigned Access and Keyboard Filter before it marks the transaction `Restored`; missing, failed, or incomplete adapter progress leaves the transaction active.
+- For a transaction already in `Restoring`, the worker waits for a later boot and calls the separate `VerifyEffectiveStateAsync` adapter contract. The default implementation returns `false`; neither concrete Windows adapter currently implements proven effective-behavior verification. Therefore the worker must remain `RecoveryRequired` and cannot mark a real device `Restored` until dedicated, live-validated implementations exist. The protected store additionally requires durable `VerificationPassed` progress for both adapters.
 
 ## Deliberate safety boundary
 
@@ -19,11 +19,12 @@ The kiosk bootstrap currently shipped from the Admin dashboard is a user-context
 
 ## Remaining work before production
 
-1. Wire a verified, authorized, audited release command into a protected restore coordinator that persists the `Restoring` transition before policy mutation and safely handles reboot-required operations. Do not create a separate emergency terminal shortcut.
-2. Validate the exact Assigned Access clear/unconfigured operation and Keyboard Filter provider calls against Microsoft-supported APIs on representative Windows editions.
-3. Build and sign the Recovery Service installer, provision the public verification key securely, and preserve an independent local administrator recovery path.
-4. Run failure-injection tests on disposable Windows 10/11 VMs: interrupted restore, service crash, reboot, expired lease, network loss, missing provider, and technician/admin emergency recovery.
-5. Pilot on school-owned devices only after the VM matrix passes; confirm normal Windows use is restored after expiry and emergency release.
+1. Implement and live-validate dedicated `VerifyEffectiveStateAsync` checks for Assigned Access and Keyboard Filter, including the correct Windows reboot/sign-in boundary. Provider read-back is insufficient.
+2. Wire a verified, authorized, audited release command into a protected restore coordinator that persists the `Restoring` transition before policy mutation and safely handles reboot-required operations. Do not create a separate emergency terminal shortcut.
+3. Validate the exact Assigned Access clear/unconfigured operation and Keyboard Filter provider calls against Microsoft-supported APIs on representative Windows editions.
+4. Build and sign the Recovery Service installer, provision the public verification key securely, and preserve an independent local administrator recovery path.
+5. Run failure-injection tests on disposable Windows 10/11 VMs: interrupted restore, service crash, reboot, expired lease, network loss, missing provider, and technician/admin emergency recovery.
+6. Pilot on school-owned devices only after the VM matrix passes; confirm normal Windows use is restored after expiry and emergency release.
 
 ## CI scope
 
