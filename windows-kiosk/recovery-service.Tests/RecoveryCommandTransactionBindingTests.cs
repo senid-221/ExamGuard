@@ -90,6 +90,14 @@ public sealed class RecoveryCommandTransactionBindingTests
     }
 
     [Fact]
+    public void ReleaseExam_IsAllowedThroughBindingToRejectConflictingEmergencyIntent()
+    {
+        var state = RecoveryCommandTransactionBinding.Validate(
+            Payload("ReleaseExam"), Manifest(), Journal("EmergencyReleaseRequested"));
+        Assert.Equal("EmergencyReleaseRequested", state);
+    }
+
+    [Fact]
     public void ReleaseExam_CanBeRetriedWhileRestorationIsAlreadyInProgress()
     {
         var state = RecoveryCommandTransactionBinding.Validate(Payload("ReleaseExam"), Manifest(), Journal("Restoring"));
