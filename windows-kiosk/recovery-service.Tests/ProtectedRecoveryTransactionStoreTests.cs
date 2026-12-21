@@ -54,6 +54,8 @@ public sealed class ProtectedRecoveryTransactionStoreTests : IDisposable
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             store.TransitionAsync(manifest.TransactionId, "Restored", CancellationToken.None));
         Assert.Single(await store.ReadJournalAsync(manifest.TransactionId, CancellationToken.None));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => store.TransitionAsync(manifest.TransactionId, "EmergencyReleased", CancellationToken.None));
+        Assert.Single(await store.ReadJournalAsync(manifest.TransactionId, CancellationToken.None));
     }
 
     [Fact]
@@ -80,7 +82,12 @@ public sealed class ProtectedRecoveryTransactionStoreTests : IDisposable
         var store = new ProtectedRecoveryTransactionStore(_root, "Local\\ExamGuardTest-" + Guid.NewGuid().ToString("N"));
         var manifest = CreateManifest();
         await store.CreateAsync(manifest, CancellationToken.None);
-        await store.TransitionAsync(manifest.TransactionId, "EmergencyReleased", CancellationToken.None);
+        await store.TransitionAsync(manifest.TransactionId, "LockdownApplying", CancellationToken.None);
+        await store.TransitionAsync(manifest.TransactionId, "Locked", CancellationToken.None);
+        await store.TransitionAsync(manifest.TransactionId, "ReleaseRequested", CancellationToken.None);
+        await store.TransitionAsync(manifest.TransactionId, "Restoring", CancellationToken.None);
+        var restoring = (await store.ReadJournalAsync(manifest.TransactionId, CancellationToken.None)).Last();
+        await store.CompleteVerifiedRestorationAsync(manifest.TransactionId, restoring.Sequence, restoring.EntrySha256, CancellationToken.None);
         var pointerPath = Path.Combine(_root, "active-transaction.json");
         await File.WriteAllTextAsync(pointerPath, System.Text.Json.JsonSerializer.Serialize(new { TransactionId = manifest.TransactionId }));
         Assert.Null(await store.ReadActiveAsync(CancellationToken.None));

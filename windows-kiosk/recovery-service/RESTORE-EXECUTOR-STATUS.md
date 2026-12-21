@@ -13,13 +13,13 @@ Status: **strict baseline validation and concrete Windows adapters implemented; 
 
 ## Deliberate safety boundary
 
-**The signed release commands are not yet wired to the restore executor.** The named-pipe dispatcher returns `VerifiedNotExecuted` with `ReleaseExecutionNotEnabled` for `ReleaseExam` and `EmergencyRelease`. The registered adapters and executor are not proof that a release request will initiate restoration. The worker only verifies a transaction that is already in the `Restoring` state; it does not initiate the restore operation or change policy.
+**The signed release commands are not yet wired to the restore executor. The store now also rejects any new direct `EmergencyReleased` transition: an emergency command must use the same `Restoring` → post-reboot effective verification → `Restored` path as normal expiry.** The named-pipe dispatcher returns `VerifiedNotExecuted` with `ReleaseExecutionNotEnabled` for `ReleaseExam` and `EmergencyRelease`. The registered adapters and executor are not proof that a release request will initiate restoration. The worker only verifies a transaction that is already in the `Restoring` state; it does not initiate the restore operation or change policy.
 
 The kiosk bootstrap currently shipped from the Admin dashboard is a user-context Edge agent bootstrap, not a signed production installer for the protected Recovery Service. Do not advertise full Windows kiosk lockdown or automatic release as production-ready.
 
 ## Remaining work before production
 
-1. Wire a verified, authorized, audited release command into a protected restore coordinator that persists the `Restoring` transition before policy mutation and safely handles reboot-required operations.
+1. Wire a verified, authorized, audited release command into a protected restore coordinator that persists the `Restoring` transition before policy mutation and safely handles reboot-required operations. Do not create a separate emergency terminal shortcut.
 2. Validate the exact Assigned Access clear/unconfigured operation and Keyboard Filter provider calls against Microsoft-supported APIs on representative Windows editions.
 3. Build and sign the Recovery Service installer, provision the public verification key securely, and preserve an independent local administrator recovery path.
 4. Run failure-injection tests on disposable Windows 10/11 VMs: interrupted restore, service crash, reboot, expired lease, network loss, missing provider, and technician/admin emergency recovery.

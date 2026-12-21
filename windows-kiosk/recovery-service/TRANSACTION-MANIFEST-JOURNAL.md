@@ -15,10 +15,7 @@ Status: **durable store implementation added; not wired into kiosk policy execut
 - Appends state transitions to a per-transaction JSONL journal. Each entry includes a
   sequence number and SHA-256 link to the preceding entry; a malformed or altered final
   entry fails closed.
-- Enforces a legal state-transition graph. Terminal `Restored` and `EmergencyReleased`
-  states cannot transition further and clear the active pointer only after their journal
-  record is flushed. A subsequent read reconciles a crash between terminal journal flush
-  and active-pointer deletion.
+- Enforces a legal state-transition graph. `Restored` can only be appended by conditional completion after post-reboot effective-state verification. New code cannot append `EmergencyReleased` as a shortcut terminal state; the legacy state remains readable for historical journals but is not reachable through `TransitionAsync`. A subsequent read reconciles a crash between verified terminal journal flush and active-pointer deletion.
 
 ## Integration boundary
 This store is not yet called by the named-pipe command handler or recovery worker. The
@@ -26,8 +23,7 @@ named pipe continues to answer `VerifiedNotExecuted`; no Windows policy is chang
 The manifest's creator must still be a trusted capture component, and future integration
 must bind it to the verified device identity and active exam session. The store now verifies complete journal history and legal transitions, and its persisted
 active pointer plus journal can identify the last durable state after a process restart.
-It does not yet reconcile or execute an interrupted Windows policy operation, implement
-rollback, or prove effective OS state. Those require trusted manifest capture, a recovery
+It does not yet initiate a signed release workflow or execute an interrupted Windows policy operation, implement rollback, or prove effective OS state. Both normal and emergency release must use the same baseline restoration and post-reboot verification path. Those require trusted manifest capture, a recovery
 worker integration, and concrete Windows policy adapters.
 
 No claim is made that kiosk lockdown or automatic Windows restore/unlock is ready.
