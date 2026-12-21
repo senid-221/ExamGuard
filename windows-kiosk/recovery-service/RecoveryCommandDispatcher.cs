@@ -77,7 +77,14 @@ public sealed class RecoveryCommandDispatcher : IRecoveryCommandDispatcher
         var intendedState = emergency ? "EmergencyReleaseRequested" : "ReleaseRequested";
         var otherIntent = emergency ? "ReleaseRequested" : "EmergencyReleaseRequested";
         if (currentState == otherIntent)
-            throw new InvalidDataException("A different release intent is already recorded for this transaction.");
+        {
+            // Preserve the first durable intent. A conflicting command is a normal,
+            // auditable refusal, not an exceptional path and never an opportunity
+            // to replace the original release authority.
+            return new RecoveryPipeResponse(
+                "VerifiedNotExecuted", payload.CommandId, payload.Command,
+                "ConflictingReleaseIntentAlreadyRecorded", currentState);
+        }
 
         if (currentState == "Locked")
         {

@@ -14,7 +14,7 @@ public static class RecoveryCommandTransactionBinding
 
     private static readonly HashSet<string> NormalReleaseStates = new(StringComparer.Ordinal)
     {
-        "Locked", "ReleaseRequested", "Restoring"
+        "Locked", "ReleaseRequested", "EmergencyReleaseRequested", "Restoring"
     };
 
     private static readonly HashSet<string> EmergencyReleaseStates = new(StringComparer.Ordinal)
