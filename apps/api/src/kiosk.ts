@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { createHash, randomBytes } from 'node:crypto';
 import { z } from 'zod';
-import { platformPool } from './db.js';
+import { pool } from './db.js';
 import { requireAuth, requireRoles } from './auth.js';
 
 export const kioskRouter = Router();
