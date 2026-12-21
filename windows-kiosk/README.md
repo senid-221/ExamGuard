@@ -1,6 +1,6 @@
 # ExamGuard Windows Kiosk Preflight
 
-This is the first, read-only stage of the Windows kiosk deployment package.
+This is the read-only compatibility check for the ExamGuard Windows kiosk package.
 
 ## What it checks
 - Windows version, build, architecture, and edition ID
@@ -8,8 +8,16 @@ This is the first, read-only stage of the Windows kiosk deployment package.
 - Whether the local PowerShell session exposes the Assigned Access cmdlet
 - Whether Windows reports camera devices
 - Whether the script is running with administrator rights
+- Whether the Windows edition supports Assigned Access and Keyboard Filter
 
-## What it does not do
+## Current installer boundary
+The current installer creates a dedicated standard student account workflow and starts a separate ExamGuard-managed Microsoft Edge process. It does **not** configure Windows Assigned Access or Keyboard Filter.
+
+On Windows 11 Pro, this means **Edge-process kiosk mode only**, not full operating-system lockdown. The browser is launched in kiosk fullscreen for the exam session and closed on release. Windows shortcuts and access outside that browser are not comprehensively blocked.
+
+Windows 11 Pro supports Assigned Access, but the current installer does not configure it. Keyboard Filter is not a supported feature on standard Windows 11 Pro. Do not infer feature availability from a provider/CSP query or from the presence of a similarly named setting.
+
+## What this preflight does not do
 - It does not enable Assigned Access or Edge kiosk mode.
 - It does not create or modify Windows accounts.
 - It does not block keyboard shortcuts, app switching, minimize, maximize, or close.
@@ -30,7 +38,15 @@ To choose another report path:
 .\ExamGuard-Kiosk-Preflight.ps1 -OutputPath C:\ExamGuard\preflight.json
 ```
 
-Run the script locally on each target device. Review the report before planning a kiosk configuration. Windows Home is treated as limited; Windows Pro, Education, and Enterprise still require confirmation against Microsoft's current Assigned Access requirements for the exact build.
+## Windows 11 Pro pilot acceptance
+1. Use a disposable Windows 11 Pro VM or non-production test PC; keep a separate local administrator account.
+2. Run preflight and confirm `deploymentProfile=WindowsPro_ExamGuardEdgeProcessKiosk`, `keyboardFilterEditionSupported=false`, and `productionApproved=false`.
+3. Install the agent only after verifying the student account is a standard user.
+4. Start a short test exam. Confirm only the managed Edge process enters kiosk fullscreen.
+5. End the exam by timer expiry and verify the Edge process closes and the student can access the ordinary Windows desktop.
+6. Repeat with network loss and service/agent interruption. Confirm the local lease watchdog behavior and preserve admin recovery.
+7. Test Platform Admin emergency release and verify it does not report success until the agent acknowledges release.
+8. Record that Windows shortcuts outside Edge are not fully blocked on Pro. If full OS-level shortcut filtering is mandatory, use a supported Windows Education/Enterprise/IoT Enterprise edition and separately validate the Keyboard Filter workflow.
 
 ## Safety
-Keep a separate administrator account and test the kiosk exit/recovery process before enabling lockdown on any school device. Do not run kiosk configuration on a personal or production school PC until the recovery procedure has been validated on a test device.
+Keep a separate administrator account and test the kiosk exit/recovery process before enabling any additional lockdown on a school device. The preflight is diagnostic only. It must not be used as evidence that a device is production-ready.
