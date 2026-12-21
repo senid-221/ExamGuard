@@ -1,18 +1,18 @@
 # Recovery release coordinator status
 
-## Durable signed release intent
+## Durable signed release intent and readiness assessment
 
 The protected Named Pipe accepts only commands that have passed the signed-envelope verifier and replay reservation. The dispatcher binds each command to the active immutable manifest and verified transaction journal.
 
-For a transaction in `Locked`, a signed `ReleaseExam` or `EmergencyRelease` command now appends the durable `ReleaseRequested` state. A retry while already in `ReleaseRequested` is idempotent and does not append another transition. `GetStatus` remains read-only.
+For a transaction in `Locked`, a signed `ReleaseExam` or `EmergencyRelease` command appends the durable `ReleaseRequested` state. A retry while already in `ReleaseRequested` is idempotent and does not append another transition. `GetStatus` remains read-only.
 
-Commands received while `RecoveryRequired` or `Restoring` do not advance the journal. They return a fail-closed status requiring administrator review or indicating that recovery is already in progress.
+After the intent is durable, `RecoveryReleaseReadinessCoordinator` verifies the active release-intent journal tail and the immutable baseline SHA-256, then evaluates the configured Windows acceptance provider. The production provider is deliberately fail-closed and lists the live acceptance evidence still missing.
 
 ## Deliberately not enabled
 
-Recording release intent is **not** a Windows release. The dispatcher does not invoke restore adapters, does not change Assigned Access or Keyboard Filter policy, does not request a reboot, and does not mark a transaction `Restored` or `EmergencyReleased`.
+A successful readiness assessment is not currently wired to execute restoration. The dispatcher always returns `RestoreExecutionNotEnabled` for release requests and never advances the transaction to `Restoring`. The coordinator does not invoke restore adapters, change Assigned Access or Keyboard Filter policy, request a reboot, or mark a transaction `Restored` or `EmergencyReleased`.
 
-The next execution gate remains blocked until all of the following have been validated on representative Windows 10/11 editions and devices:
+The production acceptance provider blocks until all of the following have been validated on representative Windows 10/11 editions and devices:
 
 - complete baseline capture and pre-lockdown readiness verification;
 - idempotent restore behavior for both concrete Windows adapters;
