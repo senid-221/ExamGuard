@@ -57,7 +57,7 @@ public sealed class WindowsKeyboardFilterRestoreAdapterTests
     {
         using var state = JsonDocument.Parse(State);
         var runner = new RecordingRunner("""{"featureEnabled":true,"rules":[]}""");
-        var adapter = new WindowsKeyboardFilterRestoreAdapter(runner);
+        var adapter = new WindowsKeyboardFilterRestoreAdapter(runner, new TestExecutionContext());
 
         Assert.False(await adapter.VerifyBaselineAsync(state.RootElement, CancellationToken.None));
     }
@@ -67,7 +67,7 @@ public sealed class WindowsKeyboardFilterRestoreAdapterTests
     {
         using var state = JsonDocument.Parse(State);
         var runner = new RecordingRunner(string.Empty);
-        var adapter = new WindowsKeyboardFilterRestoreAdapter(runner);
+        var adapter = new WindowsKeyboardFilterRestoreAdapter(runner, new TestExecutionContext());
 
         await adapter.RestoreBaselineAsync(state.RootElement, CancellationToken.None);
 
