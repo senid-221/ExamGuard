@@ -210,18 +210,20 @@ public sealed class ProtectedRecoveryTransactionStore : IProtectedRecoveryTransa
     private async Task<T> WithLockAsync<T>(Func<Task<T>> action, CancellationToken token)
     {
         Directory.CreateDirectory(_root);
-        using var mutex = new Mutex(false, _mutexName);
+        // Semaphore is intentionally used instead of Mutex: Mutex ownership is
+        // thread-affine, while this method awaits I/O and may resume on another thread.
+        // A named Semaphore remains process-wide and can safely be released after await.
+        using var gate = new Semaphore(1, 1, _mutexName);
         var acquired = false;
         try
         {
-            try { acquired = mutex.WaitOne(TimeSpan.FromSeconds(10)); }
-            catch (AbandonedMutexException) { acquired = true; }
+            acquired = gate.WaitOne(TimeSpan.FromSeconds(10));
             if (!acquired) throw new IOException("Timed out acquiring transaction store lock.");
             token.ThrowIfCancellationRequested();
             ProtectDirectory(_root);
             return await action();
         }
-        finally { if (acquired) mutex.ReleaseMutex(); }
+        finally { if (acquired) gate.Release(); }
     }
 
     private async Task WithLockAsync(Func<Task> action, CancellationToken token) =>
