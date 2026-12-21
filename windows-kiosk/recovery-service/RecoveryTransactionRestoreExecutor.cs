@@ -3,6 +3,16 @@ using System.Text.Json;
 
 namespace ExamGuard.RecoveryService;
 
+public sealed record RecoveryEffectiveStateEvidence(
+    bool IsVerified,
+    string EvidenceSource,
+    string? BlockingReason)
+{
+    public static RecoveryEffectiveStateEvidence Unsupported(string reason) =>
+        new(false, "unavailable", reason);
+}
+
+
 public sealed record RecoveryRestoreRequest(
     string TransactionId,
     string DeviceId,
@@ -238,10 +248,12 @@ public interface IRecoveryPolicyRestoreAdapter
     Task<bool> VerifyBaselineAsync(JsonElement originalState, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Independently verifies effective Windows behavior after the required reboot/sign-in
-    /// boundary. The default is deliberately fail-closed so an adapter that only supports
-    /// provider read-back can never authorize the transaction's Restored terminal state.
+    /// Returns independently collected evidence about effective Windows behavior after the
+    /// required reboot/sign-in boundary. The default is deliberately fail-closed. Provider
+    /// read-back must never be represented as effective-state evidence.
     /// </summary>
-    Task<bool> VerifyEffectiveStateAsync(JsonElement originalState, CancellationToken cancellationToken) =>
-        Task.FromResult(false);
+    Task<RecoveryEffectiveStateEvidence> VerifyEffectiveStateWithEvidenceAsync(
+        JsonElement originalState, CancellationToken cancellationToken) =>
+        Task.FromResult(RecoveryEffectiveStateEvidence.Unsupported(
+            "No adapter-specific effective Windows behavior check is implemented."));
 }
