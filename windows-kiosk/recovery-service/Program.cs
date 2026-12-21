@@ -12,6 +12,8 @@ builder.Services.AddSingleton<IProtectedRecoveryTransactionStore, ProtectedRecov
 builder.Services.AddSingleton<IRecoveryCommandVerifier, RecoveryCommandVerifier>();
 builder.Services.AddSingleton<IRecoveryReleaseAcceptanceProvider, UnverifiedWindowsReleaseAcceptanceProvider>();
 builder.Services.AddSingleton<RecoveryReleaseReadinessCoordinator>();
+builder.Services.AddSingleton<RecoveryReleaseOrchestrationCoordinator>();
+builder.Services.AddSingleton<RecoveryStatusDiagnosticCoordinator>();
 builder.Services.AddSingleton<IRecoveryCommandDispatcher, RecoveryCommandDispatcher>();
 builder.Services.AddSingleton<IReadOnlyCommandRunner, WindowsPowerShellCommandRunner>();
 builder.Services.AddSingleton<IWindowsBootTimeProvider, WindowsBootTimeProvider>();

@@ -1,0 +1,127 @@
+using System.Security.Cryptography;
+using System.Text;
+using ExamGuard.RecoveryService;
+using Xunit;
+
+namespace ExamGuard.RecoveryService.Tests;
+
+public sealed class RecoveryStatusDiagnosticCoordinatorTests
+{
+    [Fact]
+    public async Task NoActiveTransactionReturnsSafeEmptyDiagnostic()
+    {
+        var coordinator = new RecoveryStatusDiagnosticCoordinator(
+            new FakeStore(null, "Captured", Array.Empty<RecoveryAdapterProgressEntry>()),
+            new RecoveryReleaseOrchestrationCoordinator());
+
+        var status = await coordinator.GetStatusAsync(CancellationToken.None);
+
+        Assert.False(status.HasActiveTransaction);
+        Assert.Equal("NoActiveRecoveryTransaction", status.RecommendedNextStep);
+        Assert.False(status.RestoreExecutionEnabled);
+        Assert.False(status.RebootRequested);
+        Assert.False(status.TerminalCompletionAllowed);
+    }
+
+    [Fact]
+    public async Task ReleaseRequestedReportsAcceptanceBlockersAndWaitStep()
+    {
+        var store = new FakeStore("11111111-1111-4111-8111-111111111111",
+            "ReleaseRequested", Array.Empty<RecoveryAdapterProgressEntry>());
+        var coordinator = new RecoveryStatusDiagnosticCoordinator(store, new RecoveryReleaseOrchestrationCoordinator());
+
+        var status = await coordinator.GetStatusAsync(CancellationToken.None);
+
+        Assert.True(status.HasActiveTransaction);
+        Assert.Equal("ReleaseRequested", status.CurrentState);
+        Assert.Equal("AwaitWindowsAcceptanceEvidence", status.RecommendedNextStep);
+        Assert.NotEmpty(status.BlockingReasons);
+        Assert.False(status.PlatformAdminReviewRequired);
+        AssertAllExecutionDisabled(status);
+    }
+
+    [Fact]
+    public async Task RecoveryRequiredFlagsPlatformAdminReview()
+    {
+        var store = new FakeStore("11111111-1111-4111-8111-111111111111",
+            "RecoveryRequired", Array.Empty<RecoveryAdapterProgressEntry>());
+        var coordinator = new RecoveryStatusDiagnosticCoordinator(store, new RecoveryReleaseOrchestrationCoordinator());
+
+        var status = await coordinator.GetStatusAsync(CancellationToken.None);
+
+        Assert.Equal("RecoveryRequired", status.CurrentState);
+        Assert.True(status.PlatformAdminReviewRequired);
+        Assert.Equal("PlatformAdminReviewRequired", status.RecommendedNextStep);
+        AssertAllExecutionDisabled(status);
+    }
+
+    [Fact]
+    public async Task RestoringReportsLatestProgressPerAdapterWithoutExecuting()
+    {
+        var transactionId = "11111111-1111-4111-8111-111111111111";
+        var progress = new[]
+        {
+            Progress(1, transactionId, "AssignedAccess", "RestoreStarted"),
+            Progress(2, transactionId, "AssignedAccess", "RestoreCompleted")
+        };
+        var store = new FakeStore(transactionId, "Restoring", progress);
+        var coordinator = new RecoveryStatusDiagnosticCoordinator(store, new RecoveryReleaseOrchestrationCoordinator());
+
+        var status = await coordinator.GetStatusAsync(CancellationToken.None);
+
+        Assert.Equal("Restoring", status.CurrentState);
+        Assert.Equal("RestoreCompleted", status.AdapterProgress["AssignedAccess"]);
+        Assert.Equal("ResumeFromDurableAdapterProgressAfterAcceptance", status.RecommendedNextStep);
+        AssertAllExecutionDisabled(status);
+    }
+
+    private static void AssertAllExecutionDisabled(RecoveryStatusDiagnostic status)
+    {
+        Assert.False(status.RestoreExecutionEnabled);
+        Assert.False(status.RebootRequested);
+        Assert.False(status.TerminalCompletionAllowed);
+    }
+
+    private static RecoveryAdapterProgressEntry Progress(long sequence, string transactionId, string adapter, string stage) =>
+        new(sequence, transactionId, adapter, stage, DateTimeOffset.UtcNow.ToString("O"),
+            new string('0', 64), new string('b', 64));
+
+    private sealed class FakeStore : IProtectedRecoveryTransactionStore
+    {
+        private readonly string? _transactionId;
+        private readonly string _state;
+        private readonly IReadOnlyList<RecoveryAdapterProgressEntry> _progress;
+
+        public FakeStore(string? transactionId, string state, IReadOnlyList<RecoveryAdapterProgressEntry> progress)
+        {
+            _transactionId = transactionId;
+            _state = state;
+            _progress = progress;
+        }
+
+        public Task<RecoveryTransactionManifest?> ReadActiveAsync(CancellationToken token)
+        {
+            if (_transactionId is null) return Task.FromResult<RecoveryTransactionManifest?>(null);
+            const string snapshot = "{}";
+            var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(snapshot))).ToLowerInvariant();
+            return Task.FromResult<RecoveryTransactionManifest?>(new RecoveryTransactionManifest(
+                1, _transactionId, "device-01", "22222222-2222-4222-8222-222222222222",
+                DateTimeOffset.UtcNow.ToString("O"), snapshot, hash));
+        }
+
+        public Task<IReadOnlyList<RecoveryTransactionJournalEntry>> ReadJournalAsync(string id, CancellationToken token) =>
+            Task.FromResult<IReadOnlyList<RecoveryTransactionJournalEntry>>(new[]
+            {
+                new RecoveryTransactionJournalEntry(1, id, _state, DateTimeOffset.UtcNow.ToString("O"),
+                    new string('0', 64), new string('a', 64))
+            });
+
+        public Task<IReadOnlyList<RecoveryAdapterProgressEntry>> ReadAdapterProgressAsync(string id, CancellationToken token) =>
+            Task.FromResult(_progress);
+
+        public Task CreateAsync(RecoveryTransactionManifest manifest, CancellationToken token) => throw new NotSupportedException();
+        public Task<RecoveryTransactionJournalEntry> TransitionAsync(string id, string state, CancellationToken token) => throw new NotSupportedException();
+        public Task<RecoveryTransactionJournalEntry> CompleteVerifiedRestorationAsync(string id, long sequence, string hash, CancellationToken token) => throw new NotSupportedException();
+        public Task<RecoveryAdapterProgressEntry> RecordAdapterProgressAsync(string id, string adapter, string stage, CancellationToken token) => throw new NotSupportedException();
+    }
+}

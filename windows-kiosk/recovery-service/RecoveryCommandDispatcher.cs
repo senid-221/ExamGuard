@@ -13,18 +13,28 @@ public sealed class RecoveryCommandDispatcher : IRecoveryCommandDispatcher
 {
     private readonly IProtectedRecoveryTransactionStore _store;
     private readonly RecoveryReleaseReadinessCoordinator _readinessCoordinator;
+    private readonly RecoveryStatusDiagnosticCoordinator? _diagnostics;
 
     public RecoveryCommandDispatcher(IProtectedRecoveryTransactionStore store)
-        : this(store, new RecoveryReleaseReadinessCoordinator(new UnverifiedWindowsReleaseAcceptanceProvider()))
+        : this(store, new RecoveryReleaseReadinessCoordinator(new UnverifiedWindowsReleaseAcceptanceProvider()), null)
     {
     }
 
     public RecoveryCommandDispatcher(
         IProtectedRecoveryTransactionStore store,
         RecoveryReleaseReadinessCoordinator readinessCoordinator)
+        : this(store, readinessCoordinator, null)
+    {
+    }
+
+    public RecoveryCommandDispatcher(
+        IProtectedRecoveryTransactionStore store,
+        RecoveryReleaseReadinessCoordinator readinessCoordinator,
+        RecoveryStatusDiagnosticCoordinator? diagnostics)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _readinessCoordinator = readinessCoordinator ?? throw new ArgumentNullException(nameof(readinessCoordinator));
+        _diagnostics = diagnostics;
     }
 
     public async Task<RecoveryPipeResponse> DispatchAsync(
@@ -38,7 +48,12 @@ public sealed class RecoveryCommandDispatcher : IRecoveryCommandDispatcher
         var currentState = RecoveryCommandTransactionBinding.Validate(payload, manifest, journal);
 
         if (payload.Command == "GetStatus")
-            return new RecoveryPipeResponse("Executed", payload.CommandId, payload.Command, null, currentState);
+        {
+            var diagnostic = _diagnostics is null
+                ? null
+                : await _diagnostics.GetStatusAsync(cancellationToken);
+            return new RecoveryPipeResponse("Executed", payload.CommandId, payload.Command, null, currentState, diagnostic);
+        }
 
         if (payload.Command is not ("ReleaseExam" or "EmergencyRelease"))
             throw new InvalidDataException("The recovery command is not supported by the dispatcher.");
