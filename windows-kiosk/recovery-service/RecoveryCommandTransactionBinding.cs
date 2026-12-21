@@ -8,13 +8,18 @@ public static class RecoveryCommandTransactionBinding
 {
     private static readonly HashSet<string> ActiveStates = new(StringComparer.Ordinal)
     {
-        "Captured", "LockdownApplying", "Locked", "ReleaseRequested",
+        "Captured", "LockdownApplying", "Locked", "ReleaseRequested", "EmergencyReleaseRequested",
         "Restoring", "RecoveryRequired"
     };
 
-    private static readonly HashSet<string> ReleaseStates = new(StringComparer.Ordinal)
+    private static readonly HashSet<string> NormalReleaseStates = new(StringComparer.Ordinal)
     {
-        "Locked", "ReleaseRequested", "RecoveryRequired", "Restoring"
+        "Locked", "ReleaseRequested", "Restoring"
+    };
+
+    private static readonly HashSet<string> EmergencyReleaseStates = new(StringComparer.Ordinal)
+    {
+        "Locked", "ReleaseRequested", "EmergencyReleaseRequested", "Restoring", "RecoveryRequired"
     };
 
     public static string Validate(
@@ -39,10 +44,10 @@ public static class RecoveryCommandTransactionBinding
             !ActiveStates.Contains(latest.State))
             throw new InvalidDataException("The active recovery transaction journal tail is not an active state.");
 
-        if (payload.Command == "ReleaseExam" && !ReleaseStates.Contains(latest.State))
+        if (payload.Command == "ReleaseExam" && !NormalReleaseStates.Contains(latest.State))
             throw new InvalidDataException("ReleaseExam is not allowed in the current recovery state.");
 
-        if (payload.Command == "EmergencyRelease" && !ReleaseStates.Contains(latest.State))
+        if (payload.Command == "EmergencyRelease" && !EmergencyReleaseStates.Contains(latest.State))
             throw new InvalidDataException("EmergencyRelease is not allowed in the current recovery state.");
 
         if (payload.Command is not ("GetStatus" or "ReleaseExam" or "EmergencyRelease"))

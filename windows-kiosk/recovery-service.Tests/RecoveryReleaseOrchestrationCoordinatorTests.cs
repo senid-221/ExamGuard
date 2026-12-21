@@ -23,6 +23,22 @@ public sealed class RecoveryReleaseOrchestrationCoordinatorTests
     }
 
     [Fact]
+    public void EmergencyReleaseIntentHasSeparateReadOnlyAuditPlan()
+    {
+        var manifest = Manifest();
+        var plan = _coordinator.CreatePlan(manifest,
+            JournalChain(manifest, "Captured", "LockdownApplying", "Locked", "EmergencyReleaseRequested"),
+            Array.Empty<RecoveryAdapterProgressEntry>());
+
+        Assert.Equal("EmergencyReleaseRequested", plan.ObservedState);
+        Assert.Equal("AwaitWindowsAcceptanceEvidence", plan.NextSafeStep);
+        Assert.Contains(plan.BlockingReasons, reason => reason.Contains("Platform Admin emergency intent", StringComparison.Ordinal));
+        Assert.False(plan.RestoreExecutionEnabled);
+        Assert.False(plan.RebootRequested);
+        Assert.False(plan.TerminalCompletionAllowed);
+    }
+
+    [Fact]
     public void RestoringPlanIdentifiesDurableProgressNeededAfterCrash()
     {
         var manifest = Manifest();
@@ -190,6 +206,7 @@ public sealed class RecoveryReleaseOrchestrationCoordinatorTests
         RecoveryTransactionManifest manifest, string state) => state switch
         {
             "ReleaseRequested" => JournalChain(manifest, "Captured", "LockdownApplying", "Locked", "ReleaseRequested"),
+            "EmergencyReleaseRequested" => JournalChain(manifest, "Captured", "LockdownApplying", "Locked", "EmergencyReleaseRequested"),
             "Restoring" => JournalChain(manifest, "Captured", "LockdownApplying", "Locked", "ReleaseRequested", "Restoring"),
             "RecoveryRequired" => JournalChain(manifest, "Captured", "RecoveryRequired"),
             _ => throw new ArgumentOutOfRangeException(nameof(state))

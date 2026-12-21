@@ -70,9 +70,10 @@ public sealed class RecoveryCommandTransactionBindingTests
     [Theory]
     [InlineData("RecoveryRequired")]
     [InlineData("Locked")]
+    [InlineData("EmergencyReleaseRequested")]
     [InlineData("ReleaseRequested")]
     [InlineData("Restoring")]
-    public void EmergencyRelease_IsAllowedOnlyWhenRestorationCanSafelyProceedOrResume(string currentState)
+    public void EmergencyRelease_IsAllowedForDispatchToApplyFailClosedStateRules(string currentState)
     {
         var state = RecoveryCommandTransactionBinding.Validate(
             Payload("EmergencyRelease"), Manifest(), Journal(currentState));

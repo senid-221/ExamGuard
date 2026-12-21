@@ -45,7 +45,7 @@ public sealed class RecoveryReleaseOrchestrationCoordinator
         var latestJournal = journal[^1];
         if (latestJournal.TransactionId != manifest.TransactionId ||
             latestJournal.Sequence <= 0 ||
-            latestJournal.State is not ("ReleaseRequested" or "Restoring" or "RecoveryRequired"))
+            latestJournal.State is not ("ReleaseRequested" or "EmergencyReleaseRequested" or "Restoring" or "RecoveryRequired"))
             throw new InvalidDataException("Recovery orchestration requires a pending release or recovery journal state.");
 
         var latestByAdapter = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -81,7 +81,7 @@ public sealed class RecoveryReleaseOrchestrationCoordinator
             previousEntryHash = entry.EntrySha256;
         }
 
-        if (latestJournal.State == "ReleaseRequested" && progress.Count != 0)
+        if ((latestJournal.State is "ReleaseRequested" or "EmergencyReleaseRequested") && progress.Count != 0)
             throw new InvalidDataException("Adapter restore progress cannot exist before the transaction enters Restoring.");
 
         // Make both approved adapters visible in Restoring diagnostics, including
@@ -104,10 +104,12 @@ public sealed class RecoveryReleaseOrchestrationCoordinator
             nextStep = "PlatformAdminReviewRequired";
             blockers.Add("The transaction is in RecoveryRequired and requires an authorized Platform Admin or technician review.");
         }
-        else if (latestJournal.State == "ReleaseRequested")
+        else if (latestJournal.State is "ReleaseRequested" or "EmergencyReleaseRequested")
         {
             nextStep = "AwaitWindowsAcceptanceEvidence";
-            blockers.Add("No restore adapter may start until the independent Windows acceptance gate is approved.");
+            blockers.Add(latestJournal.State == "EmergencyReleaseRequested"
+                ? "Platform Admin emergency intent is durably recorded; no restore adapter may start until the independent Windows acceptance gate is approved."
+                : "No restore adapter may start until the independent Windows acceptance gate is approved.");
         }
         else
         {
@@ -178,8 +180,9 @@ public sealed class RecoveryReleaseOrchestrationCoordinator
         {
             ["Captured"] = new(StringComparer.Ordinal) { "LockdownApplying", "RecoveryRequired" },
             ["LockdownApplying"] = new(StringComparer.Ordinal) { "Locked", "RecoveryRequired" },
-            ["Locked"] = new(StringComparer.Ordinal) { "ReleaseRequested", "RecoveryRequired" },
+            ["Locked"] = new(StringComparer.Ordinal) { "ReleaseRequested", "EmergencyReleaseRequested", "RecoveryRequired" },
             ["ReleaseRequested"] = new(StringComparer.Ordinal) { "Restoring", "RecoveryRequired" },
+            ["EmergencyReleaseRequested"] = new(StringComparer.Ordinal) { "RecoveryRequired" },
             ["Restoring"] = new(StringComparer.Ordinal) { "Restored", "RecoveryRequired" },
             ["RecoveryRequired"] = new(StringComparer.Ordinal) { "Restoring" },
             ["Restored"] = new(StringComparer.Ordinal),
@@ -200,7 +203,7 @@ public sealed class RecoveryReleaseOrchestrationCoordinator
             if (entry.Sequence != expectedSequence ||
                 entry.TransactionId != transactionId ||
                 entry.State is not ("Captured" or "LockdownApplying" or "Locked" or "ReleaseRequested" or
-                    "Restoring" or "Restored" or "RecoveryRequired" or "EmergencyReleased") ||
+                    "EmergencyReleaseRequested" or "Restoring" or "Restored" or "RecoveryRequired" or "EmergencyReleased") ||
                 !DateTimeOffset.TryParse(entry.RecordedAtUtc, CultureInfo.InvariantCulture,
                     DateTimeStyles.RoundtripKind, out var recordedAt) ||
                 recordedAt.Offset != TimeSpan.Zero ||
