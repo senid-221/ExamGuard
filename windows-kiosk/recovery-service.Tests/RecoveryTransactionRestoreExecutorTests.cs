@@ -95,6 +95,21 @@ public sealed class RecoveryTransactionRestoreExecutorTests
     }
 
     [Fact]
+    public async Task ResolvesAllAdaptersBeforeCallingAnyRestoreAdapter()
+    {
+        var calls = new List<string>();
+        // Reverse restore order starts with KeyboardFilter. AssignedAccess is missing.
+        var executor = new RecoveryTransactionRestoreExecutor(new[]
+        {
+            new FakeAdapter("KeyboardFilter", calls)
+        });
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            executor.RestoreAsync(Request(), CancellationToken.None));
+        Assert.Empty(calls);
+    }
+
+    [Fact]
     public async Task DoesNotReportSuccessWhenEffectiveStateVerificationFails()
     {
         var executor = new RecoveryTransactionRestoreExecutor(new[]
