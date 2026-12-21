@@ -54,17 +54,22 @@ public sealed class RecoveryReleaseOrchestrationCoordinator
                 entry.Stage is not ("RestoreStarted" or "RestoreCompleted" or "RestoreFailed" or "VerificationPassed" or "VerificationFailed"))
                 throw new InvalidDataException("Adapter progress identity, sequence, or stage is invalid.");
 
+            latestByAdapter.TryGetValue(entry.AdapterId, out var previousStage);
+            var validTransition = previousStage switch
+            {
+                null => entry.Stage == "RestoreStarted",
+                "RestoreStarted" => entry.Stage is "RestoreCompleted" or "RestoreFailed",
+                "RestoreCompleted" => entry.Stage is "VerificationPassed" or "VerificationFailed",
+                _ => false
+            };
+            if (!validTransition)
+                throw new InvalidDataException("Adapter progress contains an invalid per-adapter stage transition.");
+
             latestByAdapter[entry.AdapterId] = entry.Stage;
         }
 
         if (latestJournal.State == "ReleaseRequested" && progress.Count != 0)
             throw new InvalidDataException("Adapter restore progress cannot exist before the transaction enters Restoring.");
-
-        foreach (var stage in latestByAdapter.Values)
-        {
-            if (stage is "RestoreFailed" or "VerificationFailed")
-                continue;
-        }
 
         var blockers = new List<string>
         {
