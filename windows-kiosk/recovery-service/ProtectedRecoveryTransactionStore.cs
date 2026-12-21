@@ -1,0 +1,259 @@
+using System.Security.AccessControl;
+using System.Security.Cryptography;
+using System.Security.Principal;
+using System.Text;
+using System.Text.Json;
+
+namespace ExamGuard.RecoveryService;
+
+public sealed record RecoveryTransactionManifest(
+    int SchemaVersion,
+    string TransactionId,
+    string DeviceId,
+    string SessionId,
+    string CreatedAtUtc,
+    string BaselineSnapshotJson,
+    string BaselineSha256);
+
+public sealed record RecoveryTransactionJournalEntry(
+    long Sequence,
+    string TransactionId,
+    string State,
+    string RecordedAtUtc,
+    string PreviousEntrySha256,
+    string EntrySha256);
+
+public interface IProtectedRecoveryTransactionStore
+{
+    Task CreateAsync(RecoveryTransactionManifest manifest, CancellationToken cancellationToken);
+    Task<RecoveryTransactionManifest?> ReadActiveAsync(CancellationToken cancellationToken);
+    Task<RecoveryTransactionJournalEntry> TransitionAsync(
+        string transactionId, string nextState, CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// SYSTEM/Administrators-only durable transaction metadata store.
+/// Writes immutable baseline manifests and a hash-linked append-only state journal.
+/// </summary>
+public sealed class ProtectedRecoveryTransactionStore : IProtectedRecoveryTransactionStore
+{
+    private static readonly HashSet<string> States = new(StringComparer.Ordinal)
+    {
+        "Captured", "LockdownApplying", "Locked", "ReleaseRequested",
+        "Restoring", "Restored", "RecoveryRequired", "EmergencyReleased"
+    };
+    private readonly string _root;
+    private readonly string _mutexName;
+    private readonly JsonSerializerOptions _json = new(JsonSerializerDefaults.Web);
+
+    public ProtectedRecoveryTransactionStore()
+        : this(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
+            "ExamGuard", "Recovery", "Transactions"), @"Global\\ExamGuard.Recovery.TransactionStore") { }
+
+    internal ProtectedRecoveryTransactionStore(string root, string mutexName)
+    {
+        _root = root ?? throw new ArgumentNullException(nameof(root));
+        _mutexName = string.IsNullOrWhiteSpace(mutexName) ? throw new ArgumentException("Mutex required.") : mutexName;
+    }
+
+    public Task CreateAsync(RecoveryTransactionManifest manifest, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(manifest);
+        ValidateManifest(manifest);
+        return WithLockAsync(async () =>
+        {
+            Directory.CreateDirectory(_root);
+            ProtectDirectory(_root);
+            var manifestPath = ManifestPath(manifest.TransactionId);
+            if (File.Exists(manifestPath))
+                throw new InvalidOperationException("A transaction manifest already exists; manifests are immutable.");
+
+            var activePath = Path.Combine(_root, "active-transaction.json");
+            if (File.Exists(activePath))
+                throw new InvalidOperationException("An active recovery transaction already exists.");
+
+            await AtomicWriteAsync(manifestPath, JsonSerializer.Serialize(manifest, _json), cancellationToken);
+            await AtomicWriteAsync(activePath, JsonSerializer.Serialize(new ActivePointer(manifest.TransactionId), _json), cancellationToken);
+            await AppendJournalAsync(manifest.TransactionId, "Captured", cancellationToken);
+        }, cancellationToken);
+    }
+
+    public Task<RecoveryTransactionManifest?> ReadActiveAsync(CancellationToken cancellationToken) =>
+        WithLockAsync(async () =>
+        {
+            var activePath = Path.Combine(_root, "active-transaction.json");
+            if (!File.Exists(activePath)) return null;
+            var pointer = JsonSerializer.Deserialize<ActivePointer>(
+                await File.ReadAllTextAsync(activePath, cancellationToken), _json)
+                ?? throw new InvalidDataException("Active transaction pointer is corrupt.");
+            if (!Guid.TryParse(pointer.TransactionId, out _))
+                throw new InvalidDataException("Active transaction pointer has an invalid identifier.");
+            var path = ManifestPath(pointer.TransactionId);
+            if (!File.Exists(path)) throw new InvalidDataException("Active transaction manifest is missing.");
+            var manifest = JsonSerializer.Deserialize<RecoveryTransactionManifest>(
+                await File.ReadAllTextAsync(path, cancellationToken), _json)
+                ?? throw new InvalidDataException("Active transaction manifest is corrupt.");
+            ValidateManifest(manifest);
+            if (!string.Equals(manifest.TransactionId, pointer.TransactionId, StringComparison.Ordinal))
+                throw new InvalidDataException("Active pointer and manifest do not match.");
+            return manifest;
+        }, cancellationToken);
+
+    public Task<RecoveryTransactionJournalEntry> TransitionAsync(
+        string transactionId, string nextState, CancellationToken cancellationToken)
+    {
+        if (!Guid.TryParse(transactionId, out _) || !States.Contains(nextState))
+            throw new InvalidDataException("Transaction ID or recovery state is invalid.");
+        return WithLockAsync(async () =>
+        {
+            var active = await ReadActiveWithoutLockAsync(cancellationToken);
+            if (active is null || !string.Equals(active.TransactionId, transactionId, StringComparison.Ordinal))
+                throw new InvalidOperationException("Only the active transaction can change state.");
+            var entry = await AppendJournalAsync(transactionId, nextState, cancellationToken);
+            if (nextState is "Restored" or "EmergencyReleased")
+                File.Delete(Path.Combine(_root, "active-transaction.json"));
+            return entry;
+        }, cancellationToken);
+    }
+
+    private async Task<RecoveryTransactionManifest?> ReadActiveWithoutLockAsync(CancellationToken token)
+    {
+        var path = Path.Combine(_root, "active-transaction.json");
+        if (!File.Exists(path)) return null;
+        var pointer = JsonSerializer.Deserialize<ActivePointer>(await File.ReadAllTextAsync(path, token), _json)
+            ?? throw new InvalidDataException("Active pointer is corrupt.");
+        var manifestPath = ManifestPath(pointer.TransactionId);
+        if (!File.Exists(manifestPath)) throw new InvalidDataException("Active manifest is missing.");
+        var manifest = JsonSerializer.Deserialize<RecoveryTransactionManifest>(
+            await File.ReadAllTextAsync(manifestPath, token), _json)
+            ?? throw new InvalidDataException("Manifest is corrupt.");
+        ValidateManifest(manifest);
+        return manifest;
+    }
+
+    private async Task<RecoveryTransactionJournalEntry> AppendJournalAsync(
+        string transactionId, string state, CancellationToken token)
+    {
+        var path = JournalPath(transactionId);
+        var previousHash = new string('0', 64);
+        long sequence = 1;
+        if (File.Exists(path))
+        {
+            var lines = await File.ReadAllLinesAsync(path, token);
+            if (lines.Length == 0) throw new InvalidDataException("Transaction journal is empty/corrupt.");
+            var previous = JsonSerializer.Deserialize<RecoveryTransactionJournalEntry>(lines[^1], _json)
+                ?? throw new InvalidDataException("Transaction journal is corrupt.");
+            if (!VerifyEntry(previous) || previous.TransactionId != transactionId)
+                throw new InvalidDataException("Transaction journal integrity check failed.");
+            previousHash = previous.EntrySha256;
+            sequence = checked(previous.Sequence + 1);
+        }
+        var timestamp = DateTimeOffset.UtcNow.ToString("O");
+        var hashInput = $"{sequence}\n{transactionId}\n{state}\n{timestamp}\n{previousHash}";
+        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(hashInput))).ToLowerInvariant();
+        var entry = new RecoveryTransactionJournalEntry(sequence, transactionId, state, timestamp, previousHash, hash);
+        Directory.CreateDirectory(_root);
+        ProtectDirectory(_root);
+        await using var stream = new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.Read,
+            4096, FileOptions.Asynchronous | FileOptions.WriteThrough);
+        await using var writer = new StreamWriter(stream, new UTF8Encoding(false));
+        await writer.WriteLineAsync(JsonSerializer.Serialize(entry, _json));
+        await writer.FlushAsync();
+        stream.Flush(flushToDisk: true);
+        ProtectFile(path);
+        return entry;
+    }
+
+    private static bool VerifyEntry(RecoveryTransactionJournalEntry e)
+    {
+        var input = $"{e.Sequence}\n{e.TransactionId}\n{e.State}\n{e.RecordedAtUtc}\n{e.PreviousEntrySha256}";
+        var actual = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(input))).ToLowerInvariant();
+        return CryptographicOperations.FixedTimeEquals(
+            Encoding.ASCII.GetBytes(actual), Encoding.ASCII.GetBytes(e.EntrySha256));
+    }
+
+    private static void ValidateManifest(RecoveryTransactionManifest m)
+    {
+        if (m.SchemaVersion != 1 || !Guid.TryParse(m.TransactionId, out _) ||
+            string.IsNullOrWhiteSpace(m.DeviceId) || m.DeviceId.Length > 256 ||
+            !Guid.TryParse(m.SessionId, out _) || string.IsNullOrWhiteSpace(m.BaselineSnapshotJson) ||
+            !DateTimeOffset.TryParse(m.CreatedAtUtc, out var created) ||
+            created.Offset != TimeSpan.Zero || m.BaselineSha256.Length != 64)
+            throw new InvalidDataException("Recovery transaction manifest fields are invalid.");
+        byte[] expected;
+        try { expected = Convert.FromHexString(m.BaselineSha256); }
+        catch (FormatException ex) { throw new InvalidDataException("Manifest baseline hash is invalid.", ex); }
+        var actual = SHA256.HashData(Encoding.UTF8.GetBytes(m.BaselineSnapshotJson));
+        if (!CryptographicOperations.FixedTimeEquals(actual, expected))
+            throw new InvalidDataException("Manifest baseline snapshot hash mismatch.");
+    }
+
+    private string ManifestPath(string id) => Path.Combine(_root, $"{id}.manifest.json");
+    private string JournalPath(string id) => Path.Combine(_root, $"{id}.journal.jsonl");
+
+    private async Task AtomicWriteAsync(string path, string content, CancellationToken token)
+    {
+        var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        await using (var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None,
+            4096, FileOptions.Asynchronous | FileOptions.WriteThrough))
+        await using (var writer = new StreamWriter(stream, new UTF8Encoding(false)))
+        {
+            await writer.WriteAsync(content.AsMemory(), token);
+            await writer.FlushAsync(token);
+            stream.Flush(flushToDisk: true);
+        }
+        ProtectFile(temp);
+        File.Move(temp, path, overwrite: false);
+        ProtectFile(path);
+    }
+
+    private async Task<T> WithLockAsync<T>(Func<Task<T>> action, CancellationToken token)
+    {
+        Directory.CreateDirectory(_root);
+        // Semaphore is intentionally used instead of Mutex: Mutex ownership is
+        // thread-affine, while this method awaits I/O and may resume on another thread.
+        // A named Semaphore remains process-wide and can safely be released after await.
+        using var gate = new Semaphore(1, 1, _mutexName);
+        var acquired = false;
+        try
+        {
+            acquired = gate.WaitOne(TimeSpan.FromSeconds(10));
+            if (!acquired) throw new IOException("Timed out acquiring transaction store lock.");
+            token.ThrowIfCancellationRequested();
+            ProtectDirectory(_root);
+            return await action();
+        }
+        finally { if (acquired) gate.Release(); }
+    }
+
+    private async Task WithLockAsync(Func<Task> action, CancellationToken token) =>
+        await WithLockAsync(async () => { await action(); return true; }, token);
+
+    private static void ProtectDirectory(string path)
+    {
+        var security = new DirectorySecurity();
+        security.SetAccessRuleProtection(true, false);
+        AddSystemAndAdmins(security, InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit);
+        new DirectoryInfo(path).SetAccessControl(security);
+    }
+
+    private static void ProtectFile(string path)
+    {
+        var security = new FileSecurity();
+        security.SetAccessRuleProtection(true, false);
+        AddSystemAndAdmins(security, InheritanceFlags.None);
+        new FileInfo(path).SetAccessControl(security);
+    }
+
+    private static void AddSystemAndAdmins(FileSystemSecurity security, InheritanceFlags inheritance)
+    {
+        security.AddAccessRule(new FileSystemAccessRule(
+            new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null), FileSystemRights.FullControl,
+            inheritance, PropagationFlags.None, AccessControlType.Allow));
+        security.AddAccessRule(new FileSystemAccessRule(
+            new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null), FileSystemRights.FullControl,
+            inheritance, PropagationFlags.None, AccessControlType.Allow));
+    }
+
+    private sealed record ActivePointer(string TransactionId);
+}
