@@ -9,7 +9,7 @@ Status: **strict baseline validation and concrete Windows adapters implemented; 
 - Concrete `WindowsAssignedAccessRestoreAdapter` and `WindowsKeyboardFilterRestoreAdapter` implementations exist and are registered in the Recovery Service host.
 - Both adapters require LocalSystem execution and use the bounded PowerShell runner.
 - The service captures a read-only baseline candidate, validates it, and persists a protected transaction manifest/journal.
-- For a transaction already in `Restoring`, the worker waits for a later boot and verifies both adapters' effective state. It marks the transaction `Restored` only after the exact verified journal tail is still current.
+- For a transaction already in `Restoring`, the worker waits for a later boot and verifies both adapters' effective state. The protected store additionally requires durable `VerificationPassed` progress for both Assigned Access and Keyboard Filter before it marks the transaction `Restored`; missing, failed, or incomplete adapter progress leaves the transaction active.
 
 ## Deliberate safety boundary
 
