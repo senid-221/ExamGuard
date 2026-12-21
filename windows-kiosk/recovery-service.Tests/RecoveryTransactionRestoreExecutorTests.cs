@@ -107,7 +107,7 @@ public sealed class RecoveryTransactionRestoreExecutorTests
             adapterId == "AssignedAccess"
                 ? """{ "adapter": "AssignedAccess", "originalState": { "profileXml": null, "wasConfigured": false } }"""
                 : """{ "adapter": "KeyboardFilter", "originalState": { "featureEnabled": false, "rules": [] } }""",
-            $"""{{ "adapter": "{adapterId}", "originalState": {stateJson} }}""",
+            "{ \"adapter\": \"" + adapterId + "\", \"originalState\": " + stateJson + " }",
             StringComparison.Ordinal);
         var calls = new List<string>();
         var executor = new RecoveryTransactionRestoreExecutor(new IRecoveryPolicyRestoreAdapter[]
