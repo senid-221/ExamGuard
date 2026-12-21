@@ -27,21 +27,43 @@ public sealed class RecoveryCommandDispatcherTests
         var response = await new RecoveryCommandDispatcher(store).DispatchAsync(Command(commandName), CancellationToken.None);
         Assert.Equal("ReleaseIntentRecorded", response.Status);
         Assert.Equal("RestoreExecutionNotEnabled", response.ErrorCode);
-        Assert.Equal("ReleaseRequested", response.CurrentState);
+        var expectedIntent = commandName == "EmergencyRelease" ? "EmergencyReleaseRequested" : "ReleaseRequested";
+        Assert.Equal(expectedIntent, response.CurrentState);
         Assert.Equal(1, store.Transitions);
-        Assert.Equal(new[] { "Captured", "Locked", "ReleaseRequested" }, store.States);
+        Assert.Equal(new[] { "Captured", "Locked", expectedIntent }, store.States);
     }
 
     [Theory]
-    [InlineData("ReleaseExam")]
-    [InlineData("EmergencyRelease")]
-    public async Task RepeatedReleaseCommand_DoesNotDuplicateReleaseIntent(string commandName)
+    [InlineData("ReleaseExam", "ReleaseRequested")]
+    [InlineData("EmergencyRelease", "EmergencyReleaseRequested")]
+    public async Task RepeatedReleaseCommand_DoesNotDuplicateReleaseIntent(string commandName, string intentState)
     {
-        var store = new FakeStore("ReleaseRequested");
+        var store = new FakeStore(intentState);
         var response = await new RecoveryCommandDispatcher(store).DispatchAsync(Command(commandName), CancellationToken.None);
         Assert.Equal("ReleaseIntentRecorded", response.Status);
-        Assert.Equal("ReleaseRequested", response.CurrentState);
+        Assert.Equal(intentState, response.CurrentState);
         Assert.Equal(0, store.Transitions);
+    }
+
+    [Theory]
+    [InlineData("ReleaseExam", "EmergencyReleaseRequested")]
+    [InlineData("EmergencyRelease", "ReleaseRequested")]
+    public async Task NormalAndEmergencyReleaseCannotReuseEachOthersIntent(string commandName, string existingIntent)
+    {
+        var store = new FakeStore(existingIntent);
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            new RecoveryCommandDispatcher(store).DispatchAsync(Command(commandName), CancellationToken.None));
+        Assert.Equal(0, store.Transitions);
+    }
+
+    [Fact]
+    public async Task EmergencyRelease_FromRecoveryRequired_RecordsDistinctIntent()
+    {
+        var store = new FakeStore("RecoveryRequired");
+        var response = await new RecoveryCommandDispatcher(store).DispatchAsync(Command("EmergencyRelease"), CancellationToken.None);
+        Assert.Equal("ReleaseIntentRecorded", response.Status);
+        Assert.Equal("EmergencyReleaseRequested", response.CurrentState);
+        Assert.Equal(new[] { "Captured", "RecoveryRequired", "EmergencyReleaseRequested" }, store.States);
     }
 
     [Theory]
@@ -133,7 +155,8 @@ public sealed class RecoveryCommandDispatcherTests
 
         public Task<RecoveryTransactionJournalEntry> TransitionAsync(string transactionId, string nextState, CancellationToken cancellationToken)
         {
-            if (_state != "Locked" || nextState != "ReleaseRequested")
+            if (!((_state == "Locked" && nextState is "ReleaseRequested" or "EmergencyReleaseRequested") ||
+                  (_state == "RecoveryRequired" && nextState == "EmergencyReleaseRequested")))
                 throw new InvalidOperationException("Unexpected test transition.");
             _state = nextState;
             States.Add(nextState);
