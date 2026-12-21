@@ -68,7 +68,8 @@ public sealed class RecoveryReleaseReadinessCoordinator
             throw new InvalidDataException("Release readiness transaction identity or journal is invalid.");
 
         var latest = verifiedJournal[^1];
-        if (latest.TransactionId != manifest.TransactionId || latest.State != "ReleaseRequested")
+        if (latest.TransactionId != manifest.TransactionId ||
+            latest.State is not ("ReleaseRequested" or "EmergencyReleaseRequested"))
             throw new InvalidDataException("Release readiness requires the active transaction's ReleaseRequested journal tail.");
 
         if (string.IsNullOrWhiteSpace(manifest.BaselineSnapshotJson) ||
