@@ -31,8 +31,18 @@ async function request(path: string, token?: string, body?: unknown) {
 export default function App() {
   const [session,setSession] = useState<Session | null>(null);
   const [pathname,setPathname] = useState(window.location.pathname);
+  // The Windows Agent opens the exam with a signed-session query marker. Persist kiosk mode
+  // for this isolated Edge profile so client-side navigation cannot escape student routes.
+  const [kioskMode] = useState(() => {
+    const launchedByKiosk = new URLSearchParams(window.location.search).has('egKioskSession');
+    if (launchedByKiosk) sessionStorage.setItem('examguard_kiosk_mode', '1');
+    return launchedByKiosk || sessionStorage.getItem('examguard_kiosk_mode') === '1';
+  });
   const loginAudience: 'student' | 'teacher' | 'it_teacher' | 'admin' | 'institution' = pathname === '/teacher-login' ? 'teacher' : pathname === '/it-teacher-login' ? 'it_teacher' : pathname === '/institution-login' ? 'institution' : pathname === '/admin' ? 'admin' : 'student';
-  const isKnownPublicRoute = ['/', '/student/login', '/teacher-login', '/it-teacher-login', '/admin', '/institution-login', '/instution-registration'].includes(pathname);
+  const isKnownPublicRoute = kioskMode
+    ? pathname === '/student/login'
+    : ['/', '/student/login', '/teacher-login', '/it-teacher-login', '/admin', '/institution-login', '/instution-registration'].includes(pathname);
+  const isAllowedKioskStudentRoute = pathname === '/student/login' || pathname === '/student/dashboard' || pathname === '/student/exams' || /^\/student\/exams\/[^/]+\/(instructions|take)$/.test(pathname);
 
   function navigate(path: string) {
     if (window.location.pathname !== path) window.history.pushState({}, '', path);
@@ -47,7 +57,17 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    if (!kioskMode || isAllowedKioskStudentRoute) return;
+    navigate(session?.user.role === 'student' ? '/student/dashboard' : '/student/login');
+  }, [kioskMode, isAllowedKioskStudentRoute, session, pathname]);
+
+  useEffect(() => {
     if (session) return;
+    // Kiosk profiles may use only student sign-in and student exam routes.
+    if (kioskMode) {
+      if (!localStorage.getItem('examguard_session') && pathname !== '/student/login') navigate('/student/login');
+      return;
+    }
     // Preserve deep links while a saved login is being restored (required for the kiosk agent's exam URL).
     if (localStorage.getItem('examguard_session')) return;
     if (pathname === '/teacher/login') navigate('/teacher-login');
@@ -78,13 +98,23 @@ export default function App() {
     if (!raw) return;
     try {
       const saved = JSON.parse(raw) as Session;
-      request('/auth/me', saved.accessToken).then(() => { setSession(saved); }).catch(() => { localStorage.removeItem('examguard_session'); navigate('/'); });
+      request('/auth/me', saved.accessToken).then(() => { setSession(saved); }).catch(() => { localStorage.removeItem('examguard_session'); navigate(kioskMode ? '/student/login' : '/'); });
     } catch { localStorage.removeItem('examguard_session'); }
-  }, []);
+  }, [kioskMode]);
 
   useEffect(() => {
     if (!session) return;
     const role = session.user.role;
+    if (kioskMode && role !== 'student') {
+      localStorage.removeItem('examguard_session');
+      setSession(null);
+      navigate('/student/login');
+      return;
+    }
+    if (kioskMode && !isAllowedKioskStudentRoute) {
+      navigate('/student/dashboard');
+      return;
+    }
     const studentRoutes = ['/student/dashboard', '/student/exams'];
     const isStudentExamRoute = /^\/student\/exams\/[^/]+\/(instructions|take)$/.test(pathname);
     if (role === 'student' && !studentRoutes.includes(pathname) && !isStudentExamRoute) navigate('/student/dashboard');
@@ -92,7 +122,7 @@ export default function App() {
     else if (role === 'institution_admin' && pathname !== '/institution/dashboard') navigate('/institution/dashboard');
     else if (role === 'it_teacher' && !['/it-teacher/dashboard', '/it-teacher/students', '/it-teacher/staff'].includes(pathname)) navigate('/it-teacher/dashboard');
     else if (role === 'teacher' && pathname !== '/teacher/dashboard') navigate(`${workspaceBase}/dashboard`);
-  }, [session, pathname]);
+  }, [session, pathname, kioskMode, isAllowedKioskStudentRoute]);
 
   async function login(event: FormEvent) {
     event.preventDefault(); setBusy(true); setError('');
