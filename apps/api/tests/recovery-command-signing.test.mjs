@@ -45,3 +45,15 @@ test('rejects excessive lifetime and missing emergency reason', () => {
   assert.throws(() => canonicalizeRecoveryCommand({ ...payload, expiresAtUtc: '2026-12-21T06:06:00.000Z' }), /five minutes/);
   assert.throws(() => canonicalizeRecoveryCommand({ ...payload, reason: '' }), /requires an audit reason/);
 });
+
+test('shared cross-runtime fixture verifies with Node RSA-PSS and canonical bytes', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const { resolve } = await import('node:path');
+  const fixturePath = resolve(process.cwd(), 'windows-kiosk/recovery-service.Tests/Fixtures/typescript-recovery-envelope.json');
+  const fixture = JSON.parse(await readFile(fixturePath, 'utf8'));
+  const bytes = canonicalizeRecoveryCommand(fixture.payload);
+  const publicKey = fixture.publicKeyPem;
+  assert.equal(verify('sha256', bytes, {
+    key: publicKey, padding: constants.RSA_PKCS1_PSS_PADDING, saltLength: 32,
+  }, Buffer.from(fixture.signature, 'base64')), true);
+});
