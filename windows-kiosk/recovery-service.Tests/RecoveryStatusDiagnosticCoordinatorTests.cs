@@ -157,11 +157,26 @@ public sealed class RecoveryStatusDiagnosticCoordinatorTests
         public Task<IReadOnlyList<RecoveryTransactionJournalEntry>> ReadJournalAsync(string id, CancellationToken token)
         {
             if (_failure == "journal") throw new InvalidDataException("Simulated journal corruption.");
-            return Task.FromResult<IReadOnlyList<RecoveryTransactionJournalEntry>>(new[]
+            var states = _state switch
             {
-                new RecoveryTransactionJournalEntry(1, id, _state, DateTimeOffset.UtcNow.ToString("O"),
-                    new string('0', 64), new string('a', 64))
-            });
+                "ReleaseRequested" => new[] { "Captured", "LockdownApplying", "Locked", "ReleaseRequested" },
+                "Restoring" => new[] { "Captured", "LockdownApplying", "Locked", "ReleaseRequested", "Restoring" },
+                "RecoveryRequired" => new[] { "Captured", "RecoveryRequired" },
+                _ => throw new ArgumentOutOfRangeException()
+            };
+            var entries = new List<RecoveryTransactionJournalEntry>(states.Length);
+            var previousHash = new string('0', 64);
+            for (var index = 0; index < states.Length; index++)
+            {
+                var sequence = index + 1L;
+                var timestamp = DateTimeOffset.UtcNow.ToString("O");
+                var state = states[index];
+                var input = $"{sequence}\n{id}\n{state}\n{timestamp}\n{previousHash}";
+                var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(input))).ToLowerInvariant();
+                entries.Add(new RecoveryTransactionJournalEntry(sequence, id, state, timestamp, previousHash, hash));
+                previousHash = hash;
+            }
+            return Task.FromResult<IReadOnlyList<RecoveryTransactionJournalEntry>>(entries);
         }
 
         public Task<IReadOnlyList<RecoveryAdapterProgressEntry>> ReadAdapterProgressAsync(string id, CancellationToken token)

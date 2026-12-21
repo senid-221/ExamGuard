@@ -122,6 +122,37 @@ public sealed class RecoveryReleaseOrchestrationCoordinatorTests
             _coordinator.CreatePlan(manifest, Journal(manifest, "Restoring"), new[] { skippedSequence }));
     }
 
+    [Fact]
+    public void RejectsTamperedEarlierJournalEntryEvenWhenLatestEntryLooksValid()
+    {
+        var manifest = Manifest();
+        var journal = Journal(manifest, "Restoring").ToArray();
+        journal[1] = journal[1] with { EntrySha256 = new string('b', 64) };
+
+        Assert.Throws<InvalidDataException>(() =>
+            _coordinator.CreatePlan(manifest, journal, Array.Empty<RecoveryAdapterProgressEntry>()));
+    }
+
+    [Fact]
+    public void RejectsJournalWithIllegalButCorrectlyHashedStateTransition()
+    {
+        var manifest = Manifest();
+        var journal = JournalChain(manifest, "Captured", "Locked");
+
+        Assert.Throws<InvalidDataException>(() =>
+            _coordinator.CreatePlan(manifest, journal, Array.Empty<RecoveryAdapterProgressEntry>()));
+    }
+
+    [Fact]
+    public void RejectsJournalThatDoesNotBeginAtSequenceOne()
+    {
+        var manifest = Manifest();
+        var journal = Journal(manifest, "Restoring").Skip(1).ToArray();
+
+        Assert.Throws<InvalidDataException>(() =>
+            _coordinator.CreatePlan(manifest, journal, Array.Empty<RecoveryAdapterProgressEntry>()));
+    }
+
     private static RecoveryTransactionManifest Manifest()
     {
         const string snapshot = "{}";
@@ -132,9 +163,32 @@ public sealed class RecoveryReleaseOrchestrationCoordinatorTests
     }
 
     private static IReadOnlyList<RecoveryTransactionJournalEntry> Journal(
-        RecoveryTransactionManifest manifest, string state) =>
-        new[] { new RecoveryTransactionJournalEntry(1, manifest.TransactionId, state,
-            DateTimeOffset.UtcNow.ToString("O"), new string('0', 64), new string('a', 64)) };
+        RecoveryTransactionManifest manifest, string state) => state switch
+        {
+            "ReleaseRequested" => JournalChain(manifest, "Captured", "LockdownApplying", "Locked", "ReleaseRequested"),
+            "Restoring" => JournalChain(manifest, "Captured", "LockdownApplying", "Locked", "ReleaseRequested", "Restoring"),
+            "RecoveryRequired" => JournalChain(manifest, "Captured", "RecoveryRequired"),
+            _ => throw new ArgumentOutOfRangeException(nameof(state))
+        };
+
+    private static IReadOnlyList<RecoveryTransactionJournalEntry> JournalChain(
+        RecoveryTransactionManifest manifest, params string[] states)
+    {
+        var entries = new List<RecoveryTransactionJournalEntry>(states.Length);
+        var previousHash = new string('0', 64);
+        for (var index = 0; index < states.Length; index++)
+        {
+            var sequence = index + 1L;
+            var timestamp = DateTimeOffset.UtcNow.ToString("O");
+            var state = states[index];
+            var input = $"{sequence}\n{manifest.TransactionId}\n{state}\n{timestamp}\n{previousHash}";
+            var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(input))).ToLowerInvariant();
+            entries.Add(new RecoveryTransactionJournalEntry(sequence, manifest.TransactionId, state,
+                timestamp, previousHash, hash));
+            previousHash = hash;
+        }
+        return entries;
+    }
 
     private static RecoveryAdapterProgressEntry[] ProgressChain(
         RecoveryTransactionManifest manifest, params (string Adapter, string Stage)[] stages)
