@@ -12,6 +12,7 @@ export function IdentityReviewPanel({ accessToken }: Props) {
   const [reviews, setReviews] = useState<Review[]>([]);
   const [error, setError] = useState('');
   const [busyId, setBusyId] = useState('');
+  const [notes, setNotes] = useState<Record<string, string>>({});
   const load = useCallback(async () => {
     try {
       const response = await fetch(`${API}/api/identity/match-reviews`, { headers: { Authorization: `Bearer ${accessToken}` } });
@@ -20,11 +21,11 @@ export function IdentityReviewPanel({ accessToken }: Props) {
       setReviews(data.reviews || []); setError('');
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not load identity reviews.'); }
   }, [accessToken]);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { void load(); const timer = window.setInterval(() => void load(), 8000); return () => window.clearInterval(timer); }, [load]);
   async function decide(reviewId: string, decision: 'approved' | 'rejected' | 'needs_rescan') {
     setBusyId(reviewId); setError('');
     try {
-      const response = await fetch(`${API}/api/identity/match-reviews/${reviewId}`, { method: 'PATCH', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ decision }) });
+      const response = await fetch(`${API}/api/identity/match-reviews/${reviewId}`, { method: 'PATCH', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ decision, note: notes[reviewId]?.trim() || undefined }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Could not save teacher decision.');
       await load();
@@ -41,7 +42,7 @@ export function IdentityReviewPanel({ accessToken }: Props) {
         <div className="module-list">{reviews.map(review => <article className="module-list-item" key={review.id}>
           <div className="module-item-main"><span className="module-avatar"><ScanFace size={17}/></span><div className="module-item-copy"><b>{review.student_name}</b><span>{review.sdms_code} · {review.exam_title}</span><small><Clock3 size={12}/> {new Date(review.created_at).toLocaleString()}</small></div></div>
           <div className="module-item-side"><Badge variant={review.status === 'approved' ? 'default' : review.status === 'rejected' ? 'destructive' : review.status === 'pending' ? 'secondary' : 'outline'}>{review.status.replace(/_/g, ' ')}</Badge><span className="module-result">{review.match_result.replace(/_/g, ' ')}</span></div>
-          {review.status === 'pending' && <div className="module-actions"><Button size="sm" disabled={Boolean(busyId)} onClick={() => void decide(review.id, 'approved')}><CheckCircle2 size={14}/> Confirm identity</Button><Button size="sm" variant="outline" disabled={Boolean(busyId)} onClick={() => void decide(review.id, 'needs_rescan')}><RefreshCw size={14}/> Rescan</Button><Button size="sm" variant="destructive" disabled={Boolean(busyId)} onClick={() => void decide(review.id, 'rejected')}><XCircle size={14}/> Cannot verify</Button></div>}
+          {review.status === 'pending' && <div className="module-actions"><input aria-label="Optional teacher identity review note" placeholder="Teacher note (optional)" value={notes[review.id] || ''} onChange={event => setNotes(current => ({ ...current, [review.id]: event.target.value }))} /><Button size="sm" disabled={Boolean(busyId)} onClick={() => void decide(review.id, 'approved')}><CheckCircle2 size={14}/> Confirm identity</Button><Button size="sm" variant="outline" disabled={Boolean(busyId)} onClick={() => void decide(review.id, 'needs_rescan')}><RefreshCw size={14}/> Rescan</Button><Button size="sm" variant="destructive" disabled={Boolean(busyId)} onClick={() => void decide(review.id, 'rejected')}><XCircle size={14}/> Cannot verify</Button></div>}
           {review.teacher_note && <p className="module-footnote">Teacher note: {review.teacher_note}</p>}
         </article>)}</div>}
     </CardContent>
