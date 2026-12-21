@@ -29,10 +29,9 @@ async function finalizeIfExpired(client: any, attemptId: string, studentId: stri
     `UPDATE exam_attempts SET status='auto_submitted', submitted_at=now(), ended_reason='time_expired' WHERE id=$1`,
     [attemptId]
   );
-  await client.query('UPDATE users SET blocked_until=now()+interval \'1 hour\' WHERE id=$1 AND institution_id=$2', [studentId, institutionId]);
   await client.query(
     `INSERT INTO audit_events(institution_id,actor_id,event_type,target_type,target_id,metadata)
-     VALUES($1,$2,'exam.auto_submitted','exam_attempt',$3,'{"reason":"time_expired","lockout_minutes":60}'::jsonb)`,
+     VALUES($1,$2,'exam.auto_submitted','exam_attempt',$3,'{"reason":"time_expired"}'::jsonb)`,
     [institutionId, studentId, attemptId]
   );
   return { finished: true, status: 'auto_submitted', deadline };
@@ -108,8 +107,7 @@ examSecurityRouter.post('/attempts/:attemptId/submit', requireAuth, requireRoles
         `UPDATE exam_attempts SET status=$2,submitted_at=now(),ended_reason=$3 WHERE id=$1`,
         [a.id,expired?'auto_submitted':'submitted',expired?'time_expired':'student_submitted']
       );
-      if(expired) await client.query('UPDATE users SET blocked_until=now()+interval \'1 hour\' WHERE id=$1 AND institution_id=$2',[req.user!.id,req.user!.institutionId]);
-      return {status:expired?'auto_submitted':'submitted',blockedMinutes:expired?60:0};
+      return {status:expired?'auto_submitted':'submitted',blockedMinutes:0};
     });
     if(result.error) return res.status(result.error === 'IDENTITY_APPROVAL_REQUIRED' ? 423 : 404).json(result);
     return res.json(result);
