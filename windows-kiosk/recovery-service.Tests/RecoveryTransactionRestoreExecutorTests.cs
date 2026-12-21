@@ -54,8 +54,7 @@ public sealed class RecoveryTransactionRestoreExecutorTests
     public async Task RejectsIncompleteBaselineBeforeAnyAdapterIsCalled()
     {
         var incomplete = Snapshot.Replace(
-            """        { "adapter": "KeyboardFilter", "originalState": { "featureEnabled": false, "rules": [] } },
-    """,
+            ",\n        { \"adapter\": \"KeyboardFilter\", \"originalState\": { \"featureEnabled\": false, \"rules\": [] } }",
             "",
             StringComparison.Ordinal);
         var calls = new List<string>();
