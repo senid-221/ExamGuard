@@ -54,7 +54,6 @@ public sealed class ReplayProtectionStore : IReplayProtectionStore
     {
         cancellationToken.ThrowIfCancellationRequested();
         Directory.CreateDirectory(_directory);
-        ProtectDirectory(_directory);
 
         using var mutex = new Mutex(false, _mutexName);
         var acquired = false;
@@ -65,6 +64,7 @@ public sealed class ReplayProtectionStore : IReplayProtectionStore
             if (!acquired)
                 throw new IOException("Timed out acquiring the recovery replay ledger lock.");
 
+            ProtectDirectory(_directory);
             var entries = ReadEntries();
             var retained = entries
                 .Where(entry => entry.ExpiresAtUtc >= nowUtc - Retention)
