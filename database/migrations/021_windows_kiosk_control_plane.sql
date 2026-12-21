@@ -52,3 +52,11 @@ CREATE TABLE IF NOT EXISTS kiosk_audit_events (
   details jsonb NOT NULL DEFAULT '{}'::jsonb,
   created_at timestamptz NOT NULL DEFAULT now()
 );
+
+-- The application login already uses the restricted examguard_app role.
+-- Grant only the minimum operations required by the authenticated kiosk API.
+GRANT SELECT, INSERT, UPDATE ON kiosk_enrollment_tokens TO examguard_app;
+GRANT SELECT, INSERT, UPDATE ON kiosk_devices TO examguard_app;
+GRANT SELECT, INSERT, UPDATE ON kiosk_sessions TO examguard_app;
+GRANT INSERT, SELECT ON kiosk_audit_events TO examguard_app;
+GRANT USAGE, SELECT ON SEQUENCE kiosk_audit_events_id_seq TO examguard_app;
