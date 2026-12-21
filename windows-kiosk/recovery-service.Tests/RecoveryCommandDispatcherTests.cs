@@ -75,5 +75,13 @@ public sealed class RecoveryCommandDispatcherTests
             string transactionId, long expectedJournalSequence, string expectedJournalEntrySha256,
             CancellationToken cancellationToken) =>
             throw new InvalidOperationException("Dispatcher must not complete recovery transactions.");
+
+        public Task<RecoveryAdapterProgressEntry> RecordAdapterProgressAsync(
+            string transactionId, string adapterId, string stage, CancellationToken cancellationToken) =>
+            throw new InvalidOperationException("Dispatcher must not record adapter progress.");
+
+        public Task<IReadOnlyList<RecoveryAdapterProgressEntry>> ReadAdapterProgressAsync(
+            string transactionId, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<RecoveryAdapterProgressEntry>>(Array.Empty<RecoveryAdapterProgressEntry>());
     }
 }

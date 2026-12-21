@@ -23,11 +23,24 @@ public sealed record RecoveryTransactionJournalEntry(
     string PreviousEntrySha256,
     string EntrySha256);
 
+public sealed record RecoveryAdapterProgressEntry(
+    long Sequence,
+    string TransactionId,
+    string AdapterId,
+    string Stage,
+    string RecordedAtUtc,
+    string PreviousEntrySha256,
+    string EntrySha256);
+
 public interface IProtectedRecoveryTransactionStore
 {
     Task CreateAsync(RecoveryTransactionManifest manifest, CancellationToken cancellationToken);
     Task<RecoveryTransactionManifest?> ReadActiveAsync(CancellationToken cancellationToken);
     Task<IReadOnlyList<RecoveryTransactionJournalEntry>> ReadJournalAsync(string transactionId, CancellationToken cancellationToken);
+    Task<RecoveryAdapterProgressEntry> RecordAdapterProgressAsync(
+        string transactionId, string adapterId, string stage, CancellationToken cancellationToken);
+    Task<IReadOnlyList<RecoveryAdapterProgressEntry>> ReadAdapterProgressAsync(
+        string transactionId, CancellationToken cancellationToken);
     Task<RecoveryTransactionJournalEntry> TransitionAsync(
         string transactionId, string nextState, CancellationToken cancellationToken);
     Task<RecoveryTransactionJournalEntry> CompleteVerifiedRestorationAsync(
@@ -66,7 +79,7 @@ public sealed class ProtectedRecoveryTransactionStore : IProtectedRecoveryTransa
 
     public ProtectedRecoveryTransactionStore()
         : this(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
-            "ExamGuard", "Recovery", "Transactions"), @"Global\\ExamGuard.Recovery.TransactionStore") { }
+            "ExamGuard", "Recovery", "Transactions"), @"Global\ExamGuard.Recovery.TransactionStore") { }
 
     internal ProtectedRecoveryTransactionStore(string root, string mutexName)
     {
@@ -197,6 +210,117 @@ public sealed class ProtectedRecoveryTransactionStore : IProtectedRecoveryTransa
             () => ReadJournalWithoutLockAsync(transactionId, cancellationToken), cancellationToken);
     }
 
+    /// <summary>
+    /// Appends a protected, hash-linked per-adapter progress record. Progress is accepted
+    /// only while the active transaction is in Restoring; it never marks restoration complete.
+    /// </summary>
+    public Task<RecoveryAdapterProgressEntry> RecordAdapterProgressAsync(
+        string transactionId, string adapterId, string stage, CancellationToken cancellationToken)
+    {
+        if (!Guid.TryParse(transactionId, out _) ||
+            adapterId is not ("AssignedAccess" or "KeyboardFilter") ||
+            stage is not ("RestoreStarted" or "RestoreCompleted" or "VerificationPassed" or "VerificationFailed"))
+            throw new InvalidDataException("Adapter progress identity or stage is invalid.");
+
+        return WithLockAsync(async () =>
+        {
+            var active = await ReadActiveWithoutLockAsync(cancellationToken);
+            if (active is null || active.TransactionId != transactionId)
+                throw new InvalidOperationException("Adapter progress requires the active transaction.");
+            var stateHistory = await ReadJournalWithoutLockAsync(transactionId, cancellationToken);
+            if (stateHistory.Count == 0 || stateHistory[^1].State != "Restoring")
+                throw new InvalidOperationException("Adapter progress can only be recorded while Restoring.");
+
+            var history = await ReadAdapterProgressWithoutLockAsync(transactionId, cancellationToken);
+            var adapterHistory = history.Where(x => x.AdapterId == adapterId).ToArray();
+            var expected = adapterHistory.Length switch
+            {
+                0 => "RestoreStarted",
+                _ when adapterHistory[^1].Stage == "RestoreStarted" => "RestoreCompleted",
+                _ when adapterHistory[^1].Stage == "RestoreCompleted" => "VerificationPassed",
+                _ when adapterHistory[^1].Stage == "VerificationPassed" => null,
+                _ when adapterHistory[^1].Stage == "VerificationFailed" => null,
+                _ => null
+            };
+            var validStage = expected == "VerificationPassed"
+                ? stage is "VerificationPassed" or "VerificationFailed"
+                : stage == expected;
+            if (expected is null || !validStage)
+                throw new InvalidOperationException("Adapter progress stage is out of order or already terminal.");
+
+            var previousHash = history.Count == 0 ? new string('0', 64) : history[^1].EntrySha256;
+            var sequence = history.Count == 0 ? 1 : checked(history[^1].Sequence + 1);
+            var timestamp = DateTimeOffset.UtcNow.ToString("O");
+            var hashInput = $"{sequence}\n{transactionId}\n{adapterId}\n{stage}\n{timestamp}\n{previousHash}";
+            var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(hashInput))).ToLowerInvariant();
+            var entry = new RecoveryAdapterProgressEntry(sequence, transactionId, adapterId, stage, timestamp, previousHash, hash);
+            var path = AdapterProgressPath(transactionId);
+            Directory.CreateDirectory(_root);
+            ProtectDirectory(_root);
+            await using var stream = new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.Read,
+                4096, FileOptions.Asynchronous | FileOptions.WriteThrough);
+            await using var writer = new StreamWriter(stream, new UTF8Encoding(false));
+            await writer.WriteLineAsync(JsonSerializer.Serialize(entry, _json));
+            await writer.FlushAsync();
+            stream.Flush(flushToDisk: true);
+            ProtectFile(path);
+            return entry;
+        }, cancellationToken);
+    }
+
+    public Task<IReadOnlyList<RecoveryAdapterProgressEntry>> ReadAdapterProgressAsync(
+        string transactionId, CancellationToken cancellationToken)
+    {
+        if (!Guid.TryParse(transactionId, out _))
+            throw new InvalidDataException("Transaction ID is invalid.");
+        return WithLockAsync<IReadOnlyList<RecoveryAdapterProgressEntry>>(
+            () => ReadAdapterProgressWithoutLockAsync(transactionId, cancellationToken), cancellationToken);
+    }
+
+    private async Task<IReadOnlyList<RecoveryAdapterProgressEntry>> ReadAdapterProgressWithoutLockAsync(
+        string transactionId, CancellationToken token)
+    {
+        var path = AdapterProgressPath(transactionId);
+        if (!File.Exists(path)) return Array.Empty<RecoveryAdapterProgressEntry>();
+        var lines = await File.ReadAllLinesAsync(path, token);
+        if (lines.Length == 0) throw new InvalidDataException("Adapter progress journal is empty/corrupt.");
+        var entries = new List<RecoveryAdapterProgressEntry>(lines.Length);
+        var previousHash = new string('0', 64);
+        var expectedSequence = 1L;
+        var lastStage = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var line in lines)
+        {
+            var entry = JsonSerializer.Deserialize<RecoveryAdapterProgressEntry>(line, _json)
+                ?? throw new InvalidDataException("Adapter progress record is invalid.");
+            if (entry.Sequence != expectedSequence || entry.TransactionId != transactionId ||
+                entry.AdapterId is not ("AssignedAccess" or "KeyboardFilter") ||
+                entry.PreviousEntrySha256 != previousHash || !VerifyAdapterProgressEntry(entry) ||
+                !DateTimeOffset.TryParse(entry.RecordedAtUtc, out var recorded) || recorded.Offset != TimeSpan.Zero)
+                throw new InvalidDataException("Adapter progress journal integrity check failed.");
+            var expectedStage = !lastStage.TryGetValue(entry.AdapterId, out var previous) ? "RestoreStarted" :
+                previous == "RestoreStarted" ? "RestoreCompleted" :
+                previous == "RestoreCompleted" ? "VerificationPassed" : null;
+            var validStage = expectedStage == "VerificationPassed"
+                ? entry.Stage is "VerificationPassed" or "VerificationFailed"
+                : entry.Stage == expectedStage;
+            if (expectedStage is null || !validStage)
+                throw new InvalidDataException("Adapter progress journal contains an illegal stage sequence.");
+            entries.Add(entry);
+            lastStage[entry.AdapterId] = entry.Stage;
+            previousHash = entry.EntrySha256;
+            expectedSequence = checked(expectedSequence + 1);
+        }
+        return entries;
+    }
+
+    private static bool VerifyAdapterProgressEntry(RecoveryAdapterProgressEntry entry)
+    {
+        var input = $"{entry.Sequence}\n{entry.TransactionId}\n{entry.AdapterId}\n{entry.Stage}\n{entry.RecordedAtUtc}\n{entry.PreviousEntrySha256}";
+        var actual = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(input))).ToLowerInvariant();
+        return CryptographicOperations.FixedTimeEquals(
+            Encoding.ASCII.GetBytes(actual), Encoding.ASCII.GetBytes(entry.EntrySha256));
+    }
+
     private async Task<IReadOnlyList<RecoveryTransactionJournalEntry>> ReadJournalWithoutLockAsync(
         string transactionId, CancellationToken token)
     {
@@ -307,6 +431,7 @@ public sealed class ProtectedRecoveryTransactionStore : IProtectedRecoveryTransa
 
     private string ManifestPath(string id) => Path.Combine(_root, $"{id}.manifest.json");
     private string JournalPath(string id) => Path.Combine(_root, $"{id}.journal.jsonl");
+    private string AdapterProgressPath(string id) => Path.Combine(_root, $"{id}.adapter-progress.jsonl");
 
     private async Task AtomicWriteAsync(string path, string content, CancellationToken token)
     {
