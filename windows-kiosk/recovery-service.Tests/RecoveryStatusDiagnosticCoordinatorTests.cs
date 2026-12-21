@@ -47,7 +47,7 @@ public sealed class RecoveryStatusDiagnosticCoordinatorTests
     }
 
     [Fact]
-    public async Task EmergencyReleaseRequestedAlsoReportsAcceptanceBlockers()
+    public async Task EmergencyReleaseReadinessTimestampIsUtc()
     {
         var store = new FakeStore("11111111-1111-4111-8111-111111111111",
             "EmergencyReleaseRequested", Array.Empty<RecoveryAdapterProgressEntry>());
