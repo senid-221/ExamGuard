@@ -79,7 +79,7 @@ public sealed class ProtectedRecoveryTransactionStore : IProtectedRecoveryTransa
 
     public ProtectedRecoveryTransactionStore()
         : this(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
-            "ExamGuard", "Recovery", "Transactions"), @"Global\\ExamGuard.Recovery.TransactionStore") { }
+            "ExamGuard", "Recovery", "Transactions"), @"Global\ExamGuard.Recovery.TransactionStore") { }
 
     internal ProtectedRecoveryTransactionStore(string root, string mutexName)
     {
@@ -300,8 +300,10 @@ public sealed class ProtectedRecoveryTransactionStore : IProtectedRecoveryTransa
             var expectedStage = !lastStage.TryGetValue(entry.AdapterId, out var previous) ? "RestoreStarted" :
                 previous == "RestoreStarted" ? "RestoreCompleted" :
                 previous == "RestoreCompleted" ? "VerificationPassed" : null;
-            if (expectedStage is null || entry.Stage != expectedStage && entry.Stage != "VerificationFailed" ||
-                entry.Stage is not ("RestoreStarted" or "RestoreCompleted" or "VerificationPassed" or "VerificationFailed"))
+            var validStage = expectedStage == "VerificationPassed"
+                ? entry.Stage is "VerificationPassed" or "VerificationFailed"
+                : entry.Stage == expectedStage;
+            if (expectedStage is null || !validStage)
                 throw new InvalidDataException("Adapter progress journal contains an illegal stage sequence.");
             entries.Add(entry);
             lastStage[entry.AdapterId] = entry.Stage;
