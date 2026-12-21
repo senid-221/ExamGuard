@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import { platformPool } from './db.js';
 import { requireAuth, requireRoles } from './auth.js';
