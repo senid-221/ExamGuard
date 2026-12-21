@@ -58,11 +58,10 @@ kioskRouter.get('/institutions', ...admin, async (_req,res,next) => {
 kioskRouter.get('/devices', ...admin, async (_req, res, next) => {
   try {
     const result = await db().query(`
-      SELECT d.id,d.institution_id,i.name AS institution_name,d.device_name,d.windows_edition,d.windows_build,d.agent_version,d.status,
+      SELECT d.id,d.institution_id,d.device_name,d.windows_edition,d.windows_build,d.agent_version,d.status,
              d.last_seen_at,d.enrolled_at,
              s.id AS session_id,s.status AS session_status,s.lease_expires_at,s.attempt_id
       FROM kiosk_devices d
-      LEFT JOIN institutions i ON i.id=d.institution_id
       LEFT JOIN LATERAL (
         SELECT id,status,lease_expires_at,attempt_id FROM kiosk_sessions
         WHERE device_id=d.id AND status IN ('arming','active','release_requested')
