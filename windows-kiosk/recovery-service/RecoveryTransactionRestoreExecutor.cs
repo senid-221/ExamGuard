@@ -110,17 +110,24 @@ public sealed class RecoveryTransactionRestoreExecutor
         if (!seen.SetEquals(AllowedAdapters))
             throw new InvalidDataException("Baseline must contain exactly AssignedAccess and KeyboardFilter snapshots.");
 
-        var restored = new List<string>();
+        // Resolve every required adapter before the first mutation. A missing second
+        // adapter must never leave the first adapter partially restored.
+        var restorePlan = new List<(IRecoveryPolicyRestoreAdapter Adapter, JsonElement State)>();
         foreach (var snapshot in snapshots.AsEnumerable().Reverse())
         {
-            cancellationToken.ThrowIfCancellationRequested();
             if (!_adapters.TryGetValue(snapshot.Id, out var adapter))
                 throw new InvalidOperationException($"No trusted restore adapter is installed for {snapshot.Id}.");
+            restorePlan.Add((adapter, snapshot.State));
+        }
 
-            await adapter.RestoreBaselineAsync(snapshot.State, cancellationToken);
-            if (!await adapter.VerifyBaselineAsync(snapshot.State, cancellationToken))
-                throw new InvalidOperationException($"Baseline verification failed for {snapshot.Id}.");
-            restored.Add(snapshot.Id);
+        var restored = new List<string>();
+        foreach (var step in restorePlan)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            await step.Adapter.RestoreBaselineAsync(step.State, cancellationToken);
+            if (!await step.Adapter.VerifyBaselineAsync(step.State, cancellationToken))
+                throw new InvalidOperationException($"Baseline verification failed for {step.Adapter.AdapterId}.");
+            restored.Add(step.Adapter.AdapterId);
         }
 
         return new RecoveryRestoreResult(true, restored);
