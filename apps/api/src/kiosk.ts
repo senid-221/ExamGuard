@@ -88,8 +88,8 @@ async function authenticateAgent(req: any, res: any, next: any) {
     const bearer = String(req.header('authorization') || '');
     if (!bearer.startsWith('Bearer ')) return res.status(401).json({ error: 'DEVICE_UNAUTHENTICATED' });
     const tokenHash = hash(bearer.slice(7));
-    const result = await db().query('SELECT id,device_token_hash FROM kiosk_devices WHERE status <> \'revoked\'');
-    const device = result.rows.find((row: any) => safeEqual(row.device_token_hash, tokenHash));
+    const result = await db().query('SELECT id,device_token_hash FROM kiosk_devices WHERE device_token_hash=$1 AND status <> \'revoked\' LIMIT 1',[tokenHash]);
+    const device = result.rows[0];
     if (!device) return res.status(401).json({ error: 'DEVICE_UNAUTHENTICATED' });
     req.kioskDevice = device;
     next();
