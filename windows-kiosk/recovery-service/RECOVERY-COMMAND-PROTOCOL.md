@@ -61,4 +61,12 @@ Required payload fields:
 
 ## Current implementation boundary
 
-This document and the accompanying schema define the contract only. The current recovery worker remains an observer. No named pipe, signature verifier, command dispatcher, policy adapter, or restore executor is implemented by this milestone. Keep production approval false until those components and Windows VM failure-injection tests pass.
+The service now contains a registered verification component and durable replay ledger:
+- RSA-PSS/SHA-256 verification using trusted public PEM files under `%ProgramData%\\ExamGuard\\Keys`.
+- Strict envelope/payload field allowlists, duplicate-property rejection, bounded input size, device binding, five-minute maximum lifetime, and UTC clock-skew checks.
+- Exact transaction/session matching against the protected active manifest before replay reservation.
+- SYSTEM/Administrators-protected replay ledger with a named mutex, duplicate command-ID/nonce rejection, durable writes, and fail-closed corruption/capacity behavior.
+
+The verifier is not yet reachable from an IPC endpoint. There is still no named pipe, command dispatcher, policy adapter, or restore executor. The private signing key remains server-side; only public PEM keys may be provisioned to the device. Provision `EXAMGUARD_DEVICE_ID` as a machine-level environment variable and install each trusted public key as `<keyId>.pem` in the protected key directory using a signed installer. Do not copy private keys to Windows devices.
+
+Keep production approval false until signature interoperability tests, replay-store failure tests, authenticated named-pipe tests, service installation/signing, and Windows VM failure-injection tests pass.
