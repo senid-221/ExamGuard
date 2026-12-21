@@ -79,7 +79,7 @@ public sealed class RecoveryCommandDispatcher : IRecoveryCommandDispatcher
         if (currentState == otherIntent)
             throw new InvalidDataException("A different release intent is already recorded for this transaction.");
 
-        if (currentState == "Locked" || (emergency && currentState == "RecoveryRequired"))
+        if (currentState == "Locked")
         {
             var requested = await _store.TransitionAsync(
                 manifest.TransactionId, intendedState, cancellationToken);
