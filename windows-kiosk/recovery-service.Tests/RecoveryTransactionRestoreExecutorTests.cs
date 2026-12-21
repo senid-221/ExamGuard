@@ -94,6 +94,49 @@ public sealed class RecoveryTransactionRestoreExecutorTests
         await Assert.ThrowsAsync<InvalidOperationException>(() => executor.RestoreAsync(Request(), CancellationToken.None));
     }
 
+
+    [Theory]
+    [InlineData("AssignedAccess", "{\\"wasConfigured\\":true,\\"profileXml\\":null}")]
+    [InlineData("AssignedAccess", "{\\"wasConfigured\\":false,\\"profileXml\\":\\"unexpected\\\"}")]
+    [InlineData("AssignedAccess", "{\\"wasConfigured\\":false,\\"profileXml\\":null,\\"runCommand\\":\\"bad\\\"}")]
+    [InlineData("KeyboardFilter", "{\\"featureEnabled\\":true,\\"rules\\":\\"not-an-array\\"}")]
+    [InlineData("KeyboardFilter", "{\\"featureEnabled\\":true,\\"rules\\":[{\\"key\\":\\"Ctrl+Alt+Del\\"}]}")]
+    public async Task RejectsMalformedAdapterBaselineBeforeAnyRestore(string adapterId, string stateJson)
+    {
+        var snapshot = Snapshot.Replace(
+            adapterId == "AssignedAccess"
+                ? "{ \\"adapter\\": \\"AssignedAccess\\", \\"originalState\\": { \\"profileXml\\": null, \\"wasConfigured\\": false } }"
+                : "{ \\"adapter\\": \\"KeyboardFilter\\", \\"originalState\\": { \\"featureEnabled\\": false, \\"rules\\": [] } }",
+            $"{{ \\"adapter\\": \\"{adapterId}\\", \\"originalState\\": {stateJson} }}",
+            StringComparison.Ordinal);
+        var calls = new List<string>();
+        var executor = new RecoveryTransactionRestoreExecutor(new IRecoveryPolicyRestoreAdapter[]
+        {
+            new FakeAdapter("AssignedAccess", calls),
+            new FakeAdapter("KeyboardFilter", calls)
+        });
+
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            executor.RestoreAsync(Request(snapshot), CancellationToken.None));
+        Assert.Empty(calls);
+    }
+
+    [Fact]
+    public async Task RejectsNonUtcCaptureTimestampBeforeRestore()
+    {
+        var snapshot = Snapshot.Replace("2026-12-21T06:00:00.000Z", "2026-12-21T08:00:00.000+02:00", StringComparison.Ordinal);
+        var calls = new List<string>();
+        var executor = new RecoveryTransactionRestoreExecutor(new IRecoveryPolicyRestoreAdapter[]
+        {
+            new FakeAdapter("AssignedAccess", calls),
+            new FakeAdapter("KeyboardFilter", calls)
+        });
+
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            executor.RestoreAsync(Request(snapshot), CancellationToken.None));
+        Assert.Empty(calls);
+    }
+
     private static RecoveryRestoreRequest Request(string? snapshot = null)
     {
         var content = snapshot ?? Snapshot;

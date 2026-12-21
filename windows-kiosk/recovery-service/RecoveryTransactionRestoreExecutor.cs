@@ -56,7 +56,8 @@ public sealed class RecoveryTransactionRestoreExecutor
         catch (Exception ex) { throw new InvalidDataException("Baseline snapshot encoding is invalid.", ex); }
 
         var actualHash = Convert.ToHexString(SHA256.HashData(snapshotBytes)).ToLowerInvariant();
-        if (request.ExpectedBaselineSha256.Length != 64 ||
+        if (string.IsNullOrWhiteSpace(request.ExpectedBaselineSha256) ||
+            request.ExpectedBaselineSha256.Length != 64 ||
             !CryptographicOperations.FixedTimeEquals(
                 Convert.FromHexString(actualHash),
                 TryDecodeHash(request.ExpectedBaselineSha256)))
@@ -80,8 +81,9 @@ public sealed class RecoveryTransactionRestoreExecutor
 
         if (!root.TryGetProperty("capturedAtUtc", out var captured) ||
             captured.ValueKind != JsonValueKind.String ||
-            !DateTimeOffset.TryParse(captured.GetString(), out _))
-            throw new InvalidDataException("Baseline capture timestamp is invalid.");
+            !DateTimeOffset.TryParse(captured.GetString(), out var capturedAt) ||
+            capturedAt.Offset != TimeSpan.Zero)
+            throw new InvalidDataException("Baseline capture timestamp must be a valid UTC timestamp.");
 
         if (!root.TryGetProperty("adapters", out var adapterArray) ||
             adapterArray.ValueKind != JsonValueKind.Array ||
@@ -100,6 +102,7 @@ public sealed class RecoveryTransactionRestoreExecutor
             if (!item.TryGetProperty("originalState", out var state) ||
                 state.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null)
                 throw new InvalidDataException($"Baseline state for {id} is missing.");
+            RecoveryBaselineStateValidator.Validate(id, state);
             snapshots.Add((id, state.Clone()));
         }
 
