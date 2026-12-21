@@ -10,12 +10,15 @@ Status: **durable store implementation added; not wired into kiosk policy execut
 - Validates the baseline SHA-256 before accepting a manifest and again when reading it.
 - Uses a named cross-process semaphore to serialize asynchronous store operations safely.
 - Writes manifest and active-pointer files through flushed temporary files followed by
-  atomic rename.
+  atomic rename. The initial `Captured` journal record is flushed before publishing the
+  active pointer, so a crash during creation cannot publish an incomplete active transaction.
 - Appends state transitions to a per-transaction JSONL journal. Each entry includes a
   sequence number and SHA-256 link to the preceding entry; a malformed or altered final
   entry fails closed.
-- Allows only the finite state vocabulary in the implementation. Only `Restored` and
-  `EmergencyReleased` clear the active pointer.
+- Enforces a legal state-transition graph. Terminal `Restored` and `EmergencyReleased`
+  states cannot transition further and clear the active pointer only after their journal
+  record is flushed. A subsequent read reconciles a crash between terminal journal flush
+  and active-pointer deletion.
 
 ## Integration boundary
 This store is not yet called by the named-pipe command handler or recovery worker. The
