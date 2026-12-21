@@ -1,0 +1,46 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { generateKeyPairSync, verify, constants } from 'node:crypto';
+import { canonicalizeRecoveryCommand, signRecoveryCommand } from '../dist/recovery-command-signing.js';
+
+const payload = {
+  schemaVersion: 1,
+  commandId: '123e4567-e89b-12d3-a456-426614174000',
+  deviceId: 'device-123',
+  transactionId: 'transaction-123456',
+  sessionId: 'session-123',
+  command: 'EmergencyRelease',
+  issuedAtUtc: '2026-12-21T06:00:00.000Z',
+  expiresAtUtc: '2026-12-21T06:05:00.000Z',
+  nonce: '0123456789abcdef0123456789abcdef',
+  reason: 'Platform administrator emergency release',
+};
+
+test('canonical bytes match the Windows fixed-schema property order', () => {
+  assert.equal(
+    canonicalizeRecoveryCommand(payload).toString('utf8'),
+    '{"command":"EmergencyRelease","commandId":"123e4567-e89b-12d3-a456-426614174000","deviceId":"device-123","expiresAtUtc":"2026-12-21T06:05:00.000Z","issuedAtUtc":"2026-12-21T06:00:00.000Z","nonce":"0123456789abcdef0123456789abcdef","reason":"Platform administrator emergency release","schemaVersion":1,"sessionId":"session-123","transactionId":"transaction-123456"}'
+  );
+});
+
+test('optional reason is omitted when absent', () => {
+  const { reason, ...withoutReason } = payload;
+  assert.equal(canonicalizeRecoveryCommand(withoutReason).toString('utf8').includes('"reason"'), false);
+});
+
+test('RSA-PSS SHA-256 envelope verifies with the Windows-compatible public key', () => {
+  const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const envelope = signRecoveryCommand(payload, 'examguard-test-2026', privateKey.export({ type: 'pkcs8', format: 'pem' }).toString());
+  assert.equal(verify('sha256', canonicalizeRecoveryCommand(envelope.payload), {
+    key: publicKey, padding: constants.RSA_PKCS1_PSS_PADDING, saltLength: 32,
+  }, Buffer.from(envelope.signature, 'base64')), true);
+  const changed = { ...envelope.payload, reason: 'tampered' };
+  assert.equal(verify('sha256', canonicalizeRecoveryCommand(changed), {
+    key: publicKey, padding: constants.RSA_PKCS1_PSS_PADDING, saltLength: 32,
+  }, Buffer.from(envelope.signature, 'base64')), false);
+});
+
+test('rejects excessive lifetime and missing emergency reason', () => {
+  assert.throws(() => canonicalizeRecoveryCommand({ ...payload, expiresAtUtc: '2026-12-21T06:06:00.000Z' }), /five minutes/);
+  assert.throws(() => canonicalizeRecoveryCommand({ ...payload, reason: '' }), /requires an audit reason/);
+});
