@@ -22,3 +22,10 @@ jobs:
         run: npm run build
       - name: Run API recovery signing tests
         run: node --test apps/api/tests/*.test.mjs
+      - name: Verify kiosk pilot package outputs
+        run: |
+          test -s dist/public/downloads/examguard-kiosk/Install-ExamGuard-Kiosk.ps1
+          test -s dist/public/downloads/examguard-kiosk/ExamGuard-Kiosk-Preflight.ps1
+          test -s dist/public/downloads/examguard-kiosk/AGENT-README.md
+          ! grep -q '__EXAMGUARD_EMBEDDED_AGENT_BASE64__' dist/public/downloads/examguard-kiosk/Install-ExamGuard-Kiosk.ps1
+          echo 'Kiosk pilot package files are present and embedded-agent placeholder is removed.'
