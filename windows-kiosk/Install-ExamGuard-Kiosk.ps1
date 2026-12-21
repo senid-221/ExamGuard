@@ -7,6 +7,7 @@ param(
 )
 $ErrorActionPreference='Stop'
 $statePath=Join-Path $env:ProgramData 'ExamGuard\Agent'
+$installPath=Join-Path $env:ProgramFiles 'ExamGuard'
 $account="$env:COMPUTERNAME\$KioskUserName"
 $os=Get-CimInstance Win32_OperatingSystem
 $edition=(Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion').EditionID
@@ -19,22 +20,29 @@ if(-not ($edgeCandidates|Where-Object {Test-Path -LiteralPath $_})){throw 'Micro
 $agentSource=Join-Path $PSScriptRoot 'ExamGuard-Kiosk-Agent.ps1'
 if(-not (Test-Path -LiteralPath $agentSource)){throw "Agent script not found beside installer: $agentSource"}
 New-Item -ItemType Directory -Path $statePath -Force|Out-Null
-$acl=Get-Acl $statePath
-$acl.SetAccessRuleProtection($true,$false)
 $systemSid=New-Object Security.Principal.SecurityIdentifier('S-1-5-18')
 $adminsSid=New-Object Security.Principal.SecurityIdentifier('S-1-5-32-544')
-$acl.SetAccessRule((New-Object Security.AccessControl.FileSystemAccessRule($systemSid,'FullControl','ContainerInherit,ObjectInherit','None','Allow')))
-$acl.SetAccessRule((New-Object Security.AccessControl.FileSystemAccessRule($adminsSid,'FullControl','ContainerInherit,ObjectInherit','None','Allow')))
-$acl.SetAccessRule((New-Object Security.AccessControl.FileSystemAccessRule($account,'Modify','ContainerInherit,ObjectInherit','None','Allow')))
-Set-Acl -LiteralPath $statePath -AclObject $acl
-Copy-Item -LiteralPath $agentSource -Destination (Join-Path $statePath 'ExamGuard-Kiosk-Agent.ps1') -Force
+$stateAcl=Get-Acl $statePath
+$stateAcl.SetAccessRuleProtection($true,$false)
+$stateAcl.SetAccessRule((New-Object Security.AccessControl.FileSystemAccessRule($systemSid,'FullControl','ContainerInherit,ObjectInherit','None','Allow')))
+$stateAcl.SetAccessRule((New-Object Security.AccessControl.FileSystemAccessRule($adminsSid,'FullControl','ContainerInherit,ObjectInherit','None','Allow')))
+$stateAcl.SetAccessRule((New-Object Security.AccessControl.FileSystemAccessRule($account,'Modify','ContainerInherit,ObjectInherit','None','Allow')))
+Set-Acl -LiteralPath $statePath -AclObject $stateAcl
+New-Item -ItemType Directory -Path $installPath -Force|Out-Null
+$installAcl=Get-Acl $installPath
+$installAcl.SetAccessRuleProtection($true,$false)
+$installAcl.SetAccessRule((New-Object Security.AccessControl.FileSystemAccessRule($systemSid,'FullControl','ContainerInherit,ObjectInherit','None','Allow')))
+$installAcl.SetAccessRule((New-Object Security.AccessControl.FileSystemAccessRule($adminsSid,'FullControl','ContainerInherit,ObjectInherit','None','Allow')))
+$installAcl.SetAccessRule((New-Object Security.AccessControl.FileSystemAccessRule($account,'ReadAndExecute','ContainerInherit,ObjectInherit','None','Allow')))
+Set-Acl -LiteralPath $installPath -AclObject $installAcl
+Copy-Item -LiteralPath $agentSource -Destination (Join-Path $installPath 'ExamGuard-Kiosk-Agent.ps1') -Force
 @{ApiBaseUrl=$ApiBaseUrl.TrimEnd('/');WebOrigin=$WebOrigin.TrimEnd('/')}|ConvertTo-Json|Set-Content -LiteralPath (Join-Path $statePath 'agent-config.json') -Encoding UTF8
 Add-Type -AssemblyName System.Security
 $entropy=[Text.Encoding]::UTF8.GetBytes('ExamGuard-Windows-Agent-v1')
 $protected=[Security.Cryptography.ProtectedData]::Protect([Text.Encoding]::UTF8.GetBytes($EnrollmentToken),$entropy,[Security.Cryptography.DataProtectionScope]::LocalMachine)
 [Convert]::ToBase64String($protected)|Set-Content -LiteralPath (Join-Path $statePath 'enrollment-token.dpapi') -Encoding ASCII
 & netsh.exe http add urlacl url=http://127.0.0.1:17831/ user=$account | Out-Null
-$agentPath=Join-Path $statePath 'ExamGuard-Kiosk-Agent.ps1'
+$agentPath=Join-Path $installPath 'ExamGuard-Kiosk-Agent.ps1'
 $arguments='-NoProfile -ExecutionPolicy Bypass -File "'+$agentPath+'" -StatePath "'+$statePath+'"'
 $action=New-ScheduledTaskAction -Execute 'powershell.exe' -Argument $arguments
 $trigger=New-ScheduledTaskTrigger -AtLogOn -User $account
@@ -51,6 +59,6 @@ Write-Host ''
 Write-Host 'ExamGuard agent bootstrap installed.' -ForegroundColor Green
 Write-Host "Windows: $($os.Caption) / $edition"
 Write-Host "Kiosk account: $account (standard user)"
-Write-Host "Agent files: $statePath"
+Write-Host "Agent program: $installPath`nAgent data: $statePath"
 Write-Host 'The agent will enroll and start when the dedicated kiosk account next signs in. Use the ExamGuard desktop shortcut to open the student workspace.'
 Write-Host 'This bootstrap does not configure Windows Assigned Access or Keyboard Filter; it manages an Edge kiosk process only.'
