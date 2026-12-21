@@ -60,6 +60,16 @@ public sealed class RecoveryStatusDiagnosticCoordinator
         }
 
         cancellationToken.ThrowIfCancellationRequested();
+        try
+        {
+            RecoveryReleaseOrchestrationCoordinator.ValidateManifestIdentity(manifest);
+        }
+        catch (Exception ex) when (IsDiagnosticReadFailure(ex))
+        {
+            return Unavailable("RecoveryManifestValidationFailed", manifest.TransactionId);
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
         IReadOnlyList<RecoveryTransactionJournalEntry> journal;
         try
         {

@@ -122,6 +122,30 @@ public sealed class RecoveryReleaseOrchestrationCoordinatorTests
             _coordinator.CreatePlan(manifest, Journal(manifest, "Restoring"), new[] { skippedSequence }));
     }
 
+    [Theory]
+    [InlineData("schema")]
+    [InlineData("device")]
+    [InlineData("created")]
+    [InlineData("baseline-hash")]
+    [InlineData("baseline-content")]
+    public void RejectsInvalidManifestOrBaseline(string invalidField)
+    {
+        var manifest = Manifest();
+        manifest = invalidField switch
+        {
+            "schema" => manifest with { SchemaVersion = 2 },
+            "device" => manifest with { DeviceId = " " },
+            "created" => manifest with { CreatedAtUtc = "not-a-timestamp" },
+            "baseline-hash" => manifest with { BaselineSha256 = new string('0', 64) },
+            "baseline-content" => manifest with { BaselineSnapshotJson = "{\"changed\":true}" },
+            _ => throw new ArgumentOutOfRangeException(nameof(invalidField))
+        };
+
+        Assert.Throws<InvalidDataException>(() =>
+            _coordinator.CreatePlan(manifest, Journal(Manifest(), "ReleaseRequested"),
+                Array.Empty<RecoveryAdapterProgressEntry>()));
+    }
+
     [Fact]
     public void RejectsTamperedEarlierJournalEntryEvenWhenLatestEntryLooksValid()
     {
