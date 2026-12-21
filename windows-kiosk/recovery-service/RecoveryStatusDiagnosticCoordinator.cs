@@ -10,10 +10,13 @@ public sealed record RecoveryStatusDiagnostic(
     bool PlatformAdminReviewRequired,
     bool RestoreExecutionEnabled,
     bool RebootRequested,
-    bool TerminalCompletionAllowed);
+    bool TerminalCompletionAllowed,
+    bool ReadSucceeded = true,
+    string? DiagnosticErrorCode = null);
 
 /// <summary>
 /// Builds a read-only Platform Admin diagnostic from the protected transaction journal.
+/// Read failures are reported as unavailable, never as an empty or healthy transaction.
 /// It never mutates the journal, invokes adapters, changes Windows policy, or reboots.
 /// </summary>
 public sealed class RecoveryStatusDiagnosticCoordinator
@@ -31,7 +34,16 @@ public sealed class RecoveryStatusDiagnosticCoordinator
 
     public async Task<RecoveryStatusDiagnostic> GetStatusAsync(CancellationToken cancellationToken)
     {
-        var manifest = await _store.ReadActiveAsync(cancellationToken);
+        RecoveryTransactionManifest? manifest;
+        try
+        {
+            manifest = await _store.ReadActiveAsync(cancellationToken);
+        }
+        catch (Exception ex) when (IsDiagnosticReadFailure(ex))
+        {
+            return Unavailable("ActiveTransactionReadFailed");
+        }
+
         if (manifest is null)
         {
             return new RecoveryStatusDiagnostic(
@@ -45,21 +57,66 @@ public sealed class RecoveryStatusDiagnosticCoordinator
                 TerminalCompletionAllowed: false);
         }
 
-        var journal = await _store.ReadJournalAsync(manifest.TransactionId, cancellationToken);
-        var progress = await _store.ReadAdapterProgressAsync(manifest.TransactionId, cancellationToken);
-        var plan = _orchestration.CreatePlan(manifest, journal, progress);
+        IReadOnlyList<RecoveryTransactionJournalEntry> journal;
+        try
+        {
+            journal = await _store.ReadJournalAsync(manifest.TransactionId, cancellationToken);
+        }
+        catch (Exception ex) when (IsDiagnosticReadFailure(ex))
+        {
+            return Unavailable("JournalReadFailed", manifest.TransactionId);
+        }
 
-        var requiresReview = plan.NextSafeStep == "PlatformAdminReviewRequired";
-        return new RecoveryStatusDiagnostic(
+        IReadOnlyList<RecoveryAdapterProgressEntry> progress;
+        try
+        {
+            progress = await _store.ReadAdapterProgressAsync(manifest.TransactionId, cancellationToken);
+        }
+        catch (Exception ex) when (IsDiagnosticReadFailure(ex))
+        {
+            return Unavailable("AdapterProgressReadFailed", manifest.TransactionId);
+        }
+
+        try
+        {
+            var plan = _orchestration.CreatePlan(manifest, journal, progress);
+            var requiresReview = plan.NextSafeStep == "PlatformAdminReviewRequired";
+            return new RecoveryStatusDiagnostic(
+                true,
+                plan.TransactionId,
+                plan.ObservedState,
+                plan.AdapterProgress,
+                plan.BlockingReasons,
+                plan.NextSafeStep,
+                requiresReview,
+                RestoreExecutionEnabled: false,
+                RebootRequested: false,
+                TerminalCompletionAllowed: false);
+        }
+        catch (Exception ex) when (IsDiagnosticReadFailure(ex))
+        {
+            return Unavailable("RecoveryStateValidationFailed", manifest.TransactionId);
+        }
+    }
+
+    private static RecoveryStatusDiagnostic Unavailable(string errorCode, string? transactionId = null) =>
+        new(
+            transactionId is not null,
+            transactionId,
+            null,
+            new Dictionary<string, string>(StringComparer.Ordinal),
+            new[] { "Recovery status could not be fully verified. Do not assume the device is restored or safe to release." },
+            "PlatformAdminReviewRequired",
             true,
-            plan.TransactionId,
-            plan.ObservedState,
-            plan.AdapterProgress,
-            plan.BlockingReasons,
-            plan.NextSafeStep,
-            requiresReview,
             RestoreExecutionEnabled: false,
             RebootRequested: false,
-            TerminalCompletionAllowed: false);
-    }
+            TerminalCompletionAllowed: false,
+            ReadSucceeded: false,
+            DiagnosticErrorCode: errorCode);
+
+    private static bool IsDiagnosticReadFailure(Exception exception) =>
+        exception is not OperationCanceledException &&
+        exception is not OutOfMemoryException &&
+        exception is not StackOverflowException &&
+        exception is not AccessViolationException;
 }
