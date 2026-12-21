@@ -2,9 +2,7 @@ using System.Globalization;
 using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Security.Cryptography;
-using System.Text.Encodings.Web;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 
 namespace ExamGuard.RecoveryService;
 
@@ -18,13 +16,6 @@ public sealed class RecoveryCommandVerifier : IRecoveryCommandVerifier
     private const int MaximumEnvelopeBytes = 16 * 1024;
     private static readonly TimeSpan MaximumLifetime = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan ClockSkew = TimeSpan.FromSeconds(30);
-    private static readonly JsonSerializerOptions CanonicalJsonOptions = new()
-    {
-        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-        PropertyNamingPolicy = null,
-        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
-    };
-
     private readonly ILogger<RecoveryCommandVerifier> _logger;
     private readonly IReplayProtectionStore _replayStore;
     private readonly string _deviceId;
@@ -82,7 +73,7 @@ public sealed class RecoveryCommandVerifier : IRecoveryCommandVerifier
         var payload = ParsePayload(payloadElement);
         ValidatePayload(payload);
 
-        var canonicalBytes = JsonSerializer.SerializeToUtf8Bytes(payload, CanonicalJsonOptions);
+        var canonicalBytes = RecoveryCommandCanonicalizer.Serialize(payload);
         VerifySignature(keyId, canonicalBytes, signature);
 
         var now = DateTimeOffset.UtcNow;
