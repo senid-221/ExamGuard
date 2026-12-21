@@ -39,4 +39,52 @@ public sealed class WindowsKeyboardFilterRestoreAdapterTests
     {
         Assert.Throws<ArgumentException>(() => WindowsKeyboardFilterRestoreAdapter.BuildScript("not safe'; exit", apply: true));
     }
+
+    [Fact]
+    public async Task VerifiesCompleteReadBackInventory()
+    {
+        using var state = JsonDocument.Parse(State);
+        var runner = new RecordingRunner("""{"featureEnabled":false,"rules":[{"key":"Predefined:Ctrl+Alt+Del","action":"Enabled","originalValue":false}]}""");
+        var adapter = new WindowsKeyboardFilterRestoreAdapter(runner);
+
+        Assert.True(await adapter.VerifyBaselineAsync(state.RootElement, CancellationToken.None));
+        Assert.Equal("powershell.exe", runner.FileName);
+        Assert.Contains("-EncodedCommand", runner.Arguments, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task VerificationFailsWhenAnyRuleOrFeatureDiffers()
+    {
+        using var state = JsonDocument.Parse(State);
+        var runner = new RecordingRunner("""{"featureEnabled":true,"rules":[]}""");
+        var adapter = new WindowsKeyboardFilterRestoreAdapter(runner);
+
+        Assert.False(await adapter.VerifyBaselineAsync(state.RootElement, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task RestoreInvokesOnlyEncodedPowerShellAfterBaselineValidation()
+    {
+        using var state = JsonDocument.Parse(State);
+        var runner = new RecordingRunner(string.Empty);
+        var adapter = new WindowsKeyboardFilterRestoreAdapter(runner);
+
+        await adapter.RestoreBaselineAsync(state.RootElement, CancellationToken.None);
+
+        Assert.Equal("powershell.exe", runner.FileName);
+        Assert.Contains("-EncodedCommand", runner.Arguments, StringComparison.Ordinal);
+    }
+
+    private sealed class RecordingRunner(string output) : IReadOnlyCommandRunner
+    {
+        public string? FileName { get; private set; }
+        public string? Arguments { get; private set; }
+
+        public Task<CommandResult> RunAsync(string fileName, string arguments, CancellationToken cancellationToken)
+        {
+            FileName = fileName;
+            Arguments = arguments;
+            return Task.FromResult(new CommandResult(0, output, string.Empty));
+        }
+    }
 }
