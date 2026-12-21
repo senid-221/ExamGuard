@@ -53,7 +53,11 @@ function Get-ManagedEdgeProcesses {
 function Get-ManagedKioskEdgeProcesses { Get-ManagedEdgeProcesses | Where-Object { $_.CommandLine.Contains('--kiosk') } }
 function Stop-ManagedEdge {
   foreach($p in @(Get-ManagedEdgeProcesses)){try{Stop-Process -Id ([int]$p.ProcessId) -Force -ErrorAction Stop}catch{}}
-  Start-Sleep -Milliseconds 700
+  for($i=0;$i -lt 10 -and @(Get-ManagedEdgeProcesses).Count -gt 0;$i++){Start-Sleep -Milliseconds 500}
+}
+function Clear-EdgeProfile {
+  Stop-ManagedEdge
+  if(Test-Path -LiteralPath $ProfilePath){Remove-Item -LiteralPath $ProfilePath -Recurse -Force -ErrorAction SilentlyContinue}
 }
 function Start-ManagedEdge([string]$Url,[bool]$Kiosk) {
   $args=@(('"--user-data-dir='+$ProfilePath+'"'),'--no-first-run','--disable-features=msEdgeSidebarV2')
@@ -98,7 +102,7 @@ function Send-ReleaseAck([string]$SessionId,[string]$Reason) {try{Invoke-AgentAp
 function Release-ActiveSession([string]$Reason) {
   if(-not $script:ActiveSessionId){return}
   $id=$script:ActiveSessionId; Write-AgentLog "Releasing kiosk session $id ($Reason)."
-  Stop-ManagedEdge; Send-ReleaseAck $id $Reason; Remove-LocalReleaseTask $id
+  Stop-ManagedEdge; Clear-EdgeProfile; Send-ReleaseAck $id $Reason; Remove-LocalReleaseTask $id
   $script:ActiveSessionId=$null; $script:ActiveStopwatch=$null; $script:ActiveRemainingMs=0
   if(Test-Path -LiteralPath $ActiveSessionPath){Remove-Item -LiteralPath $ActiveSessionPath -Force}
 }
@@ -149,7 +153,7 @@ try {
     if(Test-Path -LiteralPath $ActiveSessionPath){
       $saved=Get-Content -LiteralPath $ActiveSessionPath -Raw|ConvertFrom-Json
       if([string]$saved.sessionId -eq $ReleaseSessionId){
-        Stop-ManagedEdge; Send-ReleaseAck $ReleaseSessionId 'scheduled_local_lease_watchdog'
+        Stop-ManagedEdge; Clear-EdgeProfile; Send-ReleaseAck $ReleaseSessionId 'scheduled_local_lease_watchdog'
         Remove-Item -LiteralPath $ActiveSessionPath -Force
         Write-AgentLog "Scheduled watchdog released kiosk session $ReleaseSessionId."
       }
@@ -157,11 +161,10 @@ try {
     Remove-LocalReleaseTask $ReleaseSessionId
     exit 0
   }
-  if(Test-Path -LiteralPath $ActiveSessionPath){Stop-ManagedEdge;Remove-Item -LiteralPath $ActiveSessionPath -Force;Write-AgentLog 'Interrupted session closed locally during recovery.'}
+  if(Test-Path -LiteralPath $ActiveSessionPath){Clear-EdgeProfile;Remove-Item -LiteralPath $ActiveSessionPath -Force;Write-AgentLog 'Interrupted session closed locally during recovery.'}
   New-Item -ItemType Directory -Path $ProfilePath -Force|Out-Null
   $script:Listener=[Net.HttpListener]::new();$script:Listener.Prefixes.Add("http://127.0.0.1:$LocalPort/");$script:Listener.Start()
   $asyncContext=$script:Listener.BeginGetContext($null,$null)
-  if(@(Get-ManagedEdgeProcesses).Count -eq 0){[void](Start-ManagedEdge $script:Config.WebOrigin $false)}
   Write-AgentLog "Agent ready. DeviceId=$($script:DeviceId); local status port=$LocalPort"
   while($true){
     if($script:ActiveSessionId -and $script:ActiveStopwatch -and $script:ActiveStopwatch.ElapsedMilliseconds -ge $script:ActiveRemainingMs){Release-ActiveSession 'local_monotonic_lease_expired'}
