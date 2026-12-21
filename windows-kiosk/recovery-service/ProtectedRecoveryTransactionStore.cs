@@ -196,6 +196,22 @@ public sealed class ProtectedRecoveryTransactionStore : IProtectedRecoveryTransa
                 !CryptographicOperations.FixedTimeEquals(
                     Convert.FromHexString(latest.EntrySha256), expectedHash))
                 throw new InvalidOperationException("The verified Restoring journal entry is no longer current; completion was refused.");
+
+            // A post-reboot OS read-back alone is not enough: the protected progress
+            // journal must also prove that both approved adapters completed their
+            // restore and passed their adapter-level verification.
+            var progress = await ReadAdapterProgressWithoutLockAsync(transactionId, cancellationToken);
+            var latestByAdapter = progress
+                .GroupBy(item => item.AdapterId, StringComparer.Ordinal)
+                .ToDictionary(group => group.Key, group => group.Last().Stage, StringComparer.Ordinal);
+            if (latestByAdapter.Count != 2 ||
+                !latestByAdapter.TryGetValue("AssignedAccess", out var assignedAccessStage) ||
+                assignedAccessStage != "VerificationPassed" ||
+                !latestByAdapter.TryGetValue("KeyboardFilter", out var keyboardFilterStage) ||
+                keyboardFilterStage != "VerificationPassed")
+                throw new InvalidOperationException(
+                    "Both Assigned Access and Keyboard Filter must have durable VerificationPassed progress before restoration can complete.");
+
             var entry = await AppendJournalAsync(transactionId, "Restored", cancellationToken);
             File.Delete(Path.Combine(_root, "active-transaction.json"));
             return entry;
