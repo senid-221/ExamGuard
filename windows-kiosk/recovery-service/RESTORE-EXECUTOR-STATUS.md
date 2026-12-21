@@ -19,7 +19,7 @@ The kiosk bootstrap currently shipped from the Admin dashboard is a user-context
 
 ## Remaining work before production
 
-1. Implement and live-validate dedicated `VerifyEffectiveStateAsync` checks for Assigned Access and Keyboard Filter, including the correct Windows reboot/sign-in boundary. Provider read-back is insufficient.
+1. Follow [EFFECTIVE-STATE-VERIFICATION.md](./EFFECTIVE-STATE-VERIFICATION.md): implement and live-validate dedicated `VerifyEffectiveStateAsync` evidence for Assigned Access and Keyboard Filter, including the correct Windows reboot/sign-in boundary. Provider read-back is insufficient.
 2. Wire a verified, authorized, audited release command into a protected restore coordinator that persists the `Restoring` transition before policy mutation and safely handles reboot-required operations. Do not create a separate emergency terminal shortcut.
 3. Validate the exact Assigned Access clear/unconfigured operation and Keyboard Filter provider calls against Microsoft-supported APIs on representative Windows editions.
 4. Build and sign the Recovery Service installer, provision the public verification key securely, and preserve an independent local administrator recovery path.
