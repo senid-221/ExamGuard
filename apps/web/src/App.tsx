@@ -42,7 +42,7 @@ export default function App() {
   const isKnownPublicRoute = kioskMode
     ? pathname === '/student/login'
     : ['/', '/student/login', '/teacher-login', '/it-teacher-login', '/admin', '/institution-login', '/instution-registration'].includes(pathname);
-  const isAllowedKioskStudentRoute = pathname === '/student/login' || pathname === '/student/dashboard' || pathname === '/student/exams' || /^\\/student\\/exams\\/[^/]+\\/(instructions|take)$/.test(pathname);
+  const isAllowedKioskStudentRoute = pathname === '/student/login' || pathname === '/student/dashboard' || pathname === '/student/exams' || /^\/student\/exams\/[^/]+\/(instructions|take)$/.test(pathname);
 
   function navigate(path: string) {
     if (window.location.pathname !== path) window.history.pushState({}, '', path);
