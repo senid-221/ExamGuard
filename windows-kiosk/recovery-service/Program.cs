@@ -11,6 +11,11 @@ builder.Services.AddSingleton<IReplayProtectionStore, ReplayProtectionStore>();
 builder.Services.AddSingleton<IProtectedRecoveryTransactionStore, ProtectedRecoveryTransactionStore>();
 builder.Services.AddSingleton<IRecoveryCommandVerifier, RecoveryCommandVerifier>();
 builder.Services.AddSingleton<IRecoveryCommandDispatcher, RecoveryCommandDispatcher>();
+builder.Services.AddSingleton<IReadOnlyCommandRunner, WindowsPowerShellCommandRunner>();
+builder.Services.AddSingleton<IWindowsBootTimeProvider, WindowsBootTimeProvider>();
+builder.Services.AddSingleton<IRecoveryPolicyRestoreAdapter, WindowsAssignedAccessRestoreAdapter>();
+builder.Services.AddSingleton<IRecoveryPolicyRestoreAdapter, WindowsKeyboardFilterRestoreAdapter>();
+builder.Services.AddSingleton<RecoveryEffectiveStateVerifier>();
 builder.Services.AddHostedService<RecoveryWorker>();
 builder.Services.AddHostedService<RecoveryCommandPipeServer>();
 
