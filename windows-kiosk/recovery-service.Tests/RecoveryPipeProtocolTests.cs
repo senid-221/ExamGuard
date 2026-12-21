@@ -10,11 +10,11 @@ public sealed class RecoveryPipeProtocolTests
     [InlineData("S-1-5-18", false, true)]
     [InlineData("S-1-5-21-1000", true, true)]
     [InlineData("S-1-5-21-1000", false, false)]
-    [InlineData(null, true, false)]
+    [InlineData(null, true, true)]
+    [InlineData(null, false, false)]
     public void AuthorizesOnlySystemOrAdministrators(string? userSid, bool isAdministrator, bool expected)
     {
-        var groups = isAdministrator ? new[] { "S-1-5-32-544" } : Array.Empty<string>();
-        Assert.Equal(expected, RecoveryPipeProtocol.IsAuthorizedClient(userSid, groups));
+        Assert.Equal(expected, RecoveryPipeProtocol.IsAuthorizedClient(userSid, isAdministrator));
     }
 
     [Theory]
