@@ -1,36 +1,26 @@
-# ExamGuard Windows Kiosk Preflight
+# ExamGuard Windows Kiosk package
 
-This is the first, read-only stage of the Windows kiosk deployment package.
+This folder contains two distinct tools. Read the boundaries before using either one.
 
-## What it checks
-- Windows version, build, architecture, and edition ID
-- Whether Microsoft Edge is installed and its version
-- Whether the local PowerShell session exposes the Assigned Access cmdlet
-- Whether Windows reports camera devices
-- Whether the script is running with administrator rights
+## 1. Read-only device preflight
 
-## What it does not do
-- It does not enable Assigned Access or Edge kiosk mode.
-- It does not create or modify Windows accounts.
-- It does not block keyboard shortcuts, app switching, minimize, maximize, or close.
-- It does not enroll the device or contact the ExamGuard server.
-- It does not upload the generated report.
+\`ExamGuard-Kiosk-Preflight.ps1\` checks Windows edition/build/architecture, Microsoft Edge, Assigned Access command availability, camera devices, and administrator context. It writes a local JSON report and does not change Windows settings or contact the API.
 
-## Run
-Open PowerShell on the school-owned Windows PC and run:
+Run:
 
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\ExamGuard-Kiosk-Preflight.ps1
-```
+\`\`\`powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\\ExamGuard-Kiosk-Preflight.ps1
+\`\`\`
 
-The JSON report is saved to the current user's Desktop as `ExamGuard-Kiosk-Preflight.json`.
-To choose another report path:
+## 2. Interactive ExamGuard Agent bootstrap
 
-```powershell
-.\ExamGuard-Kiosk-Preflight.ps1 -OutputPath C:\ExamGuard\preflight.json
-```
+- \`ExamGuard-Kiosk-Agent.ps1\` enrolls the device, exposes a loopback-only signed device proof, receives server-signed exam leases, launches a dedicated Edge profile in fullscreen kiosk mode, and releases it at the server deadline or a release command.
+- \`Install-ExamGuard-Kiosk.ps1\` installs the program under Program Files, protects agent program files from the student account, creates a DPAPI-protected enrollment token in ProgramData, registers the interactive agent task for the dedicated standard \`ExamGuardStudent\` account, and creates a desktop shortcut.
 
-Run the script locally on each target device. Review the report before planning a kiosk configuration. Windows Home is treated as limited; Windows Pro, Education, and Enterprise still require confirmation against Microsoft's current Assigned Access requirements for the exact build.
+Read [AGENT-README.md](./AGENT-README.md) and [the session lifecycle specification](../docs/windows-kiosk-session-lifecycle.md) before installation.
 
-## Safety
-Keep a separate administrator account and test the kiosk exit/recovery process before enabling lockdown on any school device. Do not run kiosk configuration on a personal or production school PC until the recovery procedure has been validated on a test device.
+Apply database migrations 021 and 022 and deploy the matching API/web branch before creating an enrollment token. Use only a school-owned test PC and a separate administrator recovery account.
+
+## Important limitations
+
+The current agent manages an Edge process/profile. It is not a signed MSI/MSIX, Windows service, or full Windows Assigned Access policy. It does not guarantee blocking Alt+Tab, Ctrl+Alt+Del, power controls, the Windows shell, or another administrator. PowerShell scripts are not code-signed. Do not roll out to school devices until the complete Windows acceptance and recovery tests pass.
