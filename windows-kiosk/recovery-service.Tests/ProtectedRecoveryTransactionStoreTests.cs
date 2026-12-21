@@ -28,12 +28,61 @@ public sealed class ProtectedRecoveryTransactionStoreTests : IDisposable
         var store = new ProtectedRecoveryTransactionStore(_root, "Local\\ExamGuardTest-" + Guid.NewGuid().ToString("N"));
         var manifest = CreateManifest();
         await store.CreateAsync(manifest, CancellationToken.None);
+        var applying = await store.TransitionAsync(manifest.TransactionId, "LockdownApplying", CancellationToken.None);
+        Assert.Equal(2, applying.Sequence);
         var locked = await store.TransitionAsync(manifest.TransactionId, "Locked", CancellationToken.None);
-        Assert.Equal(2, locked.Sequence);
+        Assert.Equal(3, locked.Sequence);
         Assert.NotNull(await store.ReadActiveAsync(CancellationToken.None));
+        await store.TransitionAsync(manifest.TransactionId, "ReleaseRequested", CancellationToken.None);
+        await store.TransitionAsync(manifest.TransactionId, "Restoring", CancellationToken.None);
         var restored = await store.TransitionAsync(manifest.TransactionId, "Restored", CancellationToken.None);
-        Assert.Equal(3, restored.Sequence);
+        Assert.Equal(6, restored.Sequence);
         Assert.Null(await store.ReadActiveAsync(CancellationToken.None));
+        var history = await store.ReadJournalAsync(manifest.TransactionId, CancellationToken.None);
+        Assert.Equal(new[] { "Captured", "LockdownApplying", "Locked", "ReleaseRequested", "Restoring", "Restored" },
+            history.Select(entry => entry.State));
+    }
+
+    [Fact]
+    public async Task RejectsIllegalStateTransition()
+    {
+        var store = new ProtectedRecoveryTransactionStore(_root, "Local\\ExamGuardTest-" + Guid.NewGuid().ToString("N"));
+        var manifest = CreateManifest();
+        await store.CreateAsync(manifest, CancellationToken.None);
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            store.TransitionAsync(manifest.TransactionId, "Restored", CancellationToken.None));
+        Assert.Single(await store.ReadJournalAsync(manifest.TransactionId, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task DetectsTamperingInAnEarlierJournalEntry()
+    {
+        var store = new ProtectedRecoveryTransactionStore(_root, "Local\\ExamGuardTest-" + Guid.NewGuid().ToString("N"));
+        var manifest = CreateManifest();
+        await store.CreateAsync(manifest, CancellationToken.None);
+        await store.TransitionAsync(manifest.TransactionId, "LockdownApplying", CancellationToken.None);
+        await store.TransitionAsync(manifest.TransactionId, "Locked", CancellationToken.None);
+        var journalPath = Path.Combine(_root, manifest.TransactionId + ".journal.jsonl");
+        var lines = await File.ReadAllLinesAsync(journalPath);
+        lines[0] = lines[0].Replace("Captured", "Restored", StringComparison.Ordinal);
+        await File.WriteAllLinesAsync(journalPath, lines);
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            store.ReadJournalAsync(manifest.TransactionId, CancellationToken.None));
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            store.ReadActiveAsync(CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task ReconcilesTerminalJournalWhenPointerCleanupWasInterrupted()
+    {
+        var store = new ProtectedRecoveryTransactionStore(_root, "Local\\ExamGuardTest-" + Guid.NewGuid().ToString("N"));
+        var manifest = CreateManifest();
+        await store.CreateAsync(manifest, CancellationToken.None);
+        await store.TransitionAsync(manifest.TransactionId, "EmergencyReleased", CancellationToken.None);
+        var pointerPath = Path.Combine(_root, "active-transaction.json");
+        await File.WriteAllTextAsync(pointerPath, System.Text.Json.JsonSerializer.Serialize(new { TransactionId = manifest.TransactionId }));
+        Assert.Null(await store.ReadActiveAsync(CancellationToken.None));
+        Assert.False(File.Exists(pointerPath));
     }
 
     [Fact]
