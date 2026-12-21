@@ -1,3 +1,7 @@
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
+
 namespace ExamGuard.RecoveryService;
 
 public sealed record RecoveryReleaseOrchestrationPlan(
@@ -46,13 +50,21 @@ public sealed class RecoveryReleaseOrchestrationCoordinator
 
         var latestByAdapter = new Dictionary<string, string>(StringComparer.Ordinal);
         var expectedSequence = 1L;
+        var previousEntryHash = new string('0', 64);
         foreach (var entry in progress)
         {
             if (entry.TransactionId != manifest.TransactionId ||
                 entry.Sequence != expectedSequence++ ||
                 !ApprovedAdapters.Contains(entry.AdapterId) ||
-                entry.Stage is not ("RestoreStarted" or "RestoreCompleted" or "RestoreFailed" or "VerificationPassed" or "VerificationFailed"))
-                throw new InvalidDataException("Adapter progress identity, sequence, or stage is invalid.");
+                entry.Stage is not ("RestoreStarted" or "RestoreCompleted" or "RestoreFailed" or "VerificationPassed" or "VerificationFailed") ||
+                !DateTimeOffset.TryParse(entry.RecordedAtUtc, CultureInfo.InvariantCulture,
+                    DateTimeStyles.RoundtripKind, out var recordedAt) ||
+                recordedAt.Offset != TimeSpan.Zero ||
+                !IsSha256(entry.PreviousEntrySha256) ||
+                !IsSha256(entry.EntrySha256) ||
+                !string.Equals(entry.PreviousEntrySha256, previousEntryHash, StringComparison.Ordinal) ||
+                !VerifyProgressEntryHash(entry))
+                throw new InvalidDataException("Adapter progress identity, sequence, timestamp, or hash-chain integrity is invalid.");
 
             latestByAdapter.TryGetValue(entry.AdapterId, out var previousStage);
             var validTransition = previousStage switch
@@ -66,6 +78,7 @@ public sealed class RecoveryReleaseOrchestrationCoordinator
                 throw new InvalidDataException("Adapter progress contains an invalid per-adapter stage transition.");
 
             latestByAdapter[entry.AdapterId] = entry.Stage;
+            previousEntryHash = entry.EntrySha256;
         }
 
         if (latestJournal.State == "ReleaseRequested" && progress.Count != 0)

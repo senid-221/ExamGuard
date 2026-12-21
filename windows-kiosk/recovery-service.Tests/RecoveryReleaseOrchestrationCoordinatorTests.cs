@@ -29,7 +29,7 @@ public sealed class RecoveryReleaseOrchestrationCoordinatorTests
         var progress = new[]
         {
             Progress(1, manifest, "KeyboardFilter", "RestoreStarted"),
-            Progress(2, manifest, "KeyboardFilter", "RestoreCompleted")
+            Progress(2, manifest, "KeyboardFilter", "RestoreCompleted", Progress(1, manifest, "KeyboardFilter", "RestoreStarted").EntrySha256)
         };
 
         var plan = _coordinator.CreatePlan(manifest, Journal(manifest, "Restoring"), progress);
@@ -47,7 +47,7 @@ public sealed class RecoveryReleaseOrchestrationCoordinatorTests
         var progress = new[]
         {
             Progress(1, manifest, "AssignedAccess", "RestoreStarted"),
-            Progress(2, manifest, "AssignedAccess", "RestoreFailed")
+            Progress(2, manifest, "AssignedAccess", "RestoreFailed", Progress(1, manifest, "AssignedAccess", "RestoreStarted").EntrySha256)
         };
 
         var plan = _coordinator.CreatePlan(manifest, Journal(manifest, "Restoring"), progress);
@@ -88,13 +88,13 @@ public sealed class RecoveryReleaseOrchestrationCoordinatorTests
             ? new[]
             {
                 Progress(1, manifest, adapter, "RestoreStarted"),
-                Progress(2, manifest, adapter, failedStage)
+                Progress(2, manifest, adapter, failedStage, Progress(1, manifest, adapter, "RestoreStarted").EntrySha256)
             }
             : new[]
             {
                 Progress(1, manifest, adapter, "RestoreStarted"),
-                Progress(2, manifest, adapter, "RestoreCompleted"),
-                Progress(3, manifest, adapter, failedStage)
+                Progress(2, manifest, adapter, "RestoreCompleted", Progress(1, manifest, adapter, "RestoreStarted").EntrySha256),
+                Progress(3, manifest, adapter, failedStage, Progress(2, manifest, adapter, "RestoreCompleted", Progress(1, manifest, adapter, "RestoreStarted").EntrySha256).EntrySha256)
             };
 
         var plan = _coordinator.CreatePlan(manifest, Journal(manifest, "Restoring"), progress);
@@ -157,7 +157,14 @@ public sealed class RecoveryReleaseOrchestrationCoordinatorTests
             DateTimeOffset.UtcNow.ToString("O"), new string('0', 64), new string('a', 64)) };
 
     private static RecoveryAdapterProgressEntry Progress(
-        long sequence, RecoveryTransactionManifest manifest, string adapter, string stage) =>
-        new(sequence, manifest.TransactionId, adapter, stage, DateTimeOffset.UtcNow.ToString("O"),
-            new string('0', 64), new string('b', 64));
+        long sequence, RecoveryTransactionManifest manifest, string adapter, string stage,
+        string? previousHash = null)
+    {
+        var timestamp = DateTimeOffset.UtcNow.ToString("O");
+        var previous = previousHash ?? new string('0', 64);
+        var input = $"{sequence}\n{manifest.TransactionId}\n{adapter}\n{stage}\n{timestamp}\n{previous}";
+        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(input))).ToLowerInvariant();
+        return new RecoveryAdapterProgressEntry(sequence, manifest.TransactionId, adapter, stage,
+            timestamp, previous, hash);
+    }
 }
