@@ -48,6 +48,8 @@ export default function App() {
 
   useEffect(() => {
     if (session) return;
+    // Preserve deep links while a saved login is being restored (required for the kiosk agent's exam URL).
+    if (localStorage.getItem('examguard_session')) return;
     if (pathname === '/teacher/login') navigate('/teacher-login');
     else if (pathname === '/it-teacher/login') navigate('/it-teacher-login');
     else if (pathname === '/institution/register') navigate('/instution-registration');
@@ -76,7 +78,7 @@ export default function App() {
     if (!raw) return;
     try {
       const saved = JSON.parse(raw) as Session;
-      request('/auth/me', saved.accessToken).then(() => { setSession(saved); }).catch(() => localStorage.removeItem('examguard_session'));
+      request('/auth/me', saved.accessToken).then(() => { setSession(saved); }).catch(() => { localStorage.removeItem('examguard_session'); navigate('/'); });
     } catch { localStorage.removeItem('examguard_session'); }
   }, []);
 
