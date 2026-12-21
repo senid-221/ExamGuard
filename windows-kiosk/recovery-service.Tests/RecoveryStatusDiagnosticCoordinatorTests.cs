@@ -75,6 +75,43 @@ public sealed class RecoveryStatusDiagnosticCoordinatorTests
         AssertAllExecutionDisabled(status);
     }
 
+    [Theory]
+    [InlineData("active", "ActiveTransactionReadFailed")]
+    [InlineData("journal", "JournalReadFailed")]
+    [InlineData("progress", "AdapterProgressReadFailed")]
+    public async Task ReadFailureReturnsUnavailableAndRequiresAdminReview(string failure, string expectedCode)
+    {
+        var store = new FakeStore(
+            "11111111-1111-4111-8111-111111111111",
+            "ReleaseRequested",
+            Array.Empty<RecoveryAdapterProgressEntry>(),
+            failure);
+        var coordinator = new RecoveryStatusDiagnosticCoordinator(
+            store, new RecoveryReleaseOrchestrationCoordinator());
+
+        var status = await coordinator.GetStatusAsync(CancellationToken.None);
+
+        Assert.False(status.ReadSucceeded);
+        Assert.Equal(expectedCode, status.DiagnosticErrorCode);
+        Assert.Equal("PlatformAdminReviewRequired", status.RecommendedNextStep);
+        Assert.True(status.PlatformAdminReviewRequired);
+        Assert.NotEmpty(status.BlockingReasons);
+        AssertAllExecutionDisabled(status);
+    }
+
+    [Fact]
+    public async Task CancellationIsNotConvertedIntoUnavailableDiagnostic()
+    {
+        var store = new FakeStore(null, "Captured", Array.Empty<RecoveryAdapterProgressEntry>(), "active");
+        var coordinator = new RecoveryStatusDiagnosticCoordinator(
+            store, new RecoveryReleaseOrchestrationCoordinator());
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            coordinator.GetStatusAsync(cancellation.Token));
+    }
+
     private static void AssertAllExecutionDisabled(RecoveryStatusDiagnostic status)
     {
         Assert.False(status.RestoreExecutionEnabled);
@@ -91,16 +128,19 @@ public sealed class RecoveryStatusDiagnosticCoordinatorTests
         private readonly string? _transactionId;
         private readonly string _state;
         private readonly IReadOnlyList<RecoveryAdapterProgressEntry> _progress;
+        private readonly string? _failure;
 
-        public FakeStore(string? transactionId, string state, IReadOnlyList<RecoveryAdapterProgressEntry> progress)
+        public FakeStore(string? transactionId, string state, IReadOnlyList<RecoveryAdapterProgressEntry> progress, string? failure = null)
         {
             _transactionId = transactionId;
             _state = state;
             _progress = progress;
+            _failure = failure;
         }
 
         public Task<RecoveryTransactionManifest?> ReadActiveAsync(CancellationToken token)
         {
+            if (_failure == "active") throw new IOException("Simulated active pointer read failure.");
             if (_transactionId is null) return Task.FromResult<RecoveryTransactionManifest?>(null);
             const string snapshot = "{}";
             var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(snapshot))).ToLowerInvariant();
@@ -109,15 +149,21 @@ public sealed class RecoveryStatusDiagnosticCoordinatorTests
                 DateTimeOffset.UtcNow.ToString("O"), snapshot, hash));
         }
 
-        public Task<IReadOnlyList<RecoveryTransactionJournalEntry>> ReadJournalAsync(string id, CancellationToken token) =>
-            Task.FromResult<IReadOnlyList<RecoveryTransactionJournalEntry>>(new[]
+        public Task<IReadOnlyList<RecoveryTransactionJournalEntry>> ReadJournalAsync(string id, CancellationToken token)
+        {
+            if (_failure == "journal") throw new InvalidDataException("Simulated journal corruption.");
+            return Task.FromResult<IReadOnlyList<RecoveryTransactionJournalEntry>>(new[]
             {
                 new RecoveryTransactionJournalEntry(1, id, _state, DateTimeOffset.UtcNow.ToString("O"),
                     new string('0', 64), new string('a', 64))
             });
+        }
 
-        public Task<IReadOnlyList<RecoveryAdapterProgressEntry>> ReadAdapterProgressAsync(string id, CancellationToken token) =>
-            Task.FromResult(_progress);
+        public Task<IReadOnlyList<RecoveryAdapterProgressEntry>> ReadAdapterProgressAsync(string id, CancellationToken token)
+        {
+            if (_failure == "progress") throw new IOException("Simulated adapter progress read failure.");
+            return Task.FromResult(_progress);
+        }
 
         public Task CreateAsync(RecoveryTransactionManifest manifest, CancellationToken token) => throw new NotSupportedException();
         public Task<RecoveryTransactionJournalEntry> TransitionAsync(string id, string state, CancellationToken token) => throw new NotSupportedException();
