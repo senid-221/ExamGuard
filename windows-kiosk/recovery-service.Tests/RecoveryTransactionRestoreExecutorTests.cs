@@ -96,18 +96,18 @@ public sealed class RecoveryTransactionRestoreExecutorTests
 
 
     [Theory]
-    [InlineData("AssignedAccess", "{\\"wasConfigured\\":true,\\"profileXml\\":null}")]
-    [InlineData("AssignedAccess", "{\\"wasConfigured\\":false,\\"profileXml\\":\\"unexpected\\\"}")]
-    [InlineData("AssignedAccess", "{\\"wasConfigured\\":false,\\"profileXml\\":null,\\"runCommand\\":\\"bad\\\"}")]
-    [InlineData("KeyboardFilter", "{\\"featureEnabled\\":true,\\"rules\\":\\"not-an-array\\"}")]
-    [InlineData("KeyboardFilter", "{\\"featureEnabled\\":true,\\"rules\\":[{\\"key\\":\\"Ctrl+Alt+Del\\"}]}")]
+    [InlineData("AssignedAccess", """{"wasConfigured":true,"profileXml":null}""")]
+    [InlineData("AssignedAccess", """{"wasConfigured":false,"profileXml":"unexpected"}""")]
+    [InlineData("AssignedAccess", """{"wasConfigured":false,"profileXml":null,"runCommand":"bad"}""")]
+    [InlineData("KeyboardFilter", """{"featureEnabled":true,"rules":"not-an-array"}""")]
+    [InlineData("KeyboardFilter", """{"featureEnabled":true,"rules":[{"key":"Ctrl+Alt+Del"}]}""")]
     public async Task RejectsMalformedAdapterBaselineBeforeAnyRestore(string adapterId, string stateJson)
     {
         var snapshot = Snapshot.Replace(
             adapterId == "AssignedAccess"
-                ? "{ \\"adapter\\": \\"AssignedAccess\\", \\"originalState\\": { \\"profileXml\\": null, \\"wasConfigured\\": false } }"
-                : "{ \\"adapter\\": \\"KeyboardFilter\\", \\"originalState\\": { \\"featureEnabled\\": false, \\"rules\\": [] } }",
-            $"{{ \\"adapter\\": \\"{adapterId}\\", \\"originalState\\": {stateJson} }}",
+                ? """{ "adapter": "AssignedAccess", "originalState": { "profileXml": null, "wasConfigured": false } }"""
+                : """{ "adapter": "KeyboardFilter", "originalState": { "featureEnabled": false, "rules": [] } }""",
+            $"""{{ "adapter": "{adapterId}", "originalState": {stateJson} }}""",
             StringComparison.Ordinal);
         var calls = new List<string>();
         var executor = new RecoveryTransactionRestoreExecutor(new IRecoveryPolicyRestoreAdapter[]
