@@ -56,7 +56,8 @@ public sealed class RecoveryCommandDispatcher : IRecoveryCommandDispatcher
                 "Executed", payload.CommandId, payload.Command, null, null, emptyDiagnostic);
         }
 
-        manifest ??= throw new InvalidDataException("No active recovery transaction exists.");
+        if (manifest is null)
+            throw new InvalidDataException("No active recovery transaction exists.");
         var journal = await _store.ReadJournalAsync(manifest.TransactionId, cancellationToken);
         var currentState = RecoveryCommandTransactionBinding.Validate(payload, manifest, journal);
 
