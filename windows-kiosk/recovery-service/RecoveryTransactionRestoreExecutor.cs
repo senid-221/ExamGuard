@@ -1,0 +1,158 @@
+using System.Security.Cryptography;
+using System.Text.Json;
+
+namespace ExamGuard.RecoveryService;
+
+public sealed record RecoveryRestoreRequest(
+    string TransactionId,
+    string DeviceId,
+    string SessionId,
+    string BaselineSnapshotJson,
+    string ExpectedBaselineSha256);
+
+public sealed record RecoveryRestoreResult(
+    bool RestoredAndVerified,
+    IReadOnlyList<string> RestoredAdapters);
+
+/// <summary>
+/// Safe orchestration core for restoring a captured baseline.
+/// Concrete Windows policy adapters are intentionally not registered yet.
+/// </summary>
+public sealed class RecoveryTransactionRestoreExecutor
+{
+    private static readonly HashSet<string> AllowedAdapters = new(StringComparer.Ordinal)
+    {
+        "AssignedAccess",
+        "KeyboardFilter"
+    };
+
+    private readonly IReadOnlyDictionary<string, IRecoveryPolicyRestoreAdapter> _adapters;
+
+    public RecoveryTransactionRestoreExecutor(IEnumerable<IRecoveryPolicyRestoreAdapter> adapters)
+    {
+        var map = new Dictionary<string, IRecoveryPolicyRestoreAdapter>(StringComparer.Ordinal);
+        foreach (var adapter in adapters)
+        {
+            if (!AllowedAdapters.Contains(adapter.AdapterId))
+                throw new InvalidOperationException($"Unsupported recovery adapter '{adapter.AdapterId}'.");
+            if (!map.TryAdd(adapter.AdapterId, adapter))
+                throw new InvalidOperationException($"Duplicate recovery adapter '{adapter.AdapterId}'.");
+        }
+        _adapters = map;
+    }
+
+    public async Task<RecoveryRestoreResult> RestoreAsync(
+        RecoveryRestoreRequest request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (string.IsNullOrWhiteSpace(request.TransactionId) ||
+            string.IsNullOrWhiteSpace(request.DeviceId) ||
+            string.IsNullOrWhiteSpace(request.SessionId))
+            throw new InvalidDataException("Transaction, device, and session identity are required.");
+
+        byte[] snapshotBytes;
+        try { snapshotBytes = System.Text.Encoding.UTF8.GetBytes(request.BaselineSnapshotJson); }
+        catch (Exception ex) { throw new InvalidDataException("Baseline snapshot encoding is invalid.", ex); }
+
+        var actualHash = Convert.ToHexString(SHA256.HashData(snapshotBytes)).ToLowerInvariant();
+        if (request.ExpectedBaselineSha256.Length != 64 ||
+            !CryptographicOperations.FixedTimeEquals(
+                Convert.FromHexString(actualHash),
+                TryDecodeHash(request.ExpectedBaselineSha256)))
+            throw new InvalidDataException("Baseline snapshot hash does not match the trusted manifest.");
+
+        using var document = JsonDocument.Parse(snapshotBytes, new JsonDocumentOptions
+        {
+            AllowTrailingCommas = false,
+            CommentHandling = JsonCommentHandling.Disallow,
+            MaxDepth = 16
+        });
+        var root = document.RootElement;
+        RequireObject(root, "baseline");
+        EnsureOnly(root, "schemaVersion", "transactionId", "deviceId", "sessionId", "capturedAtUtc", "adapters");
+
+        if (root.GetProperty("schemaVersion").GetInt32() != 1 ||
+            !Matches(root, "transactionId", request.TransactionId) ||
+            !Matches(root, "deviceId", request.DeviceId) ||
+            !Matches(root, "sessionId", request.SessionId))
+            throw new InvalidDataException("Baseline identity does not match the active recovery transaction.");
+
+        if (!root.TryGetProperty("capturedAtUtc", out var captured) ||
+            captured.ValueKind != JsonValueKind.String ||
+            !DateTimeOffset.TryParse(captured.GetString(), out _))
+            throw new InvalidDataException("Baseline capture timestamp is invalid.");
+
+        if (!root.TryGetProperty("adapters", out var adapterArray) ||
+            adapterArray.ValueKind != JsonValueKind.Array ||
+            adapterArray.GetArrayLength() is 0 or > 2)
+            throw new InvalidDataException("Baseline must contain one or two approved adapter snapshots.");
+
+        var snapshots = new List<(string Id, JsonElement State)>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var item in adapterArray.EnumerateArray())
+        {
+            RequireObject(item, "adapter snapshot");
+            EnsureOnly(item, "adapter", "originalState");
+            var id = item.GetProperty("adapter").GetString();
+            if (id is null || !AllowedAdapters.Contains(id) || !seen.Add(id))
+                throw new InvalidDataException("Baseline contains an unknown or duplicate adapter.");
+            if (!item.TryGetProperty("originalState", out var state) ||
+                state.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null)
+                throw new InvalidDataException($"Baseline state for {id} is missing.");
+            snapshots.Add((id, state.Clone()));
+        }
+
+        var restored = new List<string>();
+        foreach (var snapshot in snapshots.AsEnumerable().Reverse())
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!_adapters.TryGetValue(snapshot.Id, out var adapter))
+                throw new InvalidOperationException($"No trusted restore adapter is installed for {snapshot.Id}.");
+
+            await adapter.RestoreBaselineAsync(snapshot.State, cancellationToken);
+            if (!await adapter.VerifyBaselineAsync(snapshot.State, cancellationToken))
+                throw new InvalidOperationException($"Baseline verification failed for {snapshot.Id}.");
+            restored.Add(snapshot.Id);
+        }
+
+        return new RecoveryRestoreResult(true, restored);
+    }
+
+    private static byte[] TryDecodeHash(string value)
+    {
+        try { return Convert.FromHexString(value); }
+        catch (FormatException ex) { throw new InvalidDataException("Expected baseline hash is not hexadecimal.", ex); }
+    }
+
+    private static bool Matches(JsonElement root, string property, string expected) =>
+        root.TryGetProperty(property, out var value) &&
+        value.ValueKind == JsonValueKind.String &&
+        string.Equals(value.GetString(), expected, StringComparison.Ordinal);
+
+    private static void RequireObject(JsonElement element, string name)
+    {
+        if (element.ValueKind != JsonValueKind.Object)
+            throw new InvalidDataException($"{name} must be an object.");
+    }
+
+    private static void EnsureOnly(JsonElement element, params string[] allowed)
+    {
+        var set = new HashSet<string>(allowed, StringComparer.Ordinal);
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var property in element.EnumerateObject())
+        {
+            if (!set.Contains(property.Name) || !seen.Add(property.Name))
+                throw new InvalidDataException($"Unknown or duplicate property '{property.Name}'.");
+        }
+    }
+}
+
+public interface IRecoveryPolicyRestoreAdapter
+{
+    string AdapterId { get; }
+    /// <summary>Must be idempotent and restore only the supplied captured baseline.</summary>
+    Task RestoreBaselineAsync(JsonElement originalState, CancellationToken cancellationToken);
+    /// <summary>Must inspect effective OS state; never return true without verification.</summary>
+    Task<bool> VerifyBaselineAsync(JsonElement originalState, CancellationToken cancellationToken);
+}

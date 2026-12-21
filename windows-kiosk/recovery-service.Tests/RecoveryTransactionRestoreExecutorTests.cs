@@ -1,0 +1,118 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using ExamGuard.RecoveryService;
+using Xunit;
+
+namespace ExamGuard.RecoveryService.Tests;
+
+public sealed class RecoveryTransactionRestoreExecutorTests
+{
+    private const string Snapshot = """
+    {
+      "schemaVersion": 1,
+      "transactionId": "transaction-123456",
+      "deviceId": "device-123",
+      "sessionId": "session-123",
+      "capturedAtUtc": "2026-12-21T06:00:00.000Z",
+      "adapters": [
+        { "adapter": "AssignedAccess", "originalState": { "profileXml": null, "wasConfigured": false } },
+        { "adapter": "KeyboardFilter", "originalState": { "featureEnabled": false, "rules": [] } }
+      ]
+    }
+    """;
+
+    [Fact]
+    public async Task RestoresInReverseOrderAndVerifiesEachAdapter()
+    {
+        var order = new List<string>();
+        var executor = new RecoveryTransactionRestoreExecutor(new IRecoveryPolicyRestoreAdapter[]
+        {
+            new FakeAdapter("AssignedAccess", order),
+            new FakeAdapter("KeyboardFilter", order)
+        });
+
+        var result = await executor.RestoreAsync(Request(), CancellationToken.None);
+
+        Assert.True(result.RestoredAndVerified);
+        Assert.Equal(new[] { "KeyboardFilter", "AssignedAccess" }, order);
+        Assert.Equal(new[] { "KeyboardFilter", "AssignedAccess" }, result.RestoredAdapters);
+    }
+
+    [Fact]
+    public async Task RejectsSnapshotHashMismatchBeforeCallingAdapter()
+    {
+        var order = new List<string>();
+        var executor = new RecoveryTransactionRestoreExecutor(new[] { new FakeAdapter("AssignedAccess", order) });
+        var request = Request() with { ExpectedBaselineSha256 = new string('0', 64) };
+
+        await Assert.ThrowsAsync<InvalidDataException>(() => executor.RestoreAsync(request, CancellationToken.None));
+        Assert.Empty(order);
+    }
+
+    [Fact]
+    public async Task RejectsWrongDeviceOrSessionBinding()
+    {
+        var executor = new RecoveryTransactionRestoreExecutor(new[] { new FakeAdapter("AssignedAccess", new List<string>()) });
+        var wrongDevice = Request() with { DeviceId = "another-device" };
+        await Assert.ThrowsAsync<InvalidDataException>(() => executor.RestoreAsync(wrongDevice, CancellationToken.None));
+
+        var wrongSession = Request() with { SessionId = "another-session" };
+        await Assert.ThrowsAsync<InvalidDataException>(() => executor.RestoreAsync(wrongSession, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task RejectsUnknownAndDuplicateAdapters()
+    {
+        var unknown = Snapshot.Replace("KeyboardFilter", "ArbitraryCommand", StringComparison.Ordinal);
+        var duplicate = Snapshot.Replace(
+            "{ \"adapter\": \"KeyboardFilter\", \"originalState\": { \"featureEnabled\": false, \"rules\": [] } }",
+            "{ \"adapter\": \"AssignedAccess\", \"originalState\": { \"featureEnabled\": false, \"rules\": [] } }",
+            StringComparison.Ordinal);
+
+        var executor = new RecoveryTransactionRestoreExecutor(Array.Empty<IRecoveryPolicyRestoreAdapter>());
+        await Assert.ThrowsAsync<InvalidDataException>(() => executor.RestoreAsync(Request(unknown), CancellationToken.None));
+        await Assert.ThrowsAsync<InvalidDataException>(() => executor.RestoreAsync(Request(duplicate), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task DoesNotReportSuccessWhenEffectiveStateVerificationFails()
+    {
+        var executor = new RecoveryTransactionRestoreExecutor(new[]
+        {
+            new FakeAdapter("KeyboardFilter", new List<string>(), verify: false),
+            new FakeAdapter("AssignedAccess", new List<string>())
+        });
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => executor.RestoreAsync(Request(), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task FailsClosedWhenAdapterIsNotInstalled()
+    {
+        var executor = new RecoveryTransactionRestoreExecutor(Array.Empty<IRecoveryPolicyRestoreAdapter>());
+        await Assert.ThrowsAsync<InvalidOperationException>(() => executor.RestoreAsync(Request(), CancellationToken.None));
+    }
+
+    private static RecoveryRestoreRequest Request(string? snapshot = null)
+    {
+        var content = snapshot ?? Snapshot;
+        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(content))).ToLowerInvariant();
+        return new RecoveryRestoreRequest("transaction-123456", "device-123", "session-123", content, hash);
+    }
+
+    private sealed class FakeAdapter(string adapterId, List<string> order, bool verify = true)
+        : IRecoveryPolicyRestoreAdapter
+    {
+        public string AdapterId => adapterId;
+
+        public Task RestoreBaselineAsync(JsonElement originalState, CancellationToken cancellationToken)
+        {
+            order.Add(adapterId);
+            return Task.CompletedTask;
+        }
+
+        public Task<bool> VerifyBaselineAsync(JsonElement originalState, CancellationToken cancellationToken) =>
+            Task.FromResult(verify);
+    }
+}
