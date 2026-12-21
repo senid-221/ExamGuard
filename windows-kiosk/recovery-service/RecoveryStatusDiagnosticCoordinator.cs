@@ -69,8 +69,7 @@ public sealed class RecoveryStatusDiagnosticCoordinator
                 false,
                 RestoreExecutionEnabled: false,
                 RebootRequested: false,
-                TerminalCompletionAllowed: false,
-                ReadinessAssessedAtUtc: readinessAssessedAtUtc);
+                TerminalCompletionAllowed: false);
         }
 
         cancellationToken.ThrowIfCancellationRequested();
@@ -129,7 +128,8 @@ public sealed class RecoveryStatusDiagnosticCoordinator
                 requiresReview,
                 RestoreExecutionEnabled: false,
                 RebootRequested: false,
-                TerminalCompletionAllowed: false);
+                TerminalCompletionAllowed: false,
+                ReadinessAssessedAtUtc: readinessAssessedAtUtc);
         }
         catch (Exception ex) when (IsDiagnosticReadFailure(ex))
         {
