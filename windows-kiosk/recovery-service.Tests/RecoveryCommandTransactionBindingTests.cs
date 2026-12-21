@@ -67,12 +67,32 @@ public sealed class RecoveryCommandTransactionBindingTests
             RecoveryCommandTransactionBinding.Validate(Payload("ReleaseExam"), Manifest(), Journal("Captured")));
     }
 
-    [Fact]
-    public void EmergencyRelease_IsAllowedForAnActiveRecoveryState()
+    [Theory]
+    [InlineData("RecoveryRequired")]
+    [InlineData("Locked")]
+    [InlineData("ReleaseRequested")]
+    [InlineData("Restoring")]
+    public void EmergencyRelease_IsAllowedOnlyWhenRestorationCanSafelyProceedOrResume(string currentState)
     {
         var state = RecoveryCommandTransactionBinding.Validate(
-            Payload("EmergencyRelease"), Manifest(), Journal("RecoveryRequired"));
-        Assert.Equal("RecoveryRequired", state);
+            Payload("EmergencyRelease"), Manifest(), Journal(currentState));
+        Assert.Equal(currentState, state);
+    }
+
+    [Theory]
+    [InlineData("Captured")]
+    [InlineData("LockdownApplying")]
+    public void EmergencyRelease_IsRejectedBeforeARecoverableLockedState(string currentState)
+    {
+        Assert.Throws<InvalidDataException>(() =>
+            RecoveryCommandTransactionBinding.Validate(Payload("EmergencyRelease"), Manifest(), Journal(currentState)));
+    }
+
+    [Fact]
+    public void ReleaseExam_CanBeRetriedWhileRestorationIsAlreadyInProgress()
+    {
+        var state = RecoveryCommandTransactionBinding.Validate(Payload("ReleaseExam"), Manifest(), Journal("Restoring"));
+        Assert.Equal("Restoring", state);
     }
 
     [Fact]

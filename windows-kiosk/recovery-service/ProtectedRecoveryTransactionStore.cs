@@ -49,12 +49,12 @@ public sealed class ProtectedRecoveryTransactionStore : IProtectedRecoveryTransa
     private static readonly IReadOnlyDictionary<string, HashSet<string>> AllowedTransitions =
         new Dictionary<string, HashSet<string>>(StringComparer.Ordinal)
         {
-            ["Captured"] = Set("LockdownApplying", "RecoveryRequired", "EmergencyReleased"),
-            ["LockdownApplying"] = Set("Locked", "RecoveryRequired", "EmergencyReleased"),
-            ["Locked"] = Set("ReleaseRequested", "RecoveryRequired", "EmergencyReleased"),
-            ["ReleaseRequested"] = Set("Restoring", "RecoveryRequired", "EmergencyReleased"),
-            ["Restoring"] = Set("Restored", "RecoveryRequired", "EmergencyReleased"),
-            ["RecoveryRequired"] = Set("Restoring", "EmergencyReleased"),
+            ["Captured"] = Set("LockdownApplying", "RecoveryRequired"),
+            ["LockdownApplying"] = Set("Locked", "RecoveryRequired"),
+            ["Locked"] = Set("ReleaseRequested", "RecoveryRequired"),
+            ["ReleaseRequested"] = Set("Restoring", "RecoveryRequired"),
+            ["Restoring"] = Set("Restored", "RecoveryRequired"),
+            ["RecoveryRequired"] = Set("Restoring"),
             ["Restored"] = Set(),
             ["EmergencyReleased"] = Set()
         };
@@ -135,8 +135,8 @@ public sealed class ProtectedRecoveryTransactionStore : IProtectedRecoveryTransa
     {
         if (!Guid.TryParse(transactionId, out _) || !States.Contains(nextState))
             throw new InvalidDataException("Transaction ID or recovery state is invalid.");
-        if (string.Equals(nextState, "Restored", StringComparison.Ordinal))
-            throw new InvalidOperationException("Restored can only be recorded by conditional verified-restoration completion.");
+        if (nextState is "Restored" or "EmergencyReleased")
+            throw new InvalidOperationException("Terminal release states can only be reached through a separately verified restoration completion path.");
         return WithLockAsync(async () =>
         {
             var active = await ReadActiveWithoutLockAsync(cancellationToken);

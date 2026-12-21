@@ -14,7 +14,7 @@ public static class RecoveryCommandTransactionBinding
 
     private static readonly HashSet<string> ReleaseStates = new(StringComparer.Ordinal)
     {
-        "Locked", "ReleaseRequested", "RecoveryRequired"
+        "Locked", "ReleaseRequested", "RecoveryRequired", "Restoring"
     };
 
     public static string Validate(
@@ -42,7 +42,7 @@ public static class RecoveryCommandTransactionBinding
         if (payload.Command == "ReleaseExam" && !ReleaseStates.Contains(latest.State))
             throw new InvalidDataException("ReleaseExam is not allowed in the current recovery state.");
 
-        if (payload.Command == "EmergencyRelease" && !ActiveStates.Contains(latest.State))
+        if (payload.Command == "EmergencyRelease" && !ReleaseStates.Contains(latest.State))
             throw new InvalidDataException("EmergencyRelease is not allowed in the current recovery state.");
 
         if (payload.Command is not ("GetStatus" or "ReleaseExam" or "EmergencyRelease"))
