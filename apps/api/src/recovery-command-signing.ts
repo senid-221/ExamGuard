@@ -68,7 +68,7 @@ function validateRecoveryCommandPayload(payload: RecoveryCommandPayload): void {
   if (!['ReleaseExam', 'EmergencyRelease', 'GetStatus'].includes(payload.command))
     throw new Error('Recovery command is not allowlisted.');
   for (const [name, value] of [['issuedAtUtc', payload.issuedAtUtc], ['expiresAtUtc', payload.expiresAtUtc]] as const) {
-    if (typeof value !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,7})?Z$/.test(value) || Number.isNaN(Date.parse(value)))
+    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,7})?Z$/.test(value) || Number.isNaN(Date.parse(value)))
       throw new Error(name + ' must be a UTC ISO-8601 timestamp ending in Z.');
   }
   const issued = Date.parse(payload.issuedAtUtc), expires = Date.parse(payload.expiresAtUtc);
