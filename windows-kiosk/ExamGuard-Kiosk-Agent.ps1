@@ -50,6 +50,7 @@ function Invoke-AgentApi([string]$Path,[string]$Token,$Body) {
 function Get-ManagedEdgeProcesses {
   Get-CimInstance Win32_Process -Filter "Name='msedge.exe'" -ErrorAction SilentlyContinue | Where-Object {$_.CommandLine -and $_.CommandLine.Contains($script:ProfilePath)}
 }
+function Get-ManagedKioskEdgeProcesses { Get-ManagedEdgeProcesses | Where-Object { $_.CommandLine.Contains('--kiosk') } }
 function Stop-ManagedEdge {
   foreach($p in @(Get-ManagedEdgeProcesses)){try{Stop-Process -Id ([int]$p.ProcessId) -Force -ErrorAction Stop}catch{}}
   Start-Sleep -Milliseconds 700
@@ -105,7 +106,7 @@ function Start-KioskSession($Reply) {
   $s=$Reply.session; if(-not $s -or -not $s.lease){throw 'Missing signed kiosk lease.'}
   $claims=Test-SignedLease $s.lease $script:DeviceToken
   if([string]$claims.sessionId -ne [string]$s.id){throw 'Lease session does not match the command.'}
-  if($script:ActiveSessionId -eq [string]$s.id){if(@(Get-ManagedEdgeProcesses).Count -gt 0){return};$script:ActiveStopwatch=$null;$script:ActiveRemainingMs=0}
+  if($script:ActiveSessionId -eq [string]$s.id){if(@(Get-ManagedKioskEdgeProcesses).Count -gt 0){return};$script:ActiveStopwatch=$null;$script:ActiveRemainingMs=0}
   elseif($script:ActiveSessionId){Release-ActiveSession 'replaced_by_new_session'}
   Stop-ManagedEdge
   $serverNow=[DateTimeOffset]::Parse([string]$Reply.serverTime).ToUnixTimeMilliseconds()
