@@ -56,6 +56,51 @@ public sealed class RecoveryReleaseOrchestrationCoordinatorTests
         Assert.Contains(plan.BlockingReasons, reason => reason.Contains("terminal failure", StringComparison.Ordinal));
     }
 
+    [Theory]
+    [InlineData("AssignedAccess", "KeyboardFilter")]
+    [InlineData("KeyboardFilter", "AssignedAccess")]
+    public void RestoringPlanShowsMissingAdapterExplicitly(string startedAdapter, string missingAdapter)
+    {
+        var manifest = Manifest();
+        var progress = new[]
+        {
+            Progress(1, manifest, startedAdapter, "RestoreStarted")
+        };
+
+        var plan = _coordinator.CreatePlan(manifest, Journal(manifest, "Restoring"), progress);
+
+        Assert.Equal("RestoreStarted", plan.AdapterProgress[startedAdapter]);
+        Assert.Equal("NotStarted", plan.AdapterProgress[missingAdapter]);
+        Assert.Contains(plan.BlockingReasons, reason => reason.Contains(missingAdapter, StringComparison.Ordinal));
+        Assert.Equal("ResumeFromDurableAdapterProgressAfterAcceptance", plan.NextSafeStep);
+        Assert.False(plan.RestoreExecutionEnabled);
+        Assert.False(plan.RebootRequested);
+        Assert.False(plan.TerminalCompletionAllowed);
+    }
+
+    [Theory]
+    [InlineData("AssignedAccess", "RestoreFailed")]
+    [InlineData("KeyboardFilter", "VerificationFailed")]
+    public void FailedAdapterIsNamedForPlatformAdminReview(string adapter, string failedStage)
+    {
+        var manifest = Manifest();
+        var progress = new[]
+        {
+            Progress(1, manifest, adapter, "RestoreStarted"),
+            Progress(2, manifest, adapter, failedStage)
+        };
+
+        var plan = _coordinator.CreatePlan(manifest, Journal(manifest, "Restoring"), progress);
+
+        Assert.Equal(failedStage, plan.AdapterProgress[adapter]);
+        Assert.Equal("NotStarted", plan.AdapterProgress[adapter == "AssignedAccess" ? "KeyboardFilter" : "AssignedAccess"]);
+        Assert.Contains(plan.BlockingReasons, reason => reason.Contains(adapter, StringComparison.Ordinal));
+        Assert.Equal("PlatformAdminReviewRequired", plan.NextSafeStep);
+        Assert.False(plan.RestoreExecutionEnabled);
+        Assert.False(plan.RebootRequested);
+        Assert.False(plan.TerminalCompletionAllowed);
+    }
+
     [Fact]
     public void RecoveryRequiredNeverAutomaticallyResumes()
     {
