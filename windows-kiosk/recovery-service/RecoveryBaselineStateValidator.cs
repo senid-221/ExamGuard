@@ -2,11 +2,6 @@ using System.Text.Json;
 
 namespace ExamGuard.RecoveryService;
 
-/// <summary>
-/// Validates the exact, data-only baseline shapes accepted by the Windows
-/// restore pipeline. This does not apply policy and does not interpret values
-/// as commands.
-/// </summary>
 public static class RecoveryBaselineStateValidator
 {
     public static void Validate(string adapterId, JsonElement originalState)
@@ -16,14 +11,9 @@ public static class RecoveryBaselineStateValidator
 
         switch (adapterId)
         {
-            case "AssignedAccess":
-                ValidateAssignedAccess(originalState);
-                break;
-            case "KeyboardFilter":
-                ValidateKeyboardFilter(originalState);
-                break;
-            default:
-                throw new InvalidDataException($"Unsupported baseline adapter '{adapterId}'.");
+            case "AssignedAccess": ValidateAssignedAccess(originalState); break;
+            case "KeyboardFilter": ValidateKeyboardFilter(originalState); break;
+            default: throw new InvalidDataException($"Unsupported baseline adapter '{adapterId}'.");
         }
     }
 
@@ -43,9 +33,7 @@ public static class RecoveryBaselineStateValidator
                 throw new InvalidDataException("Assigned Access profile XML exceeds the 1 MiB safety limit.");
         }
         else if (profile.ValueKind != JsonValueKind.Null)
-        {
             throw new InvalidDataException("An unconfigured Assigned Access baseline must store profileXml as null.");
-        }
     }
 
     private static void ValidateKeyboardFilter(JsonElement state)
@@ -54,10 +42,10 @@ public static class RecoveryBaselineStateValidator
         if (!state.TryGetProperty("featureEnabled", out var enabled) ||
             enabled.ValueKind is not (JsonValueKind.True or JsonValueKind.False) ||
             !state.TryGetProperty("rules", out var rules) ||
-            rules.ValueKind != JsonValueKind.Array ||
-            rules.GetArrayLength() > 512)
+            rules.ValueKind != JsonValueKind.Array || rules.GetArrayLength() > 512)
             throw new InvalidDataException("Keyboard Filter baseline requires a boolean featureEnabled value and a bounded rules array.");
 
+        var seenKeys = new HashSet<string>(StringComparer.Ordinal);
         foreach (var rule in rules.EnumerateArray())
         {
             if (rule.ValueKind != JsonValueKind.Object)
@@ -65,11 +53,12 @@ public static class RecoveryBaselineStateValidator
             EnsureOnly(rule, "key", "action", "originalValue");
             if (!rule.TryGetProperty("key", out var key) || key.ValueKind != JsonValueKind.String ||
                 string.IsNullOrWhiteSpace(key.GetString()) || key.GetString()!.Length > 128 ||
+                !seenKeys.Add(key.GetString()!) ||
                 !rule.TryGetProperty("action", out var action) || action.ValueKind != JsonValueKind.String ||
-                string.IsNullOrWhiteSpace(action.GetString()) || action.GetString()!.Length > 64 ||
+                action.GetString() != "Enabled" ||
                 !rule.TryGetProperty("originalValue", out var original) ||
-                original.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null)
-                throw new InvalidDataException("Keyboard Filter rule is missing a bounded key, action, or originalValue.");
+                original.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+                throw new InvalidDataException("Keyboard Filter rule must have a unique key, Enabled action, and boolean originalValue.");
         }
     }
 
@@ -78,9 +67,7 @@ public static class RecoveryBaselineStateValidator
         var permitted = new HashSet<string>(allowed, StringComparer.Ordinal);
         var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach (var property in element.EnumerateObject())
-        {
             if (!permitted.Contains(property.Name) || !seen.Add(property.Name))
                 throw new InvalidDataException($"Unknown or duplicate baseline property '{property.Name}'.");
-        }
     }
 }
