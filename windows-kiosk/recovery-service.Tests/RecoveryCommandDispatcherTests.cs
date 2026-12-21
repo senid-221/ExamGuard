@@ -70,5 +70,10 @@ public sealed class RecoveryCommandDispatcherTests
             Transitions++;
             throw new InvalidOperationException("Dispatcher must not mutate journal state.");
         }
+
+        public Task<RecoveryTransactionJournalEntry> CompleteVerifiedRestorationAsync(
+            string transactionId, long expectedJournalSequence, string expectedJournalEntrySha256,
+            CancellationToken cancellationToken) =>
+            throw new InvalidOperationException("Dispatcher must not complete recovery transactions.");
     }
 }

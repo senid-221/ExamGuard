@@ -35,7 +35,9 @@ public sealed class ProtectedRecoveryTransactionStoreTests : IDisposable
         Assert.NotNull(await store.ReadActiveAsync(CancellationToken.None));
         await store.TransitionAsync(manifest.TransactionId, "ReleaseRequested", CancellationToken.None);
         await store.TransitionAsync(manifest.TransactionId, "Restoring", CancellationToken.None);
-        var restored = await store.TransitionAsync(manifest.TransactionId, "Restored", CancellationToken.None);
+        var restoring = (await store.ReadJournalAsync(manifest.TransactionId, CancellationToken.None)).Last();
+        var restored = await store.CompleteVerifiedRestorationAsync(
+            manifest.TransactionId, restoring.Sequence, restoring.EntrySha256, CancellationToken.None);
         Assert.Equal(6, restored.Sequence);
         Assert.Null(await store.ReadActiveAsync(CancellationToken.None));
         var history = await store.ReadJournalAsync(manifest.TransactionId, CancellationToken.None);
@@ -106,6 +108,36 @@ public sealed class ProtectedRecoveryTransactionStoreTests : IDisposable
             store.TransitionAsync(Guid.NewGuid().ToString(), "Restoring", CancellationToken.None));
     }
 
+    [Fact]
+    public async Task GenericTransitionCannotMarkTransactionRestored()
+    {
+        var store = new ProtectedRecoveryTransactionStore(_root, "Local\\ExamGuardTest-" + Guid.NewGuid().ToString("N"));
+        var manifest = CreateManifest();
+        await store.CreateAsync(manifest, CancellationToken.None);
+        await store.TransitionAsync(manifest.TransactionId, "LockdownApplying", CancellationToken.None);
+        await store.TransitionAsync(manifest.TransactionId, "Locked", CancellationToken.None);
+        await store.TransitionAsync(manifest.TransactionId, "ReleaseRequested", CancellationToken.None);
+        await store.TransitionAsync(manifest.TransactionId, "Restoring", CancellationToken.None);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => store.TransitionAsync(manifest.TransactionId, "Restored", CancellationToken.None));
+        Assert.Equal("Restoring", (await store.ReadJournalAsync(manifest.TransactionId, CancellationToken.None)).Last().State);
+    }
+
+    [Fact]
+    public async Task VerifiedCompletionRejectsStaleJournalTail()
+    {
+        var store = new ProtectedRecoveryTransactionStore(_root, "Local\\ExamGuardTest-" + Guid.NewGuid().ToString("N"));
+        var manifest = CreateManifest();
+        await store.CreateAsync(manifest, CancellationToken.None);
+        await store.TransitionAsync(manifest.TransactionId, "LockdownApplying", CancellationToken.None);
+        await store.TransitionAsync(manifest.TransactionId, "Locked", CancellationToken.None);
+        await store.TransitionAsync(manifest.TransactionId, "ReleaseRequested", CancellationToken.None);
+        var restoring = await store.TransitionAsync(manifest.TransactionId, "Restoring", CancellationToken.None);
+        await store.TransitionAsync(manifest.TransactionId, "RecoveryRequired", CancellationToken.None);
+        await store.TransitionAsync(manifest.TransactionId, "Restoring", CancellationToken.None);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => store.CompleteVerifiedRestorationAsync(manifest.TransactionId, restoring.Sequence, restoring.EntrySha256, CancellationToken.None));
+        Assert.Equal("Restoring", (await store.ReadJournalAsync(manifest.TransactionId, CancellationToken.None)).Last().State);
+        Assert.NotNull(await store.ReadActiveAsync(CancellationToken.None));
+    }
     private static RecoveryTransactionManifest CreateManifest()
     {
         const string snapshot = "{\"schemaVersion\":1,\"adapters\":[]}";

@@ -30,6 +30,9 @@ public interface IProtectedRecoveryTransactionStore
     Task<IReadOnlyList<RecoveryTransactionJournalEntry>> ReadJournalAsync(string transactionId, CancellationToken cancellationToken);
     Task<RecoveryTransactionJournalEntry> TransitionAsync(
         string transactionId, string nextState, CancellationToken cancellationToken);
+    Task<RecoveryTransactionJournalEntry> CompleteVerifiedRestorationAsync(
+        string transactionId, long expectedJournalSequence, string expectedJournalEntrySha256,
+        CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -132,6 +135,8 @@ public sealed class ProtectedRecoveryTransactionStore : IProtectedRecoveryTransa
     {
         if (!Guid.TryParse(transactionId, out _) || !States.Contains(nextState))
             throw new InvalidDataException("Transaction ID or recovery state is invalid.");
+        if (string.Equals(nextState, "Restored", StringComparison.Ordinal))
+            throw new InvalidOperationException("Restored can only be recorded by conditional verified-restoration completion.");
         return WithLockAsync(async () =>
         {
             var active = await ReadActiveWithoutLockAsync(cancellationToken);
@@ -150,6 +155,39 @@ public sealed class ProtectedRecoveryTransactionStore : IProtectedRecoveryTransa
         }, cancellationToken);
     }
 
+    /// <summary>
+    /// Appends Restored only if the exact Restoring journal entry that was verified is still current.
+    /// </summary>
+    public Task<RecoveryTransactionJournalEntry> CompleteVerifiedRestorationAsync(
+        string transactionId, long expectedJournalSequence, string expectedJournalEntrySha256,
+        CancellationToken cancellationToken)
+    {
+        if (!Guid.TryParse(transactionId, out _) || expectedJournalSequence <= 0 ||
+            string.IsNullOrWhiteSpace(expectedJournalEntrySha256) || expectedJournalEntrySha256.Length != 64)
+            throw new InvalidDataException("Verified-restoration completion binding is invalid.");
+        byte[] expectedHash;
+        try { expectedHash = Convert.FromHexString(expectedJournalEntrySha256); }
+        catch (FormatException ex) { throw new InvalidDataException("Expected journal hash is invalid.", ex); }
+        if (expectedHash.Length != 32) throw new InvalidDataException("Expected journal hash must be SHA-256.");
+
+        return WithLockAsync(async () =>
+        {
+            var active = await ReadActiveWithoutLockAsync(cancellationToken);
+            if (active is null || !string.Equals(active.TransactionId, transactionId, StringComparison.Ordinal))
+                throw new InvalidOperationException("Only the active transaction can be completed.");
+            var history = await ReadJournalWithoutLockAsync(transactionId, cancellationToken);
+            if (history.Count == 0) throw new InvalidDataException("Transaction journal has no verified history.");
+            var latest = history[^1];
+            if (!string.Equals(latest.State, "Restoring", StringComparison.Ordinal) ||
+                latest.Sequence != expectedJournalSequence ||
+                !CryptographicOperations.FixedTimeEquals(
+                    Convert.FromHexString(latest.EntrySha256), expectedHash))
+                throw new InvalidOperationException("The verified Restoring journal entry is no longer current; completion was refused.");
+            var entry = await AppendJournalAsync(transactionId, "Restored", cancellationToken);
+            File.Delete(Path.Combine(_root, "active-transaction.json"));
+            return entry;
+        }, cancellationToken);
+    }
     public Task<IReadOnlyList<RecoveryTransactionJournalEntry>> ReadJournalAsync(
         string transactionId, CancellationToken cancellationToken)
     {

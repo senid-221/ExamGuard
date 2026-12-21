@@ -68,9 +68,11 @@ public sealed class RecoveryWorker : BackgroundService
             var result = await _effectiveStateVerifier.VerifyAsync(manifest, journal, bootTime, cancellationToken);
             if (result.Status == "Verified")
             {
+                var completed = await _transactionStore.CompleteVerifiedRestorationAsync(
+                    manifest.TransactionId, latest.Sequence, latest.EntrySha256, cancellationToken);
                 _logger.LogInformation(
-                    "Post-reboot effective Windows state verified. TransactionId={TransactionId}; Adapters={Adapters}. Journal remains Restoring pending separately authorized completion.",
-                    manifest.TransactionId, string.Join(",", result.VerifiedAdapters));
+                    "Post-reboot effective Windows state verified and transaction completed. TransactionId={TransactionId}; Adapters={Adapters}; JournalSequence={Sequence}.",
+                    manifest.TransactionId, string.Join(",", result.VerifiedAdapters), completed.Sequence);
             }
             else
             {
