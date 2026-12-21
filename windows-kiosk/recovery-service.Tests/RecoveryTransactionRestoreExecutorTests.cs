@@ -120,9 +120,14 @@ public sealed class RecoveryTransactionRestoreExecutorTests
 
         Assert.True(result.RestoredAndVerified);
         Assert.Equal(new[] { "restore:KeyboardFilter", "verify:KeyboardFilter", "restore:AssignedAccess", "verify:AssignedAccess" }, calls);
-        Assert.Equal("KeyboardFilter:RestoreStarted", progress.Stages[0]);
-        Assert.Contains("KeyboardFilter:RestoreCompleted", progress.Stages);
-        Assert.Contains("KeyboardFilter:VerificationPassed", progress.Stages);
+        Assert.Equal(new[]
+        {
+            "KeyboardFilter:RestoreCompleted",
+            "KeyboardFilter:VerificationPassed",
+            "AssignedAccess:RestoreStarted",
+            "AssignedAccess:RestoreCompleted",
+            "AssignedAccess:VerificationPassed"
+        }, progress.Stages);
     }
 
     [Fact]
