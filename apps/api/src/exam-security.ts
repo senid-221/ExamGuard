@@ -5,7 +5,7 @@ import { withTenant } from './db.js';
 
 export const examSecurityRouter = Router();
 const attemptParams = z.object({ attemptId: z.string().uuid() });
-const violationBody = z.object({ event: z.enum(['tab_hidden','window_blur','fullscreen_exit']), detail: z.string().max(200).optional() });
+const violationBody = z.object({ event: z.enum(['tab_hidden','window_blur','fullscreen_exit','new_tab_shortcut','navigation_attempt','reload_attempt','print_attempt','page_exit_attempt']), detail: z.string().max(200).optional() });
 
 /** Server-authoritative deadline check. The browser timer is display-only. */
 async function finalizeIfExpired(client: any, attemptId: string, studentId: string, institutionId: string) {

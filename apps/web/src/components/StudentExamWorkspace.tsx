@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { BookOpenCheck, Clock3, LogOut } from 'lucide-react';
 import { BrandLogo } from './BrandLogo';
 import { ExamGuardMonitor } from './ExamGuardMonitor';
@@ -19,11 +19,15 @@ export function StudentExamWorkspace({ accessToken, fullName, pathname, onNaviga
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [finished, setFinished] = useState('');
+  const [teacherWarning, setTeacherWarning] = useState('');
+  const seenTeacherActions = useRef<Set<string>>(new Set());
   const [identityApproved, setIdentityApproved] = useState(false);
   const [cameraHealthy, setCameraHealthy] = useState(false);
   const handleCameraState = useCallback((ready: boolean) => setCameraHealthy(ready), []);
   const [routeOpeningId, setRouteOpeningId] = useState('');
-  const [securePreflightPassed, setSecurePreflightPassed] = useState(false);
+  const kioskSessionFromUrl = new URLSearchParams(window.location.search).get('egKioskSession');
+  const [securePreflightPassed, setSecurePreflightPassed] = useState(Boolean(kioskSessionFromUrl));
+  const [kioskSessionVerified, setKioskSessionVerified] = useState(false);
 
   const request = useCallback(async (path: string, method = 'GET', body?: unknown) => {
     const response = await fetch(`${API}/api${path}`, {
@@ -45,20 +49,74 @@ export function StudentExamWorkspace({ accessToken, fullName, pathname, onNaviga
   }, [request]);
 
   useEffect(() => { void loadExams(); }, [loadExams]);
+  const handleTeacherWarning = useCallback((note: string) => setTeacherWarning(note), []);
+  const handleTeacherEnded = useCallback((status: string) => {
+    setFinished(status === 'voided' ? 'Your teacher ended this examination. Contact your teacher for details.' : 'Your examination has ended.');
+    setActive(null);
+    onNavigate('/student/dashboard');
+    void loadExams();
+  }, [loadExams, onNavigate]);
+
+  useEffect(() => {
+    if (!active) return;
+    let stopped = false;
+    const pollTeacherActions = async () => {
+      try {
+        const response = await fetch(`${API}/api/ai/proctoring/attempts/${active.attempt.id}/student-actions`, {
+          headers: { Authorization: `Bearer ${accessToken}` }
+        });
+        if (!response.ok) return;
+        const data = await response.json();
+        if (stopped) return;
+        if (data.status !== 'in_progress') {
+          handleTeacherEnded(data.status);
+          return;
+        }
+        for (const action of data.actions || []) {
+          if (action.action_type === 'warning' && !seenTeacherActions.current.has(action.id)) {
+            seenTeacherActions.current.add(action.id);
+            handleTeacherWarning(action.note || 'Your teacher has sent you a warning. Please follow the examination rules.');
+          }
+        }
+      } catch { /* Retry on the next poll; never unlock or alter the exam on network errors. */ }
+    };
+    void pollTeacherActions();
+    const timer = window.setInterval(() => void pollTeacherActions(), 4000);
+    return () => { stopped = true; window.clearInterval(timer); };
+  }, [active?.attempt.id, accessToken, handleTeacherEnded, handleTeacherWarning]);
+
 
   const routeMatch = pathname.match(/^\/student\/exams\/([^/]+)\/(instructions|take)$/);
   const routeExamId = routeMatch?.[1];
   const routeStep = routeMatch?.[2];
 
   useEffect(() => {
+    const sessionId = new URLSearchParams(window.location.search).get('egKioskSession');
+    if (!sessionId) { setKioskSessionVerified(true); return; }
+    let cancelled = false;
+    fetch('http://127.0.0.1:17831/status', { mode: 'cors', cache: 'no-store' })
+      .then(response => { if (!response.ok) throw new Error('Windows Kiosk Agent is unavailable.'); return response.json(); })
+      .then(data => {
+        if (cancelled) return;
+        if (data.activeSessionId !== sessionId) throw new Error('This exam window is not attached to the active Windows kiosk session.');
+        setKioskSessionVerified(true);
+        setSecurePreflightPassed(true);
+      })
+      .catch(error => { if (!cancelled) setError(error instanceof Error ? error.message : 'Could not verify the Windows kiosk session.'); });
+    return () => { cancelled = true; };
+  }, []);
+
+  useEffect(() => {
+    const kioskSessionId = new URLSearchParams(window.location.search).get('egKioskSession');
     if (routeStep !== 'take' || !routeExamId || loading || active || busy || routeOpeningId === routeExamId) return;
-    if (!securePreflightPassed || !document.fullscreenElement) {
+    if (kioskSessionId && !kioskSessionVerified) return;
+    if (!securePreflightPassed || (kioskSessionId ? !kioskSessionVerified : !document.fullscreenElement)) {
       setError('Secure Exam Mode is required. Return to the exam instructions and complete the device check before starting.');
       return;
     }
     const exam = exams.find(item => item.id === routeExamId);
     if (exam) { setRouteOpeningId(routeExamId); void openAttempt(exam); }
-  }, [routeStep, routeExamId, loading, active, busy, exams, routeOpeningId]);
+  }, [routeStep, routeExamId, loading, active, busy, exams, routeOpeningId, securePreflightPassed, kioskSessionVerified]);
 
   // Debounced autosave protects focused free-text answers if the timer expires.
   useEffect(() => {
@@ -95,7 +153,7 @@ export function StudentExamWorkspace({ accessToken, fullName, pathname, onNaviga
   }
 
   async function openAttempt(exam: Exam) {
-    setBusy(true); setError(''); setFinished(''); setIdentityApproved(false);
+    setBusy(true); setError(''); setFinished(''); setTeacherWarning(''); seenTeacherActions.current.clear(); setIdentityApproved(false);
     try {
       if (exam.attempt_id && exam.attempt_status === 'in_progress') {
         const data = await request(`/exams/attempts/${exam.attempt_id}`);
@@ -158,20 +216,46 @@ export function StudentExamWorkspace({ accessToken, fullName, pathname, onNaviga
 
   if (active) return <div className="student-exam-shell">
     <LocalFaceMatch accessToken={accessToken} attemptId={active.attempt.id} onReviewPending={() => setIdentityApproved(false)} onApproved={(startedAt) => {
-      void request(`/exams/attempts/${active.attempt.id}`).then(data => {
+      void (async () => {
+        // Require the managed Microsoft Edge profile; the local Agent will relaunch this exact profile in kiosk mode.
+        if (!navigator.userAgent.includes('Edg/')) throw new Error('Open ExamGuard using the ExamGuard desktop shortcut in Microsoft Edge.');
+        // Device identity comes from the loopback-only Windows Agent, never from a user-entered device ID.
+        const challengeBytes = crypto.getRandomValues(new Uint8Array(32));
+        const challenge = Array.from(challengeBytes, value => value.toString(16).padStart(2, '0')).join('');
+        const localResponse = await fetch(`http://127.0.0.1:17831/status?challenge=${challenge}`, { mode: 'cors', cache: 'no-store' });
+        if (!localResponse.ok) throw new Error('ExamGuard Windows Kiosk Agent is not responding. Contact the school IT Teacher.');
+        const localAgent = await localResponse.json();
+        if (!localAgent.deviceId) throw new Error('This Windows PC is not enrolled in ExamGuard Kiosk Management.');
+        if (!localAgent.challengeSignature) throw new Error('The local Agent could not prove this school device identity.');
+        const kiosk = await request('/kiosk/sessions/start', 'POST', { attemptId: active.attempt.id, deviceId: localAgent.deviceId, challenge, challengeSignature: localAgent.challengeSignature });
+        const sessionId = kiosk.session?.id;
+        if (!sessionId) throw new Error('The server did not create a kiosk session.');
+        // Wait for the local Agent to receive the signed lease and enter kiosk mode.
+        let kioskReady = false;
+        for (let i = 0; i < 60; i++) {
+          const statusResponse = await fetch('http://127.0.0.1:17831/status', { mode: 'cors', cache: 'no-store' });
+          if (statusResponse.ok) {
+            const status = await statusResponse.json();
+            if (status.activeSessionId === sessionId) { kioskReady = true; break; }
+          }
+          await new Promise(resolve => window.setTimeout(resolve, 500));
+        }
+        if (!kioskReady) throw new Error('Windows Kiosk did not confirm the exam session. Do not continue; ask the IT Teacher to check the enrolled PC.');
+        const data = await request(`/exams/attempts/${active.attempt.id}`);
         if (data.identityApprovalRequired) throw new Error('Teacher approval is not yet available.');
         const initial: Record<string, unknown> = {};
         for (const q of data.questions as Question[]) if (q.answer !== null && q.answer !== undefined) initial[q.id] = q.answer;
         setAnswers(initial);
         setActive(current => current ? { ...current, attempt: { ...data.attempt, started_at: startedAt }, questions: data.questions } : current);
         setIdentityApproved(true);
-      }).catch(e => setError(e instanceof Error ? e.message : 'Could not load approved exam questions.'));
+      })().catch(e => setError(e instanceof Error ? e.message : 'Could not activate the approved exam and Windows kiosk.'));
     }} />
     {identityApproved && <LocalProctorMonitor attemptId={active.attempt.id} accessToken={accessToken} onCameraState={handleCameraState} />}
     {identityApproved && <ExamGuardMonitor attemptId={active.attempt.id} accessToken={accessToken} startedAt={active.attempt.started_at} durationMinutes={active.exam.duration_minutes} apiBaseUrl={API} onFinished={status => { setFinished(status === 'voided' ? 'Your attempt was ended after a second integrity incident.' : 'Your examination has been submitted.'); setActive(null); onNavigate('/student/dashboard'); void loadExams(); }} />}
     <main className="student-exam-content"><div className="student-exam-heading"><div><span className="eyebrow">SECURE EXAMINATION</span><h1>{active.exam.title}</h1><p>{active.exam.instructions || 'Read each question carefully and submit before the timer ends.'}</p></div><button className="primary" onClick={submit} disabled={busy || !identityApproved || !cameraHealthy}>Submit exam</button></div>
       {error && <div className="error">{error}</div>}
-      {!identityApproved ? <div className="notice">Your exam questions are locked until your teacher confirms the SDMS identity check. Keep the camera page open or contact your supervisor.</div> : !cameraHealthy ? <div className="notice">Camera connection lost. Your exam is paused and all questions are locked. Restore camera access to continue.</div> : <>{active.questions.map((q, index) => <section className="student-question" key={q.id}><div className="student-question-meta"><b>Question {index + 1}</b><span>{q.points} points</span></div><h2>{q.prompt}</h2>
+      {teacherWarning && <div className="notice" role="alert"><b>Teacher warning</b><p>{teacherWarning}</p></div>}
+      {!identityApproved ? <div className="notice">Your exam questions are locked until your teacher confirms the SDMS identity check. Keep the camera page open or contact your supervisor.</div> : !cameraHealthy ? <div className="notice">Camera connection lost. Your exam questions are locked until your teacher requests a reconnect and you confirm camera access. The exam timer continues.</div> : <>{active.questions.map((q, index) => <section className="student-question" key={q.id}><div className="student-question-meta"><b>Question {index + 1}</b><span>{q.points} points</span></div><h2>{q.prompt}</h2>
         {Array.isArray(q.options) && q.options.length > 0 ? <div className="student-options">{q.options.map((option: any, i) => { const value = typeof option === 'string' ? option : String(option.value ?? option.id ?? option.label ?? i); const label = typeof option === 'string' ? option : String(option.label ?? option.text ?? value); return <label key={value}><input type={q.question_type === 'multiple_choice' ? 'checkbox' : 'radio'} name={q.id} checked={q.question_type === 'multiple_choice' ? Array.isArray(answers[q.id]) && (answers[q.id] as unknown[]).includes(value) : answers[q.id] === value} onChange={e => { if (q.question_type === 'multiple_choice') { const prev = Array.isArray(answers[q.id]) ? answers[q.id] as string[] : []; void saveAnswer(q.id, e.target.checked ? [...prev, value] : prev.filter(x => x !== value)); } else void saveAnswer(q.id, value); }} /><span>{label}</span></label>; })}</div> : <textarea value={String(answers[q.id] ?? '')} onChange={e => { setAnswers(current => ({ ...current, [q.id]: e.target.value })); }}  placeholder="Type your answer here…" rows={4} />}
       </section>)}
       <button className="primary full" onClick={submit} disabled={busy || !identityApproved || !cameraHealthy}>Submit examination</button></>}

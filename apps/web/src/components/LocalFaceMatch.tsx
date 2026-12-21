@@ -34,6 +34,19 @@ export function LocalFaceMatch({ accessToken, attemptId, onReviewPending, onAppr
           faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL)
         ]);
         if (stopped) return;
+        // After the Agent relaunches Edge in kiosk mode, reuse the teacher's existing approval.
+        const priorReviewResponse = await fetch(`${API}/api/identity/match-reviews/attempt/${attemptId}`, {
+          headers: { Authorization: `Bearer ${accessToken}` }, cache: 'no-store'
+        });
+        if (priorReviewResponse.ok) {
+          const priorReviewData = await priorReviewResponse.json();
+          if (priorReviewData.review?.status === 'approved' && priorReviewData.review.started_at) {
+            setStatus('Your teacher has already confirmed your identity. Reconnecting to the active kiosk session…');
+            onReviewPending(false);
+            onApproved(priorReviewData.review.started_at);
+            return;
+          }
+        }
         stream = await navigator.mediaDevices.getUserMedia({
           audio: false,
           video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }

@@ -1,0 +1,32 @@
+name: Windows Kiosk Recovery Service
+
+on:
+  pull_request:
+    paths:
+      - "windows-kiosk/recovery-service/**"
+      - "windows-kiosk/recovery-service.Tests/**"
+      - ".github/workflows/kiosk-recovery-service.yml"
+  push:
+    branches: [main]
+    paths:
+      - "windows-kiosk/recovery-service/**"
+      - "windows-kiosk/recovery-service.Tests/**"
+      - ".github/workflows/kiosk-recovery-service.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-recovery-service:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - name: Restore
+        run: dotnet restore windows-kiosk/recovery-service/ExamGuard.RecoveryService.csproj
+      - name: Build
+        run: dotnet build windows-kiosk/recovery-service/ExamGuard.RecoveryService.csproj --configuration Release --no-restore
+      - name: Run recovery service tests
+        run: dotnet test windows-kiosk/recovery-service.Tests/ExamGuard.RecoveryService.Tests.csproj --configuration Release
