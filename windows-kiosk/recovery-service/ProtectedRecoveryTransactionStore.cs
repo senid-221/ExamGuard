@@ -115,8 +115,15 @@ public sealed class ProtectedRecoveryTransactionStore : IProtectedRecoveryTransa
             if (!string.Equals(manifest.TransactionId, pointer.TransactionId, StringComparison.Ordinal))
                 throw new InvalidDataException("Active pointer and manifest do not match.");
             var journal = await ReadJournalWithoutLockAsync(pointer.TransactionId, cancellationToken);
-            if (journal.Count == 0 || journal[^1].State is "Restored" or "EmergencyReleased")
-                throw new InvalidDataException("Active pointer conflicts with the terminal or missing journal state.");
+            if (journal.Count == 0)
+                throw new InvalidDataException("Active pointer has no journal history.");
+            if (journal[^1].State is "Restored" or "EmergencyReleased")
+            {
+                // Recover the crash window where the terminal journal record was flushed
+                // but the active-pointer deletion had not yet completed.
+                File.Delete(activePath);
+                return null;
+            }
             return manifest;
         }, cancellationToken);
 
