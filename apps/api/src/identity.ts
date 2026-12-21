@@ -102,6 +102,31 @@ identityRouter.patch('/match-reviews/:reviewId', requireAuth, requireRoles('it_t
     const body = decisionBody.safeParse(req.body);
     if (!id.success || !body.success) return res.status(400).json({ error: 'INVALID_INPUT' });
     const result = await withTenant(req.user!.institutionId!, async client => {
+      const current = await client.query(
+        `SELECT id, attempt_id, student_id
+         FROM student_identity_match_reviews
+         WHERE id=$1 AND institution_id=$2 AND status IN ('pending','rejected')
+         FOR UPDATE`,
+        [id.data, req.user!.institutionId]
+      );
+      if (!current.rowCount) return null;
+
+      let startedAt: string | null = null;
+      if (body.data.decision === 'approved') {
+        // Approval and exam start are one transaction. Never mark identity approved
+        // if the associated student attempt is no longer active or does not belong
+        // to the student recorded on this review.
+        const attempt = await client.query(
+          `UPDATE exam_attempts
+           SET started_at=COALESCE(started_at, now())
+           WHERE id=$1 AND student_id=$2 AND institution_id=$3 AND status='in_progress'
+           RETURNING started_at`,
+          [current.rows[0].attempt_id, current.rows[0].student_id, req.user!.institutionId]
+        );
+        if (!attempt.rowCount) return null;
+        startedAt = attempt.rows[0].started_at;
+      }
+
       const updated = await client.query(
         `UPDATE student_identity_match_reviews
          SET status=$1, teacher_id=$2, teacher_note=$3, reviewed_at=now()
@@ -110,16 +135,6 @@ identityRouter.patch('/match-reviews/:reviewId', requireAuth, requireRoles('it_t
         [body.data.decision, req.user!.id, body.data.note ?? null, id.data, req.user!.institutionId]
       );
       if (!updated.rowCount) return null;
-      let startedAt: string | null = null;
-      if (body.data.decision === 'approved') {
-        const attempt = await client.query(
-          `UPDATE exam_attempts SET started_at=now()
-           WHERE id=$1 AND institution_id=$2 AND status='in_progress'
-           RETURNING started_at`,
-          [updated.rows[0].attempt_id, req.user!.institutionId]
-        );
-        startedAt = attempt.rows[0]?.started_at ?? null;
-      }
       return { ...updated.rows[0], started_at: startedAt };
     });
     if (!result) return res.status(404).json({ error: 'PENDING_REVIEW_NOT_FOUND' });
