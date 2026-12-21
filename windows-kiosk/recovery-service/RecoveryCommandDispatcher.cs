@@ -71,17 +71,23 @@ public sealed class RecoveryCommandDispatcher : IRecoveryCommandDispatcher
         if (payload.Command is not ("ReleaseExam" or "EmergencyRelease"))
             throw new InvalidDataException("The recovery command is not supported by the dispatcher.");
 
-        // A signed release request is durable intent only. Assess readiness after the
-        // intent is durable, but never advance to Restoring in this coordinator.
-        if (currentState == "Locked")
+        // Normal and emergency requests have distinct durable audit states.
+        // Cross-command retries are rejected instead of reusing the other intent.
+        var emergency = payload.Command == "EmergencyRelease";
+        var intendedState = emergency ? "EmergencyReleaseRequested" : "ReleaseRequested";
+        var otherIntent = emergency ? "ReleaseRequested" : "EmergencyReleaseRequested";
+        if (currentState == otherIntent)
+            throw new InvalidDataException("A different release intent is already recorded for this transaction.");
+
+        if (currentState == "Locked" || (emergency && currentState == "RecoveryRequired"))
         {
             var requested = await _store.TransitionAsync(
-                manifest.TransactionId, "ReleaseRequested", cancellationToken);
+                manifest.TransactionId, intendedState, cancellationToken);
             currentState = requested.State;
             journal = await _store.ReadJournalAsync(manifest.TransactionId, cancellationToken);
         }
 
-        if (currentState == "ReleaseRequested")
+        if (currentState == intendedState)
         {
             _ = await _readinessCoordinator.AssessAsync(manifest, journal, cancellationToken);
             return new RecoveryPipeResponse(
