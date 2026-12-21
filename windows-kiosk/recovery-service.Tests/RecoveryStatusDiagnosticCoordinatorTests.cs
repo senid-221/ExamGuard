@@ -41,6 +41,30 @@ public sealed class RecoveryStatusDiagnosticCoordinatorTests
         Assert.Contains(status.BlockingReasons,
             reason => reason.Contains("Assigned Access and Keyboard Filter", StringComparison.Ordinal));
         Assert.False(status.PlatformAdminReviewRequired);
+        Assert.NotNull(status.ReadinessAssessedAtUtc);
+        Assert.Equal(TimeSpan.Zero, status.ReadinessAssessedAtUtc!.Value.Offset);
+        AssertAllExecutionDisabled(status);
+    }
+
+    [Fact]
+    public async Task EmergencyReleaseReadinessTimestampIsUtc()
+    {
+        var store = new FakeStore("11111111-1111-4111-8111-111111111111",
+            "EmergencyReleaseRequested", Array.Empty<RecoveryAdapterProgressEntry>());
+        var coordinator = new RecoveryStatusDiagnosticCoordinator(store, new RecoveryReleaseOrchestrationCoordinator());
+
+        var status = await coordinator.GetStatusAsync(CancellationToken.None);
+
+        Assert.True(status.HasActiveTransaction);
+        Assert.Equal("EmergencyReleaseRequested", status.CurrentState);
+        Assert.NotEmpty(status.BlockingReasons);
+        Assert.Contains(status.BlockingReasons,
+            reason => reason.Contains("Representative Windows 10/11", StringComparison.Ordinal));
+        Assert.Contains(status.BlockingReasons,
+            reason => reason.Contains("Platform Admin emergency recovery path", StringComparison.Ordinal));
+        Assert.NotNull(status.ReadinessAssessedAtUtc);
+        Assert.Equal(TimeSpan.Zero, status.ReadinessAssessedAtUtc!.Value.Offset);
+        Assert.False(status.PlatformAdminReviewRequired);
         AssertAllExecutionDisabled(status);
     }
 

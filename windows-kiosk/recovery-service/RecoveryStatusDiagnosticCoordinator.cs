@@ -12,7 +12,8 @@ public sealed record RecoveryStatusDiagnostic(
     bool RebootRequested,
     bool TerminalCompletionAllowed,
     bool ReadSucceeded = true,
-    string? DiagnosticErrorCode = null);
+    string? DiagnosticErrorCode = null,
+    DateTimeOffset? ReadinessAssessedAtUtc = null);
 
 /// <summary>
 /// Builds a read-only Platform Admin diagnostic from the protected transaction journal.
@@ -108,10 +109,12 @@ public sealed class RecoveryStatusDiagnosticCoordinator
         {
             var plan = _orchestration.CreatePlan(manifest, journal, progress);
             var blockingReasons = plan.BlockingReasons.ToList();
+            DateTimeOffset? readinessAssessedAtUtc = null;
             if (plan.ObservedState is "ReleaseRequested" or "EmergencyReleaseRequested")
             {
                 var readiness = await _readiness.AssessAsync(manifest, journal, cancellationToken);
                 blockingReasons.AddRange(readiness.BlockingReasons);
+                readinessAssessedAtUtc = DateTimeOffset.UtcNow;
             }
 
             var requiresReview = plan.NextSafeStep == "PlatformAdminReviewRequired";
@@ -125,7 +128,8 @@ public sealed class RecoveryStatusDiagnosticCoordinator
                 requiresReview,
                 RestoreExecutionEnabled: false,
                 RebootRequested: false,
-                TerminalCompletionAllowed: false);
+                TerminalCompletionAllowed: false,
+                ReadinessAssessedAtUtc: readinessAssessedAtUtc);
         }
         catch (Exception ex) when (IsDiagnosticReadFailure(ex))
         {
