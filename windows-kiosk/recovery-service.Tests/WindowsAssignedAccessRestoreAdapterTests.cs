@@ -55,10 +55,12 @@ public sealed class WindowsAssignedAccessRestoreAdapterTests
     public void ComparesXmlIgnoringFormattingButNotConfigurationContent()
     {
         var compact = Config;
-        var formatted = """<?xml version="1.0" encoding="utf-8"?>
+        var formatted = """
+            <?xml version="1.0" encoding="utf-8"?>
             <AssignedAccessConfiguration xmlns="http://schemas.microsoft.com/AssignedAccess/2017/config">
               <Profiles />
-            </AssignedAccessConfiguration>""";
+            </AssignedAccessConfiguration>
+            """;
         var different = """<AssignedAccessConfiguration xmlns="http://schemas.microsoft.com/AssignedAccess/2017/config"><Configs /></AssignedAccessConfiguration>""";
 
         Assert.True(WindowsAssignedAccessRestoreAdapter.EquivalentXml(compact, formatted));
