@@ -14,6 +14,11 @@ export function LocalProctorMonitor({ attemptId, accessToken, onCameraState }: P
   const reconnectReportedRef = useRef(false);
   const [message, setMessage] = useState('Starting continuous camera checks…');
   const [cameraReady, setCameraReady] = useState(false);
+ fix/camera-reconnect-control
+  const [reconnectAttempt, setReconnectAttempt] = useState(0);
+  const [reconnecting, setReconnecting] = useState(false);
+  const cameraReadyRef = useRef(false);
+=======
   const [teacherRequest, setTeacherRequest] = useState(false);
   const [responding, setResponding] = useState(false);
   const [reconnectAttempt, setReconnectAttempt] = useState(0);
@@ -57,6 +62,7 @@ export function LocalProctorMonitor({ attemptId, accessToken, onCameraState }: P
       setMessage(error instanceof Error ? error.message : 'Could not confirm the camera request.');
     } finally { setResponding(false); }
   }
+ main
 
   useEffect(() => {
     let stopped = false;
@@ -87,6 +93,10 @@ export function LocalProctorMonitor({ attemptId, accessToken, onCameraState }: P
         setCameraReady(ready);
         onCameraState(ready);
       }
+ fix/camera-reconnect-control
+      if (ready) setReconnecting(false);
+=======
+ main
       if (!ready) {
         setMessage('Camera connection was interrupted. Exam questions remain locked until the camera is restored.');
         if (!cameraWasLost) {
@@ -154,9 +164,21 @@ export function LocalProctorMonitor({ attemptId, accessToken, onCameraState }: P
         }
 
         timer = window.setInterval(() => {
+ fix/camera-reconnect-control
+          const current = videoRef.current;
+          const activeTrack = stream?.getVideoTracks()[0];
+          const videoHealthy = Boolean(activeTrack && activeTrack.readyState === 'live' && !activeTrack.muted && current && current.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA);
+          if (!videoHealthy) {
+            markCamera(false);
+            return;
+          }
+          if (!cameraReadyRef.current) markCamera(true);
+          if (!landmarker || !current) return;
+=======
           if (!checkHealth()) { markCamera(false); return; }
           if (!cameraReadyRef.current) markCamera(true);
           if (!landmarker) return;
+ main
           try {
             const result = landmarker.detectForVideo(video, performance.now());
             const faces = result.faceLandmarks || [];
@@ -182,7 +204,13 @@ export function LocalProctorMonitor({ attemptId, accessToken, onCameraState }: P
           } catch {
             setMessage('The local camera model encountered an error. Camera access is still checked; ask the teacher for help.');
           }
-        }, 650);
+        }, 650); fix/camera-reconnect-control
+      } catch (error) {
+        if (!stopped) {
+          markCamera(false);
+          setReconnecting(false);
+          setMessage(error instanceof Error ? error.message : 'Camera monitoring could not start.');
+=======
 
         try {
           const vision = await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22/wasm');
@@ -193,6 +221,7 @@ export function LocalProctorMonitor({ attemptId, accessToken, onCameraState }: P
           });
         } catch {
           if (!stopped) setMessage('Camera is active, but AI face monitoring could not load. Keep the camera on and contact your teacher.');
+ main
         }
       } catch (error) {
         if (!stopped) markCamera(false);
@@ -204,7 +233,10 @@ export function LocalProctorMonitor({ attemptId, accessToken, onCameraState }: P
     return () => {
       stopped = true;
       cameraReadyRef.current = false;
+ fix/camera-reconnect-control
+=======
       setCameraReady(false);
+ main
       onCameraState(false);
       if (timer !== undefined) window.clearInterval(timer);
       if (heartbeatTimer !== undefined) window.clearInterval(heartbeatTimer);
@@ -218,6 +250,10 @@ export function LocalProctorMonitor({ attemptId, accessToken, onCameraState }: P
     <div className="local-face-copy">
       <strong>{cameraReady ? 'Continuous AI-assisted camera monitoring' : 'Camera monitoring — exam locked'}</strong>
       <p>{message}</p>
+ fix/camera-reconnect-control
+      {!cameraReady && <button type="button" className="primary" disabled={reconnecting} onClick={() => { setReconnecting(true); setMessage('Requesting camera access again…'); setReconnectAttempt(value => value + 1); }}>{reconnecting ? 'Reconnecting camera…' : 'Reconnect camera'}</button>}
+      <small>Privacy: face landmarks are processed in this browser. Only event type and confidence are sent to ExamGuard; no camera frames are uploaded or saved. Camera-loss and side-looking alerts are signals for teacher review.</small>
+=======
       {teacherRequest && !cameraReady && <div className="notice">
         <b>Your teacher has requested that you reconnect the exam camera.</b>
         <p>Confirm below. Your browser may ask you to allow camera access again.</p>
@@ -225,7 +261,7 @@ export function LocalProctorMonitor({ attemptId, accessToken, onCameraState }: P
           {responding ? 'Confirming request…' : 'Allow camera reconnect'}
         </button>
       </div>}
-      <small>Privacy: face landmarks are processed in this browser. Only event metadata and camera/fullscreen/page-status heartbeats are sent to ExamGuard; no camera frames are uploaded or saved.</small>
+      <small>Privacy: face landmarks are processed in this browser. Only event metadata and camera/fullscreen/page-status heartbeats are sent to ExamGuard; no camera frames are uploaded or saved.</small  main
     </div>
     <video ref={videoRef} muted playsInline autoPlay aria-label="Local exam camera preview" />
   </section>;
