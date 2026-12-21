@@ -218,11 +218,14 @@ export function StudentExamWorkspace({ accessToken, fullName, pathname, onNaviga
     <LocalFaceMatch accessToken={accessToken} attemptId={active.attempt.id} onReviewPending={() => setIdentityApproved(false)} onApproved={(startedAt) => {
       void (async () => {
         // Device identity comes from the loopback-only Windows Agent, never from a user-entered device ID.
-        const localResponse = await fetch('http://127.0.0.1:17831/status', { mode: 'cors', cache: 'no-store' });
+        const challengeBytes = crypto.getRandomValues(new Uint8Array(32));
+        const challenge = Array.from(challengeBytes, value => value.toString(16).padStart(2, '0')).join('');
+        const localResponse = await fetch(`http://127.0.0.1:17831/status?challenge=${challenge}`, { mode: 'cors', cache: 'no-store' });
         if (!localResponse.ok) throw new Error('ExamGuard Windows Kiosk Agent is not responding. Contact the school IT Teacher.');
         const localAgent = await localResponse.json();
         if (!localAgent.deviceId) throw new Error('This Windows PC is not enrolled in ExamGuard Kiosk Management.');
-        const kiosk = await request('/kiosk/sessions/start', 'POST', { attemptId: active.attempt.id, deviceId: localAgent.deviceId });
+        if (!localAgent.challengeSignature) throw new Error('The local Agent could not prove this school device identity.');
+        const kiosk = await request('/kiosk/sessions/start', 'POST', { attemptId: active.attempt.id, deviceId: localAgent.deviceId, challenge, challengeSignature: localAgent.challengeSignature });
         const sessionId = kiosk.session?.id;
         if (!sessionId) throw new Error('The server did not create a kiosk session.');
         // Wait for the local Agent to receive the signed lease and enter kiosk mode.
