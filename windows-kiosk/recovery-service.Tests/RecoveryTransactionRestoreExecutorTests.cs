@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using ExamGuard.RecoveryService;
 using Xunit;
 
@@ -48,6 +49,24 @@ public sealed class RecoveryTransactionRestoreExecutorTests
 
         await Assert.ThrowsAsync<InvalidDataException>(() => executor.RestoreAsync(request, CancellationToken.None));
         Assert.Empty(order);
+    }
+
+    [Fact]
+    public async Task RejectsIncompleteBaselineBeforeAnyAdapterIsCalled()
+    {
+        var incompleteDocument = JsonNode.Parse(Snapshot)!;
+        incompleteDocument["adapters"]!.AsArray().RemoveAt(1);
+        var incomplete = incompleteDocument.ToJsonString();
+        var calls = new List<string>();
+        var executor = new RecoveryTransactionRestoreExecutor(new IRecoveryPolicyRestoreAdapter[]
+        {
+            new FakeAdapter("AssignedAccess", calls),
+            new FakeAdapter("KeyboardFilter", calls)
+        });
+
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            executor.RestoreAsync(Request(incomplete), CancellationToken.None));
+        Assert.Empty(calls);
     }
 
     [Fact]

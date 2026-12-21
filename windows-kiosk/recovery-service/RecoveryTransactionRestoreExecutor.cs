@@ -88,8 +88,8 @@ public sealed class RecoveryTransactionRestoreExecutor
 
         if (!root.TryGetProperty("adapters", out var adapterArray) ||
             adapterArray.ValueKind != JsonValueKind.Array ||
-            adapterArray.GetArrayLength() is 0 or > 2)
-            throw new InvalidDataException("Baseline must contain one or two approved adapter snapshots.");
+            adapterArray.GetArrayLength() != 2)
+            throw new InvalidDataException("Baseline must contain exactly both approved adapter snapshots.");
 
         var snapshots = new List<(string Id, JsonElement State)>();
         var seen = new HashSet<string>(StringComparer.Ordinal);
@@ -106,6 +106,9 @@ public sealed class RecoveryTransactionRestoreExecutor
             RecoveryBaselineStateValidator.Validate(id, state);
             snapshots.Add((id, state.Clone()));
         }
+
+        if (!seen.SetEquals(AllowedAdapters))
+            throw new InvalidDataException("Baseline must contain exactly AssignedAccess and KeyboardFilter snapshots.");
 
         var restored = new List<string>();
         foreach (var snapshot in snapshots.AsEnumerable().Reverse())
