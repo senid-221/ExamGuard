@@ -71,6 +71,14 @@ public sealed class RecoveryReleaseOrchestrationCoordinator
         if (latestJournal.State == "ReleaseRequested" && progress.Count != 0)
             throw new InvalidDataException("Adapter restore progress cannot exist before the transaction enters Restoring.");
 
+        // Make both approved adapters visible in Restoring diagnostics, including
+        // adapters with no durable entry yet. Absence is not interpreted as success.
+        if (latestJournal.State == "Restoring")
+        {
+            foreach (var adapter in ApprovedAdapters)
+                latestByAdapter.TryAdd(adapter, "NotStarted");
+        }
+
         var blockers = new List<string>
         {
             "Release execution remains disabled until representative Windows 10/11 live-device acceptance is approved.",
@@ -98,12 +106,12 @@ public sealed class RecoveryReleaseOrchestrationCoordinator
             if (failed.Length > 0)
             {
                 nextStep = "PlatformAdminReviewRequired";
-                blockers.Add("A restore adapter has terminal failure progress: " + string.Join(", ", failed) + ".");
+                blockers.Add("A terminal failure requires Platform Admin review for adapter(s): " + string.Join(", ", failed) + ".");
             }
             else if (pending.Length > 0)
             {
                 nextStep = "ResumeFromDurableAdapterProgressAfterAcceptance";
-                blockers.Add("Pending adapter progress: " + string.Join(", ", pending) + ".");
+                blockers.Add("Adapter(s) with incomplete restore verification: " + string.Join(", ", pending) + ".");
             }
             else
             {
