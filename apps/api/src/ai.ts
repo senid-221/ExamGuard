@@ -188,17 +188,90 @@ aiRouter.patch('/proctoring/signals/:signalId/review', requireAuth, teachers, as
     const body = signalReviewSchema.safeParse(req.body);
     if (!id.success || !body.success) return res.status(400).json({ error: 'INVALID_INPUT' });
     const result = await withTenant(req.user!.institutionId!, async client => {
-      const saved = await client.query(
+      const reviewed = await client.query(
         `UPDATE exam_integrity_signals
          SET review_status=$1, review_note=$2, reviewed_by=$3, reviewed_at=now()
          WHERE id=$4 AND institution_id=$5 AND review_status='pending'
-         RETURNING id, review_status, review_note, reviewed_at`,
+         RETURNING id, attempt_id, student_id, event_type, review_status, review_note, reviewed_at`,
         [body.data.decision, body.data.note ?? null, req.user!.id, id.data, req.user!.institutionId]
       );
-      return saved.rows[0] ?? null;
+      const signal = reviewed.rows[0];
+      if (!signal) return null;
+
+      // Only a teacher-confirmed, sustained gaze/head-turn/multiple-person alert
+      // counts as an integrity incident. Raw AI signals never punish a student.
+      const enforceable = body.data.decision === 'confirmed' &&
+        ['gaze_away', 'head_turned_away', 'multiple_faces'].includes(signal.event_type);
+      if (!enforceable) return { signal, enforcement: null };
+
+      const active = await client.query(
+        `SELECT id, student_id, violation_count
+         FROM exam_attempts
+         WHERE id=$1 AND student_id=$2 AND institution_id=$3 AND status='in_progress'
+         FOR UPDATE`,
+        [signal.attempt_id, signal.student_id, req.user!.institutionId]
+      );
+      if (!active.rowCount) return { signal, enforcement: { applied: false, reason: 'ATTEMPT_NOT_ACTIVE' } };
+
+      const countResult = await client.query(
+        `UPDATE exam_attempts
+         SET violation_count=violation_count+1, last_violation_at=now()
+         WHERE id=$1 AND student_id=$2 AND institution_id=$3 AND status='in_progress'
+         RETURNING violation_count`,
+        [signal.attempt_id, signal.student_id, req.user!.institutionId]
+      );
+      if (!countResult.rowCount) return { signal, enforcement: { applied: false, reason: 'ATTEMPT_NOT_ACTIVE' } };
+      const count = Number(countResult.rows[0].violation_count);
+      const note = body.data.note?.trim() ||
+        (signal.event_type === 'multiple_faces'
+          ? 'Teacher confirmed that more than one person was present during the examination.'
+          : 'Teacher confirmed a repeated gaze or head-direction concern during the examination.');
+
+      if (count === 1) {
+        await client.query(
+          `INSERT INTO exam_teacher_actions
+             (institution_id,attempt_id,student_id,actor_id,action_type,note)
+           VALUES($1,$2,$3,$4,'warning',$5)`,
+          [req.user!.institutionId, signal.attempt_id, signal.student_id, req.user!.id, note]
+        );
+        await client.query(
+          `INSERT INTO audit_events(institution_id,actor_id,event_type,target_type,target_id,metadata)
+           VALUES($1,$2,'exam.integrity_warning','exam_attempt',$3,$4::jsonb)`,
+          [req.user!.institutionId, req.user!.id, signal.attempt_id,
+            JSON.stringify({ signalId: signal.id, event: signal.event_type, violationCount: count })]
+        );
+        return { signal, enforcement: { applied: true, warning: true, violations: count, blockedMinutes: 0 } };
+      }
+
+      await client.query(
+        `UPDATE exam_attempts
+         SET status='voided', submitted_at=now(), ended_reason='second_integrity_violation'
+         WHERE id=$1 AND institution_id=$2 AND status='in_progress'`,
+        [signal.attempt_id, req.user!.institutionId]
+      );
+      await client.query(
+        `UPDATE users SET blocked_until=now()+interval '1 hour'
+         WHERE id=$1 AND institution_id=$2`,
+        [signal.student_id, req.user!.institutionId]
+      );
+      await client.query(
+        `INSERT INTO exam_teacher_actions
+           (institution_id,attempt_id,student_id,actor_id,action_type,note)
+         VALUES($1,$2,$3,$4,'end_exam',$5)`,
+        [req.user!.institutionId, signal.attempt_id, signal.student_id, req.user!.id,
+          `Second teacher-confirmed integrity incident: ${note}`]
+      );
+      await client.query(
+        `INSERT INTO audit_events(institution_id,actor_id,event_type,target_type,target_id,metadata)
+         VALUES($1,$2,'exam.account_locked','user',$3,$4::jsonb)`,
+        [req.user!.institutionId, req.user!.id, signal.student_id,
+          JSON.stringify({ reason: 'second_integrity_violation', lockout_minutes: 60,
+            attemptId: signal.attempt_id, signalId: signal.id, event: signal.event_type })]
+      );
+      return { signal, enforcement: { applied: true, finished: true, status: 'voided', violations: count, blockedMinutes: 60 } };
     });
     if (!result) return res.status(404).json({ error: 'PENDING_SIGNAL_NOT_FOUND' });
-    res.json({ saved: true, signal: result });
+    res.json({ saved: true, signal: result.signal, enforcement: result.enforcement });
   } catch (error) { next(error); }
 });
 
