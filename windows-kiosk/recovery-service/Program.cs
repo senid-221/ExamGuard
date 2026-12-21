@@ -15,6 +15,7 @@ builder.Services.AddSingleton<IReadOnlyCommandRunner, WindowsPowerShellCommandRu
 builder.Services.AddSingleton<IWindowsBootTimeProvider, WindowsBootTimeProvider>();
 builder.Services.AddSingleton<IRecoveryPolicyRestoreAdapter, WindowsAssignedAccessRestoreAdapter>();
 builder.Services.AddSingleton<IRecoveryPolicyRestoreAdapter, WindowsKeyboardFilterRestoreAdapter>();
+builder.Services.AddSingleton<RecoveryTransactionRestoreExecutor>();
 builder.Services.AddSingleton<RecoveryEffectiveStateVerifier>();
 builder.Services.AddHostedService<RecoveryWorker>();
 builder.Services.AddHostedService<RecoveryCommandPipeServer>();

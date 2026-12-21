@@ -5,7 +5,7 @@ Status: **strict baseline validation and concrete Windows adapters implemented; 
 ## Implemented components
 
 - The restore executor validates the baseline snapshot SHA-256, transaction/device/session binding, UTC capture time, exact adapter allowlist, and strict adapter-state schemas.
-- The executor restores in reverse snapshot order and requires each adapter to verify the restored effective state before proceeding. It stops on missing adapters, cancellation, adapter failure, or failed verification.
+- The executor restores in reverse snapshot order and writes protected per-adapter progress before and after each operation: `RestoreStarted`, `RestoreCompleted`, then `VerificationPassed` or `VerificationFailed`. A failed restore is recorded as `RestoreFailed`. It requires each adapter to verify the restored effective state before proceeding. It stops on missing adapters, cancellation, journal failure, adapter failure, or failed verification.
 - Concrete `WindowsAssignedAccessRestoreAdapter` and `WindowsKeyboardFilterRestoreAdapter` implementations exist and are registered in the Recovery Service host.
 - Both adapters require LocalSystem execution and use the bounded PowerShell runner.
 - The service captures a read-only baseline candidate, validates it, and persists a protected transaction manifest/journal.

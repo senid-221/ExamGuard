@@ -219,7 +219,7 @@ public sealed class ProtectedRecoveryTransactionStore : IProtectedRecoveryTransa
     {
         if (!Guid.TryParse(transactionId, out _) ||
             adapterId is not ("AssignedAccess" or "KeyboardFilter") ||
-            stage is not ("RestoreStarted" or "RestoreCompleted" or "VerificationPassed" or "VerificationFailed"))
+            stage is not ("RestoreStarted" or "RestoreCompleted" or "RestoreFailed" or "VerificationPassed" or "VerificationFailed"))
             throw new InvalidDataException("Adapter progress identity or stage is invalid.");
 
         return WithLockAsync(async () =>
@@ -233,19 +233,23 @@ public sealed class ProtectedRecoveryTransactionStore : IProtectedRecoveryTransa
 
             var history = await ReadAdapterProgressWithoutLockAsync(transactionId, cancellationToken);
             var adapterHistory = history.Where(x => x.AdapterId == adapterId).ToArray();
-            var expected = adapterHistory.Length switch
+            var previousStage = adapterHistory.LastOrDefault()?.Stage;
+            var expected = previousStage switch
             {
-                0 => "RestoreStarted",
-                _ when adapterHistory[^1].Stage == "RestoreStarted" => "RestoreCompleted",
-                _ when adapterHistory[^1].Stage == "RestoreCompleted" => "VerificationPassed",
-                _ when adapterHistory[^1].Stage == "VerificationPassed" => null,
-                _ when adapterHistory[^1].Stage == "VerificationFailed" => null,
+                null => "RestoreStarted",
+                "RestoreStarted" => "RestoreCompleted",
+                "RestoreCompleted" => "VerificationPassed",
                 _ => null
             };
-            var validStage = expected == "VerificationPassed"
-                ? stage is "VerificationPassed" or "VerificationFailed"
-                : stage == expected;
-            if (expected is null || !validStage)
+            var validStage = previousStage switch
+            {
+                null => stage == "RestoreStarted",
+                "RestoreStarted" => stage is "RestoreCompleted" or "RestoreFailed",
+                "RestoreCompleted" => stage is "VerificationPassed" or "VerificationFailed",
+                _ => false
+            };
+            if (expected is null && previousStage is not ("RestoreStarted" or "RestoreCompleted") ||
+                !validStage)
                 throw new InvalidOperationException("Adapter progress stage is out of order or already terminal.");
 
             var previousHash = history.Count == 0 ? new string('0', 64) : history[^1].EntrySha256;
@@ -300,10 +304,15 @@ public sealed class ProtectedRecoveryTransactionStore : IProtectedRecoveryTransa
             var expectedStage = !lastStage.TryGetValue(entry.AdapterId, out var previous) ? "RestoreStarted" :
                 previous == "RestoreStarted" ? "RestoreCompleted" :
                 previous == "RestoreCompleted" ? "VerificationPassed" : null;
-            var validStage = expectedStage == "VerificationPassed"
-                ? entry.Stage is "VerificationPassed" or "VerificationFailed"
-                : entry.Stage == expectedStage;
-            if (expectedStage is null || !validStage)
+            var validStage = previous switch
+            {
+                null => entry.Stage == "RestoreStarted",
+                "RestoreStarted" => entry.Stage is "RestoreCompleted" or "RestoreFailed",
+                "RestoreCompleted" => entry.Stage is "VerificationPassed" or "VerificationFailed",
+                _ => false
+            };
+            if (expectedStage is null && previous is not ("RestoreStarted" or "RestoreCompleted") ||
+                !validStage)
                 throw new InvalidDataException("Adapter progress journal contains an illegal stage sequence.");
             entries.Add(entry);
             lastStage[entry.AdapterId] = entry.Stage;
