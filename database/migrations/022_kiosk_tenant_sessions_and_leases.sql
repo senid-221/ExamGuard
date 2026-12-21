@@ -14,10 +14,6 @@ CREATE UNIQUE INDEX IF NOT EXISTS kiosk_sessions_one_live_attempt_idx
   WHERE status IN ('arming','active','release_requested');
 
 -- Enrollment records must be scoped to a specific institution.
-ALTER TABLE kiosk_enrollment_tokens
-  ALTER COLUMN institution_id SET NOT NULL;
-ALTER TABLE kiosk_devices
-  ALTER COLUMN institution_id SET NOT NULL;
 
 GRANT SELECT, INSERT, UPDATE ON kiosk_enrollment_tokens TO examguard_app;
 GRANT SELECT, INSERT, UPDATE ON kiosk_devices TO examguard_app;
