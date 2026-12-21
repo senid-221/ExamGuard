@@ -8,7 +8,7 @@ Status: **durable store implementation added; not wired into kiosk policy execut
 - Protects the store directory and files with explicit SYSTEM and local Administrators
   Full Control ACLs; inherited permissions are removed.
 - Validates the baseline SHA-256 before accepting a manifest and again when reading it.
-- Uses a named mutex to serialize store operations.
+- Uses a named cross-process semaphore to serialize asynchronous store operations safely.
 - Writes manifest and active-pointer files through flushed temporary files followed by
   atomic rename.
 - Appends state transitions to a per-transaction JSONL journal. Each entry includes a
@@ -21,8 +21,10 @@ Status: **durable store implementation added; not wired into kiosk policy execut
 This store is not yet called by the named-pipe command handler or recovery worker. The
 named pipe continues to answer `VerifiedNotExecuted`; no Windows policy is changed.
 The manifest's creator must still be a trusted capture component, and future integration
-must bind it to the verified device identity and active exam session. Journal verification
-of the complete history, legal state-transition graph enforcement, crash reconciliation,
-and rollback are required before production use.
+must bind it to the verified device identity and active exam session. The store now verifies complete journal history and legal transitions, and its persisted
+active pointer plus journal can identify the last durable state after a process restart.
+It does not yet reconcile or execute an interrupted Windows policy operation, implement
+rollback, or prove effective OS state. Those require trusted manifest capture, a recovery
+worker integration, and concrete Windows policy adapters.
 
 No claim is made that kiosk lockdown or automatic Windows restore/unlock is ready.
