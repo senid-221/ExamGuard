@@ -139,16 +139,7 @@ public sealed class RecoveryTransactionRestoreExecutor
         // RestoreCompleted resumes at verification; a verified adapter is never replayed.
         var progress = await _transactionStore.ReadAdapterProgressAsync(
             request.TransactionId, cancellationToken);
-        var latestStage = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var entry in progress)
-        {
-            if (entry.TransactionId != request.TransactionId ||
-                !AllowedAdapters.Contains(entry.AdapterId) ||
-                !latestStage.TryAdd(entry.AdapterId, entry.Stage) &&
-                !latestStage.ContainsKey(entry.AdapterId))
-                throw new InvalidDataException("Recovery progress contains an invalid transaction or adapter.");
-            latestStage[entry.AdapterId] = entry.Stage;
-        }
+        var latestStage = ValidateProgressChain(request.TransactionId, progress);
 
         var restored = new List<string>();
         foreach (var step in restorePlan)
@@ -240,6 +231,61 @@ public sealed class RecoveryTransactionRestoreExecutor
         }
 
         return new RecoveryRestoreResult(true, restored);
+    }
+
+    private static Dictionary<string, string> ValidateProgressChain(
+        string transactionId, IReadOnlyList<RecoveryAdapterProgressEntry> progress)
+    {
+        ArgumentNullException.ThrowIfNull(progress);
+        var latestStage = new Dictionary<string, string>(StringComparer.Ordinal);
+        var expectedSequence = 1L;
+        var previousHash = new string('0', 64);
+        foreach (var entry in progress)
+        {
+            if (entry.TransactionId != transactionId ||
+                !AllowedAdapters.Contains(entry.AdapterId) ||
+                entry.Sequence != expectedSequence++ ||
+                entry.Stage is not ("RestoreStarted" or "RestoreCompleted" or "RestoreFailed" or "VerificationPassed" or "VerificationFailed") ||
+                !DateTimeOffset.TryParse(entry.RecordedAtUtc, System.Globalization.CultureInfo.InvariantCulture,
+                    System.Globalization.DateTimeStyles.RoundtripKind, out var recordedAt) ||
+                recordedAt.Offset != TimeSpan.Zero ||
+                !string.Equals(entry.PreviousEntrySha256, previousHash, StringComparison.Ordinal) ||
+                !IsSha256(entry.EntrySha256) ||
+                !VerifyProgressEntryHash(entry))
+                throw new InvalidDataException("Recovery progress identity, sequence, timestamp, or hash-chain integrity is invalid.");
+
+            latestStage.TryGetValue(entry.AdapterId, out var previousStage);
+            var validTransition = previousStage switch
+            {
+                null => entry.Stage == "RestoreStarted",
+                "RestoreStarted" => entry.Stage is "RestoreCompleted" or "RestoreFailed",
+                "RestoreCompleted" => entry.Stage is "VerificationPassed" or "VerificationFailed",
+                _ => false
+            };
+            if (!validTransition)
+                throw new InvalidDataException("Recovery progress contains an illegal adapter stage transition.");
+
+            latestStage[entry.AdapterId] = entry.Stage;
+            previousHash = entry.EntrySha256;
+        }
+        return latestStage;
+    }
+
+    private static bool VerifyProgressEntryHash(RecoveryAdapterProgressEntry entry)
+    {
+        var input = $"{entry.Sequence}\n{entry.TransactionId}\n{entry.AdapterId}\n{entry.Stage}\n{entry.RecordedAtUtc}\n{entry.PreviousEntrySha256}";
+        var expected = SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(input));
+        byte[] actual;
+        try { actual = Convert.FromHexString(entry.EntrySha256); }
+        catch (FormatException) { return false; }
+        return actual.Length == expected.Length && CryptographicOperations.FixedTimeEquals(actual, expected);
+    }
+
+    private static bool IsSha256(string? value)
+    {
+        if (value is null || value.Length != 64) return false;
+        try { return Convert.FromHexString(value).Length == 32; }
+        catch (FormatException) { return false; }
     }
 
     private static byte[] TryDecodeHash(string value)
