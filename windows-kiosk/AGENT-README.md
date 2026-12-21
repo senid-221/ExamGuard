@@ -40,16 +40,17 @@ The installer must not apply one generic policy to every Windows edition. The fi
 
 | Windows SKU | Assigned Access | Keyboard Filter | ExamGuard decision |
 | --- | --- | --- | --- |
-| Windows 11 Pro | Supported for Edge kiosk | Not supported | Edge kiosk only; cannot promise system-wide shortcut suppression |
-| Windows 11 Education / Enterprise | Supported | Supported | Candidate for full exam lockdown after policy and recovery tests |
-| Windows 10 Pro | Supported for Edge kiosk | Not supported | Legacy only; Windows 10 22H2 is out of support unless covered by an applicable ESU path |
-| Windows 10 Education / Enterprise | Supported | Supported | Only supported LTSC/ESU servicing paths may be considered; verify exact SKU/build |
+| Windows 11 Pro | Supported | Not supported | Assigned Access / Edge kiosk only; no system-wide shortcut filter |
+| Windows 11 Pro Education | Supported | Not supported | Assigned Access only; do not classify as Keyboard Filter capable |
+| Windows 11 Education / Enterprise / IoT Enterprise | Supported | Supported | Candidate for full lockdown after exact build, policy and recovery tests |
+| Windows 10 Pro / Pro Education | Supported | Not supported | 22H2 is out of support; require applicable ESU evidence or reject |
+| Windows 10 Education / Enterprise / IoT Enterprise | Supported | Supported | Require exact supported LTSC lifecycle or applicable ESU evidence before pilot |
 
 Important platform constraints:
-- Microsoft documents that Assigned Access alone does not block Alt+Tab, Alt+F4, or Ctrl+Alt+Delete. Keyboard Filter is the supported Windows feature for suppressing key combinations, and is limited to Education, Enterprise, and IoT Enterprise editions.
+- Microsoft documents that Assigned Access alone does not block Alt+Tab, Alt+F4, or Ctrl+Alt+Delete. Keyboard Filter is the supported Windows feature for suppressing key combinations, and is limited to Education, Enterprise, and IoT Enterprise editions (including supported LTSC variants; Pro Education is not on Microsoft's supported-edition list).
 - Shell Launcher is not a shortcut-filter substitute; Microsoft notes it does not itself prevent access to other desktop applications and system components. Its supported editions are narrower than Assigned Access.
 - Keyboard Filter policy can affect other standard accounts on the PC. The implementation must scope and test policy effects carefully and retain a separate administrator recovery account.
-- Windows 10 version 22H2 reached end of servicing on 14 October 2025. Windows 10 machines must be checked for a valid LTSC lifecycle or applicable ESU coverage before school deployment.
+- Windows 10 version 22H2 reached end of servicing on 14 October 2025. Windows 10 22H2 standard servicing ended on 14 October 2025. Any Windows 10 22H2 machine must show applicable ESU enrollment; LTSC machines must be checked against their exact product lifecycle.
 - The exam-only lifecycle needs a tested transition design. Assigned Access configuration changes may take effect at the next sign-in; therefore the implementation must prove how it enters and exits exam mode without leaving the PC restricted after the exam. Do not simulate this with undocumented registry edits or claim instant policy reversal without device testing.
 
 References:
