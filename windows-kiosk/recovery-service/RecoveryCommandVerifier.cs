@@ -123,8 +123,8 @@ public sealed class RecoveryCommandVerifier : IRecoveryCommandVerifier
         RecoveryCommandPayload payload,
         CancellationToken cancellationToken)
     {
-        // The transaction store is the sole source of truth. ReadActiveAsync validates
-        // the immutable manifest and the complete hash-linked journal before returning.
+        // The protected store validates the immutable manifest and complete journal
+        // chain. No legacy active-transaction JSON is trusted by the verifier.
         var manifest = await _transactionStore.ReadActiveAsync(cancellationToken)
             ?? throw new InvalidDataException("No active recovery transaction exists for this command.");
         var journal = await _transactionStore.ReadJournalAsync(manifest.TransactionId, cancellationToken);
