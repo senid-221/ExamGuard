@@ -58,7 +58,7 @@ public sealed class RecoveryEffectiveStateVerifierTests
         Assert.Equal("RecoveryRequired", result.Status);
         Assert.Empty(result.VerifiedAdapters);
         Assert.Equal(2, result.BlockingReasons.Count);
-        Assert.Equal(new[] { "AssignedAccess:provider", "KeyboardFilter:provider" }, calls);
+        Assert.Empty(calls);
     }
 
     [Fact]
