@@ -137,9 +137,8 @@ public sealed class RecoveryCommandPipeServer : BackgroundService
         pipe.RunAsClient(() =>
         {
             using var identity = WindowsIdentity.GetCurrent();
-            var userSid = identity.User?.Value;
-            var groups = identity.Groups?.Select(group => group.Value) ?? Enumerable.Empty<string>();
-            authorized = RecoveryPipeProtocol.IsAuthorizedClient(userSid, groups);
+            var isAdministrator = new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator);
+            authorized = RecoveryPipeProtocol.IsAuthorizedClient(identity.User?.Value, isAdministrator);
         });
         return authorized;
     }
