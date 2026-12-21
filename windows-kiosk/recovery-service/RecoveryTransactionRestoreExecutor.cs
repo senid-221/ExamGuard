@@ -16,7 +16,8 @@ public sealed record RecoveryRestoreResult(
 
 /// <summary>
 /// Safe orchestration core for restoring a captured baseline.
-/// Concrete Windows policy adapters are intentionally not registered yet.
+/// Concrete Windows adapters are registered in the host, but this executor is not
+/// wired into the signed release dispatcher and therefore does not execute releases.
 /// </summary>
 public sealed class RecoveryTransactionRestoreExecutor
 {

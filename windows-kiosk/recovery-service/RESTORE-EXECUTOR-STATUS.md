@@ -1,35 +1,30 @@
 # Recovery transaction restore core
 
-Status: **orchestration core and strict baseline validation implemented; Windows policy restoration is not enabled**.
+Status: **strict baseline validation and concrete Windows adapters implemented; release-command execution is deliberately not enabled**.
 
-## What this milestone provides
+## Implemented components
 
-- Accepts a baseline snapshot as UTF-8 JSON and verifies its SHA-256 against the trusted transaction metadata supplied by the caller.
-- Binds the snapshot to the exact transaction, device, and session IDs.
-- Rejects unknown/duplicate JSON properties and unknown/duplicate adapter identifiers.
-- Requires UTC capture timestamps and validates the exact data-only baseline shape for Assigned Access (`wasConfigured` + original profile XML) and Keyboard Filter (`featureEnabled` + bounded structured rules) before any adapter can be called.
-- Rejects malformed, incomplete, or oversized adapter baseline data before the first restore operation.
-- Allows only the two planned adapter identifiers: `AssignedAccess` and `KeyboardFilter`.
-- Restores in reverse snapshot order and requires each adapter to verify the effective restored state before proceeding.
-- Stops immediately on missing adapters, cancellation, adapter failure, or failed postcondition verification. It never reports a successful restore in those cases.
+- The restore executor validates the baseline snapshot SHA-256, transaction/device/session binding, UTC capture time, exact adapter allowlist, and strict adapter-state schemas.
+- The executor restores in reverse snapshot order and requires each adapter to verify the restored effective state before proceeding. It stops on missing adapters, cancellation, adapter failure, or failed verification.
+- Concrete `WindowsAssignedAccessRestoreAdapter` and `WindowsKeyboardFilterRestoreAdapter` implementations exist and are registered in the Recovery Service host.
+- Both adapters require LocalSystem execution and use the bounded PowerShell runner.
+- The service captures a read-only baseline candidate, validates it, and persists a protected transaction manifest/journal.
+- For a transaction already in `Restoring`, the worker waits for a later boot and verifies both adapters' effective state. It marks the transaction `Restored` only after the exact verified journal tail is still current.
 
 ## Deliberate safety boundary
 
-There are currently **no concrete Windows policy adapters**. The new validator is only a schema and safety gate; it does not capture live Windows settings, and its accepted snapshot fields must still be populated by a separately reviewed read-only capture implementation. The service does not register or invoke this executor, and the named pipe continues to return `VerifiedNotExecuted`. This means no Registry, Local Security Policy, Assigned Access, Keyboard Filter, shell, or account settings are changed by this milestone.
+**The signed release commands are not yet wired to the restore executor.** The named-pipe dispatcher returns `VerifiedNotExecuted` with `ReleaseExecutionNotEnabled` for `ReleaseExam` and `EmergencyRelease`. The registered adapters and executor are not proof that a release request will initiate restoration. The worker only verifies a transaction that is already in the `Restoring` state; it does not initiate the restore operation or change policy.
 
-The adapter interface contract requires idempotent restoration from the supplied original state only. A future adapter must have a narrowly allowlisted policy surface, inspect effective Windows state, and be tested on each supported Windows edition/build before it can be registered.
+The kiosk bootstrap currently shipped from the Admin dashboard is a user-context Edge agent bootstrap, not a signed production installer for the protected Recovery Service. Do not advertise full Windows kiosk lockdown or automatic release as production-ready.
 
-## Still required before real restore
+## Remaining work before production
 
-1. A strict active-transaction and protected baseline file store with atomic journal updates and ACL verification.
-2. Read-only Windows baseline capture for the exact Assigned Access profile and Keyboard Filter feature/rules, followed by concrete, reviewed restore adapters with exact supported setting allowlists.
-3. A command dispatcher that accepts only a successfully verified signed command and binds it to the active transaction; Platform Admin emergency release must additionally be authorized and audited server-side.
-4. Startup/expiry recovery, reverse-order rollback, interrupted-operation reconciliation, and verified state transitions.
-5. Windows 10/11 VM and school-device testing, including reboot, service crash, offline expiry, and technician/admin recovery.
+1. Wire a verified, authorized, audited release command into a protected restore coordinator that persists the `Restoring` transition before policy mutation and safely handles reboot-required operations.
+2. Validate the exact Assigned Access clear/unconfigured operation and Keyboard Filter provider calls against Microsoft-supported APIs on representative Windows editions.
+3. Build and sign the Recovery Service installer, provision the public verification key securely, and preserve an independent local administrator recovery path.
+4. Run failure-injection tests on disposable Windows 10/11 VMs: interrupted restore, service crash, reboot, expired lease, network loss, missing provider, and technician/admin emergency recovery.
+5. Pilot on school-owned devices only after the VM matrix passes; confirm normal Windows use is restored after expiry and emergency release.
 
-Do not advertise full-device kiosk lockdown or automatic Windows restoration/unlock as available until these gates pass.
+## CI scope
 
-
-## Verified post-reboot completion
-
-The Recovery Worker may append the terminal `Restored` state only after both Assigned Access and Keyboard Filter effective-state adapters verify the captured baseline after the post-reboot gate. The protected store conditionally completes only when the exact `Restoring` journal sequence and entry hash that were verified are still current. Generic transition calls cannot write `Restored`. This does not enable release dispatch or initiate policy restoration. Provider behavior still requires live validation on supported Windows 10/11 editions and physical school devices.
+GitHub Actions builds the web/API and .NET service, runs automated tests, verifies that kiosk pilot download assets are assembled, and parses top-level PowerShell scripts. These checks do not prove live WMI/CSP behavior, effective keyboard filtering, kiosk shell containment, or physical device recovery.

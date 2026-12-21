@@ -7,7 +7,7 @@ public interface IRecoveryCommandDispatcher
 
 /// <summary>
 /// Fail-closed router. GetStatus is read-only. Release commands remain unexecuted
-/// until trusted Windows restore adapters and effective-state verification exist.
+/// because the signed release path is not yet wired to the restore transaction executor.
 /// </summary>
 public sealed class RecoveryCommandDispatcher : IRecoveryCommandDispatcher
 {
@@ -31,7 +31,7 @@ public sealed class RecoveryCommandDispatcher : IRecoveryCommandDispatcher
         if (payload.Command is "ReleaseExam" or "EmergencyRelease")
             return new RecoveryPipeResponse(
                 "VerifiedNotExecuted", payload.CommandId, payload.Command,
-                "RestoreAdaptersUnavailable", currentState);
+                "ReleaseExecutionNotEnabled", currentState);
 
         throw new InvalidDataException("The recovery command is not supported by the dispatcher.");
     }
