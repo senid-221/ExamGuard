@@ -52,4 +52,5 @@ public sealed record RecoveryPipeResponse(
     string Status,
     string? CommandId,
     string? Command,
-    string? ErrorCode);
+    string? ErrorCode,
+    string? CurrentState = null);

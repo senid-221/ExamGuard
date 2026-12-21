@@ -18,13 +18,16 @@ public sealed class RecoveryCommandPipeServer : BackgroundService
     private static readonly TimeSpan ClientIoTimeout = TimeSpan.FromSeconds(10);
     private readonly ILogger<RecoveryCommandPipeServer> _logger;
     private readonly IRecoveryCommandVerifier _verifier;
+    private readonly IRecoveryCommandDispatcher _dispatcher;
 
     public RecoveryCommandPipeServer(
         ILogger<RecoveryCommandPipeServer> logger,
-        IRecoveryCommandVerifier verifier)
+        IRecoveryCommandVerifier verifier,
+        IRecoveryCommandDispatcher dispatcher)
     {
         _logger = logger;
         _verifier = verifier;
+        _dispatcher = dispatcher;
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -103,18 +106,15 @@ public sealed class RecoveryCommandPipeServer : BackgroundService
             var envelopeJson = new UTF8Encoding(false, true).GetString(envelopeBytes);
             var verified = await _verifier.VerifyAndReserveAsync(envelopeJson, timeout.Token);
 
-            // Verification is the only action in this milestone. Never dispatch ReleaseExam.
-            var response = new RecoveryPipeResponse(
-                "VerifiedNotExecuted",
-                verified.Payload.CommandId,
-                verified.Payload.Command,
-                null);
+            // Only read-only GetStatus executes. Release commands remain explicitly
+            // unexecuted until concrete Windows restore adapters are installed and verified.
+            var response = await _dispatcher.DispatchAsync(verified, timeout.Token);
             await RecoveryPipeProtocol.WriteFrameAsync(
                 pipe, RecoveryPipeProtocol.SerializeResponse(response), timeout.Token);
 
             _logger.LogInformation(
-                "Recovery command verified but NOT executed. CommandId={CommandId}; Command={Command}",
-                verified.Payload.CommandId, verified.Payload.Command);
+                "Recovery command dispatched. Status={Status}; CommandId={CommandId}; Command={Command}; State={State}",
+                response.Status, verified.Payload.CommandId, verified.Payload.Command, response.CurrentState);
         }
         catch (OperationCanceledException) when (!stoppingToken.IsCancellationRequested)
         {
