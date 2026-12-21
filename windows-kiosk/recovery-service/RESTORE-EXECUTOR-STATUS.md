@@ -28,3 +28,8 @@ The adapter interface contract requires idempotent restoration from the supplied
 5. Windows 10/11 VM and school-device testing, including reboot, service crash, offline expiry, and technician/admin recovery.
 
 Do not advertise full-device kiosk lockdown or automatic Windows restoration/unlock as available until these gates pass.
+
+
+## Verified post-reboot completion
+
+The Recovery Worker may append the terminal `Restored` state only after both Assigned Access and Keyboard Filter effective-state adapters verify the captured baseline after the post-reboot gate. The protected store conditionally completes only when the exact `Restoring` journal sequence and entry hash that were verified are still current. Generic transition calls cannot write `Restored`. This does not enable release dispatch or initiate policy restoration. Provider behavior still requires live validation on supported Windows 10/11 editions and physical school devices.
