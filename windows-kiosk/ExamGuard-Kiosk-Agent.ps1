@@ -1,72 +1,147 @@
 [CmdletBinding()]
-param(
-  [Parameter(Mandatory=$true)][ValidatePattern('^https://')][string]$ApiBaseUrl,
-  [string]$EnrollmentToken,
-  [string]$StatePath = "$env:ProgramData\ExamGuard\Agent"
-)
+param([string]$StatePath = "$env:ProgramData\ExamGuard\Agent")
 $ErrorActionPreference = 'Stop'
-$AgentVersion = '0.1.0'
-$ApiBaseUrl = $ApiBaseUrl.TrimEnd('/')
-$TokenPath = Join-Path $StatePath 'device-token.dpapi'
+$AgentVersion = '0.2.0'
+$ConfigPath = Join-Path $StatePath 'agent-config.json'
 $DevicePath = Join-Path $StatePath 'device.json'
+$TokenPath = Join-Path $StatePath 'device-token.dpapi'
+$EnrollmentPath = Join-Path $StatePath 'enrollment-token.dpapi'
 $LogPath = Join-Path $StatePath 'agent.log'
-function Write-AgentLog([string]$Message) {
-  Add-Content -LiteralPath $LogPath -Value "$(Get-Date -Format o) $Message" -Encoding UTF8
+$ProfilePath = Join-Path $StatePath 'EdgeProfile'
+$ActiveSessionPath = Join-Path $StatePath 'active-session.json'
+$LocalPort = 17831
+$script:ActiveSessionId = $null
+$script:ActiveStopwatch = $null
+$script:ActiveRemainingMs = 0
+$script:LastHeartbeat = [DateTimeOffset]::MinValue
+$script:DeviceToken = $null
+$script:DeviceId = $null
+$script:Config = $null
+$script:Listener = $null
+$script:EdgePath = $null
+
+function Write-AgentLog([string]$Message) { Add-Content -LiteralPath $LogPath -Value "$(Get-Date -Format o) $Message" -Encoding UTF8 }
+function Protect-Machine([string]$Value) {
+  Add-Type -AssemblyName System.Security
+  $bytes=[Text.Encoding]::UTF8.GetBytes($Value); $entropy=[Text.Encoding]::UTF8.GetBytes('ExamGuard-Windows-Agent-v1')
+  [Convert]::ToBase64String([Security.Cryptography.ProtectedData]::Protect($bytes,$entropy,[Security.Cryptography.DataProtectionScope]::LocalMachine))
+}
+function Unprotect-Machine([string]$Value) {
+  Add-Type -AssemblyName System.Security
+  $entropy=[Text.Encoding]::UTF8.GetBytes('ExamGuard-Windows-Agent-v1')
+  $bytes=[Security.Cryptography.ProtectedData]::Unprotect([Convert]::FromBase64String($Value.Trim()),$entropy,[Security.Cryptography.DataProtectionScope]::LocalMachine)
+  [Text.Encoding]::UTF8.GetString($bytes)
 }
 function Get-Fingerprint {
-  $system = Get-CimInstance Win32_ComputerSystemProduct
-  $computer = Get-CimInstance Win32_ComputerSystem
-  $identity = "$($system.UUID)|$($computer.Manufacturer)|$($computer.Model)"
-  $sha = [Security.Cryptography.SHA256]::Create()
-  try { return ([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($identity)))).Replace('-', '').ToLowerInvariant() }
+  $system=Get-CimInstance Win32_ComputerSystemProduct; $computer=Get-CimInstance Win32_ComputerSystem
+  $sha=[Security.Cryptography.SHA256]::Create()
+  try { return ([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes("$($system.UUID)|$($computer.Manufacturer)|$($computer.Model)")))).Replace('-','').ToLowerInvariant() }
   finally { $sha.Dispose() }
 }
-function Get-DeviceToken {
-  if (-not (Test-Path -LiteralPath $TokenPath)) { return $null }
-  $secure = Get-Content -LiteralPath $TokenPath -Raw | ConvertTo-SecureString
-  $ptr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
-  try { return [Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr) }
-  finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr) }
+function Get-EdgePath {
+  foreach($path in @("$env:ProgramFiles(x86)\Microsoft\Edge\Application\msedge.exe","$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe")){ if(Test-Path -LiteralPath $path){ return $path } }
+  throw 'Microsoft Edge was not found. Install the current stable Microsoft Edge.'
 }
-function Save-DeviceToken([string]$Token) {
-  (ConvertTo-SecureString $Token -AsPlainText -Force) | ConvertFrom-SecureString | Set-Content -LiteralPath $TokenPath -Encoding ASCII
+function Invoke-AgentApi([string]$Path,[string]$Token,$Body) {
+  $headers=@{}; if($Token){$headers.Authorization="Bearer $Token"}
+  Invoke-RestMethod -Method Post -Uri "$($script:Config.ApiBaseUrl)/api/kiosk$Path" -Headers $headers -ContentType 'application/json' -Body ($Body|ConvertTo-Json -Depth 8) -TimeoutSec 10
 }
-function Invoke-AgentApi([string]$Path, [string]$Token, $Body) {
-  $headers = @{}
-  if ($Token) { $headers.Authorization = "Bearer $Token" }
-  Invoke-RestMethod -Method Post -Uri "$ApiBaseUrl/api/kiosk$Path" -Headers $headers -ContentType 'application/json' -Body ($Body | ConvertTo-Json -Depth 8) -TimeoutSec 12
+function Get-ManagedEdgeProcesses {
+  Get-CimInstance Win32_Process -Filter "Name='msedge.exe'" -ErrorAction SilentlyContinue | Where-Object {$_.CommandLine -and $_.CommandLine.Contains($script:ProfilePath)}
 }
-New-Item -ItemType Directory -Path $StatePath -Force | Out-Null
+function Stop-ManagedEdge {
+  foreach($p in @(Get-ManagedEdgeProcesses)){try{Stop-Process -Id ([int]$p.ProcessId) -Force -ErrorAction Stop}catch{}}
+  Start-Sleep -Milliseconds 700
+}
+function Start-ManagedEdge([string]$Url,[bool]$Kiosk) {
+  $args=@(('"--user-data-dir='+$ProfilePath+'"'),'--no-first-run','--disable-features=msEdgeSidebarV2')
+  if($Kiosk){$args+=@('--kiosk',('"'+$Url+'"'),'--edge-kiosk-type=fullscreen')}else{$args+=('"'+$Url+'"')}
+  Start-Process -FilePath $script:EdgePath -ArgumentList ($args -join ' ') | Out-Null
+  Start-Sleep -Seconds 2
+  $p=Get-ManagedEdgeProcesses|Select-Object -First 1
+  if(-not $p){throw 'Could not verify the ExamGuard-managed Microsoft Edge process.'}
+  return [int]$p.ProcessId
+}
+function Test-SignedLease([string]$Lease,[string]$DeviceToken) {
+  $parts=$Lease.Split('.'); if($parts.Count -ne 2){throw 'Lease format is invalid.'}
+  $sha=[Security.Cryptography.SHA256]::Create()
+  try {
+    $key=([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($DeviceToken)))).Replace('-','').ToLowerInvariant()
+    $hmac=[Security.Cryptography.HMACSHA256]::new([Text.Encoding]::UTF8.GetBytes($key))
+    try {$expected=[Convert]::ToBase64String($hmac.ComputeHash([Text.Encoding]::UTF8.GetBytes($parts[0]))).TrimEnd('=').Replace('+','-').Replace('/','_')}finally{$hmac.Dispose()}
+  } finally {$sha.Dispose()}
+  if($expected -cne $parts[1]){throw 'Lease signature verification failed.'}
+  $payload=$parts[0].Replace('-','+').Replace('_','/'); while($payload.Length%4){$payload+='='}
+  $claims=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($payload))|ConvertFrom-Json
+  if([int]$claims.v -ne 1 -or [string]$claims.deviceId -ne $script:DeviceId){throw 'Lease is not valid for this device.'}
+  if([int64]$claims.deadline -le [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()){throw 'Lease has expired.'}
+  return $claims
+}
+function Send-ReleaseAck([string]$SessionId,[string]$Reason) {try{Invoke-AgentApi '/agent/released' $script:DeviceToken @{sessionId=$SessionId;reason=$Reason}|Out-Null}catch{Write-AgentLog "Release acknowledgement deferred: $($_.Exception.Message)"}}
+function Release-ActiveSession([string]$Reason) {
+  if(-not $script:ActiveSessionId){return}
+  $id=$script:ActiveSessionId; Write-AgentLog "Releasing kiosk session $id ($Reason)."
+  Stop-ManagedEdge; Send-ReleaseAck $id $Reason
+  $script:ActiveSessionId=$null; $script:ActiveStopwatch=$null; $script:ActiveRemainingMs=0
+  if(Test-Path -LiteralPath $ActiveSessionPath){Remove-Item -LiteralPath $ActiveSessionPath -Force}
+}
+function Start-KioskSession($Reply) {
+  $s=$Reply.session; if(-not $s -or -not $s.lease){throw 'Missing signed kiosk lease.'}
+  $claims=Test-SignedLease $s.lease $script:DeviceToken
+  if([string]$claims.sessionId -ne [string]$s.id){throw 'Lease session does not match the command.'}
+  if($script:ActiveSessionId -eq [string]$s.id -and @(Get-ManagedEdgeProcesses).Count -gt 0){return}
+  if($script:ActiveSessionId){Release-ActiveSession 'replaced_by_new_session'}
+  Stop-ManagedEdge
+  $serverNow=[DateTimeOffset]::Parse([string]$Reply.serverTime).ToUnixTimeMilliseconds()
+  $remaining=[Math]::Max(0,[int64]$claims.deadline-$serverNow); if($remaining -le 0){throw 'No remaining lease time.'}
+  $url="$($script:Config.WebOrigin.TrimEnd('/'))/student/exams/$($claims.examId)/take?egKioskSession=$($claims.sessionId)"
+  $pid=Start-ManagedEdge $url $true
+  $script:ActiveSessionId=[string]$s.id; $script:ActiveRemainingMs=$remaining; $script:ActiveStopwatch=[Diagnostics.Stopwatch]::StartNew()
+  @{sessionId=$script:ActiveSessionId;processId=$pid;deadline=[int64]$claims.deadline}|ConvertTo-Json|Set-Content -LiteralPath $ActiveSessionPath -Encoding UTF8
+  Invoke-AgentApi '/agent/started' $script:DeviceToken @{sessionId=$script:ActiveSessionId;processId=$pid}|Out-Null
+  Write-AgentLog "Kiosk session started. SessionId=$($script:ActiveSessionId), EdgePID=$pid, leaseMs=$remaining"
+}
+function Initialize-Enrollment {
+  if(Test-Path -LiteralPath $TokenPath){
+    $script:DeviceToken=Unprotect-Machine (Get-Content -LiteralPath $TokenPath -Raw)
+    $device=Get-Content -LiteralPath $DevicePath -Raw|ConvertFrom-Json; $script:DeviceId=[string]$device.deviceId; return
+  }
+  if(-not(Test-Path -LiteralPath $EnrollmentPath)){throw 'No device credential or enrollment token. Ask Platform Admin for a one-time enrollment token.'}
+  $enrollmentToken=Unprotect-Machine (Get-Content -LiteralPath $EnrollmentPath -Raw)
+  $os=Get-CimInstance Win32_OperatingSystem; $edition=(Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion').EditionID
+  $result=Invoke-AgentApi '/agent/enroll' $null @{token=$enrollmentToken;fingerprint=(Get-Fingerprint);deviceName=$env:COMPUTERNAME;windowsEdition="$edition ($($os.Caption))";windowsBuild="$($os.Version).$($os.BuildNumber)";agentVersion=$AgentVersion}
+  $script:DeviceToken=[string]$result.deviceToken; $script:DeviceId=[string]$result.deviceId
+  Protect-Machine $script:DeviceToken|Set-Content -LiteralPath $TokenPath -Encoding ASCII
+  @{deviceId=$script:DeviceId;enrolledAt=(Get-Date).ToUniversalTime().ToString('o');agentVersion=$AgentVersion}|ConvertTo-Json|Set-Content -LiteralPath $DevicePath -Encoding UTF8
+  Remove-Item -LiteralPath $EnrollmentPath -Force; Write-AgentLog "Device enrolled. DeviceId=$($script:DeviceId)"
+}
+function Handle-LocalRequest($Context) {
+  $req=$Context.Request; $res=$Context.Response; $origin=[string]$req.Headers['Origin']
+  if($origin -eq $script:Config.WebOrigin){$res.Headers.Add('Access-Control-Allow-Origin',$origin);$res.Headers.Add('Vary','Origin');$res.Headers.Add('Access-Control-Allow-Methods','GET, OPTIONS');$res.Headers.Add('Access-Control-Allow-Headers','Content-Type')}
+  if($req.HttpMethod -eq 'OPTIONS'){$res.StatusCode=204;$res.Close();return}
+  if($req.HttpMethod -ne 'GET' -or $req.Url.AbsolutePath -ne '/status'){$res.StatusCode=404;$res.Close();return}
+  $body=@{deviceId=$script:DeviceId;agentVersion=$AgentVersion;activeSessionId=$script:ActiveSessionId;state=$(if($script:ActiveSessionId){'kiosk_active'}else{'idle'})}|ConvertTo-Json -Compress
+  $bytes=[Text.Encoding]::UTF8.GetBytes($body);$res.ContentType='application/json';$res.ContentLength64=$bytes.Length;$res.OutputStream.Write($bytes,0,$bytes.Length);$res.Close()
+}
+New-Item -ItemType Directory -Path $StatePath -Force|Out-Null
 try {
-  $principal = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
-  if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { throw 'Run from an elevated PowerShell session.' }
-  $deviceToken = Get-DeviceToken
-  if (-not $deviceToken) {
-    if ([string]::IsNullOrWhiteSpace($EnrollmentToken)) { throw 'No device credential found. Supply the one-time -EnrollmentToken from Platform Admin.' }
-    $os = Get-CimInstance Win32_OperatingSystem
-    $cs = Get-CimInstance Win32_ComputerSystem
-    $edition = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion').EditionID
-    $enrollment = Invoke-AgentApi '/agent/enroll' $null @{
-      token = $EnrollmentToken; fingerprint = Get-Fingerprint; deviceName = $env:COMPUTERNAME
-      windowsEdition = "$edition ($($os.Caption))"; windowsBuild = "$($os.Version).$($os.BuildNumber)"; agentVersion = $AgentVersion
+  $script:Config=Get-Content -LiteralPath $ConfigPath -Raw|ConvertFrom-Json
+  $script:EdgePath=Get-EdgePath; Initialize-Enrollment
+  if(Test-Path -LiteralPath $ActiveSessionPath){Stop-ManagedEdge;Remove-Item -LiteralPath $ActiveSessionPath -Force;Write-AgentLog 'Interrupted session closed locally during recovery.'}
+  New-Item -ItemType Directory -Path $ProfilePath -Force|Out-Null
+  $script:Listener=[Net.HttpListener]::new();$script:Listener.Prefixes.Add("http://127.0.0.1:$LocalPort/");$script:Listener.Start()
+  $asyncContext=$script:Listener.BeginGetContext($null,$null)
+  if(@(Get-ManagedEdgeProcesses).Count -eq 0){[void](Start-ManagedEdge $script:Config.WebOrigin $false)}
+  Write-AgentLog "Agent ready. DeviceId=$($script:DeviceId); local status port=$LocalPort"
+  while($true){
+    if($script:ActiveSessionId -and $script:ActiveStopwatch -and $script:ActiveStopwatch.ElapsedMilliseconds -ge $script:ActiveRemainingMs){Release-ActiveSession 'local_monotonic_lease_expired'}
+    if($asyncContext.IsCompleted){try{$ctx=$script:Listener.EndGetContext($asyncContext);Handle-LocalRequest $ctx}catch{Write-AgentLog "Local status error: $($_.Exception.Message)"};$asyncContext=$script:Listener.BeginGetContext($null,$null)}
+    if(([DateTimeOffset]::UtcNow-$script:LastHeartbeat).TotalSeconds -ge 15){
+      try{$state=if($script:ActiveSessionId){'active'}else{'idle'};$reply=Invoke-AgentApi '/agent/heartbeat' $script:DeviceToken @{agentState=$state;sessionId=$script:ActiveSessionId};$script:LastHeartbeat=[DateTimeOffset]::UtcNow
+        if($reply.command -eq 'start'){Start-KioskSession $reply}elseif($reply.command -eq 'release' -and $reply.session){Release-ActiveSession ([string]$reply.session.reason)}
+      }catch{Write-AgentLog "Heartbeat/command error: $($_.Exception.Message)";$script:LastHeartbeat=[DateTimeOffset]::UtcNow}
     }
-    $deviceToken = $enrollment.deviceToken
-    Save-DeviceToken $deviceToken
-    @{ deviceId = $enrollment.deviceId; enrolledAt = (Get-Date).ToUniversalTime().ToString('o'); apiBaseUrl = $ApiBaseUrl } |
-      ConvertTo-Json | Set-Content -LiteralPath $DevicePath -Encoding UTF8
-    Write-AgentLog "Device enrolled. DeviceId=$($enrollment.deviceId)"
+    Start-Sleep -Milliseconds 250
   }
-  Write-AgentLog 'Heartbeat loop started. This bootstrap build does not apply kiosk policy or launch an exam session.'
-  while ($true) {
-    try {
-      $reply = Invoke-AgentApi '/agent/heartbeat' $deviceToken @{ agentState = 'idle' }
-      if ($reply.command -eq 'release' -and $reply.session -and $reply.session.id) {
-        Write-AgentLog "Release command received for session $($reply.session.id); no kiosk process is managed by this bootstrap build."
-      }
-    } catch { Write-AgentLog "Heartbeat failed: $($_.Exception.Message)" }
-    Start-Sleep -Seconds 15
-  }
-} catch {
-  Write-AgentLog "Agent stopped: $($_.Exception.Message)"
-  throw
-}
+}catch{Write-AgentLog "Agent stopped: $($_.Exception.Message)";throw}
+finally{if($script:Listener -and $script:Listener.IsListening){$script:Listener.Stop();$script:Listener.Close()}}
