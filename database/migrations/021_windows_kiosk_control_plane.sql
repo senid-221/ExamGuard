@@ -39,7 +39,7 @@ CREATE TABLE IF NOT EXISTS kiosk_sessions (
   CHECK (lease_expires_at > created_at)
 );
 
-CREATE INDEX IF NOT EXISTS kiosk_devices_status_seen_idx ON kiosk_devices(status,last_seen_at DESC);
+CREATE UNIQUE INDEX IF NOT EXISTS kiosk_devices_token_hash_unique_idx ON kiosk_devices(device_token_hash);\nCREATE INDEX IF NOT EXISTS kiosk_devices_status_seen_idx ON kiosk_devices(status,last_seen_at DESC);
 CREATE INDEX IF NOT EXISTS kiosk_sessions_device_status_idx ON kiosk_sessions(device_id,status);
 CREATE INDEX IF NOT EXISTS kiosk_sessions_attempt_idx ON kiosk_sessions(attempt_id);
 
