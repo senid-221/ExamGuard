@@ -90,7 +90,7 @@ $report = [ordered]@{
         assignedAccessPowerShellCommandAvailable = $assignedAccessCommand
         keyboardFilterEditionSupported = $keyboardFilterSupported
         keyboardFilterOptionalFeatureState = $keyboardFilterFeature
-        keyboardFilterCanBeEnabledForAdministratorAccount = $true
+        administratorAccountCanBeExemptedFromKeyboardFilter = $true
         policyActivationAndReversalTestRequired = $true
     }
     capabilities = [ordered]@{
