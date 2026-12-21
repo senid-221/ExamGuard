@@ -134,40 +134,77 @@ public sealed class RecoveryTransactionRestoreExecutor
             restorePlan.Add((adapter, snapshot.State));
         }
 
+        // Reconcile durable progress before touching Windows. A crash after RestoreStarted
+        // is retried through the adapter's idempotent restore contract; a crash after
+        // RestoreCompleted resumes at verification; a verified adapter is never replayed.
+        var progress = await _transactionStore.ReadAdapterProgressAsync(
+            request.TransactionId, cancellationToken);
+        var latestStage = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var entry in progress)
+        {
+            if (entry.TransactionId != request.TransactionId ||
+                !AllowedAdapters.Contains(entry.AdapterId) ||
+                !latestStage.TryAdd(entry.AdapterId, entry.Stage) &&
+                !latestStage.ContainsKey(entry.AdapterId))
+                throw new InvalidDataException("Recovery progress contains an invalid transaction or adapter.");
+            latestStage[entry.AdapterId] = entry.Stage;
+        }
+
         var restored = new List<string>();
         foreach (var step in restorePlan)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            latestStage.TryGetValue(step.Adapter.AdapterId, out var stage);
 
-            // Persist intent before touching Windows. If this write fails, no adapter
-            // mutation is allowed to begin.
-            await _transactionStore.RecordAdapterProgressAsync(
-                request.TransactionId, step.Adapter.AdapterId, "RestoreStarted", cancellationToken);
-
-            try
+            if (stage == "VerificationPassed")
             {
-                await step.Adapter.RestoreBaselineAsync(step.State, cancellationToken);
+                restored.Add(step.Adapter.AdapterId);
+                continue;
             }
-            catch (Exception restoreError)
+            if (stage is "RestoreFailed" or "VerificationFailed")
+                throw new InvalidOperationException(
+                    $"Recovery for {step.Adapter.AdapterId} has terminal failed progress and requires administrator review.");
+
+            if (stage is null)
+            {
+                // Persist intent before touching Windows. If this write fails, no adapter
+                // mutation is allowed to begin.
+                await _transactionStore.RecordAdapterProgressAsync(
+                    request.TransactionId, step.Adapter.AdapterId, "RestoreStarted", cancellationToken);
+                stage = "RestoreStarted";
+            }
+
+            if (stage == "RestoreStarted")
             {
                 try
                 {
-                    await _transactionStore.RecordAdapterProgressAsync(
-                        request.TransactionId, step.Adapter.AdapterId, "RestoreFailed", CancellationToken.None);
+                    await step.Adapter.RestoreBaselineAsync(step.State, cancellationToken);
                 }
-                catch (Exception journalError)
+                catch (Exception restoreError)
                 {
-                    throw new AggregateException(
-                        $"Restore failed for {step.Adapter.AdapterId}, and its failure could not be journaled.",
-                        restoreError, journalError);
+                    try
+                    {
+                        await _transactionStore.RecordAdapterProgressAsync(
+                            request.TransactionId, step.Adapter.AdapterId, "RestoreFailed", CancellationToken.None);
+                    }
+                    catch (Exception journalError)
+                    {
+                        throw new AggregateException(
+                            $"Restore failed for {step.Adapter.AdapterId}, and its failure could not be journaled.",
+                            restoreError, journalError);
+                    }
+                    throw;
                 }
-                throw;
+
+                // If this write fails, the durable stage remains RestoreStarted. The next
+                // service run safely repeats the idempotent adapter operation.
+                await _transactionStore.RecordAdapterProgressAsync(
+                    request.TransactionId, step.Adapter.AdapterId, "RestoreCompleted", cancellationToken);
+                stage = "RestoreCompleted";
             }
 
-            // Never continue to verification or the next adapter unless the durable
-            // completion record was successfully written.
-            await _transactionStore.RecordAdapterProgressAsync(
-                request.TransactionId, step.Adapter.AdapterId, "RestoreCompleted", cancellationToken);
+            if (stage != "RestoreCompleted")
+                throw new InvalidDataException($"Unsupported recovery progress stage '{stage}' for {step.Adapter.AdapterId}.");
 
             bool verified;
             try
