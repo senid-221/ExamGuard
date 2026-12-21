@@ -27,7 +27,7 @@ export function StudentExamWorkspace({ accessToken, fullName, pathname, onNaviga
   const [routeOpeningId, setRouteOpeningId] = useState('');
   const kioskSessionFromUrl = new URLSearchParams(window.location.search).get('egKioskSession');
   const [securePreflightPassed, setSecurePreflightPassed] = useState(Boolean(kioskSessionFromUrl));
-  const [kioskSessionVerified, setKioskSessionVerified] = useState(Boolean(kioskSessionFromUrl));
+  const [kioskSessionVerified, setKioskSessionVerified] = useState(false);
 
   const request = useCallback(async (path: string, method = 'GET', body?: unknown) => {
     const response = await fetch(`${API}/api${path}`, {
