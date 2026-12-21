@@ -21,7 +21,8 @@ $agentSource=Join-Path $PSScriptRoot 'ExamGuard-Kiosk-Agent.ps1'
 $embeddedAgentBase64='__EXAMGUARD_EMBEDDED_AGENT_BASE64__'
 New-Item -ItemType Directory -Path $installPath -Force|Out-Null
 if(Test-Path -LiteralPath $agentSource){
-  } elseif($embeddedAgentBase64 -ne '__EXAMGUARD_EMBEDDED_AGENT_BASE64__'){
+  Copy-Item -LiteralPath $agentSource -Destination (Join-Path $installPath 'ExamGuard-Kiosk-Agent.ps1') -Force
+} elseif($embeddedAgentBase64 -ne '__EXAMGUARD_EMBEDDED_AGENT_BASE64__'){
   [IO.File]::WriteAllBytes((Join-Path $installPath 'ExamGuard-Kiosk-Agent.ps1'),[Convert]::FromBase64String($embeddedAgentBase64))
 } else {
   throw "Agent script not found beside installer and no embedded agent payload is present."
