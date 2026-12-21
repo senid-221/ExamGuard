@@ -12,10 +12,10 @@ public interface IRecoveryCommandDispatcher
 public sealed class RecoveryCommandDispatcher : IRecoveryCommandDispatcher
 {
     private readonly IProtectedRecoveryTransactionStore _store;
-    private readonly RecoveryReleaseReadinessCoordinator _readinessCoordinator;
+    private readonly RecoveryReleaseReadinessCoordinator _readinessCoordinator;\n    private readonly RecoveryStatusDiagnosticCoordinator? _diagnostics;
 
     public RecoveryCommandDispatcher(IProtectedRecoveryTransactionStore store)
-        : this(store, new RecoveryReleaseReadinessCoordinator(new UnverifiedWindowsReleaseAcceptanceProvider()))
+        : this(store, new RecoveryReleaseReadinessCoordinator(new UnverifiedWindowsReleaseAcceptanceProvider()), null)
     {
     }
 
@@ -24,7 +24,7 @@ public sealed class RecoveryCommandDispatcher : IRecoveryCommandDispatcher
         RecoveryReleaseReadinessCoordinator readinessCoordinator)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
-        _readinessCoordinator = readinessCoordinator ?? throw new ArgumentNullException(nameof(readinessCoordinator));
+        _readinessCoordinator = readinessCoordinator ?? throw new ArgumentNullException(nameof(readinessCoordinator));\n        _diagnostics = diagnostics;
     }
 
     public async Task<RecoveryPipeResponse> DispatchAsync(
