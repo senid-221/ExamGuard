@@ -5,6 +5,12 @@ namespace ExamGuard.RecoveryService.Tests;
 
 public sealed class RecoveryPrepareBrokerPipeServerTests
 {
+    [Fact]
+    public void BrokerPipeCreationEnablesRemoteClientRejection()
+    {
+        Assert.Equal(0x00000008u, RecoveryPrepareBrokerPipeServer.PipeRejectRemoteClientsFlag);
+    }
+
     [Theory]
     [InlineData("S-1-5-21-100-200-300-1001", "S-1-5-21-100-200-300-1001", true)]
     [InlineData("S-1-5-21-100-200-300-1002", "S-1-5-21-100-200-300-1001", false)]
