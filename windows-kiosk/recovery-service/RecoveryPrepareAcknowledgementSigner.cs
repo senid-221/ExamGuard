@@ -33,8 +33,10 @@ public sealed class RecoveryPrepareAcknowledgementSigner
     public RecoveryPipeResponse Sign(RecoveryPipeResponse response)
     {
         ArgumentNullException.ThrowIfNull(response);
-        if (!string.Equals(response.Status, "BaselineCaptured", StringComparison.Ordinal))
-            throw new InvalidOperationException("Only a successful baseline-capture response may be signed.");
+        if (!string.Equals(response.Status, "BaselineCaptured", StringComparison.Ordinal) ||
+            !string.Equals(response.Command, "PrepareSession", StringComparison.Ordinal) ||
+            !string.Equals(response.CurrentState, "Captured", StringComparison.Ordinal))
+            throw new InvalidOperationException("Only a successful PrepareSession baseline-capture response may be signed.");
 
         var canonical = Canonicalize(response);
         if (!File.Exists(_privateKeyPath))
@@ -76,6 +78,8 @@ public sealed class RecoveryPrepareAcknowledgementSigner
         var value = string.Join("\n",
             Domain,
             response.Status,
+            response.Command,
+            response.CurrentState,
             response.CommandId,
             response.TransactionId,
             response.DeviceId,
