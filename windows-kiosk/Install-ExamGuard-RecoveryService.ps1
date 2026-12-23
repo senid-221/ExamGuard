@@ -92,7 +92,7 @@ $keysAcl.SetAccessRuleProtection($true, $false)
 $systemSid = [Security.Principal.SecurityIdentifier]::new('S-1-5-18')
 $adminsSid = [Security.Principal.SecurityIdentifier]::new('S-1-5-32-544')
 $keysAcl.SetAccessRule([Security.AccessControl.FileSystemAccessRule]::new($systemSid,'FullControl','ContainerInherit,ObjectInherit','None','Allow'))
-$keysAcl.SetAccessRule([Security.AccessControl.FileSystemAccessRule]::new($adminsSid,'FullControl','ContainerInherit,ObjectInherit','None','Allow')
+$keysAcl.SetAccessRule([Security.AccessControl.FileSystemAccessRule]::new($adminsSid,'FullControl','ContainerInherit,ObjectInherit','None','Allow'))
 Set-Acl -LiteralPath $keysPath -AclObject $keysAcl
 
 $existingService = Get-Service -Name $serviceName -ErrorAction SilentlyContinue
