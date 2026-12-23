@@ -44,6 +44,23 @@ public sealed class RecoveryCommandCanonicalizerTests
         Assert.Contains("\"reason\":\"Raison \\\"école\\\" \\\\ test\"", Encoding.UTF8.GetString(first));
     }
 
+
+    [Fact]
+    public void IncludesAttemptIdInCanonicalPayloadForPrepareSession()
+    {
+        var payload = new RecoveryCommandPayload(
+            1, "00000000-0000-4000-8000-000000000001", "device-01",
+            "11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222",
+            "PrepareSession", "2026-12-21T05:00:00Z", "2026-12-21T05:05:00Z",
+            "0123456789abcdef0123456789abcdef", null,
+            "33333333-3333-4333-8333-333333333333");
+
+        var actual = Encoding.UTF8.GetString(RecoveryCommandCanonicalizer.Serialize(payload));
+
+        Assert.StartsWith("{\\"attemptId\\":\\"33333333-3333-4333-8333-333333333333\\",", actual);
+        Assert.Contains("\\"command\\":\\"PrepareSession\\"", actual);
+    }
+
     [Fact]
     public void CanonicalPayloadSignatureRoundTripsWithRsaPssSha256()
     {
