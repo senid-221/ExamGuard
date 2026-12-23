@@ -6,7 +6,8 @@ export interface RecoveryCommandPayload {
   deviceId: string;
   transactionId: string;
   sessionId: string;
-  command: 'ReleaseExam' | 'EmergencyRelease' | 'GetStatus';
+  command: 'ReleaseExam' | 'EmergencyRelease' | 'GetStatus' | 'PrepareSession';
+  attemptId?: string;
   issuedAtUtc: string;
   expiresAtUtc: string;
   nonce: string;
@@ -25,14 +26,16 @@ export interface SignedRecoveryCommandEnvelope {
  */
 export function canonicalizeRecoveryCommand(payload: RecoveryCommandPayload): Buffer {
   validateRecoveryCommandPayload(payload);
-  const ordered: Record<string, string | number> = {
+  const ordered: Record<string, string | number> = {};
+  if (payload.attemptId !== undefined) ordered.attemptId = payload.attemptId;
+  Object.assign(ordered, {
     command: payload.command,
     commandId: payload.commandId,
     deviceId: payload.deviceId,
     expiresAtUtc: payload.expiresAtUtc,
     issuedAtUtc: payload.issuedAtUtc,
     nonce: payload.nonce,
-  };
+  });
   if (payload.reason !== undefined) ordered.reason = payload.reason;
   ordered.schemaVersion = payload.schemaVersion;
   ordered.sessionId = payload.sessionId;
@@ -65,7 +68,7 @@ function validateRecoveryCommandPayload(payload: RecoveryCommandPayload): void {
   if (!payload.transactionId || payload.transactionId.length < 16 || payload.transactionId.length > 256)
     throw new Error('Invalid transactionId.');
   if (!payload.sessionId || payload.sessionId.length > 256) throw new Error('Invalid sessionId.');
-  if (!['ReleaseExam', 'EmergencyRelease', 'GetStatus'].includes(payload.command))
+  if (!['ReleaseExam', 'EmergencyRelease', 'GetStatus', 'PrepareSession'].includes(payload.command))
     throw new Error('Recovery command is not allowlisted.');
   for (const [name, value] of [['issuedAtUtc', payload.issuedAtUtc], ['expiresAtUtc', payload.expiresAtUtc]] as const) {
     if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,7})?Z$/.test(value) || Number.isNaN(Date.parse(value)))
@@ -74,6 +77,10 @@ function validateRecoveryCommandPayload(payload: RecoveryCommandPayload): void {
   const issued = Date.parse(payload.issuedAtUtc), expires = Date.parse(payload.expiresAtUtc);
   if (expires <= issued || expires - issued > 5 * 60_000) throw new Error('Recovery command lifetime must be at most five minutes.');
   if (!/^[A-Za-z0-9_-]{32,128}$/.test(payload.nonce)) throw new Error('Invalid recovery command nonce.');
+  if (payload.command === 'PrepareSession' && (!payload.attemptId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(payload.attemptId)))
+    throw new Error('PrepareSession requires a valid attemptId.');
+  if (payload.command !== 'PrepareSession' && payload.attemptId !== undefined)
+    throw new Error('attemptId is only valid for PrepareSession.');
   if (payload.reason !== undefined && (typeof payload.reason !== 'string' || payload.reason.length > 1000))
     throw new Error('Invalid recovery command reason.');
   if (payload.command === 'EmergencyRelease' && !payload.reason?.trim())
