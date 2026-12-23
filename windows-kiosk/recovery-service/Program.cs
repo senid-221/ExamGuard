@@ -9,6 +9,8 @@ builder.Services.AddSingleton<IWindowsRecoveryExecutionContext, WindowsRecoveryE
 builder.Services.AddHostedService<LocalSystemServiceStartupGuard>();
 builder.Services.AddSingleton<IReplayProtectionStore, ReplayProtectionStore>();
 builder.Services.AddSingleton<IProtectedRecoveryTransactionStore, ProtectedRecoveryTransactionStore>();
+builder.Services.AddSingleton<IWindowsReadOnlyRecoveryBaselineCapture, WindowsReadOnlyRecoveryBaselineCapture>();
+builder.Services.AddSingleton<RecoveryBaselineTransactionFactory>();
 builder.Services.AddSingleton<IRecoveryCommandVerifier, RecoveryCommandVerifier>();
 builder.Services.AddSingleton<IRecoveryReleaseAcceptanceProvider, UnverifiedWindowsReleaseAcceptanceProvider>();
 builder.Services.AddSingleton<RecoveryReleaseReadinessCoordinator>();
