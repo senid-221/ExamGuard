@@ -11,13 +11,13 @@
 
 ## Critical deployment limitations
 
-This is not yet a production-ready, signed Windows kiosk installer or proof of effective Windows lockdown. The repository does not yet provide a verified production installation package for the Recovery Service and its public-key provisioning. The student-session Edge agent remains a user-context process and is not a replacement for a protected shell or a system-wide kiosk policy.
+This is not yet a production-ready, signed Windows kiosk installer or proof of effective Windows lockdown. A pilot Recovery Service installation script and instructions now exist in [INSTALLATION.md](INSTALLATION.md). They install the published service, provision a device-bound public key, and configure the service identity, but they are not a signed MSI/MSIX and have not been acceptance-tested on Windows hardware. The student-session Edge agent remains a user-context process and is not a replacement for a protected shell or a system-wide kiosk policy.
 
-The release dispatcher, executor contracts, and adapters have automated tests, but CI cannot prove the real Windows CSP/WMI provider behavior, reboot behavior, or keyboard/input behavior on every school device. In particular, the Assigned Access clear/unconfigured operation and exact Keyboard Filter restore behavior must be validated on representative Windows 10/11 editions before use.
+The signed PrepareSession verifier, student-SID named-pipe broker, dispatcher baseline-capture path, release executor contracts, and adapters have automated tests. CI cannot prove the real Windows CSP/WMI provider behavior, reboot behavior, or keyboard/input behavior on every school device. In particular, the Assigned Access clear/unconfigured operation and exact Keyboard Filter restore behavior must be validated on representative Windows 10/11 editions before use.
 
 **Do not deploy system-wide lockdown to production PCs until the full recovery service is installed and signed, baseline capture succeeds, policy application and restore are tested on disposable Windows VMs, post-reboot effective state is verified, and independent administrator recovery is demonstrated.**
 
-## Build and test
+## Installation\n\nSee [INSTALLATION.md](INSTALLATION.md). The installation step is not the full API-to-Agent-to-broker handshake; the API start route must remain fail-closed until signed acknowledgement verification is implemented.\n\n## Build and test
 
 On Windows with .NET 8 SDK:
 
