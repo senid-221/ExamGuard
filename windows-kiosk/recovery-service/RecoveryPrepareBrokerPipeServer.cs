@@ -144,7 +144,10 @@ public sealed class RecoveryPrepareBrokerPipeServer : BackgroundService
     {
         try
         {
-            return !string.IsNullOrWhiteSpace(sid) && new SecurityIdentifier(sid).IsWellKnown(WellKnownSidType.WinAccountSid) == false;
+            return System.Text.RegularExpressions.Regex.IsMatch(
+                sid,
+                @"^S-1-5-21-(?:[0-9]+-){3}[0-9]+$",
+                System.Text.RegularExpressions.RegexOptions.CultureInvariant | System.Text.RegularExpressions.RegexOptions.IgnoreCase);
         }
         catch (ArgumentException)
         {
