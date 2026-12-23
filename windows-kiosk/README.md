@@ -2,6 +2,10 @@
 
 This is the read-only compatibility check for the ExamGuard Windows kiosk package.
 
+## Protected Recovery Service preparation
+
+A separate pilot installer is available at [Install-ExamGuard-RecoveryService.ps1](Install-ExamGuard-RecoveryService.ps1), with prerequisites and commands in [recovery-service/INSTALLATION.md](recovery-service/INSTALLATION.md). This installs the LocalSystem baseline-capture service only. It does not complete the API-to-Agent signed prepare/acknowledgement handshake, and it does not enable Windows lockdown. Keep the student exam-start API gate closed until that handshake is implemented and verified.
+
 ## What it checks
 - Windows version, build, architecture, and edition ID
 - Whether Microsoft Edge is installed and its version
