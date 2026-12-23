@@ -31,20 +31,38 @@ BEGIN
     WHERE table_schema='public' AND table_name='kiosk_devices'
       AND column_name='windows_edition'
   ) THEN
-    EXECUTE $sql$
-      UPDATE public.kiosk_devices
-      SET operating_system=COALESCE(
-        NULLIF(btrim(operating_system),''),
-        concat_ws(' ',windows_edition,
-          CASE WHEN EXISTS (
-            SELECT 1 FROM information_schema.columns
-            WHERE table_schema='public' AND table_name='kiosk_devices'
-              AND column_name='windows_build'
-          ) THEN NULL ELSE NULL END
-        )
-      )
-      WHERE operating_system IS NULL OR btrim(operating_system)=''
-    $sql$;
+    IF EXISTS (
+      SELECT 1 FROM information_schema.columns
+      WHERE table_schema='public' AND table_name='kiosk_devices'
+        AND column_name='windows_build'
+    ) AND EXISTS (
+      SELECT 1 FROM information_schema.columns
+      WHERE table_schema='public' AND table_name='kiosk_devices'
+        AND column_name='agent_version'
+    ) THEN
+      EXECUTE $sql$
+        UPDATE public.kiosk_devices
+        SET operating_system=concat_ws(' · ',windows_edition,
+          'Build ' || windows_build,'Agent ' || agent_version)
+        WHERE operating_system IS NULL OR btrim(operating_system)=''
+      $sql$;
+    ELSIF EXISTS (
+      SELECT 1 FROM information_schema.columns
+      WHERE table_schema='public' AND table_name='kiosk_devices'
+        AND column_name='windows_build'
+    ) THEN
+      EXECUTE $sql$
+        UPDATE public.kiosk_devices
+        SET operating_system=concat_ws(' · ',windows_edition,'Build ' || windows_build)
+        WHERE operating_system IS NULL OR btrim(operating_system)=''
+      $sql$;
+    ELSE
+      EXECUTE $sql$
+        UPDATE public.kiosk_devices
+        SET operating_system=windows_edition
+        WHERE operating_system IS NULL OR btrim(operating_system)=''
+      $sql$;
+    END IF;
   END IF;
 
   IF EXISTS (
