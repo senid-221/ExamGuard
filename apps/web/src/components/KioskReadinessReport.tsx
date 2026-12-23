@@ -110,7 +110,7 @@ export function KioskReadinessReport() {
       </div>
       <p className="kiosk-footnote">Imported file: {fileName}</p>
       <div style={{display:'grid',gap:8,marginTop:12}}>
-        {checks.map(check=><div key={check.label} style={{display:'flex',gap:9,alignItems:'flex-start',padding:'10px 12px',border:'1px solid #e7edf5',borderRadius:11,fontSize:11}}>
+        {checks.map(check=><div key={check.label} style={{display:'flex',gap:9,alignItems:'flex-start',padding:'10px 12px',border:'1px solid #e7edf5',borderRadius:11,fontSize:14}}>
           {check.ok?<CheckCircle2 size={16} color="#208456"/>:<AlertTriangle size={16} color="#c17b27"/>}
           <span style={{flex:1}}><b>{check.label}</b><span style={{display:'block',color:'#8492a7',marginTop:3}}>{check.detail}</span></span>
           <b style={{color:check.ok?'#208456':'#b47a2c'}}>{check.ok?'Observed':'Needs review'}</b>
