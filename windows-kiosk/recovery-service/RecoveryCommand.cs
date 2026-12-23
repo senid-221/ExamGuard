@@ -12,7 +12,8 @@ public sealed record RecoveryCommandPayload(
     [property: JsonPropertyName("issuedAtUtc"), JsonPropertyOrder(4)] string IssuedAtUtc,
     [property: JsonPropertyName("expiresAtUtc"), JsonPropertyOrder(3)] string ExpiresAtUtc,
     [property: JsonPropertyName("nonce"), JsonPropertyOrder(5)] string Nonce,
-    [property: JsonPropertyName("reason"), JsonPropertyOrder(6)] string? Reason);
+    [property: JsonPropertyName("reason"), JsonPropertyOrder(6)] string? Reason,
+    [property: JsonPropertyName("attemptId"), JsonPropertyOrder(10)] string? AttemptId = null);
 
 public sealed record VerifiedRecoveryCommand(
     string KeyId,
