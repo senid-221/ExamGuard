@@ -47,6 +47,23 @@ public sealed class ProtectedRecoveryTransactionStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task EmergencyReleaseIntentCanEnterRestoringOnlyAsAnExplicitTransition()
+    {
+        var store = new ProtectedRecoveryTransactionStore(_root, "Local\\ExamGuardTest-" + Guid.NewGuid().ToString("N"));
+        var manifest = CreateManifest();
+        await store.CreateAsync(manifest, CancellationToken.None);
+        await store.TransitionAsync(manifest.TransactionId, "LockdownApplying", CancellationToken.None);
+        await store.TransitionAsync(manifest.TransactionId, "Locked", CancellationToken.None);
+        await store.TransitionAsync(manifest.TransactionId, "EmergencyReleaseRequested", CancellationToken.None);
+
+        var restoring = await store.TransitionAsync(manifest.TransactionId, "Restoring", CancellationToken.None);
+
+        Assert.Equal("Restoring", restoring.State);
+        Assert.NotNull(await store.ReadActiveAsync(CancellationToken.None));
+        Assert.Empty(await store.ReadAdapterProgressAsync(manifest.TransactionId, CancellationToken.None));
+    }
+
+    [Fact]
     public async Task RejectsIllegalStateTransition()
     {
         var store = new ProtectedRecoveryTransactionStore(_root, "Local\\ExamGuardTest-" + Guid.NewGuid().ToString("N"));
