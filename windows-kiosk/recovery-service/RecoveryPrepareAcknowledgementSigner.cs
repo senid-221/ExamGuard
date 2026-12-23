@@ -63,11 +63,15 @@ public sealed class RecoveryPrepareAcknowledgementSigner
     public static byte[] Canonicalize(RecoveryPipeResponse response)
     {
         ArgumentNullException.ThrowIfNull(response);
-        if (string.IsNullOrWhiteSpace(response.CommandId) ||
-            string.IsNullOrWhiteSpace(response.TransactionId) ||
-            string.IsNullOrWhiteSpace(response.DeviceId) ||
-            string.IsNullOrWhiteSpace(response.SessionId) ||
-            string.IsNullOrWhiteSpace(response.AttemptId) ||
+        if (!string.Equals(response.Status, "BaselineCaptured", StringComparison.Ordinal) ||
+            !string.Equals(response.Command, "PrepareSession", StringComparison.Ordinal) ||
+            !string.Equals(response.CurrentState, "Captured", StringComparison.Ordinal) ||
+            response.ErrorCode is not null ||
+            !IsCanonicalUuid(response.CommandId) ||
+            !IsCanonicalUuid(response.TransactionId) ||
+            !IsCanonicalUuid(response.DeviceId) ||
+            !IsCanonicalUuid(response.SessionId) ||
+            !IsCanonicalUuid(response.AttemptId) ||
             string.IsNullOrWhiteSpace(response.BaselineSha256) ||
             string.IsNullOrWhiteSpace(response.JournalEntrySha256) ||
             response.JournalSequence != 1 ||
@@ -91,6 +95,9 @@ public sealed class RecoveryPrepareAcknowledgementSigner
 
         return new UTF8Encoding(false, true).GetBytes(value);
     }
+
+    private static bool IsCanonicalUuid(string? value) =>
+        Guid.TryParseExact(value, "D", out _);
 
     private static bool IsSha256(string value) =>
         value.Length == 64 && value.All(c =>
