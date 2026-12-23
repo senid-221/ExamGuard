@@ -16,7 +16,7 @@ on:
       - ".github/workflows/kiosk-installer.yml"
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-installer:
@@ -49,3 +49,12 @@ jobs:
           path: dist/installer/ExamGuard_Setup.exe
           if-no-files-found: error
           retention-days: 30
+      - name: Publish installer EXE for Platform Admin downloads
+        if: github.event_name != 'pull_request'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: kiosk-installer-v1.0.0
+          name: ExamGuard Windows Kiosk Installer v1.0.0
+          make_latest: true
+          files: dist/installer/ExamGuard_Setup.exe
+          fail_on_unmatched_files: true
