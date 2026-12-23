@@ -79,8 +79,8 @@ kioskRouter.post('/enrollment-tokens', ...admin, async (req, res, next) => {
       [hash(token), req.user!.id, parsed.data.institutionId, parsed.data.ttlMinutes]
     );
     await db().query(
-      'INSERT INTO kiosk_audit_events(actor_id,event_type,details) VALUES($1,$2,$3)',
-      [req.user!.id,'enrollment_token_created',{ ttlMinutes: parsed.data.ttlMinutes, institutionId: parsed.data.institutionId, tokenId: inserted.rows[0].id }]
+      `INSERT INTO kiosk_audit_events (institution_id,actor_user_id,event_type,severity,description,metadata) VALUES($1,NULL,$2,'info',$3,$4::jsonb)`,
+      [parsed.data.institutionId,'enrollment_token_created','Kiosk enrollment token created',JSON.stringify({ platformActorUserId: req.user!.id, ttlMinutes: parsed.data.ttlMinutes, tokenId: inserted.rows[0].id })]
     );
     res.status(201).json({ token, expiresInMinutes: parsed.data.ttlMinutes, warning: 'Shown once. Store it securely and use it only on a school-owned device.' });
   } catch (error) { next(error); }
@@ -117,7 +117,12 @@ kioskRouter.post('/agent/enroll', async (req, res, next) => {
         RETURNING id
       `,[tokenRow.rows[0].institution_id,parsed.data.fingerprint,parsed.data.deviceName,parsed.data.windowsEdition,parsed.data.windowsBuild,parsed.data.agentVersion,hash(deviceToken)]);
       await client.query('UPDATE kiosk_enrollment_tokens SET consumed_at=now() WHERE id=$1',[tokenRow.rows[0].id]);
-      await client.query('INSERT INTO kiosk_audit_events(device_id,event_type,details) VALUES($1,$2,$3)',[saved.rows[0].id,'device_enrolled',{ institutionId: tokenRow.rows[0].institution_id, deviceName: parsed.data.deviceName, windowsEdition: parsed.data.windowsEdition, agentVersion: parsed.data.agentVersion }]);
+      await client.query(
+        `INSERT INTO kiosk_audit_events (institution_id,device_id,event_type,severity,description,metadata)
+         VALUES($1,$2,$3,'info',$4,$5::jsonb)`,
+        [tokenRow.rows[0].institution_id,saved.rows[0].id,'device_enrolled','Kiosk device enrolled',
+         JSON.stringify({ deviceName: parsed.data.deviceName, windowsEdition: parsed.data.windowsEdition, agentVersion: parsed.data.agentVersion })]
+      );
       await client.query('COMMIT');
       res.status(201).json({ deviceId: saved.rows[0].id, deviceToken, heartbeatSeconds: 15 });
     } catch (error) { await client.query('ROLLBACK'); throw error; }
@@ -192,8 +197,8 @@ kioskRouter.post('/sessions/start', requireAuth, requireRoles('student'), async 
       [parsed.data.deviceId,parsed.data.attemptId,deadline]
     );
     await db().query(
-      'INSERT INTO kiosk_audit_events(actor_id,device_id,session_id,event_type,details) VALUES($1,$2,$3,$4,$5)',
-      [req.user!.id,parsed.data.deviceId,inserted.rows[0].id,'kiosk_session_arming',{ attemptId: parsed.data.attemptId, deadline: deadline.toISOString() }]
+      `INSERT INTO kiosk_audit_events (institution_id,actor_user_id,device_id,session_id,event_type,severity,description,metadata) VALUES($1,$2,$3,$4,$5,'info',$6,$7::jsonb)`,
+      [req.user!.institutionId,req.user!.id,parsed.data.deviceId,inserted.rows[0].id,'kiosk_session_arming','Kiosk session start queued',JSON.stringify({ attemptId: parsed.data.attemptId, deadline: deadline.toISOString() })]
     );
     res.status(201).json({ session: inserted.rows[0], message: 'Kiosk start authorization queued for the enrolled device.' });
   } catch(error) { next(error); }
@@ -243,8 +248,12 @@ kioskRouter.post('/agent/started', authenticateAgent, async (req:any,res,next) =
       [parsed.data.sessionId,req.kioskDevice.id,parsed.data.processId]
     );
     if(!result.rowCount) return res.status(409).json({error:'SESSION_NOT_STARTABLE'});
-    await db().query('INSERT INTO kiosk_audit_events(device_id,session_id,event_type,details) VALUES($1,$2,$3,$4)',
-      [req.kioskDevice.id,parsed.data.sessionId,'kiosk_session_started',{processId:parsed.data.processId}]);
+    await db().query(
+      `INSERT INTO kiosk_audit_events (institution_id,device_id,session_id,event_type,severity,description,metadata)
+       VALUES($1,$2,$3,$4,'info',$5,$6::jsonb)`,
+      [req.kioskDevice.institution_id,req.kioskDevice.id,parsed.data.sessionId,'kiosk_session_started',
+       'Kiosk agent confirmed session start',JSON.stringify({ processId: parsed.data.processId })]
+    );
     res.json({started:true});
   } catch(error){next(error);}
 });
@@ -253,14 +262,21 @@ kioskRouter.post('/devices/:deviceId/release', ...admin, async (req, res, next) 
   try {
     const deviceId = z.string().uuid().safeParse(req.params.deviceId);
     if (!deviceId.success) return res.status(400).json({ error: 'INVALID_DEVICE_ID' });
+    const device = await db().query('SELECT institution_id FROM kiosk_devices WHERE id=$1',[deviceId.data]);
+    if (!device.rowCount) return res.status(404).json({ error: 'KIOSK_DEVICE_NOT_FOUND' });
     const result = await db().query(`
       UPDATE kiosk_sessions SET status='release_requested',release_requested_at=now(),
         release_reason='platform_admin_emergency_release'
       WHERE device_id=$1 AND status IN ('arming','active','release_requested')
       RETURNING id
     `,[deviceId.data]);
-    await db().query('INSERT INTO kiosk_audit_events(actor_id,device_id,event_type,details) VALUES($1,$2,$3,$4)',
-      [req.user!.id,deviceId.data,'emergency_release_requested',{ activeSessions: result.rowCount ?? 0 }]);
+    await db().query(
+      `INSERT INTO kiosk_audit_events (institution_id,device_id,event_type,severity,description,metadata)
+       VALUES($1,$2,$3,'warning',$4,$5::jsonb)`,
+      [device.rows[0].institution_id,deviceId.data,'emergency_release_requested',
+       'Platform Admin requested emergency kiosk release',
+       JSON.stringify({ platformActorUserId: req.user!.id, activeSessions: result.rowCount ?? 0 })]
+    );
     res.json({ requested: (result.rowCount ?? 0) > 0, sessionsAffected: result.rowCount ?? 0, message: 'Release request queued. The device must check in to receive it.' });
   } catch (error) { next(error); }
 });
@@ -311,8 +327,8 @@ kioskRouter.post('/agent/released', authenticateAgent, async (req: any, res, nex
       [parsed.data.sessionId,req.kioskDevice.id,effectiveReason]
     );
     await db().query(
-      'INSERT INTO kiosk_audit_events(device_id,session_id,event_type,details) VALUES($1,$2,$3,$4)',
-      [req.kioskDevice.id,parsed.data.sessionId,'agent_release_acknowledged',{ reason: effectiveReason }]
+      `INSERT INTO kiosk_audit_events (institution_id,device_id,session_id,event_type,severity,description,metadata) VALUES($1,$2,$3,$4,'info',$5,$6::jsonb)`,
+      [req.kioskDevice.institution_id,req.kioskDevice.id,parsed.data.sessionId,'agent_release_acknowledged','Kiosk agent confirmed release',JSON.stringify({ reason: effectiveReason })]
     );
     res.json({ released: (result.rowCount ?? 0) > 0 });
   } catch (error) { next(error); }
