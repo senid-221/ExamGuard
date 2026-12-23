@@ -37,7 +37,10 @@ public sealed class RecoveryPrepareBrokerPipeServer : BackgroundService
         if (!OperatingSystem.IsWindows())
             throw new PlatformNotSupportedException("The prepare broker pipe is available only on Windows.");
         if (!IsValidSid(_studentSid))
-            throw new InvalidOperationException("EXAMGUARD_STUDENT_SID must be provisioned with the dedicated interactive ExamGuard account SID.");
+        {
+            _logger.LogError("Prepare broker is disabled: EXAMGUARD_STUDENT_SID is missing or is not a local/domain account SID.");
+            return;
+        }
 
         _logger.LogInformation("ExamGuard prepare broker is listening for the configured interactive account SID only.");
 
