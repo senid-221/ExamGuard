@@ -7,7 +7,8 @@ namespace ExamGuard.RecoveryService;
 public sealed record RecoveryBaselineTransactionRequest(
     string TransactionId,
     string DeviceId,
-    string SessionId);
+    string SessionId,
+    string AttemptId);
 
 /// <summary>
 /// Explicitly persists a validated read-only baseline as a Captured transaction.
@@ -33,6 +34,7 @@ public sealed class RecoveryBaselineTransactionFactory
         ArgumentNullException.ThrowIfNull(request);
         if (!Guid.TryParse(request.TransactionId, out _) ||
             !Guid.TryParse(request.SessionId, out _) ||
+            !Guid.TryParse(request.AttemptId, out _) ||
             string.IsNullOrWhiteSpace(request.DeviceId) ||
             request.DeviceId.Length > 256)
             throw new InvalidDataException("Transaction, session, and device identity must be valid.");
@@ -53,6 +55,7 @@ public sealed class RecoveryBaselineTransactionFactory
             transactionId = request.TransactionId,
             deviceId = request.DeviceId,
             sessionId = request.SessionId,
+            attemptId = request.AttemptId,
             capturedAtUtc = captured.CapturedAtUtc.ToString("O"),
             adapters = new[]
             {
