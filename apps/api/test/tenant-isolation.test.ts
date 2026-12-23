@@ -45,6 +45,10 @@ test('tenant isolation regression: two real institutions remain isolated', {
       { table: 'exam_attempt_presence', sql: 'SELECT DISTINCT institution_id::text AS institution_id FROM exam_attempt_presence' },
       { table: 'exam_camera_reconnect_requests', sql: 'SELECT DISTINCT institution_id::text AS institution_id FROM exam_camera_reconnect_requests' },
       { table: 'exam_teacher_actions', sql: 'SELECT DISTINCT institution_id::text AS institution_id FROM exam_teacher_actions' },
+      { table: 'kiosk_devices', sql: 'SELECT DISTINCT institution_id::text AS institution_id FROM kiosk_devices' },
+      { table: 'kiosk_enrollment_tokens', sql: 'SELECT DISTINCT institution_id::text AS institution_id FROM kiosk_enrollment_tokens' },
+      { table: 'kiosk_sessions', sql: 'SELECT DISTINCT institution_id::text AS institution_id FROM kiosk_sessions' },
+      { table: 'kiosk_audit_events', sql: 'SELECT DISTINCT institution_id::text AS institution_id FROM kiosk_audit_events' },
       {
         table: 'attempt_answers',
         sql: `SELECT DISTINCT a.institution_id::text AS institution_id
