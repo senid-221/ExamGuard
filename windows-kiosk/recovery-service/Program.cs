@@ -12,6 +12,7 @@ builder.Services.AddSingleton<IProtectedRecoveryTransactionStore, ProtectedRecov
 builder.Services.AddSingleton<IWindowsReadOnlyRecoveryBaselineCapture, WindowsReadOnlyRecoveryBaselineCapture>();
 builder.Services.AddSingleton<RecoveryBaselineTransactionFactory>();
 builder.Services.AddSingleton<IRecoveryCommandVerifier, RecoveryCommandVerifier>();
+builder.Services.AddSingleton<RecoveryPrepareAcknowledgementSigner>();
 builder.Services.AddSingleton<IRecoveryReleaseAcceptanceProvider, UnverifiedWindowsReleaseAcceptanceProvider>();
 builder.Services.AddSingleton<RecoveryReleaseReadinessCoordinator>();
 builder.Services.AddSingleton<RecoveryReleaseOrchestrationCoordinator>();
