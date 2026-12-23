@@ -42,8 +42,8 @@ BEGIN
           expires_at=COALESCE(s.expires_at,s.lease_expires_at),
           ended_at=COALESCE(s.ended_at,s.released_at)
       FROM public.exam_attempts a
-      JOIN public.kiosk_devices d ON d.id=s.device_id
-      WHERE a.id=s.attempt_id
+       , public.kiosk_devices d
+      WHERE a.id=s.attempt_id AND d.id=s.device_id
     $sql$;
   ELSIF has_lease_expiry THEN
     EXECUTE $sql$
@@ -53,8 +53,8 @@ BEGIN
           started_at=COALESCE(s.started_at,s.created_at,now()),
           expires_at=COALESCE(s.expires_at,s.lease_expires_at)
       FROM public.exam_attempts a
-      JOIN public.kiosk_devices d ON d.id=s.device_id
-      WHERE a.id=s.attempt_id
+       , public.kiosk_devices d
+      WHERE a.id=s.attempt_id AND d.id=s.device_id
     $sql$;
   ELSIF has_released_at THEN
     EXECUTE $sql$
@@ -65,8 +65,8 @@ BEGIN
           expires_at=COALESCE(s.expires_at,COALESCE(s.created_at,now()) + interval '1 hour'),
           ended_at=COALESCE(s.ended_at,s.released_at)
       FROM public.exam_attempts a
-      JOIN public.kiosk_devices d ON d.id=s.device_id
-      WHERE a.id=s.attempt_id
+       , public.kiosk_devices d
+      WHERE a.id=s.attempt_id AND d.id=s.device_id
     $sql$;
   ELSE
     UPDATE public.kiosk_sessions s
@@ -174,6 +174,27 @@ BEGIN
       ADD CONSTRAINT kiosk_sessions_released_by_fkey
       FOREIGN KEY (released_by) REFERENCES public.users(id);
   END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.kiosk_audit_events'::regclass AND conname='kiosk_audit_actor_institution_fk') THEN
+    ALTER TABLE public.kiosk_audit_events
+      ADD CONSTRAINT kiosk_audit_actor_institution_fk
+      FOREIGN KEY (actor_user_id,institution_id)
+      REFERENCES public.users(id,institution_id) ON DELETE RESTRICT;
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.kiosk_audit_events'::regclass AND conname='kiosk_audit_device_institution_fk') THEN
+    ALTER TABLE public.kiosk_audit_events
+      ADD CONSTRAINT kiosk_audit_device_institution_fk
+      FOREIGN KEY (device_id,institution_id)
+      REFERENCES public.kiosk_devices(id,institution_id) ON DELETE RESTRICT;
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.kiosk_audit_events'::regclass AND conname='kiosk_audit_session_institution_fk') THEN
+    ALTER TABLE public.kiosk_audit_events
+      ADD CONSTRAINT kiosk_audit_session_institution_fk
+      FOREIGN KEY (session_id,institution_id)
+      REFERENCES public.kiosk_sessions(id,institution_id) ON DELETE RESTRICT;
+  END IF;
 END
 $foreign_keys$;
 
@@ -181,21 +202,21 @@ $foreign_keys$;
 -- SECURITY DEFINER functions have a separate, reviewed owner role.
 DO $rls$
 DECLARE
-  table_name text;
-  policy_name text;
+  v_table_name text;
+  v_policy_name text;
 BEGIN
-  FOREACH table_name IN ARRAY ARRAY[
+  FOREACH v_table_name IN ARRAY ARRAY[
     'kiosk_devices','kiosk_enrollment_tokens','kiosk_sessions','kiosk_audit_events'
   ] LOOP
-    EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY',table_name);
-    policy_name := table_name || '_institution_policy';
+    EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY',v_table_name);
+    v_policy_name := v_table_name || '_institution_policy';
     IF NOT EXISTS (
       SELECT 1 FROM pg_policies
-      WHERE schemaname='public' AND tablename=table_name AND policyname=policy_name
+      WHERE schemaname='public' AND tablename=v_table_name AND policyname=v_policy_name
     ) THEN
       EXECUTE format(
         'CREATE POLICY %I ON public.%I USING (institution_id=public.app_current_institution_id()) WITH CHECK (institution_id=public.app_current_institution_id())',
-        policy_name,table_name
+        v_policy_name,v_table_name
       );
     END IF;
   END LOOP;
