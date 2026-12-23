@@ -53,6 +53,6 @@ This is only the local service installation step. The API does not yet issue a s
 - no Windows policy is changed by baseline capture;
 - do not enable production lockdown or remove the API gate.
 
-The service signs a successful `BaselineCaptured` pipe response using the protected per-device private key. The public half is stored at `%ProgramData%\ExamGuard\DeviceIdentity\ack-public.pem` for the interactive agent to relay during enrollment. The API does not yet register this public key or verify the signature; keep the student exam-start route fail-closed.
+The service signs a successful `BaselineCaptured` pipe response using the protected per-device private key. The public half is stored at `%ProgramData%\ExamGuard\DeviceIdentity\ack-public.pem`. The next API/Agent integration step must register this public key to the enrolled device and verify the signature. Until that work is complete, the student exam-start route must remain fail-closed.
 
 The service installation script has PowerShell syntax validation in CI, but has not been acceptance-tested on a real Windows device in this change. Validate service startup identity, broker SID authorization, trusted-key loading, baseline capture, restart behavior, ACLs, and administrator recovery on a disposable VM before any school deployment.
