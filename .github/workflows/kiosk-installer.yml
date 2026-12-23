@@ -1,0 +1,45 @@
+name: ExamGuard Windows Installer
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "windows-kiosk/**"
+      - "scripts/build-kiosk-installer.mjs"
+      - ".github/workflows/kiosk-installer.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-installer:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Assemble self-contained kiosk package
+        shell: pwsh
+        run: node scripts/build-kiosk-installer.mjs
+      - name: Install Inno Setup
+        shell: pwsh
+        run: choco install innosetup --yes --no-progress
+      - name: Compile ExamGuard Setup EXE
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist/installer | Out-Null
+          $pf86 = [Environment]::GetFolderPath('ProgramFilesX86')
+          & (Join-Path $pf86 'Inno Setup 6\ISCC.exe') windows-kiosk/ExamGuard-Setup.iss
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed: $LASTEXITCODE" }
+          if (-not (Test-Path dist/installer/ExamGuard_Setup.exe)) { throw "Installer EXE was not produced." }
+      - name: Upload Windows installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: ExamGuard-Windows-Installer
+          path: dist/installer/ExamGuard_Setup.exe
+          if-no-files-found: error
+          retention-days: 30
