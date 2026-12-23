@@ -15,6 +15,8 @@ The repository now contains a first interactive Windows Agent workflow in additi
 This is a functional implementation stage for review, not yet a signed production Windows lockdown product.
 
 
+The security boundary and required signed prepare/acknowledgement protocol are specified in [Protected Recovery Baseline Broker Design](protected-recovery-baseline-broker-design.md). This is a design specification, not an implemented broker or API handshake.
+
 ### Protected recovery baseline integration status
 
 The Protected Recovery Service currently has a registered, read-only baseline capture factory, but the student API route `POST /api/kiosk/sessions/start` and the interactive kiosk agent do not yet invoke it. Therefore a newly created `kiosk_sessions` row is **not proof** that a protected Windows recovery transaction exists. Do not describe the current exam-start flow as protected by Assigned Access / Keyboard Filter rollback, and do not enable full Windows lockdown on this basis.
