@@ -1,8 +1,11 @@
+using System.ComponentModel;
 using System.IO.Pipes;
+using System.Runtime.InteropServices;
 using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Text;
 using System.Text.Json;
+using Microsoft.Win32.SafeHandles;
 
 namespace ExamGuard.RecoveryService;
 
@@ -14,6 +17,8 @@ namespace ExamGuard.RecoveryService;
 public sealed class RecoveryPrepareBrokerPipeServer : BackgroundService
 {
     public const string PipeName = "ExamGuard.PrepareSession.v1";
+    // CreateNamedPipeW flag: reject clients connecting from remote machines.
+    public const uint PipeRejectRemoteClientsFlag = 0x00000008;
     private const int MaximumInstances = 1;
     private static readonly TimeSpan ClientIoTimeout = TimeSpan.FromSeconds(10);
     private readonly ILogger<RecoveryPrepareBrokerPipeServer> _logger;
@@ -42,7 +47,7 @@ public sealed class RecoveryPrepareBrokerPipeServer : BackgroundService
             return;
         }
 
-        _logger.LogInformation("ExamGuard prepare broker is listening for the configured interactive account SID only.");
+        _logger.LogInformation("ExamGuard prepare broker is listening for the configured interactive account SID only; remote pipe clients are rejected.");
 
         while (!stoppingToken.IsCancellationRequested)
         {
@@ -84,12 +89,71 @@ public sealed class RecoveryPrepareBrokerPipeServer : BackgroundService
             PipeAccessRights.ReadWrite,
             AccessControlType.Allow));
 
-        return NamedPipeServerStreamAcl.Create(
-            PipeName, PipeDirection.InOut, MaximumInstances,
-            PipeTransmissionMode.Byte, PipeOptions.Asynchronous,
-            RecoveryPipeProtocol.MaximumFrameBytes, RecoveryPipeProtocol.MaximumFrameBytes,
-            security, HandleInheritability.None, PipeAccessRights.ReadWrite);
+        // NamedPipeServerStreamAcl does not expose PIPE_REJECT_REMOTE_CLIENTS.
+        // Create the handle natively so the remote-client rejection flag is
+        // applied at pipe creation, while retaining the restrictive DACL.
+        var descriptor = Marshal.AllocHGlobal(security.GetSecurityDescriptorBinaryForm().Length);
+        try
+        {
+            var descriptorBytes = security.GetSecurityDescriptorBinaryForm();
+            Marshal.Copy(descriptorBytes, 0, descriptor, descriptorBytes.Length);
+            var attributes = new NativeSecurityAttributes
+            {
+                Length = Marshal.SizeOf<NativeSecurityAttributes>(),
+                SecurityDescriptor = descriptor,
+                InheritHandle = false
+            };
+
+            var handle = CreateNamedPipeW(
+                $@"\\.\pipe\{PipeName}",
+                PipeAccessDuplex | FileFlagOverlapped,
+                PipeTypeByte | PipeReadModeByte | PipeWait | PipeRejectRemoteClientsFlag,
+                MaximumInstances,
+                RecoveryPipeProtocol.MaximumFrameBytes,
+                RecoveryPipeProtocol.MaximumFrameBytes,
+                0,
+                ref attributes);
+
+            if (handle.IsInvalid)
+            {
+                var error = Marshal.GetLastWin32Error();
+                handle.Dispose();
+                throw new Win32Exception(error, "Unable to create the local-only prepare broker pipe.");
+            }
+
+            return new NamedPipeServerStream(PipeDirection.InOut, isAsync: true, isConnected: false, handle);
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(descriptor);
+        }
     }
+
+    private const uint PipeAccessDuplex = 0x00000003;
+    private const uint FileFlagOverlapped = 0x40000000;
+    private const uint PipeTypeByte = 0x00000000;
+    private const uint PipeReadModeByte = 0x00000000;
+    private const uint PipeWait = 0x00000000;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NativeSecurityAttributes
+    {
+        public int Length;
+        public IntPtr SecurityDescriptor;
+        [MarshalAs(UnmanagedType.Bool)]
+        public bool InheritHandle;
+    }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true, EntryPoint = "CreateNamedPipeW")]
+    private static extern SafePipeHandle CreateNamedPipeW(
+        string name,
+        uint openMode,
+        uint pipeMode,
+        int maximumInstances,
+        int outputBufferSize,
+        int inputBufferSize,
+        int defaultTimeout,
+        ref NativeSecurityAttributes securityAttributes);
 
     private async Task HandleClientAsync(NamedPipeServerStream pipe, CancellationToken stoppingToken)
     {
