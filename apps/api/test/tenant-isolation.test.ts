@@ -107,6 +107,85 @@ test('tenant context fails closed when no institution is supplied', {
   });
 });
 
+test('kiosk RLS policies and tenant helper use least-privilege role scopes', {
+  skip: !process.env.DATABASE_URL
+    ? 'Set DATABASE_URL to run this database security regression test.'
+    : false
+}, async () => {
+  const helper = await pool.query(`
+    SELECT
+      EXISTS (
+        SELECT 1
+        FROM pg_catalog.pg_proc f
+        CROSS JOIN LATERAL aclexplode(
+          COALESCE(f.proacl, acldefault('f', f.proowner))
+        ) a
+        WHERE f.oid = 'public.app_current_institution_id()'::regprocedure
+          AND a.grantee = 0
+          AND a.privilege_type = 'EXECUTE'
+      ) AS public_can_execute,
+      has_function_privilege(
+        'examguard_app',
+        'public.app_current_institution_id()',
+        'EXECUTE'
+      ) AS app_can_execute,
+      has_function_privilege(
+        'examguard_runtime',
+        'public.app_current_institution_id()',
+        'EXECUTE'
+      ) AS runtime_can_execute
+  `);
+
+  assert.equal(helper.rows[0]?.public_can_execute, false,
+    'PUBLIC must not execute the tenant context helper');
+  assert.equal(helper.rows[0]?.app_can_execute, true,
+    'examguard_app must execute the tenant context helper for RLS evaluation');
+  assert.equal(helper.rows[0]?.runtime_can_execute, true,
+    'examguard_runtime must execute the tenant context helper for RLS evaluation');
+
+  const policies = await pool.query(`
+    SELECT
+      c.relname AS table_name,
+      p.polname AS policy_name,
+      0 = ANY(p.polroles) AS includes_public,
+      array_agg(r.rolname ORDER BY r.rolname) AS policy_roles
+    FROM pg_catalog.pg_policy p
+    JOIN pg_catalog.pg_class c ON c.oid = p.polrelid
+    JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+    CROSS JOIN LATERAL unnest(p.polroles) AS role_ids(role_oid)
+    JOIN pg_catalog.pg_roles r ON r.oid = role_ids.role_oid
+    WHERE n.nspname = 'public'
+      AND c.relname IN (
+        'kiosk_devices',
+        'kiosk_enrollment_tokens',
+        'kiosk_sessions',
+        'kiosk_audit_events'
+      )
+      AND p.polname = c.relname || '_institution_policy'
+    GROUP BY c.relname, p.polname, p.polroles
+    ORDER BY c.relname
+  `);
+
+  assert.equal(policies.rows.length, 4,
+    'All four tenant-scoped kiosk policies must exist');
+  for (const policy of policies.rows) {
+    assert.equal(policy.includes_public, false,
+      `${policy.table_name} policy must not target PUBLIC`);
+    assert.deepEqual(policy.policy_roles, ['examguard_app', 'examguard_runtime'],
+      `${policy.table_name} policy must target only the approved application roles`);
+  }
+
+  const roles = await pool.query(`
+    SELECT rolname, rolbypassrls
+    FROM pg_catalog.pg_roles
+    WHERE rolname IN ('examguard_app', 'examguard_runtime')
+    ORDER BY rolname
+  `);
+  assert.equal(roles.rows.length, 2, 'Both application roles must exist');
+  assert.ok(roles.rows.every((role) => role.rolbypassrls === false),
+    'Neither application role may bypass row-level security');
+});
+
 test.after(async () => {
   await pool.end();
 });
