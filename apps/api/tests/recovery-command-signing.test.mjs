@@ -29,6 +29,26 @@ test('optional reason is omitted when absent', () => {
   assert.equal(canonicalizeRecoveryCommand(statusCommand).toString('utf8').includes('"reason"'), false);
 });
 
+
+test('PrepareSession includes attemptId in the cross-runtime canonical payload', () => {
+  const prepare = {
+    schemaVersion: 1,
+    commandId: '123e4567-e89b-12d3-a456-426614174000',
+    deviceId: 'device-123',
+    transactionId: '223e4567-e89b-12d3-a456-426614174000',
+    sessionId: '323e4567-e89b-12d3-a456-426614174000',
+    command: 'PrepareSession',
+    issuedAtUtc: '2026-12-21T06:00:00.000Z',
+    expiresAtUtc: '2026-12-21T06:05:00.000Z',
+    nonce: '0123456789abcdef0123456789abcdef',
+    attemptId: '423e4567-e89b-12d3-a456-426614174000',
+  };
+  assert.equal(
+    canonicalizeRecoveryCommand(prepare).toString('utf8'),
+    '{"attemptId":"423e4567-e89b-12d3-a456-426614174000","command":"PrepareSession","commandId":"123e4567-e89b-12d3-a456-426614174000","deviceId":"device-123","expiresAtUtc":"2026-12-21T06:05:00.000Z","issuedAtUtc":"2026-12-21T06:00:00.000Z","nonce":"0123456789abcdef0123456789abcdef","schemaVersion":1,"sessionId":"323e4567-e89b-12d3-a456-426614174000","transactionId":"223e4567-e89b-12d3-a456-426614174000"}'
+  );
+});
+
 test('RSA-PSS SHA-256 envelope verifies with the Windows-compatible public key', () => {
   const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
   const envelope = signRecoveryCommand(payload, 'examguard-test-2026', privateKey.export({ type: 'pkcs8', format: 'pem' }).toString());
