@@ -5,7 +5,98 @@
 BEGIN;
 
 ALTER TABLE public.kiosk_devices
-  ADD COLUMN IF NOT EXISTS device_token_hash text;
+  ADD COLUMN IF NOT EXISTS device_token_hash text,
+  ADD COLUMN IF NOT EXISTS operating_system text,
+  ADD COLUMN IF NOT EXISTS device_status text;
+
+ALTER TABLE public.kiosk_enrollment_tokens
+  ADD COLUMN IF NOT EXISTS used_at timestamptz,
+  ADD COLUMN IF NOT EXISTS revoked_at timestamptz;
+
+-- Preserve legacy kiosk metadata while exposing the normalized API contract.
+DO $compat$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema='public' AND table_name='kiosk_enrollment_tokens'
+      AND column_name='consumed_at'
+  ) THEN
+    EXECUTE 'UPDATE public.kiosk_enrollment_tokens
+             SET used_at=COALESCE(used_at,consumed_at)
+             WHERE consumed_at IS NOT NULL';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema='public' AND table_name='kiosk_devices'
+      AND column_name='windows_edition'
+  ) THEN
+    EXECUTE $sql$
+      UPDATE public.kiosk_devices
+      SET operating_system=COALESCE(
+        NULLIF(btrim(operating_system),''),
+        concat_ws(' ',windows_edition,
+          CASE WHEN EXISTS (
+            SELECT 1 FROM information_schema.columns
+            WHERE table_schema='public' AND table_name='kiosk_devices'
+              AND column_name='windows_build'
+          ) THEN NULL ELSE NULL END
+        )
+      )
+      WHERE operating_system IS NULL OR btrim(operating_system)=''
+    $sql$;
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema='public' AND table_name='kiosk_devices'
+      AND column_name='status'
+  ) THEN
+    EXECUTE $sql$
+      UPDATE public.kiosk_devices
+      SET device_status=CASE lower(status::text)
+        WHEN 'online' THEN 'active'
+        WHEN 'offline' THEN 'active'
+        WHEN 'enrolled' THEN 'pending'
+        WHEN 'revoked' THEN 'revoked'
+        WHEN 'disabled' THEN 'disabled'
+        WHEN 'active' THEN 'active'
+        WHEN 'pending' THEN 'pending'
+        ELSE COALESCE(device_status,'pending')
+      END
+      WHERE device_status IS NULL
+    $sql$;
+  END IF;
+END
+$compat$;
+
+UPDATE public.kiosk_devices
+SET operating_system=COALESCE(NULLIF(btrim(operating_system),''),'Windows (legacy device)')
+WHERE operating_system IS NULL OR btrim(operating_system)='';
+
+UPDATE public.kiosk_devices
+SET device_status=COALESCE(device_status,'pending')
+WHERE device_status IS NULL;
+
+ALTER TABLE public.kiosk_devices
+  ALTER COLUMN operating_system SET DEFAULT 'Windows (legacy device)',
+  ALTER COLUMN operating_system SET NOT NULL,
+  ALTER COLUMN device_status SET DEFAULT 'pending',
+  ALTER COLUMN device_status SET NOT NULL;
+
+DO $device_check$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid='public.kiosk_devices'::regclass
+      AND conname='kiosk_devices_device_status_check'
+  ) THEN
+    ALTER TABLE public.kiosk_devices
+      ADD CONSTRAINT kiosk_devices_device_status_check
+      CHECK (device_status IN ('pending','active','disabled','revoked'));
+  END IF;
+END
+$device_check$;
 
 CREATE UNIQUE INDEX IF NOT EXISTS kiosk_devices_device_token_hash_unique
   ON public.kiosk_devices(device_token_hash)
