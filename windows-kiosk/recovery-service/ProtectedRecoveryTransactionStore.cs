@@ -66,7 +66,7 @@ public sealed class ProtectedRecoveryTransactionStore : IProtectedRecoveryTransa
             ["LockdownApplying"] = Set("Locked", "RecoveryRequired"),
             ["Locked"] = Set("ReleaseRequested", "EmergencyReleaseRequested", "RecoveryRequired"),
             ["ReleaseRequested"] = Set("Restoring", "RecoveryRequired"),
-            ["EmergencyReleaseRequested"] = Set("RecoveryRequired"),
+            ["EmergencyReleaseRequested"] = Set("Restoring", "RecoveryRequired"),
             ["Restoring"] = Set("Restored", "RecoveryRequired"),
             ["RecoveryRequired"] = Set("Restoring", "EmergencyReleaseRequested"),
             ["Restored"] = Set(),
