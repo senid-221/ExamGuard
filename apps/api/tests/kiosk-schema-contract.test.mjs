@@ -1,0 +1,57 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+const read = (path) => readFile(new URL(path, import.meta.url), 'utf8');
+
+test('kiosk credential migration supports both legacy and tenant-scoped columns', async () => {
+  const sql = await read('../../../database/migrations/025_kiosk_live_schema_device_credentials.sql');
+  for (const contract of [
+    'ADD COLUMN IF NOT EXISTS operating_system text',
+    'ADD COLUMN IF NOT EXISTS device_status text',
+    'ADD COLUMN IF NOT EXISTS used_at timestamptz',
+    'ADD COLUMN IF NOT EXISTS revoked_at timestamptz',
+    'token.consumed_at',
+    'public.examguard_kiosk_enroll_device',
+    'public.examguard_kiosk_device_by_token',
+    'SET search_path = pg_catalog, public',
+    'TO examguard_platform_owner',
+    'TO examguard_app'
+  ]) {
+    assert.ok(sql.includes(contract), `credential migration is missing: ${contract}`);
+  }
+});
+
+test('kiosk schema alignment enforces tenant-bound sessions and RLS', async () => {
+  const sql = await read('../../../database/migrations/026_kiosk_api_schema_alignment.sql');
+  for (const contract of [
+    'student_id uuid',
+    'institution_id uuid',
+    'started_at timestamptz',
+    'expires_at timestamptz',
+    'kiosk_session_attempt_institution_fk',
+    'kiosk_session_student_institution_fk',
+    'kiosk_sessions_device_id_institution_id_fkey',
+    'kiosk_audit_actor_institution_fk',
+    'kiosk_audit_device_institution_fk',
+    'kiosk_audit_session_institution_fk',
+    'ENABLE ROW LEVEL SECURITY',
+    'app_current_institution_id()',
+    "'active','completed','released','expired','revoked'"
+  ]) {
+    assert.ok(sql.includes(contract), `schema alignment migration is missing: ${contract}`);
+  }
+  assert.ok(!sql.includes('FORCE ROW LEVEL SECURITY'),
+    'Kiosk table ownership and audited SECURITY DEFINER roles must retain the reviewed non-FORCE RLS design.');
+});
+
+test('kiosk API and management panel use the normalized device schema', async () => {
+  const api = await read('../../../apps/api/src/kiosk.ts');
+  const panel = await read('../../../apps/web/src/components/KioskManagementPanel.tsx');
+  assert.ok(api.includes('d.operating_system'));
+  assert.ok(api.includes('d.device_status'));
+  assert.ok(api.includes('s.expires_at AS lease_expires_at'));
+  assert.ok(panel.includes('operating_system: string'));
+  assert.ok(!panel.includes('windows_build: string'));
+  assert.ok(!panel.includes('agent_version: string'));
+});
