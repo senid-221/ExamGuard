@@ -64,7 +64,8 @@ jobs:
               $canvas.Save((Join-Path $out "ExamGuard-Wizard.bmp"), [System.Drawing.Imaging.ImageFormat]::Bmp)
             } finally { $g.Dispose(); $canvas.Dispose() }
           } finally { $source.Dispose() }
-          $iconBitmap = [System.Drawing.Bitmap]::new($source, 64, 64)
+          $iconSource = [System.Drawing.Image]::FromFile((Join-Path $PWD "apps/web/public/logo.png"))
+          $iconBitmap = [System.Drawing.Bitmap]::new($iconSource, 64, 64)
           try {
             $iconHandle = $iconBitmap.GetHicon()
             $icon = [System.Drawing.Icon]::FromHandle($iconHandle)
@@ -75,7 +76,7 @@ jobs:
               Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class ExamGuardNativeIcon { [DllImport("user32.dll", SetLastError=true)] public static extern bool DestroyIcon(IntPtr handle); }'
               [ExamGuardNativeIcon]::DestroyIcon($iconHandle) | Out-Null
             }
-          } finally { $iconBitmap.Dispose() }
+          } finally { $iconBitmap.Dispose(); $iconSource.Dispose() }
       - name: Compile ExamGuard Setup EXE
         shell: pwsh
         run: |
