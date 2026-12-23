@@ -13,6 +13,9 @@ $serviceDisplayName = 'ExamGuard Protected Recovery'
 $installPath = Join-Path $env:ProgramFiles 'ExamGuard\RecoveryService'
 $dataPath = Join-Path $env:ProgramData 'ExamGuard'
 $keysPath = Join-Path $dataPath 'Keys'
+$deviceIdentityPath = Join-Path $dataPath 'DeviceIdentity'
+$deviceAckPrivateKeyPath = Join-Path $deviceIdentityPath 'ack-private.pem'
+$deviceAckPublicKeyPath = Join-Path $deviceIdentityPath 'ack-public.pem'
 $recoveryPath = Join-Path $dataPath 'Recovery'
 $transactionsPath = Join-Path $recoveryPath 'Transactions'
 $exeName = 'ExamGuard.RecoveryService.exe'
@@ -29,6 +32,89 @@ function Set-ProtectedDirectoryAcl([string]$Path) {
   $acl.SetAccessRule([Security.AccessControl.FileSystemAccessRule]::new($systemSid,'FullControl','ContainerInherit,ObjectInherit','None','Allow'))
   $acl.SetAccessRule([Security.AccessControl.FileSystemAccessRule]::new($adminsSid,'FullControl','ContainerInherit,ObjectInherit','None','Allow'))
   Set-Acl -LiteralPath $Path -AclObject $acl
+}
+
+function Set-DeviceIdentityAcl([string]$Path,[string]$StudentSid) {
+  New-Item -ItemType Directory -Path $Path -Force | Out-Null
+  $acl = Get-Acl -LiteralPath $Path
+  $acl.SetAccessRuleProtection($true, $false)
+  $systemSid = [Security.Principal.SecurityIdentifier]::new('S-1-5-18')
+  $adminsSid = [Security.Principal.SecurityIdentifier]::new('S-1-5-32-544')
+  $studentIdentity = [Security.Principal.SecurityIdentifier]::new($StudentSid)
+  $acl.SetAccessRule([Security.AccessControl.FileSystemAccessRule]::new($systemSid,'FullControl','ContainerInherit,ObjectInherit','None','Allow'))
+  $acl.SetAccessRule([Security.AccessControl.FileSystemAccessRule]::new($adminsSid,'FullControl','ContainerInherit,ObjectInherit','None','Allow'))
+  $acl.SetAccessRule([Security.AccessControl.FileSystemAccessRule]::new($studentIdentity,'ReadAndExecute','ContainerInherit,ObjectInherit','None','Allow'))
+  Set-Acl -LiteralPath $Path -AclObject $acl
+}
+
+function Set-ProtectedFileAcl([string]$Path) {
+  $acl = Get-Acl -LiteralPath $Path
+  $acl.SetAccessRuleProtection($true, $false)
+  $systemSid = [Security.Principal.SecurityIdentifier]::new('S-1-5-18')
+  $adminsSid = [Security.Principal.SecurityIdentifier]::new('S-1-5-32-544')
+  $acl.SetAccessRule([Security.AccessControl.FileSystemAccessRule]::new($systemSid,'FullControl','Allow'))
+  $acl.SetAccessRule([Security.AccessControl.FileSystemAccessRule]::new($adminsSid,'FullControl','Allow'))
+  Set-Acl -LiteralPath $Path -AclObject $acl
+}
+
+function Set-PublicFileAcl([string]$Path,[string]$StudentSid) {
+  $acl = Get-Acl -LiteralPath $Path
+  $acl.SetAccessRuleProtection($true, $false)
+  $systemSid = [Security.Principal.SecurityIdentifier]::new('S-1-5-18')
+  $adminsSid = [Security.Principal.SecurityIdentifier]::new('S-1-5-32-544')
+  $studentIdentity = [Security.Principal.SecurityIdentifier]::new($StudentSid)
+  $acl.SetAccessRule([Security.AccessControl.FileSystemAccessRule]::new($systemSid,'FullControl','Allow'))
+  $acl.SetAccessRule([Security.AccessControl.FileSystemAccessRule]::new($adminsSid,'FullControl','Allow'))
+  $acl.SetAccessRule([Security.AccessControl.FileSystemAccessRule]::new($studentIdentity,'Read','Allow'))
+  Set-Acl -LiteralPath $Path -AclObject $acl
+}
+
+function Ensure-DeviceAcknowledgementKeyPair([string]$Directory,[string]$PrivatePath,[string]$PublicPath,[string]$StudentSid) {
+  Set-DeviceIdentityAcl $Directory $StudentSid
+  $hasPrivate = Test-Path -LiteralPath $PrivatePath -PathType Leaf
+  $hasPublic = Test-Path -LiteralPath $PublicPath -PathType Leaf
+
+  if (-not $hasPrivate -and $hasPublic) {
+    throw 'The device acknowledgement public key exists without its protected private key. Restore the matching private key or perform an administrator-approved device re-enrollment.'
+  }
+
+  if (-not $hasPrivate) {
+    $rsa = [Security.Cryptography.RSA]::Create(3072)
+    try {
+      $privatePem = $rsa.ExportPkcs8PrivateKeyPem()
+      $publicPem = $rsa.ExportSubjectPublicKeyInfoPem()
+      [IO.File]::WriteAllText($PrivatePath,$privatePem,[Text.UTF8Encoding]::new($false))
+      [IO.File]::WriteAllText($PublicPath,$publicPem,[Text.UTF8Encoding]::new($false))
+    } finally {
+      $rsa.Dispose()
+    }
+  } elseif (-not $hasPublic) {
+    $rsa = [Security.Cryptography.RSA]::Create()
+    try {
+      $rsa.ImportFromPem([IO.File]::ReadAllText($PrivatePath))
+      [IO.File]::WriteAllText($PublicPath,$rsa.ExportSubjectPublicKeyInfoPem(),[Text.UTF8Encoding]::new($false))
+    } finally {
+      $rsa.Dispose()
+    }
+  } else {
+    $privateRsa = [Security.Cryptography.RSA]::Create()
+    $publicRsa = [Security.Cryptography.RSA]::Create()
+    try {
+      $privateRsa.ImportFromPem([IO.File]::ReadAllText($PrivatePath))
+      $publicRsa.ImportFromPem([IO.File]::ReadAllText($PublicPath))
+      if ($privateRsa.KeySize -lt 2048 -or $publicRsa.KeySize -lt 2048 -or
+          [Convert]::ToBase64String($privateRsa.ExportSubjectPublicKeyInfo()) -ne
+          [Convert]::ToBase64String($publicRsa.ExportSubjectPublicKeyInfo())) {
+        throw 'The device acknowledgement key pair is invalid or does not match.'
+      }
+    } finally {
+      $privateRsa.Dispose()
+      $publicRsa.Dispose()
+    }
+  }
+
+  Set-ProtectedFileAcl $PrivatePath
+  Set-PublicFileAcl $PublicPath $StudentSid
 }
 
 function Get-PublicKeyBytes([string]$Path) {
@@ -76,6 +162,7 @@ $publicKeyBytes = Get-PublicKeyBytes $PublicKeyPath
 Set-ProtectedDirectoryAcl $installPath
 Set-ProtectedDirectoryAcl $dataPath
 Set-ProtectedDirectoryAcl $keysPath
+Ensure-DeviceAcknowledgementKeyPair $deviceIdentityPath $deviceAckPrivateKeyPath $deviceAckPublicKeyPath $studentSid
 Set-ProtectedDirectoryAcl $recoveryPath
 Set-ProtectedDirectoryAcl $transactionsPath
 
@@ -121,7 +208,8 @@ if (-not $serviceRegistry) { throw 'Unable to open the Recovery Service configur
 try {
   $serviceRegistry.SetValue('Environment',[string[]]@(
     "EXAMGUARD_DEVICE_ID=$DeviceId",
-    "EXAMGUARD_STUDENT_SID=$studentSid"
+    "EXAMGUARD_STUDENT_SID=$studentSid",
+    "EXAMGUARD_DEVICE_ACK_PRIVATE_KEY_PATH=$deviceAckPrivateKeyPath"
   ),[Microsoft.Win32.RegistryValueKind]::MultiString)
 } finally {
   $serviceRegistry.Dispose()
@@ -139,6 +227,7 @@ Write-Host 'ExamGuard Protected Recovery Service installed and running.' -Foregr
 Write-Host "Service: $serviceName (LocalSystem)"
 Write-Host "Device ID: $DeviceId"
 Write-Host "Student SID: $studentSid"
-Write-Host "Trusted public key: $keyTarget"
+Write-Host "Trusted API public key: $keyTarget"
+Write-Host "Device acknowledgement public key: $deviceAckPublicKeyPath"
 Write-Host "Protected transaction store: $transactionsPath"
 Write-Host 'This installs the baseline preparation service only. It does not enable Assigned Access, Keyboard Filter, or Windows lockdown.'
