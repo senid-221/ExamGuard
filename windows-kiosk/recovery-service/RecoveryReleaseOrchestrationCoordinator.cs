@@ -182,7 +182,7 @@ public sealed class RecoveryReleaseOrchestrationCoordinator
             ["LockdownApplying"] = new(StringComparer.Ordinal) { "Locked", "RecoveryRequired" },
             ["Locked"] = new(StringComparer.Ordinal) { "ReleaseRequested", "EmergencyReleaseRequested", "RecoveryRequired" },
             ["ReleaseRequested"] = new(StringComparer.Ordinal) { "Restoring", "RecoveryRequired" },
-            ["EmergencyReleaseRequested"] = new(StringComparer.Ordinal) { "RecoveryRequired" },
+            ["EmergencyReleaseRequested"] = new(StringComparer.Ordinal) { "Restoring", "RecoveryRequired" },
             ["Restoring"] = new(StringComparer.Ordinal) { "Restored", "RecoveryRequired" },
             ["RecoveryRequired"] = new(StringComparer.Ordinal) { "Restoring" },
             ["Restored"] = new(StringComparer.Ordinal),
