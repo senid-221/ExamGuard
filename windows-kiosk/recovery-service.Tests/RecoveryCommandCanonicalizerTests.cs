@@ -57,8 +57,8 @@ public sealed class RecoveryCommandCanonicalizerTests
 
         var actual = Encoding.UTF8.GetString(RecoveryCommandCanonicalizer.Serialize(payload));
 
-        Assert.StartsWith("{\\"attemptId\\":\\"33333333-3333-4333-8333-333333333333\\",", actual);
-        Assert.Contains("\\"command\\":\\"PrepareSession\\"", actual);
+        Assert.StartsWith("""{"attemptId":"33333333-3333-4333-8333-333333333333",""", actual);
+        Assert.Contains(""" "command":"PrepareSession" """.Trim(), actual);
     }
 
     [Fact]
