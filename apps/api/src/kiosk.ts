@@ -293,6 +293,11 @@ kioskRouter.post('/sessions/start', requireAuth, requireRoles('student'), async 
       return res.status(400).json({ error: 'INVALID_SESSION_START' });
     }
 
+    // Fail closed until the signed PrepareSession -> protected Windows baseline
+    // -> device-bound API acknowledgement handshake is implemented and verified.
+    // A database kiosk_sessions row alone must never authorize Windows lockdown.
+    return res.status(503).json({ error: 'PROTECTED_RECOVERY_PREPARATION_REQUIRED' });
+
     const result = await withTenant(req.user!.institutionId, async (client) => {
       const attemptResult = await client.query(
         `SELECT a.id,a.status,a.started_at,e.duration_minutes,
