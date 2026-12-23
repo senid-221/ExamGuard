@@ -16,7 +16,7 @@ Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
 ArchitecturesInstallIn64BitMode=x64
-Uninstallable=yes
+Uninstallable=no
 CloseApplications=no
 
 [Files]
@@ -25,6 +25,3 @@ Source: "{#PackageDir}\README.md"; DestDir: "{app}"; Flags: ignoreversion
 
 [Run]
 Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\Install-ExamGuard-Kiosk.ps1"""; StatusMsg: "Configuring ExamGuard kiosk agent. PowerShell will ask for the existing enrollment details..."; Flags: runascurrentuser waituntilterminated
-
-[UninstallDelete]
-Type: filesandordirs; Name: "{app}"
