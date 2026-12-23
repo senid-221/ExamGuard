@@ -25,5 +25,6 @@ builder.Services.AddSingleton<RecoveryTransactionRestoreExecutor>();
 builder.Services.AddSingleton<RecoveryEffectiveStateVerifier>();
 builder.Services.AddHostedService<RecoveryWorker>();
 builder.Services.AddHostedService<RecoveryCommandPipeServer>();
+builder.Services.AddHostedService<RecoveryPrepareBrokerPipeServer>();
 
 await builder.Build().RunAsync();
