@@ -24,6 +24,8 @@ internal static class RecoveryCommandCanonicalizer
         using (var writer = new Utf8JsonWriter(stream, WriterOptions))
         {
             writer.WriteStartObject();
+            if (payload.AttemptId is not null)
+                writer.WriteString("attemptId", payload.AttemptId);
             writer.WriteString("command", payload.Command);
             writer.WriteString("commandId", payload.CommandId);
             writer.WriteString("deviceId", payload.DeviceId);
