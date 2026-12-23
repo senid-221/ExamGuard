@@ -17,14 +17,14 @@ GRANT SELECT, INSERT ON public.kiosk_devices TO examguard_platform_owner;
 GRANT SELECT, UPDATE ON public.kiosk_enrollment_tokens TO examguard_platform_owner;
 GRANT INSERT ON public.kiosk_audit_events TO examguard_platform_owner;
 
-DO $
+DO $do$
 BEGIN
   IF to_regclass('public.kiosk_audit_events_id_seq') IS NOT NULL THEN
     GRANT USAGE, SELECT ON SEQUENCE public.kiosk_audit_events_id_seq
       TO examguard_platform_owner;
   END IF;
 END
-$;
+$do$;
 
 CREATE OR REPLACE FUNCTION public.examguard_kiosk_enroll_device(
   p_enrollment_token_hash text,
