@@ -1,11 +1,29 @@
 [CmdletBinding()]
 param(
-  [Parameter(Mandatory=$true)][ValidatePattern('^https://')][string]$ApiBaseUrl,
-  [Parameter(Mandatory=$true)][ValidatePattern('^https://')][string]$WebOrigin,
-  [Parameter(Mandatory=$true)][string]$EnrollmentToken,
+  [ValidatePattern('^https://')][string]$ApiBaseUrl,
+  [ValidatePattern('^https://')][string]$WebOrigin,
+  [string]$EnrollmentToken,
   [string]$KioskUserName = 'ExamGuardStudent'
 )
 $ErrorActionPreference='Stop'
+
+# The EXE wrapper intentionally leaves these values out of process arguments.
+# Prompt interactively so enrollment tokens are not exposed in command history.
+if ([string]::IsNullOrWhiteSpace($ApiBaseUrl)) {
+  $ApiBaseUrl = Read-Host 'Enter the HTTPS ExamGuard API/base URL'
+}
+if ($ApiBaseUrl -notmatch '^https://[^\s]+$') { throw 'A valid HTTPS API/base URL is required.' }
+if ([string]::IsNullOrWhiteSpace($WebOrigin)) {
+  $WebOrigin = Read-Host 'Enter the HTTPS ExamGuard web application URL'
+}
+if ($WebOrigin -notmatch '^https://[^\s]+$') { throw 'A valid HTTPS web application URL is required.' }
+if ([string]::IsNullOrWhiteSpace($EnrollmentToken)) {
+  $secureToken = Read-Host 'Paste the one-time device enrollment token (input is hidden)' -AsSecureString
+  $tokenPointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secureToken)
+  try { $EnrollmentToken = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($tokenPointer) }
+  finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($tokenPointer) }
+}
+if ([string]::IsNullOrWhiteSpace($EnrollmentToken)) { throw 'A one-time enrollment token is required.' }
 $statePath=Join-Path $env:ProgramData 'ExamGuard\Agent'
 $installPath=Join-Path $env:ProgramFiles 'ExamGuard'
 $account="$env:COMPUTERNAME\$KioskUserName"
@@ -47,6 +65,7 @@ Add-Type -AssemblyName System.Security
 $entropy=[Text.Encoding]::UTF8.GetBytes('ExamGuard-Windows-Agent-v1')
 $protected=[Security.Cryptography.ProtectedData]::Protect([Text.Encoding]::UTF8.GetBytes($EnrollmentToken),$entropy,[Security.Cryptography.DataProtectionScope]::LocalMachine)
 [Convert]::ToBase64String($protected)|Set-Content -LiteralPath (Join-Path $statePath 'enrollment-token.dpapi') -Encoding ASCII
+$EnrollmentToken = $null
 & netsh.exe http add urlacl url=http://127.0.0.1:17831/ user=$account | Out-Null
 $agentPath=Join-Path $installPath 'ExamGuard-Kiosk-Agent.ps1'
 $arguments='-NoProfile -ExecutionPolicy Bypass -File "'+$agentPath+'" -StatePath "'+$statePath+'"'
