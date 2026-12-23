@@ -24,16 +24,19 @@ public sealed class RecoveryPrepareBrokerPipeServer : BackgroundService
     private readonly ILogger<RecoveryPrepareBrokerPipeServer> _logger;
     private readonly IRecoveryCommandVerifier _verifier;
     private readonly IRecoveryCommandDispatcher _dispatcher;
+    private readonly RecoveryPrepareAcknowledgementSigner _acknowledgementSigner;
     private readonly string _studentSid;
 
     public RecoveryPrepareBrokerPipeServer(
         ILogger<RecoveryPrepareBrokerPipeServer> logger,
         IRecoveryCommandVerifier verifier,
-        IRecoveryCommandDispatcher dispatcher)
+        IRecoveryCommandDispatcher dispatcher,
+        RecoveryPrepareAcknowledgementSigner acknowledgementSigner)
     {
         _logger = logger;
         _verifier = verifier;
         _dispatcher = dispatcher;
+        _acknowledgementSigner = acknowledgementSigner;
         _studentSid = Environment.GetEnvironmentVariable("EXAMGUARD_STUDENT_SID")?.Trim() ?? "";
     }
 
@@ -171,9 +174,17 @@ public sealed class RecoveryPrepareBrokerPipeServer : BackgroundService
                 throw new UnauthorizedAccessException("The prepare broker accepts only PrepareSession commands.");
 
             var response = await _dispatcher.DispatchAsync(verified, timeout.Token);
-            if (!string.Equals(response.Status, "BaselineCaptured", StringComparison.Ordinal))
+            if (string.Equals(response.Status, "BaselineCaptured", StringComparison.Ordinal))
+            {
+                // Only LocalSystem can read the acknowledgement private key. The
+                // student-facing broker relays the signature but never creates it.
+                response = _acknowledgementSigner.Sign(response);
+            }
+            else
+            {
                 _logger.LogWarning("Prepare request was verified but no baseline was captured. CommandId={CommandId}; Error={ErrorCode}",
                     verified.Payload.CommandId, response.ErrorCode);
+            }
 
             await RecoveryPipeProtocol.WriteFrameAsync(
                 pipe, RecoveryPipeProtocol.SerializeResponse(response), timeout.Token);
