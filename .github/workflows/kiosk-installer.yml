@@ -44,7 +44,7 @@ jobs:
           New-Item -ItemType Directory -Force $out | Out-Null
           $source = [System.Drawing.Image]::FromFile((Join-Path $PWD "apps/web/public/logo.png"))
           try {
-            $canvas = New-Object System.Drawing.Bitmap(164, 314)
+            $canvas = [System.Drawing.Bitmap]::new(164, 314)
             $g = [System.Drawing.Graphics]::FromImage($canvas)
             try {
               $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::HighQuality
@@ -55,16 +55,16 @@ jobs:
               $x = [int]((164 - $w) / 2)
               $y = 62
               $g.DrawImage($source, $x, $y, $w, $h)
-              $font = New-Object System.Drawing.Font("Segoe UI", 12, [System.Drawing.FontStyle]::Bold)
-              $brush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::White)
+              $font = [System.Drawing.Font]::new("Segoe UI", 12, [System.Drawing.FontStyle]::Bold)
+              $brush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::White)
               try { $g.DrawString("EXAMGUARD", $font, $brush, 17, 220) } finally { $font.Dispose(); $brush.Dispose() }
-              $smallFont = New-Object System.Drawing.Font("Segoe UI", 7)
-              $muted = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(190, 210, 235))
+              $smallFont = [System.Drawing.Font]::new("Segoe UI", 7)
+              $muted = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(190, 210, 235))
               try { $g.DrawString("SECURE EXAM SESSIONS", $smallFont, $muted, 17, 246) } finally { $smallFont.Dispose(); $muted.Dispose() }
               $canvas.Save((Join-Path $out "ExamGuard-Wizard.bmp"), [System.Drawing.Imaging.ImageFormat]::Bmp)
             } finally { $g.Dispose(); $canvas.Dispose() }
           } finally { $source.Dispose() }
-          $iconBitmap = New-Object System.Drawing.Bitmap($source, 64, 64)
+          $iconBitmap = [System.Drawing.Bitmap]::new($source, 64, 64)
           try {
             $iconHandle = $iconBitmap.GetHicon()
             $icon = [System.Drawing.Icon]::FromHandle($iconHandle)
