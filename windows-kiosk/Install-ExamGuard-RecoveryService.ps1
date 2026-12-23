@@ -24,8 +24,10 @@ function Set-ProtectedDirectoryAcl([string]$Path) {
   New-Item -ItemType Directory -Path $Path -Force | Out-Null
   $acl = Get-Acl -LiteralPath $Path
   $acl.SetAccessRuleProtection($true, $false)
-  $acl.SetAccessRule((New-Object Security.AccessControl.FileSystemAccessRule('S-1-5-18','FullControl','ContainerInherit,ObjectInherit','None','Allow')))
-  $acl.SetAccessRule((New-Object Security.AccessControl.FileSystemAccessRule('S-1-5-32-544','FullControl','ContainerInherit,ObjectInherit','None','Allow')))
+  $systemSid = [Security.Principal.SecurityIdentifier]::new('S-1-5-18')
+  $adminsSid = [Security.Principal.SecurityIdentifier]::new('S-1-5-32-544')
+  $acl.SetAccessRule([Security.AccessControl.FileSystemAccessRule]::new($systemSid,'FullControl','ContainerInherit,ObjectInherit','None','Allow'))
+  $acl.SetAccessRule([Security.AccessControl.FileSystemAccessRule]::new($adminsSid,'FullControl','ContainerInherit,ObjectInherit','None','Allow'))
   Set-Acl -LiteralPath $Path -AclObject $acl
 }
 
@@ -44,7 +46,7 @@ function Get-PublicKeyBytes([string]$Path) {
   }
 }
 
-if (-not $IsWindows) { throw 'Recovery Service installation is supported only on Windows.' }
+if ([Environment]::OSVersion.Platform -ne [PlatformID]::Win32NT) { throw 'Recovery Service installation is supported only on Windows.' }
 $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
 $principal = [Security.Principal.WindowsPrincipal]::new($identity)
 if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
@@ -93,10 +95,7 @@ Get-ChildItem -LiteralPath $PublishDirectory -Force | ForEach-Object {
   Copy-Item -LiteralPath $_.FullName -Destination $installPath -Recurse -Force
 }
 
-$env:EXAMGUARD_DEVICE_ID = $DeviceId
-$env:EXAMGUARD_STUDENT_SID = $studentSid
-[Environment]::SetEnvironmentVariable('EXAMGUARD_DEVICE_ID',$DeviceId,'Machine')
-[Environment]::SetEnvironmentVariable('EXAMGUARD_STUDENT_SID',$studentSid,'Machine')
+
 
 if (-not $existingService) {
   & sc.exe create $serviceName binPath= ('"' + $targetExe + '"') start= delayed-auto obj= LocalSystem DisplayName= $serviceDisplayName | Out-Null
@@ -104,6 +103,18 @@ if (-not $existingService) {
 } else {
   & sc.exe config $serviceName binPath= ('"' + $targetExe + '"') start= delayed-auto obj= LocalSystem | Out-Null
   if ($LASTEXITCODE -ne 0) { throw "sc.exe config failed with exit code $LASTEXITCODE." }
+}
+
+$serviceRegistryPath = "SYSTEM\CurrentControlSet\Services\$serviceName"
+$serviceRegistry = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey($serviceRegistryPath,$true)
+if (-not $serviceRegistry) { throw 'Unable to open the Recovery Service configuration registry key.' }
+try {
+  $serviceRegistry.SetValue('Environment',[string[]]@(
+    "EXAMGUARD_DEVICE_ID=$DeviceId",
+    "EXAMGUARD_STUDENT_SID=$studentSid"
+  ),[Microsoft.Win32.RegistryValueKind]::MultiString)
+} finally {
+  $serviceRegistry.Dispose()
 }
 
 & sc.exe failure $serviceName reset= 86400 actions= restart/5000/restart/15000/restart/30000 | Out-Null
