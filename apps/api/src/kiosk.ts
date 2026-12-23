@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import { pool, platformPool, withTenant } from './db.js';
 import { requireAuth, requireRoles } from './auth.js';
@@ -281,118 +281,22 @@ async function authenticateAgent(req: any, res: any, next: any) {
   }
 }
 
-kioskRouter.post('/sessions/start', requireAuth, requireRoles('student'), async (req, res, next) => {
-  try {
-    const parsed = z.object({
-      attemptId: z.string().uuid(),
-      deviceId: z.string().uuid(),
-      challenge: z.string().regex(/^[a-f0-9]{64}$/),
-      challengeSignature: z.string().min(20).max(100)
-    }).safeParse(req.body);
-    if (!parsed.success || !req.user!.institutionId) {
-      return res.status(400).json({ error: 'INVALID_SESSION_START' });
-    }
+kioskRouter.post('/sessions/start', requireAuth, requireRoles('student'), async (req, res) => {
+  const parsed = z.object({
+    attemptId: z.string().uuid(),
+    deviceId: z.string().uuid(),
+    challenge: z.string().regex(/^[a-f0-9]{64}$/),
+    challengeSignature: z.string().min(20).max(100)
+  }).safeParse(req.body);
 
-    // Fail closed until the signed PrepareSession -> protected Windows baseline
-    // -> device-bound API acknowledgement handshake is implemented and verified.
-    // A database kiosk_sessions row alone must never authorize Windows lockdown.
-    return res.status(503).json({ error: 'PROTECTED_RECOVERY_PREPARATION_REQUIRED' });
-
-    const result = await withTenant(req.user!.institutionId, async (client) => {
-      const attemptResult = await client.query(
-        `SELECT a.id,a.status,a.started_at,e.duration_minutes,
-          (SELECT status
-           FROM student_identity_match_reviews r
-           WHERE r.attempt_id=a.id AND r.student_id=a.student_id
-             AND r.institution_id=a.institution_id
-           LIMIT 1) AS identity_status
-         FROM exam_attempts a
-         JOIN examinations e ON e.id=a.exam_id AND e.institution_id=a.institution_id
-         WHERE a.id=$1 AND a.student_id=$2 AND a.institution_id=$3`,
-        [parsed.data.attemptId, req.user!.id, req.user!.institutionId]
-      );
-      const attempt = attemptResult.rows[0];
-      if (!attempt) return { error: 'ATTEMPT_NOT_FOUND', status: 404 };
-      if (attempt.identity_status !== 'approved') {
-        return { error: 'IDENTITY_APPROVAL_REQUIRED', status: 423 };
-      }
-      if (attempt.status !== 'in_progress') return { error: 'ATTEMPT_NOT_ACTIVE', status: 409 };
-
-      const deadline = new Date(
-        new Date(attempt.started_at).getTime() + Number(attempt.duration_minutes) * 60_000
-      );
-      if (deadline.getTime() <= Date.now()) {
-        await finalizeExpiredAttempt(client, req.user!.institutionId!, parsed.data.attemptId, req.user!.id);
-        return { error: 'ATTEMPT_EXPIRED', status: 409 };
-      }
-
-      const deviceResult = await client.query(
-        `SELECT id,device_token_hash
-         FROM kiosk_devices
-         WHERE id=$1 AND institution_id=$2 AND device_status='active'
-           AND last_seen_at > now()-interval '45 seconds'`,
-        [parsed.data.deviceId, req.user!.institutionId]
-      );
-      const device = deviceResult.rows[0];
-      if (!device) return { error: 'KIOSK_DEVICE_NOT_ONLINE_OR_WRONG_INSTITUTION', status: 409 };
-
-      const expectedSignature = createHmac('sha256', device.device_token_hash)
-        .update(parsed.data.challenge).digest();
-      const suppliedSignature = Buffer.from(
-        parsed.data.challengeSignature.replace(/-/g, '+').replace(/_/g, '/'),
-        'base64'
-      );
-      if (suppliedSignature.length !== expectedSignature.length
-          || !timingSafeEqual(suppliedSignature, expectedSignature)) {
-        return { error: 'KIOSK_DEVICE_PROOF_INVALID', status: 401 };
-      }
-
-      await client.query(
-        'SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
-        [parsed.data.attemptId]
-      );
-      const existing = await client.query(
-        `SELECT id,device_id,status,expires_at
-         FROM kiosk_sessions
-         WHERE attempt_id=$1 AND institution_id=$2 AND status='active'
-         LIMIT 1 FOR UPDATE`,
-        [parsed.data.attemptId, req.user!.institutionId]
-      );
-      if (existing.rowCount) {
-        if (existing.rows[0].device_id !== parsed.data.deviceId) {
-          return { error: 'ATTEMPT_ALREADY_BOUND_TO_ANOTHER_DEVICE', status: 409 };
-        }
-        return { session: existing.rows[0], reused: true };
-      }
-
-      const inserted = await client.query(
-        `INSERT INTO kiosk_sessions(
-           institution_id,device_id,attempt_id,student_id,status,started_at,expires_at
-         ) VALUES($1,$2,$3,$4,'active',now(),$5)
-         RETURNING id,status,expires_at,started_at`,
-        [req.user!.institutionId, parsed.data.deviceId, parsed.data.attemptId,
-         req.user!.id, deadline]
-      );
-      await client.query(
-        `INSERT INTO kiosk_audit_events(
-           institution_id,actor_user_id,device_id,session_id,event_type,
-           severity,description,metadata
-         ) VALUES($1,$2,$3,$4,'kiosk_session_started','info',
-                  'Kiosk session start authorized',$5::jsonb)`,
-        [req.user!.institutionId, req.user!.id, parsed.data.deviceId,
-         inserted.rows[0].id, JSON.stringify({
-           attemptId: parsed.data.attemptId,
-           deadline: deadline.toISOString()
-         })]
-      );
-      return { session: inserted.rows[0], reused: false };
-    });
-
-    if ('error' in result) return res.status(result.status ?? 400).json({ error: result.error });
-    res.status(result.reused ? 200 : 201).json({ session: result.session, reused: result.reused ?? false });
-  } catch (error) {
-    next(error);
+  if (!parsed.success || !req.user!.institutionId) {
+    return res.status(400).json({ error: 'INVALID_SESSION_START' });
   }
+
+  // Fail closed until the signed PrepareSession -> protected Windows baseline
+  // -> device-bound API acknowledgement handshake is implemented and verified.
+  // A database kiosk_sessions row alone must never authorize Windows lockdown.
+  return res.status(503).json({ error: 'PROTECTED_RECOVERY_PREPARATION_REQUIRED' });
 });
 
 kioskRouter.post('/agent/heartbeat', authenticateAgent, async (req: any, res, next) => {
