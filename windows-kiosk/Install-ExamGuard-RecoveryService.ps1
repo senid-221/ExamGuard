@@ -77,6 +77,12 @@ function Ensure-DeviceAcknowledgementKeyPair([string]$Directory,[string]$Private
   if (-not $hasPrivate -and $hasPublic) {
     throw 'The device acknowledgement public key exists without its protected private key. Restore the matching private key or perform an administrator-approved device re-enrollment.'
   }
+  if ($hasPrivate) {
+    $privatePemCheck = [IO.File]::ReadAllText($PrivatePath)
+    if ($privatePemCheck -notmatch 'PRIVATE KEY' -or $privatePemCheck -match 'PUBLIC KEY') {
+      throw 'The device acknowledgement private-key file must contain private PEM material.'
+    }
+  }
 
   if (-not $hasPrivate) {
     $rsa = [Security.Cryptography.RSA]::Create(3072)
@@ -92,6 +98,7 @@ function Ensure-DeviceAcknowledgementKeyPair([string]$Directory,[string]$Private
     $rsa = [Security.Cryptography.RSA]::Create()
     try {
       $rsa.ImportFromPem([IO.File]::ReadAllText($PrivatePath))
+      if ($rsa.KeySize -lt 2048) { throw 'Device acknowledgement signing keys must be at least 2048 bits.' }
       [IO.File]::WriteAllText($PublicPath,$rsa.ExportSubjectPublicKeyInfoPem(),[Text.UTF8Encoding]::new($false))
     } finally {
       $rsa.Dispose()
