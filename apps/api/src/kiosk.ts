@@ -213,8 +213,14 @@ const enrollmentSchema = z.object({
   token: z.string().min(20).max(200),
   fingerprint: z.string().min(16).max(256),
   deviceName: z.string().min(1).max(160),
-  operatingSystem: z.string().min(1).max(120)
-});
+  operatingSystem: z.string().min(1).max(120).optional(),
+  windowsEdition: z.string().min(1).max(100).optional(),
+  windowsBuild: z.string().min(1).max(80).optional(),
+  agentVersion: z.string().min(1).max(40).optional()
+}).refine(
+  (value) => Boolean(value.operatingSystem || value.windowsEdition),
+  { message: 'Operating system or Windows edition is required.' }
+);
 
 kioskRouter.post('/agent/enroll', async (req, res, next) => {
   try {
@@ -222,13 +228,19 @@ kioskRouter.post('/agent/enroll', async (req, res, next) => {
     if (!parsed.success) return res.status(400).json({ error: 'INVALID_ENROLLMENT_DATA' });
 
     const deviceToken = randomBytes(48).toString('base64url');
+    const operatingSystem = parsed.data.operatingSystem
+      ?? [
+        parsed.data.windowsEdition,
+        parsed.data.windowsBuild ? `Build ${parsed.data.windowsBuild}` : null,
+        parsed.data.agentVersion ? `Agent ${parsed.data.agentVersion}` : null
+      ].filter(Boolean).join(' · ');
     const enrolled = await pool.query(
       `SELECT * FROM examguard_kiosk_enroll_device($1,$2,$3,$4,$5)`,
       [
         hash(parsed.data.token),
         parsed.data.fingerprint,
         parsed.data.deviceName,
-        parsed.data.operatingSystem,
+        operatingSystem,
         hash(deviceToken)
       ]
     );
