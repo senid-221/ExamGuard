@@ -49,8 +49,26 @@ authRouter.post('/change-password', requireAuth, async (req, res, next) => {
     if (!parsed.success) return res.status(400).json({ error: 'INVALID_INPUT', message: 'New password must be at least 10 characters.' });
     if (req.user!.role === 'platform_admin') {
       if (!platformPool) return res.status(503).json({ error: 'PLATFORM_DATABASE_UNAVAILABLE' });
+      if (!req.user!.email) return res.status(403).json({ error: 'PLATFORM_ADMIN_NOT_FOUND' });
+
+      // Verify the current password against the authoritative account record
+      // before using the narrowly scoped platform password-update function.
+      const account = await pool.query(
+        `SELECT id, password_hash
+         FROM examguard_auth_user_by_email($1)
+         WHERE id = $2 AND role = 'platform_admin' AND is_active = true`,
+        [req.user!.email, req.user!.id]
+      );
+      const currentHash = account.rows[0]?.password_hash as string | undefined;
+      if (!currentHash || !(await bcrypt.compare(parsed.data.currentPassword, currentHash))) {
+        return res.status(400).json({ error: 'CURRENT_PASSWORD_INCORRECT' });
+      }
+
       const newHash = await bcrypt.hash(parsed.data.newPassword, 12);
-      const result = await platformPool.query('SELECT examguard_platform_change_admin_password($1, $2) AS updated', [req.user!.id, newHash]);
+      const result = await platformPool.query(
+        'SELECT examguard_platform_change_admin_password($1, $2) AS updated',
+        [req.user!.id, newHash]
+      );
       if (!result.rows[0]?.updated) return res.status(403).json({ error: 'PLATFORM_ADMIN_NOT_FOUND' });
       return res.json({ message: 'Password changed successfully. Please sign in again.' });
     }
