@@ -39,6 +39,24 @@ public sealed class RecoveryReleaseOrchestrationCoordinatorTests
     }
 
     [Fact]
+    public void EmergencyReleaseRestoringStateStillKeepsExecutionAndRebootDisabled()
+    {
+        var manifest = Manifest();
+        var journal = JournalChain(manifest, "Captured", "LockdownApplying", "Locked",
+            "EmergencyReleaseRequested", "Restoring");
+
+        var plan = _coordinator.CreatePlan(manifest, journal, Array.Empty<RecoveryAdapterProgressEntry>());
+
+        Assert.Equal("Restoring", plan.ObservedState);
+        Assert.Equal("ResumeFromDurableAdapterProgressAfterAcceptance", plan.NextSafeStep);
+        Assert.Equal("NotStarted", plan.AdapterProgress["AssignedAccess"]);
+        Assert.Equal("NotStarted", plan.AdapterProgress["KeyboardFilter"]);
+        Assert.False(plan.RestoreExecutionEnabled);
+        Assert.False(plan.RebootRequested);
+        Assert.False(plan.TerminalCompletionAllowed);
+    }
+
+    [Fact]
     public void RestoringPlanIdentifiesDurableProgressNeededAfterCrash()
     {
         var manifest = Manifest();
