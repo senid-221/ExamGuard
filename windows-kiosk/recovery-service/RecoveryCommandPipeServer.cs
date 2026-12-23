@@ -106,8 +106,9 @@ public sealed class RecoveryCommandPipeServer : BackgroundService
             var envelopeJson = new UTF8Encoding(false, true).GetString(envelopeBytes);
             var verified = await _verifier.VerifyAndReserveAsync(envelopeJson, timeout.Token);
 
-            // Only read-only GetStatus executes. Release commands remain explicitly
-            // unexecuted until concrete Windows restore adapters are installed and verified.
+            // GetStatus is read-only. Release commands may persist a signed,
+            // transaction-bound intent and readiness assessment, but restoration
+            // remains blocked by the independent Windows acceptance gate.
             var response = await _dispatcher.DispatchAsync(verified, timeout.Token);
             await RecoveryPipeProtocol.WriteFrameAsync(
                 pipe, RecoveryPipeProtocol.SerializeResponse(response), timeout.Token);
