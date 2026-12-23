@@ -14,6 +14,7 @@ public sealed class RecoveryCommandDispatcher : IRecoveryCommandDispatcher
     private readonly IProtectedRecoveryTransactionStore _store;
     private readonly RecoveryReleaseReadinessCoordinator _readinessCoordinator;
     private readonly RecoveryStatusDiagnosticCoordinator? _diagnostics;
+    private readonly RecoveryBaselineTransactionFactory? _baselineFactory;
 
     public RecoveryCommandDispatcher(IProtectedRecoveryTransactionStore store)
         : this(store, new RecoveryReleaseReadinessCoordinator(new UnverifiedWindowsReleaseAcceptanceProvider()), null)
@@ -31,10 +32,20 @@ public sealed class RecoveryCommandDispatcher : IRecoveryCommandDispatcher
         IProtectedRecoveryTransactionStore store,
         RecoveryReleaseReadinessCoordinator readinessCoordinator,
         RecoveryStatusDiagnosticCoordinator? diagnostics)
+        : this(store, readinessCoordinator, diagnostics, null)
+    {
+    }
+
+    public RecoveryCommandDispatcher(
+        IProtectedRecoveryTransactionStore store,
+        RecoveryReleaseReadinessCoordinator readinessCoordinator,
+        RecoveryStatusDiagnosticCoordinator? diagnostics,
+        RecoveryBaselineTransactionFactory? baselineFactory)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _readinessCoordinator = readinessCoordinator ?? throw new ArgumentNullException(nameof(readinessCoordinator));
         _diagnostics = diagnostics;
+        _baselineFactory = baselineFactory;
     }
 
     public async Task<RecoveryPipeResponse> DispatchAsync(
@@ -53,6 +64,29 @@ public sealed class RecoveryCommandDispatcher : IRecoveryCommandDispatcher
             return new RecoveryPipeResponse(
                 "Executed", payload.CommandId, payload.Command, null,
                 diagnostic.CurrentState, diagnostic);
+        }
+
+        if (payload.Command == "PrepareSession")
+        {
+            if (_baselineFactory is null || string.IsNullOrWhiteSpace(payload.AttemptId))
+                throw new InvalidOperationException("Protected baseline preparation is not configured.");
+            if (await _store.ReadActiveAsync(cancellationToken) is not null)
+                return new RecoveryPipeResponse("VerifiedNotExecuted", payload.CommandId, payload.Command,
+                    "AnotherRecoveryTransactionIsActive");
+
+            var prepared = await _baselineFactory.CaptureAndCreateAsync(
+                new RecoveryBaselineTransactionRequest(
+                    payload.TransactionId, payload.DeviceId, payload.SessionId, payload.AttemptId),
+                cancellationToken);
+            var preparedJournal = await _store.ReadJournalAsync(prepared.TransactionId, cancellationToken);
+            if (preparedJournal.Count != 1 || preparedJournal[0].State != "Captured")
+                throw new InvalidDataException("Prepared baseline transaction did not start in Captured state.");
+            return new RecoveryPipeResponse("BaselineCaptured", payload.CommandId, payload.Command, null,
+                "Captured", BaselineSha256: prepared.BaselineSha256,
+                TransactionId: prepared.TransactionId, DeviceId: prepared.DeviceId,
+                SessionId: prepared.SessionId, AttemptId: payload.AttemptId,
+                JournalSequence: preparedJournal[0].Sequence,
+                JournalEntrySha256: preparedJournal[0].EntrySha256);
         }
 
         var manifest = await _store.ReadActiveAsync(cancellationToken);
