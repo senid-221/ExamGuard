@@ -71,7 +71,7 @@ public sealed class RecoveryCommandVerifier : IRecoveryCommandVerifier
         RequireObject(payloadElement, "payload");
         EnsureOnlyProperties(payloadElement,
             "schemaVersion", "commandId", "deviceId", "transactionId", "sessionId",
-            "command", "issuedAtUtc", "expiresAtUtc", "nonce", "reason");
+            "command", "issuedAtUtc", "expiresAtUtc", "nonce", "reason", "attemptId");
 
         var payload = ParsePayload(payloadElement);
         ValidatePayload(payload);
@@ -94,7 +94,7 @@ public sealed class RecoveryCommandVerifier : IRecoveryCommandVerifier
         // Status is read-only and must remain available when no transaction exists.
         // If a transaction is active, the dispatcher still enforces manifest/journal
         // binding before returning its details. Release commands always require a binding.
-        if (payload.Command != "GetStatus")
+        if (payload.Command is not ("GetStatus" or "PrepareSession"))
             await ValidateActiveTransactionAsync(payload, cancellationToken);
 
         await _replayStore.ReserveAsync(
@@ -189,6 +189,11 @@ public sealed class RecoveryCommandVerifier : IRecoveryCommandVerifier
                 ? reason.ValueKind == JsonValueKind.String
                     ? reason.GetString()
                     : throw new InvalidDataException("reason must be a string.")
+                : null,
+            element.TryGetProperty("attemptId", out var attemptId)
+                ? attemptId.ValueKind == JsonValueKind.String
+                    ? attemptId.GetString()
+                    : throw new InvalidDataException("attemptId must be a string.")
                 : null);
     }
 
@@ -198,8 +203,12 @@ public sealed class RecoveryCommandVerifier : IRecoveryCommandVerifier
             throw new InvalidDataException("Unsupported recovery command schema version.");
         if (!Guid.TryParseExact(payload.CommandId, "D", out _))
             throw new InvalidDataException("commandId must be a canonical UUID.");
-        if (payload.Command is not ("ReleaseExam" or "EmergencyRelease" or "GetStatus"))
+        if (payload.Command is not ("ReleaseExam" or "EmergencyRelease" or "GetStatus" or "PrepareSession"))
             throw new InvalidDataException("The recovery command type is not allowed.");
+        if (payload.Command == "PrepareSession" && !Guid.TryParse(payload.AttemptId, out _))
+            throw new InvalidDataException("PrepareSession requires a valid attemptId.");
+        if (payload.Command != "PrepareSession" && payload.AttemptId is not null)
+            throw new InvalidDataException("attemptId is only valid for PrepareSession.");
         if (payload.Command == "EmergencyRelease" && string.IsNullOrWhiteSpace(payload.Reason))
             throw new InvalidDataException("EmergencyRelease requires an audit reason.");
         if (payload.Reason?.Length > 1000)
