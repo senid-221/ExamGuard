@@ -40,7 +40,6 @@ jobs:
         shell: pwsh
         run: |
           Add-Type -AssemblyName System.Drawing
-          Add-Type -AssemblyName System.Windows.Forms
           $out = Join-Path $PWD "dist/installer"
           New-Item -ItemType Directory -Force $out | Out-Null
           $source = [System.Drawing.Image]::FromFile((Join-Path $PWD "apps/web/public/logo.png"))
@@ -65,10 +64,14 @@ jobs:
               $canvas.Save((Join-Path $out "ExamGuard-Wizard.bmp"), [System.Drawing.Imaging.ImageFormat]::Bmp)
             } finally { $g.Dispose(); $canvas.Dispose() }
           } finally { $source.Dispose() }
-          $icon = [System.Drawing.Icon]::ExtractAssociatedIcon((Join-Path $env:WINDIR "System32\shell32.dll"))
-          if ($icon) {
-            $stream = [System.IO.File]::Create((Join-Path $out "ExamGuard.ico"))
-            try { $icon.Save($stream) } finally { $stream.Dispose(); $icon.Dispose() }
+          $iconHandle = $canvas.GetHicon()
+          $icon = [System.Drawing.Icon]::FromHandle($iconHandle)
+          $stream = [System.IO.File]::Create((Join-Path $out "ExamGuard.ico"))
+          try { $icon.Save($stream) } finally {
+            $stream.Dispose()
+            $icon.Dispose()
+            Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class ExamGuardNativeIcon { [DllImport("user32.dll", SetLastError=true)] public static extern bool DestroyIcon(IntPtr handle); }'
+            [ExamGuardNativeIcon]::DestroyIcon($iconHandle) | Out-Null
           }
       - name: Compile ExamGuard Setup EXE
         shell: pwsh
