@@ -135,9 +135,7 @@ kioskRouter.get('/devices', ...admin, async (req, res, next) => {
       if (!institutionId) continue;
       const result = await withTenant(institutionId, (client) => client.query(`
         SELECT d.id,d.institution_id,d.device_name,d.device_fingerprint,
-               d.operating_system AS windows_edition,
-               NULL::text AS windows_build,
-               NULL::text AS agent_version,
+               d.operating_system,
                d.device_status,
                CASE
                  WHEN d.device_status='active' AND d.last_seen_at > now()-interval '45 seconds' THEN 'online'
