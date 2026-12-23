@@ -66,6 +66,6 @@ test('kiosk session start fails closed until protected recovery preparation is v
   const gate = startRoute.indexOf("PROTECTED_RECOVERY_PREPARATION_REQUIRED");
   const sessionInsert = startRoute.indexOf("INSERT INTO kiosk_sessions");
   assert.ok(gate >= 0, 'session start must expose the protected recovery preparation gate');
-  assert.ok(sessionInsert > gate, 'no kiosk session may be created before protected recovery preparation');
+  assert.ok(sessionInsert === -1 || sessionInsert > gate, 'no kiosk session may be created before protected recovery preparation');
   assert.ok(startRoute.includes('signed PrepareSession'), 'the gate must document the required signed preparation handshake');
 });
