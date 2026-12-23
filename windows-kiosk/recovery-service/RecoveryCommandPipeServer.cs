@@ -8,8 +8,9 @@ namespace ExamGuard.RecoveryService;
 
 /// <summary>
 /// Local-only command intake. Authenticates the connecting Windows token,
-/// verifies a complete signed envelope, and reports VerifiedNotExecuted.
-/// It intentionally has no command dispatcher and cannot change kiosk policy.
+/// verifies a complete signed envelope, and dispatches it to the recovery
+/// command coordinator. Release commands record durable intent only; this
+/// pipe never applies Windows policy, invokes restore adapters, or reboots.
 /// </summary>
 public sealed class RecoveryCommandPipeServer : BackgroundService
 {
