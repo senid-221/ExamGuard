@@ -35,10 +35,11 @@ Run from an elevated PowerShell session. Replace the device UUID, key ID, and pu
 
 The installer:
 - verifies the local student account is enabled and is not in the local Administrators group;
+- creates a per-device RSA acknowledgement key pair under `%ProgramData%\ExamGuard\DeviceIdentity`; the private key is ACL-restricted to SYSTEM/Administrators and the public key is readable by the configured student account;
 - verifies that the public PEM key is RSA and at least 2048 bits, and rejects private-key PEM material;
 - copies the published service files under Program Files with SYSTEM/Administrators-only ACLs;
 - protects the key and transaction directories for SYSTEM/Administrators;
-- configures the service to run as LocalSystem and writes `EXAMGUARD_DEVICE_ID` and `EXAMGUARD_STUDENT_SID` as service-specific environment variables;
+- configures the service to run as LocalSystem and writes `EXAMGUARD_DEVICE_ID`, `EXAMGUARD_STUDENT_SID`, and `EXAMGUARD_DEVICE_ACK_PRIVATE_KEY_PATH` as service-specific environment variables;
 - configures service restart recovery and starts the service.
 
 Re-running with the same key ID is allowed only when the public key is identical. Key rotation must use a new key ID; do not overwrite trusted key material in place.
@@ -51,5 +52,7 @@ This is only the local service installation step. The API does not yet issue a s
 - installing or starting this service does not make a kiosk session recovery-protected;
 - no Windows policy is changed by baseline capture;
 - do not enable production lockdown or remove the API gate.
+
+The service signs a successful `BaselineCaptured` pipe response using the protected per-device private key. The public half is stored at `%ProgramData%\ExamGuard\DeviceIdentity\ack-public.pem` for the interactive agent to relay during enrollment. The API does not yet register this public key or verify the signature; keep the student exam-start route fail-closed.
 
 The service installation script has PowerShell syntax validation in CI, but has not been acceptance-tested on a real Windows device in this change. Validate service startup identity, broker SID authorization, trusted-key loading, baseline capture, restart behavior, ACLs, and administrator recovery on a disposable VM before any school deployment.
