@@ -55,4 +55,11 @@ public sealed record RecoveryPipeResponse(
     string? ErrorCode,
     string? CurrentState = null,
     RecoveryStatusDiagnostic? Diagnostic = null,
-    RecoveryReleaseReadiness? Readiness = null);
+    RecoveryReleaseReadiness? Readiness = null,
+    string? BaselineSha256 = null,
+    string? TransactionId = null,
+    string? DeviceId = null,
+    string? SessionId = null,
+    string? AttemptId = null,
+    long? JournalSequence = null,
+    string? JournalEntrySha256 = null);
