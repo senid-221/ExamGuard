@@ -40,7 +40,7 @@ function Get-PublicKeyBytes([string]$Path) {
   try {
     $rsa.ImportFromPem($pem)
     if ($rsa.KeySize -lt 2048) { throw 'Recovery signing public keys must be at least 2048 bits.' }
-    return $rsa.ExportSubjectPublicKeyInfo()
+    return ,$rsa.ExportSubjectPublicKeyInfo()
   } finally {
     $rsa.Dispose()
   }
@@ -56,12 +56,20 @@ if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administra
 $student = Get-LocalUser -Name $StudentUserName -ErrorAction Stop
 if (-not $student.Enabled) { throw 'The configured ExamGuard student account must be enabled.' }
 $studentSid = $student.SID.Value
+$adminMembers = @(Get-LocalGroupMember -Group 'Administrators' -ErrorAction Stop)
+if ($adminMembers | Where-Object { $_.SID.Value -eq $studentSid }) {
+  throw 'The ExamGuard student account is an administrator. Keep the student account standard and retain a separate administrator recovery account.'
+}
 if ($studentSid -notmatch '^S-1-5-21-(?:[0-9]+-){3}[0-9]+$') {
   throw 'The student account SID is not a valid local/domain user SID.'
 }
 
 if (-not (Test-Path -LiteralPath $sourceExe -PathType Leaf)) {
   throw "Published Recovery Service executable not found: $sourceExe. Publish the net8.0-windows win-x64 project first."
+}
+$runtimeList = & dotnet --list-runtimes 2>$null
+if ($LASTEXITCODE -ne 0 -or -not ($runtimeList | Where-Object { $_ -match '^Microsoft\.NETCore\.App 8\.' })) {
+  throw 'The .NET 8 runtime is required because this Recovery Service publish is framework-dependent. Install the .NET 8 Windows runtime, then rerun this installer.'
 }
 $publicKeyBytes = Get-PublicKeyBytes $PublicKeyPath
 
@@ -81,8 +89,10 @@ if (Test-Path -LiteralPath $keyTarget) {
 }
 $keysAcl = Get-Acl -LiteralPath $keysPath
 $keysAcl.SetAccessRuleProtection($true, $false)
-$keysAcl.SetAccessRule((New-Object Security.AccessControl.FileSystemAccessRule('S-1-5-18','FullControl','ContainerInherit,ObjectInherit','None','Allow')))
-$keysAcl.SetAccessRule((New-Object Security.AccessControl.FileSystemAccessRule('S-1-5-32-544','FullControl','ContainerInherit,ObjectInherit','None','Allow')))
+$systemSid = [Security.Principal.SecurityIdentifier]::new('S-1-5-18')
+$adminsSid = [Security.Principal.SecurityIdentifier]::new('S-1-5-32-544')
+$keysAcl.SetAccessRule([Security.AccessControl.FileSystemAccessRule]::new($systemSid,'FullControl','ContainerInherit,ObjectInherit','None','Allow'))
+$keysAcl.SetAccessRule([Security.AccessControl.FileSystemAccessRule]::new($adminsSid,'FullControl','ContainerInherit,ObjectInherit','None','Allow')
 Set-Acl -LiteralPath $keysPath -AclObject $keysAcl
 
 $existingService = Get-Service -Name $serviceName -ErrorAction SilentlyContinue
