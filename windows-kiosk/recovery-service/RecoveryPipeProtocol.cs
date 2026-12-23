@@ -62,4 +62,5 @@ public sealed record RecoveryPipeResponse(
     string? SessionId = null,
     string? AttemptId = null,
     long? JournalSequence = null,
-    string? JournalEntrySha256 = null);
+    string? JournalEntrySha256 = null,
+    string? AcknowledgementSignature = null);
