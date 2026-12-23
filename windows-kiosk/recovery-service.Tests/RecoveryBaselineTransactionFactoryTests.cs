@@ -17,7 +17,7 @@ public sealed class RecoveryBaselineTransactionFactoryTests : IDisposable
         var capture = new FakeCapture(CreateValidCapture());
         var factory = new RecoveryBaselineTransactionFactory(capture, store);
         var request = new RecoveryBaselineTransactionRequest(
-            Guid.NewGuid().ToString(), "school-device-01", Guid.NewGuid().ToString());
+            Guid.NewGuid().ToString(), "school-device-01", Guid.NewGuid().ToString(), Guid.NewGuid().ToString());
 
         var manifest = await factory.CaptureAndCreateAsync(request, CancellationToken.None);
 
@@ -28,6 +28,7 @@ public sealed class RecoveryBaselineTransactionFactoryTests : IDisposable
         Assert.NotNull(active);
         using var document = JsonDocument.Parse(active!.BaselineSnapshotJson);
         Assert.Equal(1, document.RootElement.GetProperty("schemaVersion").GetInt32());
+        Assert.Equal(request.AttemptId, document.RootElement.GetProperty("attemptId").GetString());
         Assert.Equal(2, document.RootElement.GetProperty("adapters").GetArrayLength());
         var history = await store.ReadJournalAsync(request.TransactionId, CancellationToken.None);
         Assert.Single(history);
@@ -46,7 +47,7 @@ public sealed class RecoveryBaselineTransactionFactoryTests : IDisposable
         var factory = new RecoveryBaselineTransactionFactory(capture, store);
 
         await Assert.ThrowsAsync<InvalidDataException>(() => factory.CaptureAndCreateAsync(
-            new RecoveryBaselineTransactionRequest(Guid.NewGuid().ToString(), "device", Guid.NewGuid().ToString()),
+            new RecoveryBaselineTransactionRequest(Guid.NewGuid().ToString(), "device", Guid.NewGuid().ToString(), Guid.NewGuid().ToString()),
             CancellationToken.None));
         Assert.Null(await store.ReadActiveAsync(CancellationToken.None));
     }
@@ -59,7 +60,7 @@ public sealed class RecoveryBaselineTransactionFactoryTests : IDisposable
         var factory = new RecoveryBaselineTransactionFactory(capture, store);
 
         await Assert.ThrowsAsync<InvalidDataException>(() => factory.CaptureAndCreateAsync(
-            new RecoveryBaselineTransactionRequest("not-a-guid", "device", Guid.NewGuid().ToString()),
+            new RecoveryBaselineTransactionRequest("not-a-guid", "device", Guid.NewGuid().ToString(), Guid.NewGuid().ToString()),
             CancellationToken.None));
         Assert.Equal(0, capture.Calls);
     }
