@@ -135,8 +135,18 @@ kioskRouter.get('/devices', ...admin, async (req, res, next) => {
       if (!institutionId) continue;
       const result = await withTenant(institutionId, (client) => client.query(`
         SELECT d.id,d.institution_id,d.device_name,d.device_fingerprint,
-               d.operating_system,d.device_status,d.last_seen_at,d.enrolled_at,
-               s.id AS session_id,s.status AS session_status,s.expires_at,s.attempt_id
+               d.operating_system AS windows_edition,
+               NULL::text AS windows_build,
+               NULL::text AS agent_version,
+               d.device_status,
+               CASE
+                 WHEN d.device_status='active' AND d.last_seen_at > now()-interval '45 seconds' THEN 'online'
+                 WHEN d.device_status='active' THEN 'offline'
+                 ELSE d.device_status
+               END AS status,
+               d.last_seen_at,d.enrolled_at,
+               s.id AS session_id,s.status AS session_status,
+               s.expires_at AS lease_expires_at,s.attempt_id
         FROM kiosk_devices d
         LEFT JOIN LATERAL (
           SELECT id,status,expires_at,attempt_id
