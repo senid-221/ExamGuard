@@ -27,6 +27,8 @@ test('kiosk schema alignment enforces tenant-bound sessions and RLS', async () =
   const sql = await read('../../../database/migrations/026_kiosk_api_schema_alignment.sql');
   for (const contract of [
     'student_id uuid',
+    'windows_edition','windows_build','agent_version',
+    'ALTER COLUMN lease_expires_at DROP NOT NULL',
     'institution_id uuid',
     'started_at timestamptz',
     'expires_at timestamptz',
