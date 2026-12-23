@@ -373,7 +373,7 @@ kioskRouter.post('/sessions/start', requireAuth, requireRoles('student'), async 
       return { session: inserted.rows[0], reused: false };
     });
 
-    if ('error' in result) return res.status(result.status).json({ error: result.error });
+    if ('error' in result) return res.status(result.status ?? 400).json({ error: result.error });
     res.status(result.reused ? 200 : 201).json({ session: result.session, reused: result.reused ?? false });
   } catch (error) {
     next(error);
