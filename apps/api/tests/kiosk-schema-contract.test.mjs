@@ -58,3 +58,14 @@ test('kiosk API and management panel use the normalized device schema', async ()
   assert.ok(!panel.includes('windows_build: string'));
   assert.ok(!panel.includes('agent_version: string'));
 });
+
+
+test('kiosk session start fails closed until protected recovery preparation is verified', async () => {
+  const api = await read('../../../apps/api/src/kiosk.ts');
+  const startRoute = api.slice(api.indexOf("kioskRouter.post('/sessions/start'"));
+  const gate = startRoute.indexOf("PROTECTED_RECOVERY_PREPARATION_REQUIRED");
+  const sessionInsert = startRoute.indexOf("INSERT INTO kiosk_sessions");
+  assert.ok(gate >= 0, 'session start must expose the protected recovery preparation gate');
+  assert.ok(sessionInsert === -1 || sessionInsert > gate, 'no kiosk session may be created before protected recovery preparation');
+  assert.ok(startRoute.includes('signed PrepareSession'), 'the gate must document the required signed preparation handshake');
+});
