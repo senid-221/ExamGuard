@@ -14,6 +14,21 @@ The repository now contains a first interactive Windows Agent workflow in additi
 
 This is a functional implementation stage for review, not yet a signed production Windows lockdown product.
 
+
+### Protected recovery baseline integration status
+
+The Protected Recovery Service currently has a registered, read-only baseline capture factory, but the student API route `POST /api/kiosk/sessions/start` and the interactive kiosk agent do not yet invoke it. Therefore a newly created `kiosk_sessions` row is **not proof** that a protected Windows recovery transaction exists. Do not describe the current exam-start flow as protected by Assigned Access / Keyboard Filter rollback, and do not enable full Windows lockdown on this basis.
+
+Before a future exam session may be treated as recovery-protected, the implementation must complete this ordered handshake:
+
+1. The API authorizes the student attempt and verifies the enrolled device proof.
+2. A privileged, authenticated local recovery broker receives a short-lived, device/session-bound prepare request. The kiosk user's ordinary process must not be granted SYSTEM or administrator pipe access merely to make this work.
+3. The recovery service captures and validates the original Assigned Access and Keyboard Filter state, then durably creates a `Captured` transaction bound to the exact device and session IDs.
+4. The broker returns a verifiable transaction acknowledgement to the API. If capture, validation, persistence, or acknowledgement fails, the exam must not enter a Windows-lockdown state; the failure must be audited and shown to the operator.
+5. Only after a separately reviewed and tested policy-application path exists may the transaction advance from `Captured` to `LockdownApplying` / `Locked`. Current production restore execution and reboot remain disabled pending Windows 10/11 acceptance.
+
+The current registration of `RecoveryBaselineTransactionFactory` in dependency injection makes the factory available to the service; it does **not** implement this handshake or capture a baseline automatically. This limitation is intentional and fail-closed.
+
 ## Session lifecycle
 
 1. **Idle / ordinary desktop** — a dedicated non-administrator \`ExamGuardStudent\` account runs the agent. The student opens the ExamGuard desktop shortcut; the browser uses a dedicated profile.
