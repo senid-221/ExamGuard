@@ -20,8 +20,7 @@ GRANT INSERT ON public.kiosk_audit_events TO examguard_platform_owner;
 DO $do$
 BEGIN
   IF to_regclass('public.kiosk_audit_events_id_seq') IS NOT NULL THEN
-    GRANT USAGE, SELECT ON SEQUENCE public.kiosk_audit_events_id_seq
-      TO examguard_platform_owner;
+    EXECUTE 'GRANT USAGE, SELECT ON SEQUENCE public.kiosk_audit_events_id_seq TO examguard_platform_owner';
   END IF;
 END
 $do$;
