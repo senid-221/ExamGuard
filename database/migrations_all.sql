@@ -1199,7 +1199,6 @@ GRANT EXECUTE ON FUNCTION public.examguard_kiosk_device_by_token(text)
 
 COMMIT;
 
-
 -- SOURCE: database/migrations/026_kiosk_api_schema_alignment.sql
 -- Normalize legacy kiosk tables to the tenant-scoped API contract.
 -- Safe to run after migrations 013/021-025 and safe to re-run.
@@ -1217,6 +1216,39 @@ ALTER TABLE public.kiosk_sessions
   ADD COLUMN IF NOT EXISTS emergency_release boolean NOT NULL DEFAULT false,
   ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now(),
   ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT now();
+
+-- Legacy schemas required these columns, but the current API writes the
+-- normalized replacements. Keep old columns readable without making them
+-- mandatory for new device/session inserts.
+DO $legacy_columns$
+DECLARE
+  legacy_column text;
+BEGIN
+  FOREACH legacy_column IN ARRAY ARRAY[
+    'windows_edition','windows_build','agent_version'
+  ] LOOP
+    IF EXISTS (
+      SELECT 1 FROM information_schema.columns
+      WHERE table_schema='public' AND table_name='kiosk_devices'
+        AND column_name=legacy_column
+    ) THEN
+      EXECUTE format(
+        'ALTER TABLE public.kiosk_devices ALTER COLUMN %I DROP NOT NULL',
+        legacy_column
+      );
+    END IF;
+  END LOOP;
+
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema='public' AND table_name='kiosk_sessions'
+      AND column_name='lease_expires_at'
+  ) THEN
+    ALTER TABLE public.kiosk_sessions
+      ALTER COLUMN lease_expires_at DROP NOT NULL;
+  END IF;
+END
+$legacy_columns$;
 
 -- Backfill tenant and student identity from the authoritative exam attempt.
 DO $backfill$
