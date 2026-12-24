@@ -88,11 +88,24 @@ export function TeacherAIExamChat({ accessToken, onUseDraft }: {
     await requestAssistant(messages, false, true);
   }
 
+  const workflowStep = draft ? 3 : blueprintReady ? 2 : examSpec ? 2 : messages.length ? 1 : 1;
+
   return <section className="teacher-ai-exam-chat">
-    <div className="teacher-ai-chat-heading">
-      <div className="teacher-ai-brand"><BrandLogo size="sm"/><span className="teacher-ai-brand-divider"/></div>
-      <span className="teacher-ai-chat-icon"><BrainCircuit size={20}/></span>
-      <div><h3>AI Exam Assistant</h3><p>Prepare a curriculum-aligned exam from the official books in ExamGuard's central library.</p></div>
+    <div className="teacher-ai-studio-heading">
+      <div className="teacher-ai-studio-brand"><BrandLogo size="sm"/><span className="teacher-ai-studio-divider"/></div>
+      <div className="teacher-ai-studio-copy">
+        <span className="teacher-ai-eyebrow"><Sparkles size={13}/> EXAMGUARD AI STUDIO</span>
+        <h3>Create an exam with AI</h3>
+        <p>Describe what you want to assess. ExamGuard finds the right Rwanda curriculum textbook, prepares a blueprint, then builds editable questions.</p>
+      </div>
+      <span className="teacher-ai-studio-status"><i/> AI assistant</span>
+    </div>
+    <div className="teacher-ai-workflow" aria-label="Exam creation steps">
+      <div className={workflowStep >= 1 ? 'complete' : ''}><span>1</span><b>Describe</b><small>Subject & topic</small></div>
+      <i/>
+      <div className={workflowStep >= 2 ? 'complete' : ''}><span>2</span><b>Approve</b><small>Blueprint</small></div>
+      <i/>
+      <div className={workflowStep >= 3 ? 'complete' : ''}><span>3</span><b>Review</b><small>Edit questions</small></div>
     </div>
     <div className="teacher-ai-reference-picker">
       <div><b><BookOpen size={16}/> Automatic textbook matching</b><small>ExamGuard finds the matching approved textbook using subject, class, topic and unit. You do not need to upload a book.</small></div>
@@ -119,6 +132,12 @@ export function TeacherAIExamChat({ accessToken, onUseDraft }: {
         <b>Let's prepare your exam.</b>
         <p>Tell me the subject, class (S1–S6), topic and unit. I will find the matching official textbook and show you a blueprint to approve before generating questions.</p>
         <small>Page numbers are optional. If you leave them blank, AI uses the relevant pages for the selected unit and topic.</small>
+        <div className="teacher-ai-starter-prompts">
+          <span>Try an example</span>
+          <button type="button" onClick={() => setMessage('Prepare an S1 Mathematics exam on fractions, Unit 2.')}>S1 Mathematics · Fractions</button>
+          <button type="button" onClick={() => setMessage('Prepare an S3 Biology exam on nutrition in plants, Unit 4.')}>S3 Biology · Plant nutrition</button>
+          <button type="button" onClick={() => setMessage('Prepare an S5 History exam on the causes of the First World War.')}>S5 History · World War I</button>
+        </div>
       </div>}
       {messages.map((item, index) => <div className={'teacher-ai-message ' + item.role} key={index}>
         <span>{item.role === 'assistant' ? 'ExamGuard AI' : 'You'}</span><p>{item.content}</p>
@@ -133,7 +152,7 @@ export function TeacherAIExamChat({ accessToken, onUseDraft }: {
     </div>
     {error && <div className="teacher-ai-error"><span>{error}</span>{retryText && <button type="button" className="text-button" onClick={() => void retryRequest()}><RotateCcw size={14}/> Retry</button>}</div>}
     <div className="teacher-ai-chat-compose">
-      <textarea rows={3} value={message} onChange={e => setMessage(e.target.value)} placeholder="e.g. Prepare an S2 Biology exam on cells, Unit 3…" onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void sendMessage(); } }}/>
+      <textarea rows={3} value={message} onChange={e => setMessage(e.target.value)} placeholder="Tell ExamGuard what exam to prepare: subject, class, topic and unit…" onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void sendMessage(); } }}/>
       <button type="button" className="primary" disabled={busy || !message.trim()} onClick={() => void sendMessage()}>{busy ? <RefreshCw size={16} className="teacher-ai-spin"/> : <Send size={16}/>} Send</button>
     </div>
     {draft && <div className="teacher-ai-draft-ready">
