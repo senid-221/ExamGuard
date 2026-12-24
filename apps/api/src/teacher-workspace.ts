@@ -35,7 +35,7 @@ teacherWorkspaceRouter.get('/options', requireAuth, requireRoles('teacher'), asy
         `SELECT c.id, c.name, c.grade, c.section, c.parent_id AS "parentId",
                 count(u.id)::int AS "studentCount"
          FROM institution_classes c
-         LEFT JOIN users u ON u.class_id=c.id AND u.role::text='student' AND u.is_active=true
+         LEFT JOIN users u ON u.class_id=c.id AND u.role::text='student'
          WHERE c.institution_id=$1
          GROUP BY c.id
          ORDER BY c.grade, c.parent_id NULLS FIRST, c.section NULLS FIRST`,
@@ -75,7 +75,7 @@ teacherWorkspaceRouter.post('/students', requireAuth, requireRoles('teacher'), a
       const result = await client.query(
         `SELECT id, full_name AS "fullName", sdms_code AS "sdmsCode", class_id AS "classId"
          FROM users
-         WHERE institution_id=$1 AND role::text='student' AND is_active=true
+         WHERE institution_id=$1 AND role::text='student'
            AND class_id=ANY($2::uuid[])
          ORDER BY full_name`,
         [institutionId, classIds]
