@@ -87,6 +87,77 @@ platformLibraryRouter.post('/textbooks/classify', ...adminOnly, async (req, res,
   } catch (error) { next(error); }
 });
 
+
+function isApprovedSource(url: URL, sourcePlatform: string): boolean {
+  const host = url.hostname.toLowerCase();
+  const isReb = host === 'elearning.reb.rw' || host === 'reb.gov.rw' || host === 'www.reb.gov.rw';
+  const isNesa = host === 'nesa.gov.rw' || host === 'www.nesa.gov.rw';
+  return url.protocol === 'https:' &&
+    ((sourcePlatform === 'REB e-Learning' && isReb) ||
+     (sourcePlatform === 'NESA Resources' && isNesa));
+}
+
+async function fetchOfficialPdf(sourceUrl: string, sourcePlatform: string): Promise<{ bytes: Buffer; finalUrl: string }> {
+  let current = new URL(sourceUrl);
+  if (!isApprovedSource(current, sourcePlatform)) throw Object.assign(new Error('SOURCE_NOT_OFFICIAL'), { statusCode: 400 });
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const response = await fetch(current, { redirect: 'manual', signal: AbortSignal.timeout(25_000) });
+    if ([301, 302, 303, 307, 308].includes(response.status)) {
+      const location = response.headers.get('location');
+      if (!location || attempt === 3) throw Object.assign(new Error('SOURCE_REDIRECT_INVALID'), { statusCode: 400 });
+      current = new URL(location, current);
+      if (!isApprovedSource(current, sourcePlatform)) throw Object.assign(new Error('SOURCE_REDIRECT_NOT_OFFICIAL'), { statusCode: 400 });
+      continue;
+    }
+    if (!response.ok) throw Object.assign(new Error('OFFICIAL_PDF_DOWNLOAD_FAILED'), { statusCode: 502 });
+    const declaredLength = Number(response.headers.get('content-length') || 0);
+    if (declaredLength > 12 * 1024 * 1024) throw Object.assign(new Error('PDF_INVALID_OR_TOO_LARGE'), { statusCode: 413 });
+    const bytes = Buffer.from(await response.arrayBuffer());
+    if (bytes.length < 100 || bytes.length > 12 * 1024 * 1024 ||
+        !bytes.subarray(0, 5).equals(Buffer.from('%PDF-'))) {
+      throw Object.assign(new Error('OFFICIAL_SOURCE_NOT_PDF'), { statusCode: 400 });
+    }
+    return { bytes, finalUrl: current.toString() };
+  }
+  throw Object.assign(new Error('OFFICIAL_PDF_DOWNLOAD_FAILED'), { statusCode: 502 });
+}
+
+const importSchema = z.object({
+  title: z.string().trim().min(2).max(220),
+  subjectName: z.string().trim().min(2).max(160),
+  subjectCode: z.string().trim().max(80).optional().default(''),
+  gradeLevel: z.string().trim().max(40).optional().default(''),
+  publisher: z.string().trim().max(160).optional().default(''),
+  edition: z.string().trim().max(80).optional().default(''),
+  sourcePlatform: z.enum(['REB e-Learning', 'NESA Resources']),
+  sourceUrl: z.string().url().max(1000),
+  curriculumVersion: z.string().trim().max(100).optional().default('Rwanda CBC'),
+  unitTopics: z.string().trim().max(4000).optional().default(''),
+  fileName: z.string().trim().min(1).max(180).optional()
+});
+
+platformLibraryRouter.post('/textbooks/import', ...adminOnly, async (req, res, next) => {
+  try {
+    const parsed = importSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: 'INVALID_TEXTBOOK_IMPORT', details: parsed.error.flatten() });
+    const input = parsed.data;
+    const downloaded = await fetchOfficialPdf(input.sourceUrl, input.sourcePlatform);
+    const fileName = input.fileName || decodeURIComponent(new URL(downloaded.finalUrl).pathname.split('/').pop() || 'official-textbook.pdf');
+    const result = await getPlatformPool().query(
+      'SELECT public.examguard_platform_add_textbook($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) AS id',
+      [req.user!.id, input.title, input.subjectName, input.subjectCode, input.gradeLevel,
+       input.publisher, input.edition, input.sourcePlatform, downloaded.finalUrl, input.curriculumVersion,
+       input.unitTopics, fileName.slice(0, 180), downloaded.bytes.length, downloaded.bytes]
+    );
+    res.status(201).json({ textbook: { id: result.rows[0].id, title: input.title, subjectName: input.subjectName, fileName, fileSizeBytes: downloaded.bytes.length, importedFrom: downloaded.finalUrl } });
+  } catch (error: any) {
+    if (error?.code === '42501') return res.status(403).json({ error: 'PLATFORM_ADMIN_REQUIRED' });
+    if (error?.code === '22023') return res.status(400).json({ error: 'INVALID_TEXTBOOK_UPLOAD' });
+    if (error?.statusCode) return res.status(error.statusCode).json({ error: error.message });
+    next(error);
+  }
+});
+
 platformLibraryRouter.post('/textbooks', ...adminOnly, async (req, res, next) => {
   try {
     const parsed = uploadSchema.safeParse(req.body);
