@@ -13,6 +13,15 @@ teacherWorkspaceRouter.get('/options', requireAuth, requireRoles('teacher'), asy
   try {
     const institutionId = req.user!.institutionId!;
     const data = await withTenant(institutionId, async client => {
+      // Keep the default S1-S6 parent classes available even if an IT Teacher
+      // has not opened the Classes & Students page yet.
+      await client.query(
+        `INSERT INTO institution_classes(institution_id, grade, name, created_by)
+         SELECT $1, grade, 'S' || grade::text, $2
+         FROM generate_series(1, 6) AS series(grade)
+         ON CONFLICT(institution_id, name) DO NOTHING`,
+        [institutionId, req.user!.id]
+      );
       // Use one query at a time on this checked-out pg client.
       const institution = await client.query(
         'SELECT id, name FROM institutions WHERE id=$1',
