@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ClipboardList, Plus, Trash2, Save, Send, RefreshCw, MessageCircle } from 'lucide-react';
 import { TeacherAIExamChat } from './TeacherAIExamChat.js';
+import { BrandLogo } from './BrandLogo.js';
 
 type Subject = { id: string; name: string };
 type SchoolClass = { id: string; name: string; parentId: string | null; grade: number };
@@ -106,7 +107,7 @@ export function TeacherExamBuilder({ accessToken }: { accessToken: string }) {
 
   const roots = classes.filter(c => !c.parentId);
   return <section className="dashboard-module teacher-exam-builder gform-shell">
-    <div className="gform-topbar"><div className="gform-brand"><span className="gform-brand-mark"><ClipboardList size={20}/></span><div><b>ExamGuard Forms</b><small>Exam Builder</small></div></div><div className="gform-top-actions"><span className="gform-save-state">Save your changes when ready</span><button type="button" className="primary" disabled={busy} onClick={()=>void save(false)}><Save size={16}/> Save draft</button><button type="button" className="primary gform-publish" disabled={busy} onClick={()=>void save(true)}><Send size={16}/> Publish</button></div></div>
+    <div className="gform-topbar"><div className="gform-brand"><span className="gform-brand-mark"><BrandLogo size="sm"/></span><div><b>ExamGuard Forms</b><small>Exam Builder</small></div></div><div className="gform-top-actions"><span className="gform-save-state">Save your changes when ready</span><button type="button" className="primary" disabled={busy} onClick={()=>void save(false)}><Save size={16}/> Save draft</button><button type="button" className="primary gform-publish" disabled={busy} onClick={()=>void save(true)}><Send size={16}/> Publish</button></div></div>
     <div className="module-heading gform-intro"><div className="module-heading-copy"><h2>Create an exam</h2><p>Build your exam question by question, like a form. Choose manual entry or import an AI draft.</p></div></div>
     {error && <div className="error">{error}</div>}{notice && <div className="notice">{notice}</div>}
     <div className="exam-builder-tabs" role="tablist" aria-label="Exam Builder sections"><button type="button" role="tab" aria-selected={activeTab === 'create'} className={activeTab === 'create' ? 'active' : ''} onClick={() => setActiveTab('create')}><Plus size={16}/> Create Exam</button><button type="button" role="tab" aria-selected={activeTab === 'mine'} className={activeTab === 'mine' ? 'active' : ''} onClick={() => setActiveTab('mine')}>My Exams <span>{exams.length}</span></button><button type="button" role="tab" aria-selected={activeTab === 'published'} className={activeTab === 'published' ? 'active' : ''} onClick={() => setActiveTab('published')}>Published Exams <span>{exams.filter(ex => ex.status === 'published').length}</span></button><button type="button" role="tab" aria-selected={activeTab === 'chat'} className={activeTab === 'chat' ? 'active' : ''} onClick={() => setActiveTab('chat')}><MessageCircle size={16}/> AI Chat</button></div>
