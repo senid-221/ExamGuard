@@ -102,6 +102,7 @@ teacherLibraryRouter.post('/exam-chat', ...teacherOnly, async (req, res, next) =
       `SELECT DISTINCT subject_name AS "subjectName", grade_level AS "gradeLevel",
               coalesce(pathway,'all') AS pathway, coalesce(resource_type,'student_book') AS "resourceType"
        FROM platform_textbooks WHERE is_published=true AND grade_level IS NOT NULL
+         AND coalesce(resource_type,'student_book')='student_book'
        ORDER BY subject_name, grade_level, pathway`
     ));
     if (!catalog.rowCount) {
