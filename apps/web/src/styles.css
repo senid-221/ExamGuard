@@ -596,3 +596,187 @@ button,a,input,textarea{outline-offset:2px}button:focus-visible,a:focus-visible,
 .exam-builder-panel{display:grid;gap:16px}
 .exam-builder-panel>.teacher-class-picker,.exam-builder-panel>.teacher-prep-settings{margin-top:4px}
 @media(max-width:560px){.exam-builder-tabs{display:grid;grid-template-columns:1fr}.exam-builder-tabs button{width:100%}}
+
+
+/* Teacher Exam Builder: comfortable, consistent form controls on desktop and mobile. */
+.teacher-exam-builder,
+.teacher-exam-builder * {
+  min-width: 0;
+}
+.teacher-exam-builder .exam-builder-panel > label,
+.teacher-exam-builder .teacher-prep-settings > label,
+.teacher-exam-builder .teacher-book-row > div > label {
+  display: grid;
+  align-content: start;
+  gap: 9px;
+  color: #34445e;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.teacher-exam-builder .exam-builder-panel input:not([type="checkbox"]):not([type="radio"]),
+.teacher-exam-builder .exam-builder-panel select,
+.teacher-exam-builder .exam-builder-panel textarea,
+.teacher-exam-builder .teacher-book-row input:not([type="checkbox"]):not([type="radio"]),
+.teacher-exam-builder .teacher-book-row select,
+.teacher-exam-builder .teacher-book-row textarea {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-height: 44px;
+  margin: 3px 0 0;
+  padding: 11px 13px;
+  border: 1px solid #d5dfed;
+  border-radius: 9px;
+  background-color: #fff;
+  color: #263750;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.5;
+  box-shadow: 0 1px 2px rgba(20, 42, 75, .04);
+}
+.teacher-exam-builder .exam-builder-panel textarea,
+.teacher-exam-builder .teacher-book-row textarea {
+  min-height: 92px;
+  resize: vertical;
+  white-space: pre-wrap;
+}
+.teacher-exam-builder .exam-builder-panel input:focus,
+.teacher-exam-builder .exam-builder-panel select:focus,
+.teacher-exam-builder .exam-builder-panel textarea:focus,
+.teacher-exam-builder .teacher-book-row input:focus,
+.teacher-exam-builder .teacher-book-row select:focus,
+.teacher-exam-builder .teacher-book-row textarea:focus {
+  outline: 0;
+  border-color: #5b8def;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, .13);
+}
+.teacher-exam-builder .exam-builder-panel select,
+.teacher-exam-builder .teacher-book-row select {
+  min-height: 46px;
+  padding-right: 38px;
+  cursor: pointer;
+}
+.teacher-exam-builder .exam-builder-panel input::placeholder,
+.teacher-exam-builder .exam-builder-panel textarea::placeholder,
+.teacher-exam-builder .teacher-book-row input::placeholder,
+.teacher-exam-builder .teacher-book-row textarea::placeholder {
+  color: #98a4b5;
+  opacity: 1;
+}
+.teacher-exam-builder .teacher-prep-settings {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 18px;
+  margin: 16px 0 22px;
+}
+.teacher-exam-builder .teacher-prep-settings > label b,
+.teacher-exam-builder .exam-builder-panel > label > b {
+  display: block;
+  margin-bottom: 1px;
+  color: #34445e;
+  font-size: 12px;
+  font-weight: 700;
+}
+.teacher-exam-builder .teacher-class-picker {
+  padding: 18px;
+  border: 1px solid #e4eaf2;
+  border-radius: 12px;
+  background: #fff;
+}
+.teacher-exam-builder .teacher-class-picker > h3 {
+  margin: 0 0 14px;
+  line-height: 1.4;
+}
+.teacher-exam-builder .teacher-class-grid {
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.teacher-exam-builder .teacher-class-option,
+.teacher-exam-builder .teacher-student-option {
+  padding: 12px 14px;
+  gap: 12px;
+  border: 1px solid #e6ecf4;
+  border-radius: 9px;
+  background: #fbfcfe;
+}
+.teacher-exam-builder .teacher-class-option input,
+.teacher-exam-builder .teacher-student-option input {
+  width: 17px;
+  height: 17px;
+  flex: 0 0 17px;
+  accent-color: #2563eb;
+}
+.teacher-exam-builder .teacher-book-row {
+  align-items: flex-start;
+  gap: 18px;
+  padding: 18px;
+  border: 1px solid #e4eaf2;
+  border-radius: 11px;
+  background: #fbfcfe;
+}
+.teacher-exam-builder .teacher-book-row > div {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.teacher-exam-builder .teacher-book-row > div > b {
+  margin-bottom: 2px;
+  color: #293a55;
+}
+.teacher-exam-builder .teacher-book-row .teacher-prep-settings {
+  margin: 8px 0 0;
+}
+.teacher-exam-builder .teacher-book-row .text-button {
+  flex: 0 0 auto;
+  margin-top: 2px;
+}
+.teacher-exam-builder .exam-builder-panel > .teacher-prep-settings:last-child {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 4px;
+}
+.teacher-exam-builder .exam-builder-panel > .teacher-prep-settings:last-child button {
+  min-height: 44px;
+  padding: 11px 17px;
+  border-radius: 9px;
+  background: #2563eb;
+  color: #fff;
+}
+.teacher-exam-builder .exam-builder-panel > .teacher-prep-settings:last-child button:hover:not(:disabled) {
+  background: #1d4ed8;
+}
+.teacher-exam-builder .exam-builder-panel > .teacher-prep-settings:last-child button:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+@media (max-width: 760px) {
+  .teacher-exam-builder .teacher-prep-settings {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+    margin: 14px 0 18px;
+  }
+  .teacher-exam-builder .teacher-class-picker {
+    padding: 14px;
+  }
+  .teacher-exam-builder .teacher-book-row {
+    gap: 12px;
+    padding: 13px;
+  }
+  .teacher-exam-builder .exam-builder-panel > .teacher-prep-settings:last-child {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+  .teacher-exam-builder .exam-builder-panel > .teacher-prep-settings:last-child button {
+    width: 100%;
+    justify-content: center;
+  }
+}
+@media (max-width: 420px) {
+  .teacher-exam-builder .teacher-book-row {
+    flex-direction: column;
+  }
+  .teacher-exam-builder .teacher-book-row > .text-button {
+    align-self: flex-end;
+  }
+}
