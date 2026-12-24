@@ -92,6 +92,19 @@ platformLibraryRouter.post('/textbooks', ...adminOnly, async (req, res, next) =>
     const parsed = uploadSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: 'INVALID_TEXTBOOK_UPLOAD', details: parsed.error.flatten() });
     const input = parsed.data;
+    if (!input.sourceUrl) return res.status(400).json({ error: 'OFFICIAL_SOURCE_URL_REQUIRED', message: 'Add the original REB e-Learning or NESA resource URL.' });
+    let source: URL;
+    try { source = new URL(input.sourceUrl); } catch { return res.status(400).json({ error: 'INVALID_SOURCE_URL' }); }
+    const host = source.hostname.toLowerCase();
+    const isReb = host === 'elearning.reb.rw' || host === 'reb.gov.rw' || host === 'www.reb.gov.rw';
+    const isNesa = host === 'nesa.gov.rw' || host === 'www.nesa.gov.rw';
+    const isApprovedGovernmentHost = host.endsWith('.gov.rw') || host === 'gov.rw';
+    if (source.protocol !== 'https:' ||
+        (input.sourcePlatform === 'REB e-Learning' && !isReb) ||
+        (input.sourcePlatform === 'NESA Resources' && !isNesa) ||
+        (input.sourcePlatform === 'Other approved source' && !isApprovedGovernmentHost)) {
+      return res.status(400).json({ error: 'SOURCE_NOT_OFFICIAL', message: 'Use a verified official REB or NESA HTTPS resource URL.' });
+    }
     const fileData = Buffer.from(input.base64, 'base64');
     if (fileData.length < 100 || fileData.length > 12 * 1024 * 1024 ||
         !fileData.subarray(0, 5).equals(Buffer.from('%PDF-'))) {
