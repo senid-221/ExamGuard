@@ -910,24 +910,30 @@ button,a,input,textarea{outline-offset:2px}button:focus-visible,a:focus-visible,
   --examguard-text: #172b4d;
   --examguard-muted: #718096;
 }
-.primary,
-.it-primary,
+.teacher-dashboard-home .primary,
+.teacher-exam-builder .primary,
+.teacher-book-library .primary,
+.it-management .it-primary,
 .gform-section-label .primary,
 .gform-bottom-actions .primary,
 .gform-assignment-card > .primary {
   background: var(--examguard-primary) !important;
   border-color: var(--examguard-primary) !important;
 }
-.primary:hover:not(:disabled),
-.it-primary:hover:not(:disabled),
+.teacher-dashboard-home .primary:hover:not(:disabled),
+.teacher-exam-builder .primary:hover:not(:disabled),
+.teacher-book-library .primary:hover:not(:disabled),
+.it-management .it-primary:hover:not(:disabled),
 .gform-section-label .primary:hover:not(:disabled),
 .gform-bottom-actions .primary:hover:not(:disabled),
 .gform-assignment-card > .primary:hover:not(:disabled) {
   background: var(--examguard-primary-hover) !important;
   border-color: var(--examguard-primary-hover) !important;
 }
-.primary:focus-visible,
-.it-primary:focus-visible,
+.teacher-dashboard-home .primary:focus-visible,
+.teacher-exam-builder .primary:focus-visible,
+.teacher-book-library .primary:focus-visible,
+.it-management .it-primary:focus-visible,
 .gform-shell button:focus-visible,
 .it-management button:focus-visible {
   outline: 3px solid rgba(37,99,235,.24);
