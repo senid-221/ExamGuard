@@ -2082,3 +2082,250 @@ table{max-width:100%}
   .teacher-portal .teacher-exam-builder .gform-card,
   .teacher-portal .teacher-exam-builder .teacher-class-picker{padding:11px}
 }
+
+
+/* Exam Builder refresh — clean academic workspace, scoped to this module only. */
+.teacher-portal .teacher-exam-builder.gform-shell{
+  --builder-navy:#102b63;
+  --builder-cyan:#079fd2;
+  --builder-cyan-dark:#067da7;
+  --builder-ink:#17243a;
+  --builder-muted:#64748b;
+  --builder-line:#e3eaf2;
+  --builder-soft:#f4f8fc;
+  width:100%;max-width:100%;min-width:0;box-sizing:border-box;
+  padding:clamp(12px,2vw,24px);gap:18px;
+  background:#f5f8fc;border:1px solid #e5ebf3;border-radius:16px;
+  color:var(--builder-ink);overflow-x:clip;
+}
+.teacher-portal .teacher-exam-builder.gform-shell *{box-sizing:border-box;min-width:0}
+.teacher-portal .teacher-exam-builder .gform-topbar{
+  display:flex;align-items:center;justify-content:space-between;gap:16px;
+  padding:14px 16px;background:#fff;border:1px solid var(--builder-line);
+  border-radius:13px;box-shadow:0 2px 8px rgba(16,43,99,.04)
+}
+.teacher-portal .teacher-exam-builder .gform-brand{display:flex;align-items:center;gap:11px;min-width:0}
+.teacher-portal .teacher-exam-builder .gform-brand>div{display:grid;gap:3px}
+.teacher-portal .teacher-exam-builder .gform-brand b{font-size:14px;font-weight:750;color:var(--builder-navy)}
+.teacher-portal .teacher-exam-builder .gform-brand small{font-size:11px;color:var(--builder-muted)}
+.teacher-portal .teacher-exam-builder .gform-top-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.teacher-portal .teacher-exam-builder .gform-save-state{font-size:11px;color:var(--builder-muted);white-space:normal}
+.teacher-portal .teacher-exam-builder .gform-intro{margin:2px 0 0;padding:4px 2px}
+.teacher-portal .teacher-exam-builder .gform-intro h2{margin:0 0 5px;color:var(--builder-navy);font-size:clamp(20px,2vw,26px);font-weight:760;letter-spacing:-.025em}
+.teacher-portal .teacher-exam-builder .gform-intro p{max-width:760px;margin:0;color:var(--builder-muted);font-size:13px;line-height:1.65}
+.teacher-portal .teacher-exam-builder .exam-builder-tabs{
+  display:flex;gap:6px;flex-wrap:nowrap;overflow-x:auto;max-width:100%;
+  margin:0;padding:6px;background:#fff;border:1px solid var(--builder-line);
+  border-radius:12px;scrollbar-width:thin
+}
+.teacher-portal .teacher-exam-builder .exam-builder-tabs button{
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;flex:0 0 auto;
+  min-height:40px;padding:9px 14px;border:1px solid transparent;border-radius:8px;
+  background:transparent;color:#53647d;font-size:12px;font-weight:650;white-space:nowrap
+}
+.teacher-portal .teacher-exam-builder .exam-builder-tabs button.active{
+  color:var(--builder-navy);background:#eaf7fc;border-color:#c4eaf5;
+  box-shadow:none
+}
+.teacher-portal .teacher-exam-builder .exam-builder-tabs button span{background:#edf2f7;color:#52647d}
+.teacher-portal .teacher-exam-builder .exam-builder-tabs button.active span{background:#d5f0f8;color:#075b7b}
+.teacher-portal .teacher-exam-builder .gform-card,
+.teacher-portal .teacher-exam-builder .teacher-class-picker{
+  padding:clamp(14px,2vw,22px);background:#fff;border:1px solid var(--builder-line);
+  border-radius:12px;box-shadow:0 2px 8px rgba(16,43,99,.035)
+}
+.teacher-portal .teacher-exam-builder .gform-title-card{border-top:4px solid var(--builder-cyan);padding-top:18px}
+.teacher-portal .teacher-exam-builder .gform-title-field,
+.teacher-portal .teacher-exam-builder .gform-description-field,
+.teacher-portal .teacher-exam-builder .gform-meta-grid label,
+.teacher-portal .teacher-exam-builder .gform-answer-key,
+.teacher-portal .teacher-exam-builder .gform-question-tools label{display:grid;gap:7px;min-width:0}
+.teacher-portal .teacher-exam-builder .gform-title-field>span,
+.teacher-portal .teacher-exam-builder .gform-description-field>span,
+.teacher-portal .teacher-exam-builder .gform-meta-grid label>span,
+.teacher-portal .teacher-exam-builder .gform-answer-key>span,
+.teacher-portal .teacher-exam-builder .gform-question-tools label>span{
+  color:#34445c;font-size:11px;font-weight:700
+}
+.teacher-portal .teacher-exam-builder .gform-title-field input,
+.teacher-portal .teacher-exam-builder .gform-description-field textarea,
+.teacher-portal .teacher-exam-builder .gform-meta-grid input,
+.teacher-portal .teacher-exam-builder .gform-meta-grid select,
+.teacher-portal .teacher-exam-builder .gform-question-prompt,
+.teacher-portal .teacher-exam-builder .gform-question-type,
+.teacher-portal .teacher-exam-builder .gform-option-row input,
+.teacher-portal .teacher-exam-builder .gform-answer-key select,
+.teacher-portal .teacher-exam-builder .gform-question-tools input,
+.teacher-portal .teacher-exam-builder .gform-ai-card textarea{
+  width:100%;max-width:100%;min-height:40px;padding:10px 12px;
+  border:1px solid #d8e1ec;border-radius:8px;background:#fff;color:var(--builder-ink);
+  font:inherit;font-size:13px;outline:none;box-shadow:none
+}
+.teacher-portal .teacher-exam-builder .gform-title-field input{min-height:48px;font-size:17px;font-weight:650}
+.teacher-portal .teacher-exam-builder .gform-description-field textarea,
+.teacher-portal .teacher-exam-builder .gform-question-prompt,
+.teacher-portal .teacher-exam-builder .gform-ai-card textarea{resize:vertical;line-height:1.55}
+.teacher-portal .teacher-exam-builder .gform-meta-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:17px}
+.teacher-portal .teacher-exam-builder input:focus,
+.teacher-portal .teacher-exam-builder select:focus,
+.teacher-portal .teacher-exam-builder textarea:focus{
+  border-color:var(--builder-cyan)!important;box-shadow:0 0 0 3px rgba(7,159,210,.12)!important
+}
+.teacher-portal .teacher-exam-builder .gform-section-label{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;margin:4px 0 0
+}
+.teacher-portal .teacher-exam-builder .gform-section-label b{color:var(--builder-navy);font-size:14px}
+.teacher-portal .teacher-exam-builder .gform-section-label small{display:block;margin-top:4px;color:var(--builder-muted);font-size:11px;line-height:1.5}
+.teacher-portal .teacher-exam-builder .gform-question-card{border-left:4px solid var(--builder-cyan);padding:17px 18px}
+.teacher-portal .teacher-exam-builder .gform-question-head{display:flex;align-items:center;gap:9px;padding-bottom:12px;border-bottom:1px solid #edf1f6;color:#52647d;font-size:11px;font-weight:650}
+.teacher-portal .teacher-exam-builder .gform-question-number{display:grid;place-items:center;width:27px;height:27px;border-radius:8px;background:#eaf7fc;border:1px solid #c4eaf5;color:#076b90;font-weight:750}
+.teacher-portal .teacher-exam-builder .gform-required-note{margin-left:auto;color:#8391a5;font-size:10px}
+.teacher-portal .teacher-exam-builder .gform-question-layout{display:grid;grid-template-columns:minmax(0,1fr) 116px;gap:16px;padding-top:14px}
+.teacher-portal .teacher-exam-builder .gform-question-main{display:grid;gap:12px;min-width:0}
+.teacher-portal .teacher-exam-builder .gform-question-prompt{min-height:82px}
+.teacher-portal .teacher-exam-builder .gform-question-type{max-width:220px;min-height:38px}
+.teacher-portal .teacher-exam-builder .gform-options{display:grid;gap:9px}
+.teacher-portal .teacher-exam-builder .gform-options>b{color:#34445c;font-size:11px}
+.teacher-portal .teacher-exam-builder .gform-option-row{display:grid;grid-template-columns:16px minmax(0,1fr) 34px;align-items:center;gap:8px}
+.teacher-portal .teacher-exam-builder .gform-radio-preview{width:14px;height:14px;border:1.5px solid #9aa9bb;border-radius:50%}
+.teacher-portal .teacher-exam-builder .gform-option-row input{min-height:37px}
+.teacher-portal .teacher-exam-builder .gform-add-option{display:inline-flex;align-items:center;gap:6px;justify-self:start;padding:5px 0;background:transparent;border:0;color:var(--builder-cyan-dark);font-size:11px;font-weight:700}
+.teacher-portal .teacher-exam-builder .gform-answer-key{max-width:360px;margin-top:5px}
+.teacher-portal .teacher-exam-builder .gform-question-tools{display:flex;flex-direction:column;align-items:stretch;gap:9px;padding-left:13px;border-left:1px solid #edf1f6}
+.teacher-portal .teacher-exam-builder .gform-question-tools input{min-height:37px}
+.teacher-portal .teacher-exam-builder .gform-icon-button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:34px;padding:6px 8px;border:1px solid #e1e8f0;border-radius:8px;background:#fff;color:#5d6c80}
+.teacher-portal .teacher-exam-builder .gform-icon-button:hover:not(:disabled){background:#f0f8fc;border-color:#bfe5f1;color:#075b7b}
+.teacher-portal .teacher-exam-builder .gform-icon-button small{font-size:10px}
+.teacher-portal .teacher-exam-builder .gform-delete:hover:not(:disabled){background:#fff5f5;border-color:#f3caca;color:#b42318}
+.teacher-portal .teacher-exam-builder .gform-assignment-card>div>b,
+.teacher-portal .teacher-exam-builder .gform-ai-card>div>b{color:var(--builder-navy);font-size:14px}
+.teacher-portal .teacher-exam-builder .gform-assignment-card p,
+.teacher-portal .teacher-exam-builder .gform-ai-card p{margin:5px 0 13px;color:var(--builder-muted);font-size:12px;line-height:1.55}
+.teacher-portal .teacher-exam-builder .teacher-class-grid,
+.teacher-portal .teacher-exam-builder .gform-student-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:12px 0}
+.teacher-portal .teacher-exam-builder .teacher-class-option,
+.teacher-portal .teacher-exam-builder .teacher-student-option{display:flex;align-items:center;gap:9px;min-width:0;padding:11px;border:1px solid var(--builder-line);border-radius:9px;background:#fff}
+.teacher-portal .teacher-exam-builder .teacher-class-option:has(input:checked),
+.teacher-portal .teacher-exam-builder .teacher-student-option:has(input:checked){border-color:#9bd9ea;background:#f2fbfe}
+.teacher-portal .teacher-exam-builder .teacher-student-option span{display:grid;gap:3px;min-width:0}
+.teacher-portal .teacher-exam-builder .teacher-student-option b{font-size:11px;overflow-wrap:anywhere}
+.teacher-portal .teacher-exam-builder .teacher-student-option small{color:var(--builder-muted);font-size:10px}
+.teacher-portal .teacher-exam-builder .gform-bottom-actions{display:flex;justify-content:flex-end;gap:9px;padding:3px 0}
+.teacher-portal .teacher-exam-builder .primary,
+.teacher-portal .teacher-exam-builder .gform-top-actions .primary,
+.teacher-portal .teacher-exam-builder .gform-bottom-actions .primary,
+.teacher-portal .teacher-exam-builder .teacher-ai-chat-compose button,
+.teacher-portal .teacher-exam-builder .teacher-ai-blueprint-actions .primary,
+.teacher-portal .teacher-exam-builder .teacher-ai-draft-ready .primary{
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:39px;
+  padding:9px 14px;border:1px solid var(--builder-navy);border-radius:8px;
+  background:var(--builder-navy);color:#fff;font-size:12px;font-weight:700;box-shadow:none
+}
+.teacher-portal .teacher-exam-builder .primary:hover:not(:disabled),
+.teacher-portal .teacher-exam-builder .teacher-ai-chat-compose button:hover:not(:disabled){background:#173b76;border-color:#173b76}
+.teacher-portal .teacher-exam-builder .gform-publish{background:var(--builder-cyan)!important;border-color:var(--builder-cyan)!important}
+.teacher-portal .teacher-exam-builder .gform-publish:hover:not(:disabled){background:var(--builder-cyan-dark)!important;border-color:var(--builder-cyan-dark)!important}
+.teacher-portal .teacher-exam-builder button:disabled{opacity:.55;cursor:not-allowed}
+.teacher-portal .teacher-exam-builder .text-button{color:var(--builder-cyan-dark);font-size:11px;font-weight:700}
+.teacher-portal .teacher-exam-builder .teacher-ai-exam-chat{display:grid;gap:13px;width:100%;max-width:100%;min-width:0}
+.teacher-portal .teacher-exam-builder .teacher-ai-studio-heading{
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:15px;
+  padding:20px;background:#fff;border:1px solid var(--builder-line);border-radius:13px;
+  box-shadow:0 2px 8px rgba(16,43,99,.035)
+}
+.teacher-portal .teacher-exam-builder .teacher-ai-studio-copy h3{margin:4px 0;color:var(--builder-navy);font-size:20px;letter-spacing:-.02em}
+.teacher-portal .teacher-exam-builder .teacher-ai-studio-copy p{margin:0;color:var(--builder-muted);font-size:12px;line-height:1.6}
+.teacher-portal .teacher-exam-builder .teacher-ai-eyebrow,
+.teacher-portal .teacher-exam-builder .teacher-ai-welcome>svg{color:var(--builder-cyan-dark)}
+.teacher-portal .teacher-exam-builder .teacher-ai-studio-status{padding:7px 10px;border:1px solid #c4eaf5;border-radius:999px;background:#eaf7fc;color:#075b7b;font-size:11px;white-space:nowrap}
+.teacher-portal .teacher-exam-builder .teacher-ai-studio-status i{background:var(--builder-cyan)}
+.teacher-portal .teacher-exam-builder .teacher-ai-workflow{display:flex;align-items:center;gap:12px;padding:13px 16px;border:1px solid var(--builder-line);border-radius:11px;background:#fff}
+.teacher-portal .teacher-exam-builder .teacher-ai-workflow>div{display:grid;grid-template-columns:27px auto;column-gap:8px;align-items:center;min-width:0}
+.teacher-portal .teacher-exam-builder .teacher-ai-workflow>div>span{grid-row:span 2;display:grid;place-items:center;width:26px;height:26px;border:1px solid #d9e2ed;border-radius:50%;color:#66758b;font-size:11px}
+.teacher-portal .teacher-exam-builder .teacher-ai-workflow>div b{color:#42536b;font-size:11px}
+.teacher-portal .teacher-exam-builder .teacher-ai-workflow>div small{color:#8794a7;font-size:10px}
+.teacher-portal .teacher-exam-builder .teacher-ai-workflow>div.complete>span{background:var(--builder-navy);border-color:var(--builder-navy);color:#fff}
+.teacher-portal .teacher-exam-builder .teacher-ai-workflow>div.complete b{color:var(--builder-navy)}
+.teacher-portal .teacher-exam-builder .teacher-ai-workflow>i{height:1px;flex:1;background:#e3eaf2}
+.teacher-portal .teacher-exam-builder .teacher-ai-reference-picker,
+.teacher-portal .teacher-exam-builder .teacher-ai-exam-spec,
+.teacher-portal .teacher-exam-builder .teacher-ai-draft-ready{padding:15px 17px;border:1px solid var(--builder-line);border-radius:11px;background:#fff}
+.teacher-portal .teacher-exam-builder .teacher-ai-reference-picker{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.teacher-portal .teacher-exam-builder .teacher-ai-reference-picker>div{display:grid;gap:5px}
+.teacher-portal .teacher-exam-builder .teacher-ai-reference-picker b{display:flex;align-items:center;gap:7px;color:var(--builder-navy);font-size:12px}
+.teacher-portal .teacher-exam-builder .teacher-ai-reference-picker small{color:var(--builder-muted);font-size:11px;line-height:1.5}
+.teacher-portal .teacher-exam-builder .teacher-ai-secure-note{display:inline-flex;align-items:center;gap:5px;color:#08718f;font-size:10px;white-space:nowrap}
+.teacher-portal .teacher-exam-builder .teacher-ai-exam-spec{background:#f8fbfe;border-color:#cfeaf3}
+.teacher-portal .teacher-exam-builder .teacher-ai-exam-spec>b{color:var(--builder-navy);font-size:13px}
+.teacher-portal .teacher-exam-builder .teacher-ai-spec-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0}
+.teacher-portal .teacher-exam-builder .teacher-ai-spec-grid span{display:grid;gap:4px;padding:10px;border:1px solid #e3ebf3;border-radius:8px;background:#fff}
+.teacher-portal .teacher-exam-builder .teacher-ai-spec-grid small{color:var(--builder-muted);font-size:10px}
+.teacher-portal .teacher-exam-builder .teacher-ai-spec-grid strong{color:var(--builder-ink);font-size:11px;overflow-wrap:anywhere}
+.teacher-portal .teacher-exam-builder .teacher-ai-blueprint-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-top:12px}
+.teacher-portal .teacher-exam-builder .teacher-ai-chat-window{width:100%;min-width:0;min-height:360px;max-height:600px;padding:18px;border:1px solid var(--builder-line);border-radius:12px;background:#f8fafc;overflow-y:auto}
+.teacher-portal .teacher-exam-builder .teacher-ai-welcome{max-width:620px;margin:12px auto;display:grid;justify-items:center;gap:9px;text-align:center}
+.teacher-portal .teacher-exam-builder .teacher-ai-welcome>b{color:var(--builder-navy);font-size:17px}
+.teacher-portal .teacher-exam-builder .teacher-ai-welcome p{max-width:540px;color:#52647b;font-size:12px;line-height:1.65}
+.teacher-portal .teacher-exam-builder .teacher-ai-welcome>small{color:#8794a7;font-size:10px;line-height:1.5}
+.teacher-portal .teacher-exam-builder .teacher-ai-starter-prompts{display:flex;justify-content:center;gap:7px;flex-wrap:wrap;margin-top:5px}
+.teacher-portal .teacher-exam-builder .teacher-ai-starter-prompts>span{width:100%;color:#718096;font-size:10px}
+.teacher-portal .teacher-exam-builder .teacher-ai-starter-prompts button{padding:8px 10px;border:1px solid #cfe5ef;border-radius:8px;background:#fff;color:#075b7b;font-size:10px}
+.teacher-portal .teacher-exam-builder .teacher-ai-message{max-width:82%;margin:10px 0;padding:10px 13px;border:1px solid #e1e8f0;border-radius:11px;background:#fff}
+.teacher-portal .teacher-exam-builder .teacher-ai-message.user{margin-left:auto;background:#eaf7fc;border-color:#c4eaf5}
+.teacher-portal .teacher-exam-builder .teacher-ai-message>span{color:var(--builder-navy);font-size:10px;font-weight:750}
+.teacher-portal .teacher-exam-builder .teacher-ai-message p{margin:4px 0 0;color:#34445c;font-size:12px;line-height:1.55;overflow-wrap:anywhere}
+.teacher-portal .teacher-exam-builder .teacher-ai-chat-compose{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:10px;padding:10px;border:1px solid var(--builder-line);border-radius:11px;background:#fff}
+.teacher-portal .teacher-exam-builder .teacher-ai-chat-compose textarea{width:100%;min-width:0;max-width:100%;padding:10px;border:1px solid #d8e1ec;border-radius:8px;font:inherit;font-size:13px;resize:vertical}
+.teacher-portal .teacher-exam-builder .teacher-ai-loading-card{display:flex;align-items:center;gap:12px;max-width:520px;margin:12px auto;padding:13px;border:1px solid #cfe5ef;border-radius:10px;background:#fff}
+.teacher-portal .teacher-exam-builder .teacher-ai-loading-card b{color:var(--builder-navy);font-size:12px}
+.teacher-portal .teacher-exam-builder .teacher-ai-loading-card p{margin:4px 0;color:var(--builder-muted);font-size:11px}
+.teacher-portal .teacher-exam-builder .teacher-ai-progress-track{height:4px;margin-top:8px;border-radius:9px;background:#e8f1f6;overflow:hidden}
+.teacher-portal .teacher-exam-builder .teacher-ai-progress-track span{display:block;width:42%;height:100%;border-radius:9px;background:var(--builder-cyan)}
+.teacher-portal .teacher-exam-builder .teacher-ai-draft-ready{display:grid;gap:9px;border-color:#bfe5d0;background:#f7fcf9}
+.teacher-portal .teacher-exam-builder .teacher-ai-draft-ready>div{display:flex;align-items:center;gap:8px;color:#176b45;font-size:13px}
+.teacher-portal .teacher-exam-builder .teacher-ai-draft-ready p,
+.teacher-portal .teacher-exam-builder .teacher-ai-draft-ready li{color:#3f5e50;font-size:11px;line-height:1.55}
+.teacher-portal .teacher-exam-builder .teacher-ai-error{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border:1px solid #f2caca;border-radius:9px;background:#fff7f7;color:#a52a2a;font-size:11px}
+.teacher-portal .teacher-exam-builder button:focus-visible{outline:3px solid #9bdced;outline-offset:2px}
+@media(max-width:760px){
+ .teacher-portal .teacher-exam-builder.gform-shell{padding:11px;border-radius:12px;gap:13px}
+ .teacher-portal .teacher-exam-builder .gform-topbar{display:grid;grid-template-columns:minmax(0,1fr);padding:12px;gap:10px}
+ .teacher-portal .teacher-exam-builder .gform-top-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;gap:7px}
+ .teacher-portal .teacher-exam-builder .gform-top-actions .gform-save-state{grid-column:1/-1}
+ .teacher-portal .teacher-exam-builder .gform-top-actions>*{width:100%;min-width:0}
+ .teacher-portal .teacher-exam-builder .gform-top-actions button{justify-content:center}
+ .teacher-portal .teacher-exam-builder .gform-meta-grid{grid-template-columns:minmax(0,1fr)}
+ .teacher-portal .teacher-exam-builder .gform-section-label{align-items:stretch;flex-direction:column}
+ .teacher-portal .teacher-exam-builder .gform-section-label button{width:100%;justify-content:center}
+ .teacher-portal .teacher-exam-builder .gform-question-layout{grid-template-columns:minmax(0,1fr)}
+ .teacher-portal .teacher-exam-builder .gform-question-tools{display:grid;grid-template-columns:minmax(0,1fr) repeat(2,auto);align-items:end;padding:11px 0 0;border-left:0;border-top:1px solid #edf1f6}
+ .teacher-portal .teacher-exam-builder .gform-question-tools label{width:100%;max-width:130px}
+ .teacher-portal .teacher-exam-builder .teacher-class-grid,
+ .teacher-portal .teacher-exam-builder .gform-student-list{grid-template-columns:minmax(0,1fr)}
+ .teacher-portal .teacher-exam-builder .gform-bottom-actions{display:grid;grid-template-columns:minmax(0,1fr)}
+ .teacher-portal .teacher-exam-builder .gform-bottom-actions button{width:100%;justify-content:center}
+ .teacher-portal .teacher-exam-builder .teacher-ai-studio-heading{grid-template-columns:minmax(0,1fr);gap:9px;padding:14px}
+ .teacher-portal .teacher-exam-builder .teacher-ai-studio-status{justify-self:start}
+ .teacher-portal .teacher-exam-builder .teacher-ai-workflow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:10px 6px}
+ .teacher-portal .teacher-exam-builder .teacher-ai-workflow>i{display:none}
+ .teacher-portal .teacher-exam-builder .teacher-ai-workflow>div{display:grid;grid-template-columns:1fr;justify-items:center;gap:4px;text-align:center}
+ .teacher-portal .teacher-exam-builder .teacher-ai-workflow>div>span{grid-row:auto}
+ .teacher-portal .teacher-exam-builder .teacher-ai-workflow>div b,.teacher-portal .teacher-exam-builder .teacher-ai-workflow>div small{overflow-wrap:anywhere}
+ .teacher-portal .teacher-exam-builder .teacher-ai-reference-picker{align-items:flex-start;flex-direction:column}
+ .teacher-portal .teacher-exam-builder .teacher-ai-secure-note{white-space:normal}
+ .teacher-portal .teacher-exam-builder .teacher-ai-spec-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .teacher-portal .teacher-exam-builder .teacher-ai-chat-window{min-height:280px;max-height:55vh;padding:11px}
+ .teacher-portal .teacher-exam-builder .teacher-ai-chat-compose{grid-template-columns:minmax(0,1fr)}
+ .teacher-portal .teacher-exam-builder .teacher-ai-chat-compose button{width:100%}
+ .teacher-portal .teacher-exam-builder .teacher-ai-starter-prompts{display:grid;grid-template-columns:minmax(0,1fr)}
+ .teacher-portal .teacher-exam-builder .teacher-ai-starter-prompts button{width:100%;text-align:left;white-space:normal}
+ .teacher-portal .teacher-exam-builder .teacher-ai-message{max-width:96%}
+}
+@media(max-width:390px){
+ .teacher-portal .teacher-exam-builder.gform-shell{padding:9px}
+ .teacher-portal .teacher-exam-builder .gform-card{padding:12px}
+ .teacher-portal .teacher-exam-builder .gform-top-actions{grid-template-columns:minmax(0,1fr)}
+ .teacher-portal .teacher-exam-builder .gform-top-actions .gform-save-state{grid-column:1}
+ .teacher-portal .teacher-exam-builder .gform-question-tools{grid-template-columns:minmax(0,1fr) repeat(2,minmax(0,auto))}
+ .teacher-portal .teacher-exam-builder .exam-builder-tabs button{padding-inline:10px;font-size:11px}
+}
