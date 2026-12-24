@@ -4,6 +4,19 @@ import { requireAuth, requireRoles } from './auth.js';
 import { withTenant } from './db.js';
 export const classesRouter=Router();
 const schema=z.object({section:z.string().trim().toUpperCase().regex(/^[A-Z]$/)});
+const subjectSchema=z.object({name:z.string().trim().min(2).max(100),code:z.string().trim().max(30).optional().or(z.literal(''))});
+classesRouter.get('/subjects',requireAuth,requireRoles('it_teacher'),async(req,res,next)=>{
+ try{const id=req.user!.institutionId!;const data=await withTenant(id,c=>c.query('SELECT id,name,code FROM subjects WHERE institution_id=$1 ORDER BY name',[id]));return res.json({subjects:data.rows});}catch(e){next(e);}
+});
+classesRouter.post('/subjects',requireAuth,requireRoles('it_teacher'),async(req,res,next)=>{
+ try{const p=subjectSchema.safeParse(req.body);if(!p.success)return res.status(400).json({error:'INVALID_SUBJECT',message:'Enter a subject name and an optional short code.'});
+ const id=req.user!.institutionId!;const created=await withTenant(id,async c=>{
+  const duplicate=await c.query('SELECT id FROM subjects WHERE institution_id=$1 AND lower(name)=lower($2)',[id,p.data.name]);
+  if(duplicate.rowCount)throw Object.assign(new Error('This subject already exists.'),{status:409});
+  const result=await c.query('INSERT INTO subjects(institution_id,name,code) VALUES($1,$2,$3) RETURNING id,name,code',[id,p.data.name,p.data.code||null]);return result.rows[0];
+ });return res.status(201).json({subject:created});
+ }catch(e:any){if(e?.status)return res.status(e.status).json({error:'SUBJECT_EXISTS',message:e.message});if(e?.code==='23505')return res.status(409).json({error:'SUBJECT_CODE_EXISTS',message:'This subject code is already in use.'});next(e);}
+});
 classesRouter.get('/',requireAuth,requireRoles('it_teacher'),async(req,res,next)=>{
  try{const id=req.user!.institutionId!;const data=await withTenant(id,async c=>{
   await c.query("INSERT INTO institution_classes(institution_id,grade,name,created_by) SELECT $1,grade,'S'||grade::text,$2 FROM generate_series(1,6) AS series(grade) ON CONFLICT(institution_id,name) DO NOTHING",[id,req.user!.id]);
