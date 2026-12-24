@@ -2036,3 +2036,86 @@ table{max-width:100%}
  .teacher-exam-builder .gform-section-label .primary{justify-content:center}
  .teacher-exam-builder .teacher-ai-workflow{gap:4px;padding:10px 8px}
 }
+
+
+/* Mobile viewport correction: the later Shadcn shell rule must not retain the desktop sidebar offset. */
+.teacher-portal .portal-main{
+  width:calc(100% - 256px);
+  min-width:0;
+}
+.teacher-portal .portal-content,
+.teacher-portal .teacher-exam-builder,
+.teacher-portal .teacher-dashboard-overview{
+  min-width:0;
+  max-width:100%;
+}
+.teacher-portal .teacher-exam-builder{
+  width:100%;
+}
+@media(max-width:760px){
+  .teacher-portal .portal-main{
+    width:100%;
+    min-width:0;
+    margin-left:0;
+  }
+  .teacher-portal .portal-content{
+    width:100%;
+    max-width:100%;
+    min-width:0;
+    padding:18px 12px;
+    overflow-x:clip;
+  }
+  .teacher-portal .teacher-exam-builder{
+    width:100%;
+    max-width:100%;
+    min-width:0;
+    margin:0;
+  }
+  .teacher-portal .teacher-exam-builder > *,
+  .teacher-portal .teacher-dashboard-overview > *{
+    min-width:0;
+    max-width:100%;
+  }
+  .teacher-portal .teacher-ai-exam-chat,
+  .teacher-portal .teacher-ai-chat-window,
+  .teacher-portal .teacher-ai-chat-compose,
+  .teacher-portal .teacher-ai-reference-picker,
+  .teacher-portal .teacher-ai-exam-spec{
+    width:100%;
+    min-width:0;
+    max-width:100%;
+  }
+  .teacher-portal .teacher-ai-studio-heading{
+    grid-template-columns:minmax(0,1fr);
+    min-width:0;
+    padding:14px;
+  }
+  .teacher-portal .teacher-ai-studio-brand,
+  .teacher-portal .teacher-ai-studio-copy,
+  .teacher-portal .teacher-ai-studio-status{
+    min-width:0;
+    max-width:100%;
+  }
+  .teacher-portal .gform-topbar,
+  .teacher-portal .gform-top-actions,
+  .teacher-portal .exam-builder-tabs,
+  .teacher-portal .gform-card,
+  .teacher-portal .gform-question-layout,
+  .teacher-portal .gform-meta-grid{
+    min-width:0;
+    max-width:100%;
+  }
+  .teacher-portal .exam-builder-tabs{
+    width:100%;
+    overflow-x:auto;
+    overscroll-behavior-x:contain;
+  }
+}
+@media(max-width:420px){
+  .teacher-portal .portal-content{padding-inline:10px}
+  .teacher-portal .gform-top-actions{grid-template-columns:minmax(0,1fr)}
+  .teacher-portal .gform-top-actions > *{min-width:0;width:100%}
+  .teacher-portal .gform-top-actions .gform-save-state{grid-column:1/-1}
+  .teacher-portal .gform-bottom-actions{grid-template-columns:minmax(0,1fr)}
+  .teacher-portal .gform-bottom-actions button{width:100%;min-width:0}
+}
