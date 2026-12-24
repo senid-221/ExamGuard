@@ -184,7 +184,7 @@ platformLibraryRouter.post('/textbooks', ...adminOnly, async (req, res, next) =>
       return res.status(400).json({ error: 'PDF_INVALID_OR_TOO_LARGE', message: 'Upload a valid PDF no larger than 12 MB.' });
     }
     const result = await getPlatformPool().query(
-      'SELECT public.examguard_platform_add_textbook($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) AS id',
+      'SELECT public.examguard_platform_add_textbook($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) AS id',
       [req.user!.id, input.title, input.subjectName, input.subjectCode, input.gradeLevel, input.pathway, input.resourceType,
        input.publisher, input.edition, input.sourcePlatform, input.sourceUrl, input.curriculumVersion,
        input.unitTopics, input.fileName, fileData.length, fileData]
