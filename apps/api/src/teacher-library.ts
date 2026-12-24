@@ -193,6 +193,11 @@ teacherLibraryRouter.post('/exam-chat', ...teacherOnly, async (req, res, next) =
       });
     }
 
+    const sourceList = selected.rows.map((book: any) => ({
+      title: book.title, source: book.source_platform, url: book.source_url,
+      grade: book.grade_level, subject: book.subject_name
+    }));
+
     if (!parsed.data.approveBlueprint) {
       return res.json({
         reply: 'I found matching official textbook resources. Please review and approve this exam blueprint before I generate the questions.',
@@ -207,10 +212,6 @@ teacherLibraryRouter.post('/exam-chat', ...teacherOnly, async (req, res, next) =
     if (textbookBytes > 18 * 1024 * 1024) {
       return res.status(413).json({ error: 'TEXTBOOK_CONTEXT_TOO_LARGE' });
     }
-    const sourceList = selected.rows.map((book: any) => ({
-      title: book.title, source: book.source_platform, url: book.source_url,
-      grade: book.grade_level, subject: book.subject_name
-    }));
     const generationContent: any[] = [{
       type: 'input_text',
       text: `Create an examination draft using ONLY the attached official textbooks. Teacher requirements: subject ${spec.data.subject}; grade ${spec.data.gradeLevel}; topic ${spec.data.topic}; unit ${spec.data.unit}; page range ${spec.data.pageRange || 'not specified — use only pages relevant to this topic and unit'}.
