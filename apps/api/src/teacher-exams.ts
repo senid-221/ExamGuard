@@ -26,6 +26,75 @@ const createSchema = z.object({
   message: 'End time must be after start time.', path: ['endsAt']
 });
 
+
+const draftSaveSchema = z.object({
+  draftId: uuid,
+  payload: z.record(z.unknown())
+});
+
+teacherExamsRouter.get('/drafts', requireAuth, requireRoles('teacher'), async (req, res, next) => {
+  try {
+    const rows = await withTenant(req.user!.institutionId!, client => client.query(
+      `SELECT DISTINCT ON (draft_id) draft_id AS "draftId", version,
+              payload, created_at AS "updatedAt"
+       FROM exam_builder_drafts
+       WHERE institution_id=$1 AND teacher_id=$2
+       ORDER BY draft_id, version DESC
+       LIMIT 50`,
+      [req.user!.institutionId, req.user!.id]
+    ));
+    res.json({ drafts: rows.rows });
+  } catch (error) { next(error); }
+});
+
+teacherExamsRouter.get('/drafts/:draftId/versions', requireAuth, requireRoles('teacher'), async (req, res, next) => {
+  try {
+    const parsedId = uuid.safeParse(req.params.draftId);
+    if (!parsedId.success) return res.status(400).json({ error: 'INVALID_DRAFT_ID' });
+    const rows = await withTenant(req.user!.institutionId!, client => client.query(
+      `SELECT draft_id AS "draftId", version, payload, created_at AS "createdAt"
+       FROM exam_builder_drafts
+       WHERE institution_id=$1 AND teacher_id=$2 AND draft_id=$3
+       ORDER BY version DESC LIMIT 30`,
+      [req.user!.institutionId, req.user!.id, parsedId.data]
+    ));
+    res.json({ versions: rows.rows });
+  } catch (error) { next(error); }
+});
+
+teacherExamsRouter.post('/drafts', requireAuth, requireRoles('teacher'), async (req, res, next) => {
+  try {
+    const parsed = draftSaveSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: 'INVALID_DRAFT', details: parsed.error.flatten() });
+    const payloadText = JSON.stringify(parsed.data.payload);
+    if (Buffer.byteLength(payloadText, 'utf8') > 900_000) {
+      return res.status(413).json({ error: 'DRAFT_TOO_LARGE' });
+    }
+    const saved = await withTenant(req.user!.institutionId!, async client => {
+      await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [parsed.data.draftId]);
+      const latest = await client.query(
+        `SELECT version, payload FROM exam_builder_drafts
+         WHERE institution_id=$1 AND teacher_id=$2 AND draft_id=$3
+         ORDER BY version DESC LIMIT 1`,
+        [req.user!.institutionId, req.user!.id, parsed.data.draftId]
+      );
+      const previous = latest.rows[0];
+      if (previous && JSON.stringify(previous.payload) === payloadText) {
+        return { version: previous.version, unchanged: true };
+      }
+      const version = Number(previous?.version ?? 0) + 1;
+      await client.query(
+        `INSERT INTO exam_builder_drafts
+          (institution_id, teacher_id, draft_id, version, payload)
+         VALUES ($1,$2,$3,$4,$5::jsonb)`,
+        [req.user!.institutionId, req.user!.id, parsed.data.draftId, version, payloadText]
+      );
+      return { version, unchanged: false };
+    });
+    res.status(200).json({ ok: true, ...saved });
+  } catch (error) { next(error); }
+});
+
 teacherExamsRouter.get('/', requireAuth, requireRoles('teacher'), async (req, res, next) => {
   try {
     const exams = await withTenant(req.user!.institutionId!, client => client.query(
