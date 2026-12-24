@@ -3119,3 +3119,133 @@ tr:hover td{background:#f8fbff}
     gap: 4px;
   }
 }
+
+
+/* AI Exam Studio refresh — retain ExamGuard's established logo palette */
+.teacher-portal .teacher-exam-builder .teacher-ai-exam-chat{
+  width:100%;max-width:1120px;gap:16px;
+}
+.teacher-portal .teacher-exam-builder .teacher-ai-studio-heading{
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:18px;
+  padding:22px;border:1px solid var(--eb-line);border-radius:14px;
+  background:linear-gradient(125deg,#fff 0%,var(--eb-blue-pale) 100%);
+  box-shadow:0 8px 24px rgba(23,36,58,.045);
+}
+.teacher-portal .teacher-exam-builder .teacher-ai-studio-brand{gap:14px}
+.teacher-portal .teacher-exam-builder .teacher-ai-studio-copy h3{
+  margin:6px 0;color:var(--eb-ink);font-size:clamp(19px,2.2vw,24px);font-weight:800;letter-spacing:-.035em;
+}
+.teacher-portal .teacher-exam-builder .teacher-ai-studio-copy p{max-width:650px;font-size:12px;line-height:1.65}
+.teacher-portal .teacher-exam-builder .teacher-ai-studio-status{
+  padding:8px 12px;border-radius:999px;background:var(--eb-blue-pale);
+  border:1px solid var(--eb-line);color:var(--eb-blue-dark);font-size:10px;font-weight:750;
+}
+.teacher-portal .teacher-exam-builder .teacher-ai-workflow{
+  padding:14px 18px;border:1px solid var(--eb-line);border-radius:12px;background:#fff;
+  box-shadow:0 3px 12px rgba(23,36,58,.025);
+}
+.teacher-portal .teacher-exam-builder .teacher-ai-workflow>div>span{transition:background .18s,border-color .18s,color .18s}
+.teacher-portal .teacher-exam-builder .teacher-ai-reference-picker{
+  padding:15px 18px;border:1px solid var(--eb-line);border-radius:12px;background:#fff;
+}
+.teacher-portal .teacher-exam-builder .teacher-ai-chat-window{
+  min-height:360px;max-height:620px;padding:22px;gap:16px;
+  border:1px solid var(--eb-line);border-radius:14px;background:#F7FAFC;
+  scroll-behavior:smooth;
+}
+.teacher-portal .teacher-exam-builder .teacher-ai-welcome{gap:11px;max-width:650px;padding:28px 12px}
+.teacher-portal .teacher-exam-builder .teacher-ai-welcome .brand-logo-image{
+  max-width:136px;height:42px;object-fit:contain;
+}
+.teacher-portal .teacher-exam-builder .teacher-ai-welcome>b{font-size:19px;font-weight:800}
+.teacher-portal .teacher-exam-builder .teacher-ai-welcome>p{max-width:540px;margin:0;line-height:1.7}
+.teacher-portal .teacher-exam-builder .teacher-ai-starter-prompts{gap:9px;margin-top:12px}
+.teacher-portal .teacher-exam-builder .teacher-ai-starter-prompts button{
+  padding:9px 13px;border:1px solid var(--eb-line);border-radius:9px;
+  background:#fff;color:var(--eb-blue-dark);font-size:11px;font-weight:650;
+  transition:transform .16s,border-color .16s,background .16s;
+}
+.teacher-portal .teacher-exam-builder .teacher-ai-starter-prompts button:hover{
+  transform:translateY(-1px);border-color:var(--eb-blue);background:var(--eb-blue-pale);
+}
+.teacher-portal .teacher-exam-builder .teacher-ai-message{
+  max-width:min(82%,720px);padding:14px 16px;border:1px solid #E2E8F0;
+  border-radius:13px;background:#fff;box-shadow:0 3px 10px rgba(23,36,58,.035);
+}
+.teacher-portal .teacher-exam-builder .teacher-ai-message.user{
+  background:var(--eb-blue-pale)!important;border-color:var(--eb-line)!important;
+}
+.teacher-portal .teacher-exam-builder .teacher-ai-message-avatar{
+  display:flex;align-items:center;gap:7px;margin-bottom:8px;color:var(--eb-blue-dark);
+}
+.teacher-portal .teacher-exam-builder .teacher-ai-message-avatar b{font-size:10px;font-weight:800}
+.teacher-portal .teacher-exam-builder .teacher-ai-message p{display:block;margin:0;color:#334155;font-size:12px;line-height:1.7}
+.teacher-portal .teacher-exam-builder .teacher-ai-loading-card{
+  max-width:min(85%,650px);padding:16px;border:1px solid var(--eb-line);border-radius:13px;
+  box-shadow:0 5px 18px rgba(23,36,58,.05);
+}
+.teacher-portal .teacher-exam-builder .teacher-ai-progress-track{background:#E6EDF2}
+.teacher-portal .teacher-exam-builder .teacher-ai-progress-track span{background:var(--eb-blue)}
+.teacher-portal .teacher-exam-builder .teacher-ai-compose-shell{
+  display:grid;gap:8px;padding:12px 14px;border:1px solid var(--eb-line);
+  border-radius:14px;background:#fff;box-shadow:0 6px 20px rgba(23,36,58,.045);
+}
+.teacher-portal .teacher-exam-builder .teacher-ai-chat-compose{
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:12px;
+  padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;
+}
+.teacher-portal .teacher-exam-builder .teacher-ai-chat-compose textarea{
+  min-height:68px;max-height:180px;padding:12px 13px;border:1px solid #D9E2EA!important;
+  border-radius:10px;background:#FAFCFD;color:var(--eb-ink);font-size:13px;line-height:1.55;
+  resize:vertical;
+}
+.teacher-portal .teacher-exam-builder .teacher-ai-chat-compose textarea:focus{
+  border-color:var(--eb-blue)!important;box-shadow:0 0 0 3px rgba(8,127,168,.11)!important;
+}
+.teacher-portal .teacher-exam-builder .teacher-ai-chat-compose button{
+  min-width:104px;min-height:44px;border-radius:10px;font-size:12px;
+  box-shadow:0 3px 8px rgba(8,127,168,.14);
+}
+.teacher-portal .teacher-exam-builder .teacher-ai-compose-meta{
+  display:flex;justify-content:space-between;align-items:center;gap:10px;
+  color:var(--eb-muted);font-size:10px;
+}
+.teacher-portal .teacher-exam-builder .teacher-ai-compose-meta span{display:inline-flex;align-items:center;gap:6px}
+.teacher-portal .teacher-exam-builder .teacher-ai-compose-meta i{width:3px;height:3px;border-radius:50%;background:#94A3B8}
+.teacher-portal .teacher-exam-builder .teacher-ai-exam-spec{
+  padding:19px;border:1px solid var(--eb-line);border-radius:14px;background:#fff;
+  box-shadow:0 5px 16px rgba(23,36,58,.035);
+}
+.teacher-portal .teacher-exam-builder .teacher-ai-spec-grid span{
+  border:1px solid #E7EDF2;border-radius:9px;background:#F8FAFC;
+}
+.teacher-portal .teacher-exam-builder .teacher-ai-source-list{
+  padding:13px;border:1px solid var(--eb-line);border-radius:10px;background:#F8FBFC;
+}
+.teacher-portal .teacher-exam-builder .teacher-ai-source-list a{color:var(--eb-blue-dark)}
+.teacher-portal .teacher-exam-builder .teacher-ai-draft-ready{
+  padding:18px;border:1px solid var(--eb-line);border-radius:14px;background:var(--eb-blue-pale);
+}
+.teacher-portal .teacher-exam-builder .teacher-ai-draft-ready>div{color:var(--eb-blue-dark)}
+.teacher-portal .teacher-exam-builder .teacher-ai-draft-title{
+  color:var(--eb-ink);font-size:16px;overflow-wrap:anywhere;
+}
+.teacher-portal .teacher-exam-builder .teacher-ai-draft-facts{display:flex;flex-wrap:wrap;gap:8px}
+.teacher-portal .teacher-exam-builder .teacher-ai-draft-facts span{
+  display:inline-flex;align-items:center;gap:6px;padding:7px 9px;border:1px solid var(--eb-line);
+  border-radius:8px;background:#fff;color:var(--eb-blue-dark);font-size:10px;font-weight:700;
+}
+@media(max-width:700px){
+  .teacher-portal .teacher-exam-builder .teacher-ai-studio-heading{grid-template-columns:minmax(0,1fr);gap:12px;padding:16px}
+  .teacher-portal .teacher-exam-builder .teacher-ai-studio-status{justify-self:start}
+  .teacher-portal .teacher-exam-builder .teacher-ai-chat-window{min-height:300px;max-height:58vh;padding:13px}
+  .teacher-portal .teacher-exam-builder .teacher-ai-message{max-width:96%;padding:12px}
+  .teacher-portal .teacher-exam-builder .teacher-ai-compose-meta{align-items:flex-start;flex-direction:column}
+  .teacher-portal .teacher-exam-builder .teacher-ai-chat-compose{grid-template-columns:minmax(0,1fr)}
+  .teacher-portal .teacher-exam-builder .teacher-ai-chat-compose button{width:100%}
+  .teacher-portal .teacher-exam-builder .teacher-ai-starter-prompts{display:grid;grid-template-columns:minmax(0,1fr)}
+  .teacher-portal .teacher-exam-builder .teacher-ai-starter-prompts button{width:100%;text-align:left}
+}
+@media(prefers-reduced-motion:reduce){
+  .teacher-portal .teacher-exam-builder .teacher-ai-starter-prompts button{transition:none}
+}
