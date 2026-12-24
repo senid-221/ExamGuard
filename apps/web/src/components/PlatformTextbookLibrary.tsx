@@ -73,6 +73,30 @@ export function PlatformTextbookLibrary({ accessToken }: { accessToken: string }
     finally { setClassifying(false); }
   }
 
+
+  async function importOfficial() {
+    if (!form.title.trim() || !form.subjectName.trim() || !form.gradeLevel.trim() || !form.sourceUrl.trim()) {
+      setError('Enter the textbook title, subject, grade and direct official REB/NESA PDF URL.'); return;
+    }
+    if (form.sourcePlatform === 'Other approved source') {
+      setError('Automatic import is currently limited to official REB e-Learning and NESA resources.'); return;
+    }
+    setBusy(true); setError(''); setNotice('');
+    try {
+      const response = await fetch(API + '/api/platform-library/textbooks/import', {
+        method: 'POST', headers,
+        body: JSON.stringify({ ...form, fileName: form.title.trim().replace(/[^a-z0-9._-]+/gi, '-').slice(0, 150) + '.pdf' })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.message || data.error || 'Could not import the official PDF.');
+      setNotice('Official PDF downloaded and saved to the shared ExamGuard library. Teachers can now use it in AI Exam Assistant.');
+      setForm(emptyForm);
+      setFile(null);
+      await refresh();
+    } catch (e) { setError(e instanceof Error ? e.message : 'Official PDF import failed.'); }
+    finally { setBusy(false); }
+  }
+
   async function upload() {
     if (!file) { setError('Choose a PDF textbook first.'); return; }
     if (file.type !== 'application/pdf' || file.size > 12 * 1024 * 1024) {
@@ -130,6 +154,8 @@ export function PlatformTextbookLibrary({ accessToken }: { accessToken: string }
     <label className="platform-textbook-file">PDF textbook (maximum 12 MB)<input type="file" accept="application/pdf,.pdf" disabled={busy || classifying} onChange={e=>{setFile(e.target.files?.[0] ?? null);setClassificationNotes('');}}/></label>
     {file && <p className="admin-muted">{file.name} · {(file.size / 1024 / 1024).toFixed(1)} MB</p>}
     <Button type="button" variant="outline" disabled={busy || classifying || !file} onClick={()=>void classify()}>{classifying?<LoaderCircle size={17} className="spin"/>:<BookOpen size={17}/>} Auto-classify PDF with AI</Button>
+    <Button type="button" variant="outline" disabled={busy || classifying || !form.sourceUrl.trim() || !form.title.trim() || !form.subjectName.trim() || !form.gradeLevel.trim() || form.sourcePlatform === 'Other approved source'} onClick={()=>void importOfficial()}>{busy?<LoaderCircle size={17} className="spin"/>:<FileUp size={17}/>} Import directly from official REB / NESA URL</Button>
+    <p className="admin-muted">Paste a direct HTTPS PDF link from elearning.reb.rw or nesa.gov.rw. ExamGuard downloads and validates the PDF on the server; no manual file upload is needed.</p>
     {classificationNotes && <p className="admin-muted">AI classification notes: {classificationNotes}</p>}
     <Button type="button" className="admin-submit" disabled={busy || classifying || !file || !form.title.trim() || !form.subjectName.trim() || !form.gradeLevel.trim() || !form.sourceUrl.trim()} onClick={()=>void upload()}>{busy?<LoaderCircle size={17} className="spin"/>:<FileUp size={17}/>} Save to central library</Button>
     <div className="admin-toolbar"><div><h2>Stored textbooks ({books.length})</h2><p>Published books available to teachers and AI.</p></div><Button type="button" variant="outline" disabled={busy} onClick={()=>void refresh()}>Refresh</Button></div>
