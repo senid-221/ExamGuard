@@ -80,6 +80,14 @@ const examChatSchema = z.object({
   }).optional()
 });
 
+function aiProviderErrorCode(status: number): string {
+  if (status === 429) return 'AI_RATE_LIMITED';
+  if (status === 401 || status === 403) return 'AI_AUTH_FAILED';
+  if (status === 413) return 'TEXTBOOK_CONTEXT_TOO_LARGE';
+  if (status >= 500) return 'AI_PROVIDER_UNAVAILABLE';
+  return 'AI_PROVIDER_ERROR';
+}
+
 teacherLibraryRouter.post('/exam-chat', ...teacherOnly, async (req, res, next) => {
   try {
     if (process.env.AI_ENABLED !== 'true') return res.status(503).json({ error: 'AI_DISABLED' });
@@ -140,7 +148,7 @@ teacherLibraryRouter.post('/exam-chat', ...teacherOnly, async (req, res, next) =
       if (!classifyResponse.ok) {
         const detail = await classifyResponse.text();
         console.error('Exam chat classification error:', classifyResponse.status, detail.slice(0, 800));
-        return res.status(502).json({ error: 'AI_PROVIDER_ERROR', status: classifyResponse.status });
+        return res.status(classifyResponse.status === 429 ? 429 : 502).json({ error: aiProviderErrorCode(classifyResponse.status) });
       }
       classification = undefined as any;
       try { classification = JSON.parse(outputText(await classifyResponse.json())); }
@@ -194,6 +202,10 @@ teacherLibraryRouter.post('/exam-chat', ...teacherOnly, async (req, res, next) =
       });
     }
 
+    const textbookBytes = selected.rows.reduce((total: number, book: any) => total + Buffer.from(book.file_data).length, 0);
+    if (textbookBytes > 18 * 1024 * 1024) {
+      return res.status(413).json({ error: 'TEXTBOOK_CONTEXT_TOO_LARGE' });
+    }
     const sourceList = selected.rows.map((book: any) => ({
       title: book.title, source: book.source_platform, url: book.source_url,
       grade: book.grade_level, subject: book.subject_name
@@ -233,7 +245,7 @@ Return JSON only:
     if (!generationResponse.ok) {
       const detail = await generationResponse.text();
       console.error('Exam chat generation error:', generationResponse.status, detail.slice(0, 800));
-      return res.status(502).json({ error: 'AI_PROVIDER_ERROR', status: generationResponse.status });
+      return res.status(generationResponse.status === 429 ? 429 : 502).json({ error: aiProviderErrorCode(generationResponse.status) });
     }
     let draft: any;
     try { draft = JSON.parse(outputText(await generationResponse.json())); }
