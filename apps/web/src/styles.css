@@ -783,33 +783,33 @@ button,a,input,textarea{outline-offset:2px}button:focus-visible,a:focus-visible,
 
 
 /* Google Forms-inspired Exam Builder editor */
-.teacher-exam-builder.gform-shell{background:#f0f2f5;border:1px solid #e2e6ed;border-radius:14px;padding:20px;overflow:hidden}
+.teacher-exam-builder.gform-shell{background:#f7f9fc;border:1px solid #e2e6ed;border-radius:14px;padding:20px;overflow:hidden}
 .gform-topbar{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:4px 2px 18px;border-bottom:1px solid #e0e4eb}
 .gform-brand{display:flex;align-items:center;gap:10px;color:#26354d}
-.gform-brand-mark{width:38px;height:38px;display:grid;place-items:center;border-radius:10px;background:#673ab7;color:#fff}
+.gform-brand-mark{width:38px;height:38px;display:grid;place-items:center;border-radius:10px;background:#2563eb;color:#fff}
 .gform-brand b,.gform-brand small{display:block}.gform-brand b{font-size:14px}.gform-brand small{font-size:10px;color:#7d899b;margin-top:3px}
 .gform-top-actions{display:flex;align-items:center;gap:8px}.gform-save-state{font-size:10px;color:#8490a2;margin-right:5px}
-.gform-publish{background:#673ab7!important}.gform-publish:hover:not(:disabled){background:#512da8!important}
+.gform-publish{background:#2563eb!important}.gform-publish:hover:not(:disabled){background:#1d4ed8!important}
 .gform-intro{margin:18px 0 12px}.gform-intro h2{font-size:19px;margin:0 0 4px;color:#25334a}.gform-intro p{font-size:11px;color:#7c899b;margin:0}
 .gform-shell .exam-builder-tabs{margin:12px 0 18px;background:#fff;border:1px solid #e3e7ee;border-radius:10px;padding:5px}
-.gform-shell .exam-builder-tabs button{color:#58667d;border-radius:7px}.gform-shell .exam-builder-tabs button.active{background:#673ab7;color:#fff}
+.gform-shell .exam-builder-tabs button{color:#58667d;border-radius:7px}.gform-shell .exam-builder-tabs button.active{background:#2563eb;color:#fff}
 .gform-editor{max-width:920px;margin:0 auto;gap:14px}
 .gform-card{position:relative;background:#fff;border:1px solid #dfe4ec;border-radius:10px;padding:20px 22px;box-shadow:0 1px 2px rgba(24,39,75,.035)}
-.gform-title-card{padding-top:25px}.gform-accent{position:absolute;left:-1px;right:-1px;top:-1px;height:8px;border-radius:10px 10px 0 0;background:#673ab7}
+.gform-title-card{padding-top:25px}.gform-accent{position:absolute;left:-1px;right:-1px;top:-1px;height:8px;border-radius:10px 10px 0 0;background:#2563eb}
 .gform-title-field,.gform-description-field{display:grid;gap:7px;margin:5px 0 17px;color:#34435b;font-size:11px;font-weight:700}
 .gform-title-field input{font-size:22px!important;font-weight:600!important;border:0!important;border-bottom:1px solid #d9dee7!important;border-radius:0!important;padding:10px 0!important;box-shadow:none!important}
-.gform-title-field input:focus{border-bottom:2px solid #673ab7!important;box-shadow:none!important}
+.gform-title-field input:focus{border-bottom:2px solid #2563eb!important;box-shadow:none!important}
 .gform-description-field textarea{min-height:64px!important;border:0!important;border-bottom:1px solid #d9dee7!important;border-radius:0!important;padding:8px 0!important;box-shadow:none!important;resize:vertical}
-.gform-description-field textarea:focus{border-bottom:2px solid #673ab7!important;box-shadow:none!important}
+.gform-description-field textarea:focus{border-bottom:2px solid #2563eb!important;box-shadow:none!important}
 .gform-meta-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 18px;margin-top:10px}
 .gform-meta-grid label,.gform-question-tools label,.gform-answer-key{display:grid;gap:6px;color:#58667a;font-size:10px;font-weight:650}
 .gform-meta-grid input,.gform-meta-grid select,.gform-question-tools input,.gform-answer-key select{width:100%;min-height:39px;padding:8px 10px;border:1px solid #d8dee8;border-radius:7px;background:#fff;color:#2c3a50;font-size:12px}
 .gform-section-label{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 2px}
 .gform-section-label b,.gform-section-label small{display:block}.gform-section-label b{font-size:13px;color:#2d3b52}.gform-section-label small{font-size:10px;color:#8792a3;margin-top:4px}
-.gform-section-label .primary,.gform-bottom-actions .primary,.gform-assignment-card>.primary{background:#673ab7;min-height:39px}
-.gform-question-card{border-left:5px solid #673ab7;padding:17px 18px}
+.gform-section-label .primary,.gform-bottom-actions .primary,.gform-assignment-card>.primary{background:#2563eb;min-height:39px}
+.gform-question-card{border-left:5px solid #2563eb;padding:17px 18px}
 .gform-question-head{display:flex;align-items:center;gap:9px;color:#68758a;font-size:10px;margin-bottom:13px}
-.gform-question-number{width:25px;height:25px;border-radius:50%;display:grid;place-items:center;background:#f0eafa;color:#673ab7;font-weight:750}
+.gform-question-number{width:25px;height:25px;border-radius:50%;display:grid;place-items:center;background:#f0eafa;color:#2563eb;font-weight:750}
 .gform-required-note{margin-left:auto;color:#a1aaba}
 .gform-question-layout{display:grid;grid-template-columns:minmax(0,1fr) 105px;gap:20px}
 .gform-question-main{min-width:0}
@@ -819,11 +819,11 @@ button,a,input,textarea{outline-offset:2px}button:focus-visible,a:focus-visible,
 .gform-option-row{display:flex;align-items:center;gap:9px;margin:7px 0}
 .gform-radio-preview{width:16px;height:16px;flex:0 0 16px;border:2px solid #aab3c0;border-radius:50%}
 .gform-option-row input{flex:1;min-width:0;border:0!important;border-bottom:1px solid #e1e5ec!important;border-radius:0!important;padding:7px 3px!important;min-height:34px!important;box-shadow:none!important;font-size:12px!important}
-.gform-option-row input:focus{border-bottom:2px solid #673ab7!important;box-shadow:none!important}
+.gform-option-row input:focus{border-bottom:2px solid #2563eb!important;box-shadow:none!important}
 .gform-icon-button{display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:6px;border:0;border-radius:6px;background:transparent;color:#778397;cursor:pointer}
-.gform-icon-button:hover:not(:disabled){background:#f1eef8;color:#673ab7}.gform-icon-button:disabled{opacity:.35;cursor:not-allowed}
+.gform-icon-button:hover:not(:disabled){background:#f1eef8;color:#2563eb}.gform-icon-button:disabled{opacity:.35;cursor:not-allowed}
 .gform-icon-button small{font-size:9px}
-.gform-add-option{display:inline-flex;align-items:center;gap:6px;margin:7px 0 14px;padding:5px 0;border:0;background:none;color:#673ab7;font-size:10px;font-weight:650;cursor:pointer}
+.gform-add-option{display:inline-flex;align-items:center;gap:6px;margin:7px 0 14px;padding:5px 0;border:0;background:none;color:#2563eb;font-size:10px;font-weight:650;cursor:pointer}
 .gform-answer-key{max-width:270px;margin-top:8px}.gform-answer-key span{font-size:10px}
 .gform-response-preview{display:grid;gap:13px;max-width:340px;margin-top:18px;color:#8b96a6;font-size:11px}.gform-response-preview span{letter-spacing:1px;overflow:hidden;white-space:nowrap}
 .gform-question-tools{display:flex;flex-direction:column;align-items:stretch;gap:12px;border-left:1px solid #edf0f4;padding-left:14px}
@@ -1214,4 +1214,89 @@ table{max-width:100%}
 }
 @media(hover:none){
  .kiosk-device:hover,.kiosk-btn:hover{transform:none}
+}
+
+
+/* ExamGuard original blue palette + AutoExam-inspired responsive workspace structure. */
+.teacher-exam-builder.gform-shell {
+  --examguard-primary: #2563eb;
+  --examguard-primary-hover: #1d4ed8;
+  background: #f7f9fc;
+}
+.gform-brand-mark,
+.gform-accent,
+.gform-publish,
+.gform-shell .exam-builder-tabs button.active,
+.gform-section-label .primary,
+.gform-bottom-actions .primary,
+.gform-assignment-card > .primary {
+  background-color: #2563eb !important;
+}
+.gform-publish:hover:not(:disabled),
+.gform-section-label .primary:hover:not(:disabled),
+.gform-bottom-actions .primary:hover:not(:disabled),
+.gform-assignment-card > .primary:hover:not(:disabled) {
+  background-color: #1d4ed8 !important;
+}
+.gform-title-field input:focus,
+.gform-description-field textarea:focus,
+.gform-option-row input:focus {
+  border-bottom-color: #2563eb !important;
+}
+.gform-question-card { border-left-color: #2563eb; }
+.gform-question-number { color: #2563eb; background: #eff6ff; }
+.gform-add-option { color: #2563eb; }
+.gform-icon-button:hover:not(:disabled) { color: #1d4ed8; background: #eff6ff; }
+
+/* Builder navigation behaves like a compact workspace switcher on narrow screens. */
+.gform-shell .exam-builder-tabs {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  overflow-x: auto;
+  max-width: 100%;
+  scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
+}
+.gform-shell .exam-builder-tabs button {
+  flex: 0 0 auto;
+  min-height: 42px;
+  white-space: nowrap;
+}
+@media (max-width: 760px) {
+  .teacher-portal .portal-side { width: min(290px, 86vw); }
+  .teacher-portal .portal-side .portal-brand-row {
+    min-height: 48px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .teacher-portal .portal-nav-group { display: grid; gap: 5px; }
+  .teacher-portal .portal-side button.portal-nav {
+    min-height: 46px;
+    border-radius: 10px;
+    padding: 11px 13px;
+  }
+  .gform-shell .exam-builder-tabs {
+    margin-inline: -2px;
+    padding: 5px;
+  }
+  .gform-shell .exam-builder-tabs button {
+    min-width: max-content;
+    padding: 10px 13px;
+  }
+  .teacher-ai-chat-heading,
+  .teacher-ai-reference-picker,
+  .teacher-ai-exam-spec,
+  .teacher-ai-chat-window,
+  .teacher-ai-chat-compose,
+  .teacher-ai-draft-ready {
+    border-radius: 12px;
+  }
+}
+@media (max-width: 420px) {
+  .teacher-ai-chat-heading { padding: 14px; }
+  .teacher-ai-chat-heading p { font-size: 12px; line-height: 1.5; }
+  .teacher-ai-spec-grid { grid-template-columns: minmax(0, 1fr); }
+  .gform-question-tools { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
