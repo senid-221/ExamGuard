@@ -30,6 +30,18 @@ export function TeacherExamBuilder({ accessToken }: { accessToken: string }) {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [activeTab, setActiveTab] = useState<'create' | 'mine' | 'published' | 'chat'>('create');
+  const [draftId] = useState(() => {
+    const key = 'examguard-current-builder-draft';
+    const existing = window.localStorage.getItem(key);
+    if (existing) return existing;
+    const created = window.crypto.randomUUID();
+    window.localStorage.setItem(key, created);
+    return created;
+  });
+  const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const [savedVersion, setSavedVersion] = useState(0);
+  const [versions, setVersions] = useState<Array<{version:number; payload:Record<string, any>; createdAt:string}>>([]);
+  const [showVersions, setShowVersions] = useState(false);
 
   async function loadExams() {
     const r = await fetch(API + '/api/teacher-exams', { headers });
@@ -46,6 +58,50 @@ export function TeacherExamBuilder({ accessToken }: { accessToken: string }) {
       loadExams()
     ]).catch(e => setError(e instanceof Error ? e.message : 'Could not load exam builder.'));
   }, [accessToken]);
+
+  async function loadVersions() {
+    const r = await fetch(API + '/api/teacher-exams/drafts/' + draftId + '/versions', { headers });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.message || d.error || 'Could not load version history.');
+    setVersions(d.versions ?? []);
+    setShowVersions(true);
+  }
+
+  function restoreVersion(payload: Record<string, any>) {
+    setTitle(String(payload.title ?? ''));
+    setInstructions(String(payload.instructions ?? ''));
+    setSubjectId(String(payload.subjectId ?? ''));
+    setDurationMinutes(Number(payload.durationMinutes ?? 60));
+    setStartsAt(String(payload.startsAt ?? ''));
+    setEndsAt(String(payload.endsAt ?? ''));
+    setClassIds(Array.isArray(payload.classIds) ? payload.classIds : []);
+    setStudentIds(Array.isArray(payload.studentIds) ? payload.studentIds : []);
+    setQuestions(Array.isArray(payload.questions) && payload.questions.length ? payload.questions : [blankQuestion()]);
+    setNotice('Previous version restored. Your next edits will be autosaved as a new version.');
+    setShowVersions(false);
+  }
+
+  useEffect(() => {
+    const meaningful = title.trim() || instructions.trim() || questions.some(q => q.prompt.trim());
+    if (!meaningful) return;
+    setSaveState('saving');
+    const timer = window.setTimeout(async () => {
+      try {
+        const payload = { title, instructions, subjectId, durationMinutes, startsAt, endsAt, classIds, studentIds, questions };
+        const r = await fetch(API + '/api/teacher-exams/drafts', {
+          method: 'POST', headers,
+          body: JSON.stringify({ draftId, payload })
+        });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(d.message || d.error || 'Autosave failed.');
+        setSavedVersion(Number(d.version ?? 0));
+        setSaveState('saved');
+      } catch {
+        setSaveState('error');
+      }
+    }, 1000);
+    return () => window.clearTimeout(timer);
+  }, [accessToken, draftId, title, instructions, subjectId, durationMinutes, startsAt, endsAt, classIds, studentIds, questions]);
 
   async function loadStudents() {
     setBusy(true); setError('');
@@ -107,9 +163,10 @@ export function TeacherExamBuilder({ accessToken }: { accessToken: string }) {
 
   const roots = classes.filter(c => !c.parentId);
   return <section className="dashboard-module teacher-exam-builder gform-shell">
-    <div className="gform-topbar"><div className="gform-brand"><span className="gform-brand-mark"><BrandLogo size="sm"/></span><div><b>ExamGuard Forms</b><small>Exam Builder</small></div></div><div className="gform-top-actions"><span className="gform-save-state">Save your changes when ready</span><button type="button" className="primary" disabled={busy} onClick={()=>void save(false)}><Save size={16}/> Save draft</button><button type="button" className="primary gform-publish" disabled={busy} onClick={()=>void save(true)}><Send size={16}/> Publish</button></div></div>
+    <div className="gform-topbar"><div className="gform-brand"><span className="gform-brand-mark"><BrandLogo size="sm"/></span><div><b>ExamGuard Forms</b><small>Exam Builder</small></div></div><div className="gform-top-actions"><span className="gform-save-state" aria-live="polite">{saveState === 'saving' ? 'Saving…' : saveState === 'saved' ? 'All changes saved' : saveState === 'error' ? 'Autosave failed — retrying on edit' : 'Changes save automatically'}{savedVersion ? ' · v' + savedVersion : ''}</span><button type="button" className="text-button" onClick={() => void loadVersions().catch(e => setError(e instanceof Error ? e.message : 'Could not load history.'))}>Version history</button><button type="button" className="primary" disabled={busy} onClick={()=>void save(false)}><Save size={16}/> Save draft</button><button type="button" className="primary gform-publish" disabled={busy} onClick={()=>void save(true)}><Send size={16}/> Publish</button></div></div>
     <div className="module-heading gform-intro"><div className="module-heading-copy"><h2>Create an exam</h2><p>Build your exam question by question, like a form. Choose manual entry or import an AI draft.</p></div></div>
     {error && <div className="error">{error}</div>}{notice && <div className="notice">{notice}</div>}
+    {showVersions && <div className="gform-card gform-version-history"><div className="gform-section-label"><div><b>Version history</b><small>Restore an earlier autosaved version.</small></div><button type="button" className="text-button" onClick={() => setShowVersions(false)}>Close</button></div>{versions.length ? versions.map(v => <div className="teacher-book-row" key={v.version}><span><b>Version {v.version}</b><small>{new Date(v.createdAt).toLocaleString()}</small></span><button type="button" className="text-button" onClick={() => restoreVersion(v.payload)}>Restore</button></div>) : <p className="muted">No saved versions yet.</p>}</div>}
     <div className="exam-builder-tabs" role="tablist" aria-label="Exam Builder sections"><button type="button" role="tab" aria-selected={activeTab === 'create'} className={activeTab === 'create' ? 'active' : ''} onClick={() => setActiveTab('create')}><Plus size={16}/> Create Exam</button><button type="button" role="tab" aria-selected={activeTab === 'mine'} className={activeTab === 'mine' ? 'active' : ''} onClick={() => setActiveTab('mine')}>My Exams <span>{exams.length}</span></button><button type="button" role="tab" aria-selected={activeTab === 'published'} className={activeTab === 'published' ? 'active' : ''} onClick={() => setActiveTab('published')}>Published Exams <span>{exams.filter(ex => ex.status === 'published').length}</span></button><button type="button" role="tab" aria-selected={activeTab === 'chat'} className={activeTab === 'chat' ? 'active' : ''} onClick={() => setActiveTab('chat')}><MessageCircle size={16}/> AI Chat</button></div>
     {activeTab === 'create' && <div className="exam-builder-panel gform-editor">
       <div className="gform-card gform-title-card"><div className="gform-accent"></div><label className="gform-title-field"><span>Exam title</span><input value={title} onChange={e=>setTitle(e.target.value)} placeholder="Enter your exam title"/></label><label className="gform-description-field"><span>Instructions and description</span><textarea rows={2} value={instructions} onChange={e=>setInstructions(e.target.value)} placeholder="Add instructions for students…"/></label><div className="gform-meta-grid"><label><span>Subject</span><select value={subjectId} onChange={e=>setSubjectId(e.target.value)}><option value="">Choose a subject</option>{subjects.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label><label><span>Duration (minutes)</span><input type="number" min={1} max={600} value={durationMinutes} onChange={e=>setDurationMinutes(Math.max(1,Math.min(600,Number(e.target.value))))}/></label><label><span>Start date and time (optional)</span><input type="datetime-local" value={startsAt} onChange={e=>setStartsAt(e.target.value)}/></label><label><span>End date and time (optional)</span><input type="datetime-local" value={endsAt} onChange={e=>setEndsAt(e.target.value)}/></label></div></div>
