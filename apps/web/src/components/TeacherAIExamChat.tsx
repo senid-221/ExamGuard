@@ -4,6 +4,7 @@ import { BrandLogo } from './BrandLogo.js';
 
 type ChatMessage = { role: 'user' | 'assistant'; content: string };
 type ExamSpec = { subject: string; gradeLevel: string; topic: string; unit: string; pageRange?: string; title?: string; durationMinutes?: number; questionCount?: number; questionTypes?: string[]; difficulty?: 'easy'|'medium'|'hard' };
+type ExamSource = { title: string; source: string; url?: string };
 type ExamDraft = { title?: string; instructions?: string; durationMinutes?: number; subject?: string; questions: Array<{ type: string; question: string; options?: string[]; correctAnswer?: unknown; modelAnswer?: string; markingPoints?: string[]; sourceReference?: string; points?: number }>; sourceNotes?: string[] };
 const API = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 
@@ -17,6 +18,7 @@ export function TeacherAIExamChat({ accessToken, onUseDraft }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [sources, setSources] = useState<string[]>([]);
+  const [sourceDetails, setSourceDetails] = useState<ExamSource[]>([]);
   const [examSpec, setExamSpec] = useState<ExamSpec | null>(null);
   const [blueprintReady, setBlueprintReady] = useState(false);
   const [phase, setPhase] = useState<'chat' | 'matching' | 'generating'>('chat');
@@ -54,6 +56,7 @@ export function TeacherAIExamChat({ accessToken, onUseDraft }: {
       if (!retrying && !approveBlueprint) setMessages(nextMessages);
       if (data.reply) setMessages(current => [...(retrying || approveBlueprint ? current : nextMessages), { role: 'assistant', content: data.reply }]);
       setSources(data.groundedIn ?? []);
+      setSourceDetails(Array.isArray(data.sources) ? data.sources : []);
       setExamSpec(data.examSpec ?? examSpec);
       setBlueprintReady(Boolean(data.blueprintReady));
       if (data.ready && data.draft) {
@@ -128,6 +131,7 @@ export function TeacherAIExamChat({ accessToken, onUseDraft }: {
       </div>
       {examSpec.title && <p className="teacher-ai-blueprint-title">{examSpec.title}</p>}
       <small>Question types: {(examSpec.questionTypes ?? ['multiple_choice','short_answer']).map(type => type.replace('_',' ')).join(', ')} · {examSpec.pageRange ? 'Textbook pages: ' + examSpec.pageRange : 'AI will use the relevant pages for this topic and unit.'}</small>
+      {sourceDetails.length > 0 && <div className="teacher-ai-source-list"><b>Matched official learning materials</b>{sourceDetails.map((source,index) => <div key={index}><span>{source.title} · {source.source}</span>{source.url && <a href={source.url} target="_blank" rel="noreferrer">Open source</a>}</div>)}</div>}
       {blueprintReady && <div className="teacher-ai-blueprint-actions">
         <button type="button" className="primary" disabled={busy} onClick={() => void approveBlueprint()}><CheckCircle2 size={16}/> Approve blueprint &amp; generate</button>
         <button type="button" className="text-button" disabled={busy} onClick={() => { setBlueprintReady(false); setExamSpec(null); setMessage('Please revise the exam requirements: '); }}>Revise requirements</button>
