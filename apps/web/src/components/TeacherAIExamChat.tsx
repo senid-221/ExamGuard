@@ -84,10 +84,8 @@ export function TeacherAIExamChat({ accessToken, onUseDraft }: {
 
   async function retryRequest() {
     if (!retryText || busy) return;
-    const nextMessages = [...messages, { role: 'user' as const, content: retryText }];
-    setMessages(nextMessages);
     setMessage('');
-    await requestAssistant(nextMessages, false, true);
+    await requestAssistant(messages, false, true);
   }
 
   return <section className="teacher-ai-exam-chat">
