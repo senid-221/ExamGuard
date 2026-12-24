@@ -46,7 +46,7 @@ export function TeacherBookLibrary({ accessToken }: { accessToken: string }) {
   async function generate() {
     setBusy(true); setError(''); setDraft('');
     try {
-      const selected = documents.filter(d => d.subjectId === subjectId);
+      const selected = documents.filter(d => d.subjectId === subjectId).slice(0, 5);
       if (!selected.length) throw new Error('No approved textbooks are available for this subject yet. Contact your Platform Admin.');
       const response = await fetch(API + '/api/teacher-library/generate-questions', {
         method: 'POST', headers,
@@ -66,6 +66,7 @@ export function TeacherBookLibrary({ accessToken }: { accessToken: string }) {
     {error && <div className="error">{error}</div>}
     <label className="teacher-subject-field"><b>Subject</b><select value={subjectId} onChange={e=>setSubjectId(e.target.value)}>{subjects.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
     <div className="teacher-book-list">{currentDocs.map(doc=><div className="teacher-book-row" key={doc.id}><BookOpen size={17}/><span><b>{doc.title || doc.fileName}</b><small>{doc.gradeLevel ? doc.gradeLevel + ' · ' : ''}{doc.subjectName || ''} · {(doc.fileSizeBytes/1024/1024).toFixed(1)} MB</small></span></div>)}{!currentDocs.length&&<p className="muted">No approved textbooks are available for this subject yet. Contact your Platform Admin.</p>}</div>
+    <p className="muted">AI generation can use up to five textbooks at a time.</p>
     <div className="teacher-class-picker"><h3><BrainCircuit size={17}/> Generate questions with AI using shared textbooks</h3>
       <div className="teacher-prep-settings"><label><b>Topic</b><input value={topic} onChange={e=>setTopic(e.target.value)} placeholder="e.g. Algebra"/></label><label><b>Unit</b><input value={unit} onChange={e=>setUnit(e.target.value)} placeholder="e.g. Linear equations"/></label></div>
       <div className="teacher-prep-settings"><label><b>Number of questions</b><input type="number" min={1} max={30} value={count} onChange={e=>setCount(Math.max(1,Math.min(30,Number(e.target.value))))}/></label><label><b>Difficulty</b><select value={difficulty} onChange={e=>setDifficulty(e.target.value)}><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option></select></label></div>
