@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Activity, ArrowUpRight, BookOpen, CalendarDays, CheckCircle2, ClipboardList, FilePlus2, GraduationCap, RefreshCw, Users, CircleHelp } from 'lucide-react';
+import { BookOpen, CalendarDays, CheckCircle2, ClipboardList, GraduationCap, Users, CircleHelp } from 'lucide-react';
 
 type SchoolClass = { id: string; name: string; grade: number; section: string | null; parentId: string | null; studentCount: number };
 type Exam = { id: string; title: string; status: string; durationMinutes: number; totalPoints: number; assignedStudents: number; questionCount: number };
@@ -73,16 +73,7 @@ export function TeacherDashboardHome({ accessToken, onNavigate, fullName }: {
   return (
     <div className="teacher-dashboard-overview">
       <div className="teacher-dashboard-page-head">
-        <div>
-          <div className="teacher-dashboard-breadcrumb">Workspace <span>/</span> Dashboard</div>
-          <span className="teacher-dashboard-eyebrow">TEACHER WORKSPACE</span>
-          <h1>{fullName ? 'Welcome back, ' + fullName.split(' ')[0] : 'Teacher dashboard'}</h1>
-          <p>Manage your classes, examinations and teaching resources.</p>
-        </div>
-        <button type="button" className="teacher-dashboard-refresh" onClick={() => void load()} disabled={loading}>
-          <RefreshCw size={15} className={loading ? 'teacher-dashboard-spin' : ''} />
-          {loading ? 'Refreshing' : 'Refresh'}
-        </button>
+        <h1>{fullName ? 'Welcome back, ' + fullName.split(' ')[0] : 'Teacher dashboard'}</h1>
       </div>
 
       {error && <div className="teacher-dashboard-error" role="alert"><span>{error}</span><button type="button" onClick={() => void load()}>Try again</button></div>}
@@ -92,32 +83,8 @@ export function TeacherDashboardHome({ accessToken, onNavigate, fullName }: {
           <article className="teacher-dashboard-metric-card" key={metric.label}>
             <div className="teacher-dashboard-metric-top"><span>{metric.label}</span><metric.Icon size={17} /></div>
             <strong>{loading ? '—' : metric.value.toLocaleString()}</strong>
-            <small>{metric.note}</small>
           </article>
         ))}
-      </section>
-
-      <section className="teacher-dashboard-quick-section" aria-labelledby="teacher-quick-actions-title">
-        <div className="teacher-dashboard-section-heading">
-          <div><h2 id="teacher-quick-actions-title">Quick actions</h2><p>Common tasks in your teaching workspace.</p></div>
-        </div>
-        <div className="teacher-dashboard-quick-actions">
-          <button type="button" className="teacher-dashboard-action" onClick={() => onNavigate('/teacher/exams')}>
-            <span className="teacher-dashboard-action-icon"><FilePlus2 size={18} /></span>
-            <span><b>Create examination</b><small>Start with the AI Exam Assistant</small></span>
-            <ArrowUpRight size={16} />
-          </button>
-          <button type="button" className="teacher-dashboard-action" onClick={() => onNavigate('/teacher/marks-export')}>
-            <span className="teacher-dashboard-action-icon"><Activity size={18} /></span>
-            <span><b>View and export marks</b><small>Review results and Excel reports</small></span>
-            <ArrowUpRight size={16} />
-          </button>
-          <button type="button" className="teacher-dashboard-action" onClick={() => onNavigate('/teacher/identity-review')}>
-            <span className="teacher-dashboard-action-icon"><Users size={18} /></span>
-            <span><b>Review student identity</b><small>Check pending identity reviews</small></span>
-            <ArrowUpRight size={16} />
-          </button>
-        </div>
       </section>
 
       <div className="teacher-dashboard-content-grid">
@@ -146,7 +113,6 @@ export function TeacherDashboardHome({ accessToken, onNavigate, fullName }: {
         <section className="teacher-dashboard-panel teacher-dashboard-exams-panel">
           <div className="teacher-dashboard-panel-head">
             <div><h2>Recent examinations</h2><p>Your latest created examinations.</p></div>
-            <button type="button" onClick={() => onNavigate('/teacher/exams')}>View all <ArrowUpRight size={14}/></button>
           </div>
           {loading ? <div className="teacher-dashboard-empty">Loading examinations…</div> :
             exams.length ? (
