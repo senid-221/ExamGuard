@@ -15,6 +15,7 @@ import { institutionsRouter } from './institutions.js';
 import { staffRouter } from './staff.js';
 import { classesRouter } from './classes.js';
 import { teacherWorkspaceRouter } from './teacher-workspace.js';
+import { teacherLibraryRouter } from './teacher-library.js';
 import { bootstrapPlatformAdmin } from './platform-admin-bootstrap.js';
 import { kioskRouter } from './kiosk.js';
 
@@ -22,7 +23,7 @@ const app = express();
 app.disable('x-powered-by');
 app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
 app.use(cors({ origin: process.env.WEB_ORIGIN ?? true, credentials: true }));
-app.use(express.json({ limit: '2.5mb' }));
+app.use(express.json({ limit: '18mb' }));
 
 app.get('/api/health', (_req, res) => res.json({ status: 'ok', service: 'examguard-api', version: '0.2.0' }));
 app.get('/api/platform', (_req, res) => res.json({
@@ -34,6 +35,7 @@ app.use('/api/institutions', institutionsRouter);
 app.use('/api/staff', staffRouter);
 app.use('/api/classes', classesRouter);
 app.use('/api/teacher-workspace', teacherWorkspaceRouter);
+app.use('/api/teacher-library', teacherLibraryRouter);
 app.use('/api/students', studentsRouter);
 app.use('/api/exam-security', examSecurityRouter);
 app.use('/api/exams', examsRouter);
