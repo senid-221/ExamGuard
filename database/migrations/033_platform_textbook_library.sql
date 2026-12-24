@@ -36,23 +36,31 @@ GRANT SELECT ON public.users TO examguard_platform_owner;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.platform_textbooks TO examguard_platform_owner;
 GRANT INSERT ON public.audit_events TO examguard_platform_owner;
 
-CREATE OR REPLACE FUNCTION public.examguard_platform_list_textbooks()
+CREATE OR REPLACE FUNCTION public.examguard_platform_list_textbooks(p_actor_id uuid)
 RETURNS jsonb
-LANGUAGE sql
+LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = pg_catalog, public
 AS $function$
+DECLARE v_result jsonb;
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM public.users WHERE id=p_actor_id AND role::text='platform_admin' AND is_active=true) THEN
+    RAISE EXCEPTION 'PLATFORM_ADMIN_REQUIRED' USING ERRCODE='42501';
+  END IF;
   SELECT coalesce(jsonb_agg(jsonb_build_object(
     'id', id, 'title', title, 'subjectName', subject_name, 'subjectCode', subject_code,
     'gradeLevel', grade_level, 'publisher', publisher, 'edition', edition,
     'fileName', file_name, 'fileSizeBytes', file_size_bytes,
     'isPublished', is_published, 'createdAt', created_at
   ) ORDER BY lower(subject_name), title), '[]'::jsonb)
-  FROM public.platform_textbooks
+  INTO v_result
+  FROM public.platform_textbooks;
+  RETURN v_result;
+END
 $function$;
-ALTER FUNCTION public.examguard_platform_list_textbooks() OWNER TO examguard_platform_owner;
-REVOKE ALL ON FUNCTION public.examguard_platform_list_textbooks() FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.examguard_platform_list_textbooks() TO examguard_platform_app;
+ALTER FUNCTION public.examguard_platform_list_textbooks(uuid) OWNER TO examguard_platform_owner;
+REVOKE ALL ON FUNCTION public.examguard_platform_list_textbooks(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.examguard_platform_list_textbooks(uuid) TO examguard_platform_app;
 
 CREATE OR REPLACE FUNCTION public.examguard_platform_add_textbook(
   p_actor_id uuid, p_title text, p_subject_name text, p_subject_code text,
