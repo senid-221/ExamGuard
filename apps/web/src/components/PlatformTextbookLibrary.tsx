@@ -17,6 +17,8 @@ export function PlatformTextbookLibrary({ accessToken }: { accessToken: string }
   const [form, setForm] = useState(emptyForm);
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
+  const [classifying, setClassifying] = useState(false);
+  const [classificationNotes, setClassificationNotes] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const headers = { Authorization: 'Bearer ' + accessToken, 'Content-Type': 'application/json' };
@@ -29,6 +31,48 @@ export function PlatformTextbookLibrary({ accessToken }: { accessToken: string }
   }
   useEffect(() => { void refresh().catch(e => setError(e instanceof Error ? e.message : 'Could not load textbooks.')); }, [accessToken]);
 
+
+  async function readPdfBase64(selectedFile: File): Promise<string> {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Could not read this PDF.'));
+      reader.onload = () => resolve(String(reader.result).split(',')[1] || '');
+      reader.readAsDataURL(selectedFile);
+    });
+  }
+
+  async function classify() {
+    if (!file) { setError('Choose a PDF textbook first.'); return; }
+    if (file.type !== 'application/pdf' || file.size > 12 * 1024 * 1024) {
+      setError('Select a valid PDF no larger than 12 MB.'); return;
+    }
+    setClassifying(true); setError(''); setNotice(''); setClassificationNotes('');
+    try {
+      const base64 = await readPdfBase64(file);
+      const response = await fetch(API + '/api/platform-library/textbooks/classify', {
+        method: 'POST', headers,
+        body: JSON.stringify({ fileName: file.name, mimeType: 'application/pdf', base64 })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.message || data.error || 'AI could not classify this textbook.');
+      const result = data.classification ?? {};
+      setForm(old => ({
+        ...old,
+        title: result.title || old.title || file.name.replace(/\.pdf$/i, ''),
+        subjectName: result.subjectName || old.subjectName,
+        subjectCode: result.subjectCode || old.subjectCode,
+        gradeLevel: result.gradeLevel || old.gradeLevel,
+        publisher: result.publisher || old.publisher,
+        edition: result.edition || old.edition,
+        curriculumVersion: result.curriculumVersion || old.curriculumVersion,
+        unitTopics: result.unitTopics || old.unitTopics
+      }));
+      setClassificationNotes(result.notes || 'AI extracted the classification from the PDF. Review all fields before saving.');
+      setNotice('AI classification suggestions are ready. Review the subject, grade, units and official source before saving.');
+    } catch (e) { setError(e instanceof Error ? e.message : 'AI classification failed.'); }
+    finally { setClassifying(false); }
+  }
+
   async function upload() {
     if (!file) { setError('Choose a PDF textbook first.'); return; }
     if (file.type !== 'application/pdf' || file.size > 12 * 1024 * 1024) {
@@ -37,12 +81,7 @@ export function PlatformTextbookLibrary({ accessToken }: { accessToken: string }
     if (!form.title.trim() || !form.subjectName.trim()) { setError('Enter the textbook title and subject.'); return; }
     setBusy(true); setError(''); setNotice('');
     try {
-      const base64 = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onerror = () => reject(new Error('Could not read this PDF.'));
-        reader.onload = () => resolve(String(reader.result).split(',')[1] || '');
-        reader.readAsDataURL(file);
-      });
+      const base64 = await readPdfBase64(file);
       const response = await fetch(API + '/api/platform-library/textbooks', {
         method: 'POST', headers,
         body: JSON.stringify({ ...form, fileName: file.name, mimeType: 'application/pdf', base64 })
@@ -88,9 +127,11 @@ export function PlatformTextbookLibrary({ accessToken }: { accessToken: string }
       <label>Curriculum version<Input value={form.curriculumVersion} onChange={e=>setForm(v=>({...v,curriculumVersion:e.target.value}))} placeholder="e.g. Rwanda CBC 2025/2026"/></label>
       <label>Units and topics covered<textarea rows={3} value={form.unitTopics} onChange={e=>setForm(v=>({...v,unitTopics:e.target.value}))} placeholder="List unit names, topics, keywords, and page ranges. AI uses these to find the right book."/></label>
     </div>
-    <label className="platform-textbook-file">PDF textbook (maximum 12 MB)<input type="file" accept="application/pdf,.pdf" disabled={busy} onChange={e=>setFile(e.target.files?.[0] ?? null)}/></label>
+    <label className="platform-textbook-file">PDF textbook (maximum 12 MB)<input type="file" accept="application/pdf,.pdf" disabled={busy || classifying} onChange={e=>{setFile(e.target.files?.[0] ?? null);setClassificationNotes('');}}/></label>
     {file && <p className="admin-muted">{file.name} · {(file.size / 1024 / 1024).toFixed(1)} MB</p>}
-    <Button type="button" className="admin-submit" disabled={busy || !file || !form.title.trim() || !form.subjectName.trim()} onClick={()=>void upload()}>{busy?<LoaderCircle size={17} className="spin"/>:<FileUp size={17}/>} Save to central library</Button>
+    <Button type="button" variant="outline" disabled={busy || classifying || !file} onClick={()=>void classify()}>{classifying?<LoaderCircle size={17} className="spin"/>:<BookOpen size={17}/>} Auto-classify PDF with AI</Button>
+    {classificationNotes && <p className="admin-muted">AI classification notes: {classificationNotes}</p>}
+    <Button type="button" className="admin-submit" disabled={busy || classifying || !file || !form.title.trim() || !form.subjectName.trim()} onClick={()=>void upload()>{busy?<LoaderCircle size={17} className="spin"/>:<FileUp size={17}/>} Save to central library</Button>
     <div className="admin-toolbar"><div><h2>Stored textbooks ({books.length})</h2><p>Published books available to teachers and AI.</p></div><Button type="button" variant="outline" disabled={busy} onClick={()=>void refresh()}>Refresh</Button></div>
     <div className="admin-staff-list">{books.map(book=><div key={book.id}><span className="staff-avatar"><BookOpen size={17}/></span><span><b>{book.title}</b><small>{book.subjectName}{book.gradeLevel ? ' · ' + book.gradeLevel : ''}{book.sourcePlatform ? ' · ' + book.sourcePlatform : ''} · {book.fileName} · {(book.fileSizeBytes/1024/1024).toFixed(1)} MB</small></span><button type="button" className="text-button" disabled={busy} onClick={()=>void remove(book)} aria-label={'Delete '+book.title}><Trash2 size={16}/></button></div>)}{books.length===0&&<div className="admin-empty">No textbooks have been added to the central library yet.</div>}</div>
   </section>;
