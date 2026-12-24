@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { ClipboardList, Plus, Trash2, Save, Send, RefreshCw } from 'lucide-react';
+import { ClipboardList, Plus, Trash2, Save, Send, RefreshCw, MessageCircle } from 'lucide-react';
+import { TeacherAIExamChat } from './TeacherAIExamChat.js';
 
 type Subject = { id: string; name: string };
 type SchoolClass = { id: string; name: string; parentId: string | null; grade: number };
@@ -27,7 +28,7 @@ export function TeacherExamBuilder({ accessToken }: { accessToken: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [activeTab, setActiveTab] = useState<'create' | 'mine' | 'published'>('create');
+  const [activeTab, setActiveTab] = useState<'create' | 'mine' | 'published' | 'chat'>('create');
 
   async function loadExams() {
     const r = await fetch(API + '/api/teacher-exams', { headers });
@@ -61,32 +62,46 @@ export function TeacherExamBuilder({ accessToken }: { accessToken: string }) {
     try {
       const parsed = JSON.parse(aiJson);
       const raw = Array.isArray(parsed) ? parsed : parsed.questions;
-      if (!Array.isArray(raw) || !raw.length) throw new Error('Nta bibazo bibonetse muri AI draft.');
+      if (!Array.isArray(raw) || !raw.length) throw new Error('No questions were found in the AI draft.');
       const imported: Question[] = raw.map((q: any) => {
         const type = q.type === 'multiple_choice' ? 'single_choice' : ['single_choice','true_false','short_answer','essay'].includes(q.type) ? q.type : 'short_answer';
         return { type, prompt: String(q.question ?? q.prompt ?? ''), options: Array.isArray(q.options) ? q.options.map(String) : [],
           answerKey: q.correctAnswer ?? q.modelAnswer ?? '', points: Math.max(0.25, Number(q.points) || 1) };
       });
-      if (imported.some(q => q.prompt.trim().length < 3)) throw new Error('Hari ikibazo kituzuye muri AI draft.');
-      setQuestions(imported); setNotice('Ibibazo bya AI byinjijwe. Banza ubisuzume mbere yo kubika.');
+      if (imported.some(q => q.prompt.trim().length < 3)) throw new Error('The AI draft contains an incomplete question.');
+      setQuestions(imported); setNotice('AI questions imported. Review them before saving.');
     } catch(e) { setError(e instanceof Error ? e.message : 'AI draft format is invalid.'); }
   }
   async function save(publish: boolean) {
     setBusy(true); setError(''); setNotice('');
     try {
-      if (!title.trim() || !subjectId || !studentIds.length || !questions.length) throw new Error('Uzuza umutwe, isomo, abanyeshuri n’ibibazo.');
-      if (questions.some(q => !q.prompt.trim())) throw new Error('Buri kibazo kigomba kugira inyandiko.');
-      if (questions.some(q => q.type === 'single_choice' && (q.options.filter(Boolean).length < 2 || !String(q.answerKey).trim()))) throw new Error('Multiple choice igomba kugira amahitamo nibura abiri n’igisubizo nyacyo.');
+      if (!title.trim() || !subjectId || !studentIds.length || !questions.length) throw new Error('Complete the exam title, subject, student selection, and questions.');
+      if (questions.some(q => !q.prompt.trim())) throw new Error('Every question must have a prompt.');
+      if (questions.some(q => q.type === 'single_choice' && (q.options.filter(Boolean).length < 2 || !String(q.answerKey).trim()))) throw new Error('Each multiple-choice question must have at least two options and a correct answer.');
       const body = { subjectId, title, instructions, durationMinutes, startsAt: startsAt ? new Date(startsAt).toISOString() : null,
         endsAt: endsAt ? new Date(endsAt).toISOString() : null, studentIds,
         questions: questions.map(q => ({ ...q, options: q.options.filter(Boolean) })), publish };
       const r = await fetch(API + '/api/teacher-exams', { method: 'POST', headers, body: JSON.stringify(body) });
       const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.message || d.error || d.error || 'Could not save exam.');
-      setNotice(publish ? 'Ikizamini cyatangajwe kandi gihabwa abanyeshuri wahisemo.' : 'Ikizamini cyabitswe nka draft.');
+      setNotice(publish ? 'The exam was published and assigned to the selected students.' : 'The exam was saved as a draft.');
       setTitle(''); setInstructions(''); setQuestions([blankQuestion()]); setStudentIds([]); setStudents([]);
       await loadExams();
     } catch(e) { setError(e instanceof Error ? e.message : 'Could not save exam.'); }
     finally { setBusy(false); }
+  }
+
+  function useChatDraft(draft: { questions: Array<{ type: string; question: string; options?: string[]; correctAnswer?: unknown; modelAnswer?: string; points?: number }> }) {
+    const imported: Question[] = draft.questions.map(q => ({
+      type: q.type === 'multiple_choice' ? 'single_choice' : (['single_choice','true_false','short_answer','essay'].includes(q.type) ? q.type : 'short_answer') as Question['type'],
+      prompt: String(q.question ?? ''),
+      options: Array.isArray(q.options) ? q.options.map(String) : [],
+      answerKey: q.correctAnswer ?? q.modelAnswer ?? '',
+      points: Math.max(0.25, Number(q.points) || 1)
+    }));
+    setQuestions(imported);
+    setActiveTab('create');
+    setNotice('AI exam draft imported. Review every question and answer before saving.');
+    setError('');
   }
 
   const roots = classes.filter(c => !c.parentId);
@@ -94,7 +109,7 @@ export function TeacherExamBuilder({ accessToken }: { accessToken: string }) {
     <div className="gform-topbar"><div className="gform-brand"><span className="gform-brand-mark"><ClipboardList size={20}/></span><div><b>ExamGuard Forms</b><small>Exam Builder</small></div></div><div className="gform-top-actions"><span className="gform-save-state">Save your changes when ready</span><button type="button" className="primary" disabled={busy} onClick={()=>void save(false)}><Save size={16}/> Save draft</button><button type="button" className="primary gform-publish" disabled={busy} onClick={()=>void save(true)}><Send size={16}/> Publish</button></div></div>
     <div className="module-heading gform-intro"><div className="module-heading-copy"><h2>Create an exam</h2><p>Build your exam question by question, like a form. Choose manual entry or import an AI draft.</p></div></div>
     {error && <div className="error">{error}</div>}{notice && <div className="notice">{notice}</div>}
-    <div className="exam-builder-tabs" role="tablist" aria-label="Exam Builder sections"><button type="button" role="tab" aria-selected={activeTab === 'create'} className={activeTab === 'create' ? 'active' : ''} onClick={() => setActiveTab('create')}><Plus size={16}/> Create Exam</button><button type="button" role="tab" aria-selected={activeTab === 'mine'} className={activeTab === 'mine' ? 'active' : ''} onClick={() => setActiveTab('mine')}>My Exams <span>{exams.length}</span></button><button type="button" role="tab" aria-selected={activeTab === 'published'} className={activeTab === 'published' ? 'active' : ''} onClick={() => setActiveTab('published')}>Published Exams <span>{exams.filter(ex => ex.status === 'published').length}</span></button></div>
+    <div className="exam-builder-tabs" role="tablist" aria-label="Exam Builder sections"><button type="button" role="tab" aria-selected={activeTab === 'create'} className={activeTab === 'create' ? 'active' : ''} onClick={() => setActiveTab('create')}><Plus size={16}/> Create Exam</button><button type="button" role="tab" aria-selected={activeTab === 'mine'} className={activeTab === 'mine' ? 'active' : ''} onClick={() => setActiveTab('mine')}>My Exams <span>{exams.length}</span></button><button type="button" role="tab" aria-selected={activeTab === 'published'} className={activeTab === 'published' ? 'active' : ''} onClick={() => setActiveTab('published')}>Published Exams <span>{exams.filter(ex => ex.status === 'published').length}</span></button><button type="button" role="tab" aria-selected={activeTab === 'chat'} className={activeTab === 'chat' ? 'active' : ''} onClick={() => setActiveTab('chat')}><MessageCircle size={16}/> AI Chat</button></div>
     {activeTab === 'create' && <div className="exam-builder-panel gform-editor">
       <div className="gform-card gform-title-card"><div className="gform-accent"></div><label className="gform-title-field"><span>Exam title</span><input value={title} onChange={e=>setTitle(e.target.value)} placeholder="Enter your exam title"/></label><label className="gform-description-field"><span>Instructions and description</span><textarea rows={2} value={instructions} onChange={e=>setInstructions(e.target.value)} placeholder="Add instructions for students…"/></label><div className="gform-meta-grid"><label><span>Subject</span><select value={subjectId} onChange={e=>setSubjectId(e.target.value)}><option value="">Choose a subject</option>{subjects.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label><label><span>Duration (minutes)</span><input type="number" min={1} max={600} value={durationMinutes} onChange={e=>setDurationMinutes(Math.max(1,Math.min(600,Number(e.target.value))))}/></label><label><span>Start date and time (optional)</span><input type="datetime-local" value={startsAt} onChange={e=>setStartsAt(e.target.value)}/></label><label><span>End date and time (optional)</span><input type="datetime-local" value={endsAt} onChange={e=>setEndsAt(e.target.value)}/></label></div></div>
       <div className="gform-section-label"><div><b>Questions</b><small>Add and organize the questions students will answer.</small></div><button type="button" className="primary" onClick={()=>setQuestions(old=>[...old,blankQuestion()])}><Plus size={16}/> Add question</button></div>
@@ -106,6 +121,7 @@ export function TeacherExamBuilder({ accessToken }: { accessToken: string }) {
       <div className="gform-card gform-ai-card"><div><b>Import questions from AI</b><p>Paste the AI-generated JSON draft. Review every question and answer before saving.</p></div><textarea rows={5} value={aiJson} onChange={e=>setAiJson(e.target.value)} placeholder='Paste AI JSON draft here…'/><button type="button" className="text-button" onClick={importAiDraft} disabled={!aiJson.trim()}><RefreshCw size={16}/> Import AI questions</button></div>
       <div className="gform-bottom-actions"><button type="button" className="primary" disabled={busy} onClick={()=>void save(false)}><Save size={16}/> Save as draft</button><button type="button" className="primary gform-publish" disabled={busy} onClick={()=>void save(true)}><Send size={16}/> Publish exam</button></div>
     </div>}
-    {activeTab !== 'create' && <div className="teacher-class-picker"><h3>{activeTab === 'published' ? 'Published Exams' : 'My Exams'}</h3>{exams.filter(ex => activeTab === 'published' ? ex.status === 'published' : true).map(ex=><div className="teacher-book-row" key={ex.id}><div><b>{ex.title}</b><small>{ex.status === 'published' ? 'Published' : 'Draft'} · {ex.questionCount} questions · {ex.assignedStudents} students</small></div><span>{ex.durationMinutes} min</span></div>)}{!exams.filter(ex => activeTab === 'published' ? ex.status === 'published' : true).length&&<p className="muted">{activeTab === 'published' ? 'No published exams yet.' : 'Nta kizamini urategura.'}</p>}</div>}
+    {activeTab === 'chat' && <TeacherAIExamChat accessToken={accessToken} onUseDraft={useChatDraft} />}
+    {activeTab !== 'create' && activeTab !== 'chat' && <div className="teacher-class-picker"><h3>{activeTab === 'published' ? 'Published Exams' : 'My Exams'}</h3>{exams.filter(ex => activeTab === 'published' ? ex.status === 'published' : true).map(ex=><div className="teacher-book-row" key={ex.id}><div><b>{ex.title}</b><small>{ex.status === 'published' ? 'Published' : 'Draft'} · {ex.questionCount} questions · {ex.assignedStudents} students</small></div><span>{ex.durationMinutes} min</span></div>)}{!exams.filter(ex => activeTab === 'published' ? ex.status === 'published' : true).length&&<p className="muted">{activeTab === 'published' ? 'No published exams yet.' : 'No exams created yet.'}</p>}</div>}
   </section>;
 }
