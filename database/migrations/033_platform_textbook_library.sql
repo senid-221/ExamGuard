@@ -112,8 +112,8 @@ END
 $function$;
 ALTER FUNCTION public.examguard_platform_add_textbook(uuid,text,text,text,text,text,text,text,text,text,text,integer,bytea)
   OWNER TO examguard_platform_owner;
-REVOKE ALL ON FUNCTION public.examguard_platform_add_textbook(uuid,text,text,text,text,text,text,text,integer,bytea) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.examguard_platform_add_textbook(uuid,text,text,text,text,text,text,text,integer,bytea)
+REVOKE ALL ON FUNCTION public.examguard_platform_add_textbook(uuid,text,text,text,text,text,text,text,text,text,text,integer,bytea) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.examguard_platform_add_textbook(uuid,text,text,text,text,text,text,text,text,text,text,integer,bytea)
   TO examguard_platform_app;
 
 CREATE OR REPLACE FUNCTION public.examguard_platform_delete_textbook(p_actor_id uuid, p_textbook_id uuid)
@@ -143,7 +143,7 @@ BEGIN
     RAISE EXCEPTION 'TEACHER_CANNOT_READ_PLATFORM_TEXTBOOKS';
   END IF;
   IF NOT has_function_privilege('examguard_platform_app',
-    'public.examguard_platform_add_textbook(uuid,text,text,text,text,text,text,text,integer,bytea)', 'EXECUTE') THEN
+    'public.examguard_platform_add_textbook(uuid,text,text,text,text,text,text,text,text,text,text,integer,bytea) THEN
     RAISE EXCEPTION 'PLATFORM_TEXTBOOK_UPLOAD_FUNCTION_NOT_GRANTED';
   END IF;
 END
