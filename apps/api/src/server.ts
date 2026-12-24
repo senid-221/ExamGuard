@@ -14,6 +14,7 @@ import { aiRouter } from './ai.js';
 import { institutionsRouter } from './institutions.js';
 import { staffRouter } from './staff.js';
 import { classesRouter } from './classes.js';
+import { teacherWorkspaceRouter } from './teacher-workspace.js';
 import { bootstrapPlatformAdmin } from './platform-admin-bootstrap.js';
 import { kioskRouter } from './kiosk.js';
 
@@ -32,6 +33,7 @@ app.use('/api/auth', authRouter);
 app.use('/api/institutions', institutionsRouter);
 app.use('/api/staff', staffRouter);
 app.use('/api/classes', classesRouter);
+app.use('/api/teacher-workspace', teacherWorkspaceRouter);
 app.use('/api/students', studentsRouter);
 app.use('/api/exam-security', examSecurityRouter);
 app.use('/api/exams', examsRouter);
