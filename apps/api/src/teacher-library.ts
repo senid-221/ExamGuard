@@ -71,7 +71,12 @@ const examChatSchema = z.object({
     gradeLevel: z.string().trim().min(1).max(40),
     topic: z.string().trim().min(2).max(180),
     unit: z.string().trim().min(1).max(180),
-    pageRange: z.string().trim().max(80).optional().default('')
+    pageRange: z.string().trim().max(80).optional().default(''),
+    title: z.string().trim().max(180).optional().default(''),
+    durationMinutes: z.number().int().min(1).max(600).optional().default(60),
+    questionCount: z.number().int().min(1).max(30).optional().default(10),
+    questionTypes: z.array(z.enum(['multiple_choice','true_false','short_answer','essay'])).min(1).max(4).optional().default(['multiple_choice','short_answer']),
+    difficulty: z.enum(['easy','medium','hard']).optional().default('medium')
   }).optional()
 });
 
@@ -123,9 +128,10 @@ teacherLibraryRouter.post('/exam-chat', ...teacherOnly, async (req, res, next) =
   Conversation:
   ${conversation}
   
+  Collect these additional exam preferences naturally when the teacher mentions them; do not block the blueprint on optional preferences. Defaults: 10 questions, medium difficulty, 60 minutes, and a balanced mix of multiple_choice and short_answer. The teacher may request 1–30 questions, easy/medium/hard difficulty, duration, and one or more of multiple_choice, true_false, short_answer, essay. Suggest a concise exam title if none is supplied.
   Return exactly this JSON shape:
-  {"reply":"message to teacher","ready":false,"examSpec":{"subject":"","gradeLevel":"","topic":"","unit":"","pageRange":""}}
-  Set ready true only when subject, gradeLevel, topic, and unit are all known and subject/grade match an available catalog classification. pageRange may remain empty.`
+  {"reply":"message to teacher","ready":false,"examSpec":{"subject":"","gradeLevel":"","topic":"","unit":"","pageRange":"","title":"","durationMinutes":60,"questionCount":10,"questionTypes":["multiple_choice","short_answer"],"difficulty":"medium"}}
+  Set ready true only when subject, gradeLevel, topic, and unit are all known and subject/grade match an available catalog classification. pageRange may remain empty. Never invent a book or claim curriculum alignment beyond the listed catalog.`
           }] }],
           text: { format: { type: 'json_object' } },
           max_output_tokens: 1400
@@ -169,7 +175,7 @@ teacherLibraryRouter.post('/exam-chat', ...teacherOnly, async (req, res, next) =
          CASE WHEN coalesce(unit_topics,'') ILIKE '%' || $3 || '%' THEN 0 ELSE 1 END,
          CASE WHEN coalesce(unit_topics,'') ILIKE '%' || $4 || '%' THEN 0 ELSE 1 END,
          title
-       LIMIT 5`,
+       LIMIT 3`,
       [spec.data.subject, spec.data.gradeLevel, spec.data.unit, spec.data.topic]
     ));
     if (!selected.rowCount) {
@@ -195,7 +201,8 @@ teacherLibraryRouter.post('/exam-chat', ...teacherOnly, async (req, res, next) =
     const generationContent: any[] = [{
       type: 'input_text',
       text: `Create an examination draft using ONLY the attached official textbooks. Teacher requirements: subject ${spec.data.subject}; grade ${spec.data.gradeLevel}; topic ${spec.data.topic}; unit ${spec.data.unit}; page range ${spec.data.pageRange || 'not specified — use only pages relevant to this topic and unit'}.
-Use the unit/topic classification metadata and inspect the attached PDF content to locate relevant material. Do not use outside knowledge. If the requested unit/topic is not covered by these books, do not invent questions; explain the gap in sourceNotes. Generate 10 questions unless the conversation requests a different number (maximum 30). Use an appropriate balanced mix of question types. Include four options and one correct answer for multiple choice; correct answer for true/false; model answer and marking points for short-answer/essay. Include sourceReference with the actual book title and PDF page number if identifiable; otherwise write "Page not identified". Never invent page numbers or quotes. The result is a draft for teacher review and must never be published automatically.
+Exam settings: title "${spec.data.title || `${spec.data.subject} ${spec.data.gradeLevel} — ${spec.data.topic}`}", duration ${spec.data.durationMinutes} minutes, exactly ${spec.data.questionCount} questions, difficulty ${spec.data.difficulty}, allowed question types ${spec.data.questionTypes.join(', ')}.
+Use the unit/topic classification metadata and inspect the attached PDF content to locate relevant material. Do not use outside knowledge. If the requested unit/topic is not covered by these books, do not invent questions; explain the gap in sourceNotes. Follow the requested question count and allowed types, distributing types sensibly. Include four options and one correct answer for multiple choice; correct answer for true/false; model answer and marking points for short-answer/essay. Include sourceReference with the actual book title and PDF page number if identifiable; otherwise write "Page not identified". Never invent page numbers or quotes. Allocate marks appropriate to difficulty and question type. The result is a draft for teacher review and must never be published automatically.
 
 Conversation:
 ${conversation}
@@ -204,7 +211,7 @@ Official source classifications:
 ${JSON.stringify(sourceList)}
 
 Return JSON only:
-{"questions":[{"type":"multiple_choice|true_false|short_answer|essay","question":"...","options":["..."],"correctAnswer":"...","modelAnswer":"...","markingPoints":["..."],"sourceReference":"book title and page","points":1}],"sourceNotes":["..."]}`
+{"title":"...","instructions":"...","durationMinutes":${spec.data.durationMinutes},"questions":[{"type":"multiple_choice|true_false|short_answer|essay","question":"...","options":["..."],"correctAnswer":"...","modelAnswer":"...","markingPoints":["..."],"sourceReference":"book title and page","points":1}],"sourceNotes":["..."]}`
     }];
     for (const book of selected.rows) generationContent.push({
       type: 'input_file',
@@ -231,9 +238,15 @@ Return JSON only:
     let draft: any;
     try { draft = JSON.parse(outputText(await generationResponse.json())); }
     catch { return res.status(502).json({ error: 'AI_INVALID_QUESTION_DRAFT' }); }
-    if (!Array.isArray(draft.questions) || draft.questions.length < 1 || draft.questions.length > 30) {
+    if (!Array.isArray(draft.questions) || draft.questions.length !== spec.data.questionCount || draft.questions.length > 30) {
       return res.status(502).json({ error: 'AI_INVALID_QUESTION_DRAFT' });
     }
+    draft.title = typeof draft.title === 'string' && draft.title.trim()
+      ? draft.title.trim().slice(0, 180)
+      : (spec.data.title || `${spec.data.subject} ${spec.data.gradeLevel} — ${spec.data.topic}`);
+    draft.instructions = typeof draft.instructions === 'string' ? draft.instructions.slice(0, 5000) : '';
+    draft.durationMinutes = spec.data.durationMinutes;
+    draft.subject = spec.data.subject;
     const validTypes = new Set(['multiple_choice', 'true_false', 'short_answer', 'essay']);
     for (const question of draft.questions) {
       if (!validTypes.has(question.type) || typeof question.question !== 'string' || question.question.trim().length < 3) {
