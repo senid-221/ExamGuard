@@ -98,11 +98,9 @@ platformLibraryRouter.post('/textbooks', ...adminOnly, async (req, res, next) =>
     const host = source.hostname.toLowerCase();
     const isReb = host === 'elearning.reb.rw' || host === 'reb.gov.rw' || host === 'www.reb.gov.rw';
     const isNesa = host === 'nesa.gov.rw' || host === 'www.nesa.gov.rw';
-    const isApprovedGovernmentHost = host.endsWith('.gov.rw') || host === 'gov.rw';
     if (source.protocol !== 'https:' ||
         (input.sourcePlatform === 'REB e-Learning' && !isReb) ||
-        (input.sourcePlatform === 'NESA Resources' && !isNesa) ||
-        (input.sourcePlatform === 'Other approved source' && !isApprovedGovernmentHost)) {
+        (input.sourcePlatform === 'NESA Resources' && !isNesa)) {
       return res.status(400).json({ error: 'SOURCE_NOT_OFFICIAL', message: 'Use a verified official REB or NESA HTTPS resource URL.' });
     }
     const fileData = Buffer.from(input.base64, 'base64');
