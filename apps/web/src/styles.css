@@ -541,3 +541,48 @@ button,a,input,textarea{outline-offset:2px}button:focus-visible,a:focus-visible,
   outline: 2px solid #bfdbfe;
   outline-offset: 2px;
 }
+
+
+/* Final Teacher dashboard contrast: keep navigation and primary actions blue at rest. */
+.teacher-portal .portal-side button.portal-nav,
+.teacher-portal .portal-side button.portal-nav:visited,
+.teacher-portal .portal-side button.portal-nav:not(.active) {
+  background: #2854bd !important;
+  background-color: #2854bd !important;
+  border: 1px solid #3b66c8 !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  opacity: 1 !important;
+}
+.teacher-portal .portal-side button.portal-nav:hover:not(:disabled) {
+  background: #3474eb !important;
+  background-color: #3474eb !important;
+  border-color: #80aaff !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+.teacher-portal .portal-side button.portal-nav.active,
+.teacher-portal .portal-side button.portal-nav.active:hover {
+  background: #173b91 !important;
+  background-color: #173b91 !important;
+  border-color: #80aaff !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+.teacher-dashboard-home button.primary,
+.teacher-dashboard-home button.primary:visited {
+  background: #2563eb !important;
+  background-color: #2563eb !important;
+  border: 1px solid #2563eb !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+.teacher-dashboard-home button.primary:hover:not(:disabled) {
+  background: #1d4ed8 !important;
+  background-color: #1d4ed8 !important;
+  border-color: #1d4ed8 !important;
+}
+.teacher-dashboard-home button.primary:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
