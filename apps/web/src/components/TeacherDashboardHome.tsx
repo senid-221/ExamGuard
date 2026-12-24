@@ -48,7 +48,7 @@ export function TeacherDashboardHome({ accessToken, onNavigate, fullName }: {
       return {
         ...parent,
         sections: sections.length,
-        students: Number(parent.studentCount || 0) + sections.reduce((total, section) => total + Number(section.studentCount || 0), 0)
+        students: sections.length ? sections.reduce((total, section) => total + Number(section.studentCount || 0), 0) : Number(parent.studentCount || 0)
       };
     }), [classes]);
 
