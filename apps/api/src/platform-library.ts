@@ -10,6 +10,8 @@ const uploadSchema = z.object({
   subjectName: z.string().trim().min(2).max(160),
   subjectCode: z.string().trim().max(80).optional().default(''),
   gradeLevel: z.string().trim().max(40).optional().default(''),
+  pathway: z.enum(['all','basic','core','languages','non_languages','humanities','sciences','art_humanities','general']).optional().default('all'),
+  resourceType: z.enum(['student_book','teacher_guide','syllabus','past_paper','marking_guide','other']).optional().default('student_book'),
   publisher: z.string().trim().max(160).optional().default(''),
   edition: z.string().trim().max(80).optional().default(''),
   sourcePlatform: z.string().trim().max(120).optional().default('REB e-Learning'),
@@ -127,6 +129,8 @@ const importSchema = z.object({
   subjectName: z.string().trim().min(2).max(160),
   subjectCode: z.string().trim().max(80).optional().default(''),
   gradeLevel: z.string().trim().max(40).optional().default(''),
+  pathway: z.enum(['all','basic','core','languages','non_languages','humanities','sciences','art_humanities','general']).optional().default('all'),
+  resourceType: z.enum(['student_book','teacher_guide','syllabus','past_paper','marking_guide','other']).optional().default('student_book'),
   publisher: z.string().trim().max(160).optional().default(''),
   edition: z.string().trim().max(80).optional().default(''),
   sourcePlatform: z.enum(['REB e-Learning', 'NESA Resources']),
@@ -144,8 +148,8 @@ platformLibraryRouter.post('/textbooks/import', ...adminOnly, async (req, res, n
     const downloaded = await fetchOfficialPdf(input.sourceUrl, input.sourcePlatform);
     const fileName = input.fileName || decodeURIComponent(new URL(downloaded.finalUrl).pathname.split('/').pop() || 'official-textbook.pdf');
     const result = await getPlatformPool().query(
-      'SELECT public.examguard_platform_add_textbook($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) AS id',
-      [req.user!.id, input.title, input.subjectName, input.subjectCode, input.gradeLevel,
+      'SELECT public.examguard_platform_add_textbook($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) AS id',
+      [req.user!.id, input.title, input.subjectName, input.subjectCode, input.gradeLevel, input.pathway, input.resourceType,
        input.publisher, input.edition, input.sourcePlatform, downloaded.finalUrl, input.curriculumVersion,
        input.unitTopics, fileName.slice(0, 180), downloaded.bytes.length, downloaded.bytes]
     );
@@ -181,7 +185,7 @@ platformLibraryRouter.post('/textbooks', ...adminOnly, async (req, res, next) =>
     }
     const result = await getPlatformPool().query(
       'SELECT public.examguard_platform_add_textbook($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) AS id',
-      [req.user!.id, input.title, input.subjectName, input.subjectCode, input.gradeLevel,
+      [req.user!.id, input.title, input.subjectName, input.subjectCode, input.gradeLevel, input.pathway, input.resourceType,
        input.publisher, input.edition, input.sourcePlatform, input.sourceUrl, input.curriculumVersion,
        input.unitTopics, input.fileName, fileData.length, fileData]
     );
