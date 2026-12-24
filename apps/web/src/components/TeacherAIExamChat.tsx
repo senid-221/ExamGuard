@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { BrainCircuit, Send, Sparkles, RefreshCw, CheckCircle2, BookOpen, ArrowRight, RotateCcw, ShieldCheck } from 'lucide-react';
+import { Send, Sparkles, RefreshCw, CheckCircle2, BookOpen, ArrowRight, RotateCcw, ShieldCheck, Bot, UserRound, Clock3, ListChecks } from 'lucide-react';
 import { BrandLogo } from './BrandLogo.js';
 
 type ChatMessage = { role: 'user' | 'assistant'; content: string };
@@ -152,7 +152,7 @@ export function TeacherAIExamChat({ accessToken, onUseDraft }: {
         </div>
       </div>}
       {messages.map((item, index) => <div className={'teacher-ai-message ' + item.role} key={index}>
-        <span>{item.role === 'assistant' ? 'ExamGuard AI' : 'You'}</span><p>{item.content}</p>
+        <span className="teacher-ai-message-avatar">{item.role === 'assistant' ? <Bot size={15}/> : <UserRound size={15}/>}<b>{item.role === 'assistant' ? 'ExamGuard AI' : 'You'}</b></span><p>{item.content}</p>
       </div>)}
       {busy && <div className="teacher-ai-loading-card">
         <span className="teacher-ai-loading-orbit"><BrandLogo size="sm"/></span>
@@ -163,13 +163,18 @@ export function TeacherAIExamChat({ accessToken, onUseDraft }: {
       </div>}
     </div>
     {error && <div className="teacher-ai-error"><span>{error}</span>{retryText && <button type="button" className="text-button" onClick={() => void retryRequest()}><RotateCcw size={14}/> Retry</button>}</div>}
-    <div className="teacher-ai-chat-compose">
-      <textarea rows={3} value={message} onChange={e => setMessage(e.target.value)} placeholder="Tell ExamGuard what exam to prepare: subject, class, topic and unit…" onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void sendMessage(); } }}/>
-      <button type="button" className="primary" disabled={busy || !message.trim()} onClick={() => void sendMessage()}>{busy ? <RefreshCw size={16} className="teacher-ai-spin"/> : <Send size={16}/>} Send</button>
+    <div className="teacher-ai-compose-shell">
+      <div className="teacher-ai-chat-compose">
+        <textarea rows={3} value={message} onChange={e => setMessage(e.target.value)} placeholder="Describe your exam… e.g. S2 Mathematics, algebra, Unit 3" onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void sendMessage(); } }}/>
+        <button type="button" className="primary" disabled={busy || !message.trim()} onClick={() => void sendMessage()}>{busy ? <RefreshCw size={16} className="teacher-ai-spin"/> : <Send size={16}/>} <span>Send</span></button>
+      </div>
+      <div className="teacher-ai-compose-meta"><span>Enter to send <i/> Shift + Enter for a new line</span><span><ShieldCheck size={13}/> Your exam stays a draft until you approve it</span></div>
     </div>
     {draft && <div className="teacher-ai-draft-ready">
       <div><CheckCircle2 size={19}/><b>Your exam draft is ready</b></div>
-      <p>Generated {draft.questions.length} questions using: {sources.join(', ')}. Review every question, answer and source reference in the editor before saving or publishing.</p>
+      <strong className="teacher-ai-draft-title">{draft.title || 'New examination'}</strong>
+      <div className="teacher-ai-draft-facts"><span><ListChecks size={14}/>{draft.questions.length} questions</span>{draft.durationMinutes ? <span><Clock3 size={14}/>{draft.durationMinutes} minutes</span> : null}</div>
+      <p>Built from: {sources.join(', ')}. Review every question, answer and source reference in the editor before saving or publishing.</p>
       {draft.sourceNotes?.length ? <ul>{draft.sourceNotes.map((note, index) => <li key={index}>{note}</li>)}</ul> : null}
       <button type="button" className="primary" onClick={() => onUseDraft(draft)}>Open questions in Exam Builder <ArrowRight size={16}/></button>
     </div>}
