@@ -110,10 +110,10 @@ BEGIN
   RETURN v_id;
 END
 $function$;
-ALTER FUNCTION public.examguard_platform_add_textbook(uuid,text,text,text,text,text,text,text,text,text,text,integer,bytea)
+ALTER FUNCTION public.examguard_platform_add_textbook(uuid,text,text,text,text,text,text,text,text,text,text,text,integer,bytea)
   OWNER TO examguard_platform_owner;
-REVOKE ALL ON FUNCTION public.examguard_platform_add_textbook(uuid,text,text,text,text,text,text,text,text,text,text,integer,bytea) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.examguard_platform_add_textbook(uuid,text,text,text,text,text,text,text,text,text,text,integer,bytea)
+REVOKE ALL ON FUNCTION public.examguard_platform_add_textbook(uuid,text,text,text,text,text,text,text,text,text,text,text,integer,bytea) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.examguard_platform_add_textbook(uuid,text,text,text,text,text,text,text,text,text,text,text,integer,bytea)
   TO examguard_platform_app;
 
 CREATE OR REPLACE FUNCTION public.examguard_platform_delete_textbook(p_actor_id uuid, p_textbook_id uuid)
