@@ -24,7 +24,7 @@ function getPlatformPool() {
 
 platformLibraryRouter.get('/textbooks', ...adminOnly, async (_req, res, next) => {
   try {
-    const result = await getPlatformPool().query('SELECT public.examguard_platform_list_textbooks() AS textbooks');
+    const result = await getPlatformPool().query('SELECT public.examguard_platform_list_textbooks($1) AS textbooks', [_req.user!.id]);
     res.json({ textbooks: result.rows[0]?.textbooks ?? [] });
   } catch (error) { next(error); }
 });
