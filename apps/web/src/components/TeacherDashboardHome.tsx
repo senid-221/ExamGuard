@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Activity, ArrowRight, BookOpen, CalendarCheck, ClipboardList, FilePlus2, GraduationCap, RefreshCw, Users } from 'lucide-react';
+import { Activity, ArrowUpRight, BookOpen, CalendarDays, CheckCircle2, ClipboardList, FilePlus2, GraduationCap, RefreshCw, Users, CircleHelp } from 'lucide-react';
 
 type SchoolClass = { id: string; name: string; grade: number; section: string | null; parentId: string | null; studentCount: number };
 type Exam = { id: string; title: string; status: string; durationMinutes: number; totalPoints: number; assignedStudents: number; questionCount: number };
@@ -37,7 +37,7 @@ export function TeacherDashboardHome({ accessToken, onNavigate, fullName }: {
     } finally {
       setLoading(false);
     }
-  }, [accessToken]);
+  }, [accessToken, API]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -53,112 +53,113 @@ export function TeacherDashboardHome({ accessToken, onNavigate, fullName }: {
     }), [classes]);
 
   const totalStudents = useMemo(
-    () => classes.reduce((total, item) => total + Number(item.studentCount || 0), 0),
+    () => classes.filter(item => !item.parentId).reduce((total, parent) => {
+      const sections = classes.filter(item => item.parentId === parent.id);
+      return total + (sections.length
+        ? sections.reduce((sum, section) => sum + Number(section.studentCount || 0), 0)
+        : Number(parent.studentCount || 0));
+    }, 0),
     [classes]
   );
   const published = exams.filter(exam => exam.status === 'published').length;
   const drafts = exams.filter(exam => exam.status === 'draft').length;
   const metrics = [
-    { label: 'Students', value: totalStudents, note: 'In your assigned classes', Icon: Users, tone: 'blue' },
-    { label: 'Class groups', value: classRows.length, note: classes.length + ' groups and sections', Icon: GraduationCap, tone: 'violet' },
-    { label: 'Examinations', value: exams.length, note: drafts + ' saved drafts', Icon: ClipboardList, tone: 'cyan' },
-    { label: 'Published exams', value: published, note: 'Available to assigned students', Icon: CalendarCheck, tone: 'green' }
+    { label: 'Total students', value: totalStudents, note: 'Across your assigned classes', Icon: Users },
+    { label: 'Class groups', value: classRows.length, note: classes.length + ' classes and sections', Icon: GraduationCap },
+    { label: 'Examinations', value: exams.length, note: drafts + ' saved drafts', Icon: ClipboardList },
+    { label: 'Published exams', value: published, note: 'Published to assigned students', Icon: CheckCircle2 }
   ];
 
   return (
     <div className="teacher-dashboard-overview">
-      <div className="teacher-dashboard-welcome">
-        <div className="teacher-dashboard-welcome-copy">
+      <div className="teacher-dashboard-page-head">
+        <div>
+          <div className="teacher-dashboard-breadcrumb">Workspace <span>/</span> Dashboard</div>
           <span className="teacher-dashboard-eyebrow">TEACHER WORKSPACE</span>
-          <h2>{fullName ? 'Welcome back, ' + fullName.split(' ')[0] : 'Your teaching workspace'}</h2>
-          <p>Track your classes, prepare examinations and follow student activity from one place.</p>
+          <h1>{fullName ? 'Welcome back, ' + fullName.split(' ')[0] : 'Teacher dashboard'}</h1>
+          <p>Manage your classes, examinations and teaching resources.</p>
         </div>
         <button type="button" className="teacher-dashboard-refresh" onClick={() => void load()} disabled={loading}>
-          <RefreshCw size={16} className={loading ? 'teacher-dashboard-spin' : ''} />
-          {loading ? 'Updating' : 'Refresh'}
+          <RefreshCw size={15} className={loading ? 'teacher-dashboard-spin' : ''} />
+          {loading ? 'Refreshing' : 'Refresh'}
         </button>
       </div>
 
-      {error && (
-        <div className="teacher-dashboard-error" role="alert">
-          <span>{error}</span>
-          <button type="button" onClick={() => void load()}>Try again</button>
-        </div>
-      )}
+      {error && <div className="teacher-dashboard-error" role="alert"><span>{error}</span><button type="button" onClick={() => void load()}>Try again</button></div>}
 
-      <div className="teacher-dashboard-stat-grid">
+      <section className="teacher-dashboard-metrics" aria-label="Teaching overview">
         {metrics.map(metric => (
-          <article className="teacher-dashboard-stat" key={metric.label}>
-            <div className={'teacher-dashboard-stat-icon ' + metric.tone}><metric.Icon size={20} /></div>
-            <div className="teacher-dashboard-stat-copy">
-              <span>{metric.label}</span>
-              <strong>{loading ? '—' : metric.value.toLocaleString()}</strong>
-              <small>{metric.note}</small>
-            </div>
+          <article className="teacher-dashboard-metric-card" key={metric.label}>
+            <div className="teacher-dashboard-metric-top"><span>{metric.label}</span><metric.Icon size={17} /></div>
+            <strong>{loading ? '—' : metric.value.toLocaleString()}</strong>
+            <small>{metric.note}</small>
           </article>
         ))}
-      </div>
+      </section>
 
       <section className="teacher-dashboard-quick-section" aria-labelledby="teacher-quick-actions-title">
         <div className="teacher-dashboard-section-heading">
-          <div><h3 id="teacher-quick-actions-title">Quick actions</h3><p>Go straight to the task you need.</p></div>
+          <div><h2 id="teacher-quick-actions-title">Quick actions</h2><p>Common tasks in your teaching workspace.</p></div>
         </div>
         <div className="teacher-dashboard-quick-actions">
-          <button type="button" className="teacher-dashboard-action primary-action" onClick={() => onNavigate('/teacher/exams')}>
-            <span className="teacher-dashboard-action-icon"><FilePlus2 size={19} /></span>
-            <span><b>Create examination</b><small>Use the AI assistant or manual editor</small></span>
-            <ArrowRight size={17} />
+          <button type="button" className="teacher-dashboard-action" onClick={() => onNavigate('/teacher/exams')}>
+            <span className="teacher-dashboard-action-icon"><FilePlus2 size={18} /></span>
+            <span><b>Create examination</b><small>Start with the AI Exam Assistant</small></span>
+            <ArrowUpRight size={16} />
           </button>
           <button type="button" className="teacher-dashboard-action" onClick={() => onNavigate('/teacher/marks-export')}>
-            <span className="teacher-dashboard-action-icon"><Activity size={19} /></span>
-            <span><b>View and export marks</b><small>Review results and prepare Excel reports</small></span>
-            <ArrowRight size={17} />
+            <span className="teacher-dashboard-action-icon"><Activity size={18} /></span>
+            <span><b>View and export marks</b><small>Review results and Excel reports</small></span>
+            <ArrowUpRight size={16} />
           </button>
           <button type="button" className="teacher-dashboard-action" onClick={() => onNavigate('/teacher/identity-review')}>
-            <span className="teacher-dashboard-action-icon"><Users size={19} /></span>
-            <span><b>Review student identity</b><small>Resolve pending identity checks</small></span>
-            <ArrowRight size={17} />
+            <span className="teacher-dashboard-action-icon"><Users size={18} /></span>
+            <span><b>Review student identity</b><small>Check pending identity reviews</small></span>
+            <ArrowUpRight size={16} />
           </button>
         </div>
       </section>
 
-      <div className="teacher-dashboard-data-grid">
-        <section className="teacher-dashboard-panel">
+      <div className="teacher-dashboard-content-grid">
+        <section className="teacher-dashboard-panel teacher-dashboard-classes-panel">
           <div className="teacher-dashboard-panel-head">
-            <div><h3>Classes overview</h3><p>Your S1–S6 class groups and registered students.</p></div>
+            <div><h2>Classes overview</h2><p>Your class groups and registered learners.</p></div>
             <span className="teacher-dashboard-count">{loading ? '—' : classRows.length}</span>
           </div>
           {loading ? <div className="teacher-dashboard-empty">Loading classes…</div> :
             classRows.length ? (
-              <div className="teacher-dashboard-class-list">
-                {classRows.map(item => (
-                  <div className="teacher-dashboard-class-row" key={item.id}>
-                    <span className="teacher-dashboard-class-avatar"><BookOpen size={18} /></span>
-                    <span className="teacher-dashboard-class-name"><b>{item.name}</b><small>{item.sections} section{item.sections === 1 ? '' : 's'}</small></span>
-                    <strong>{item.students.toLocaleString()} <small>students</small></strong>
-                  </div>
-                ))}
+              <div className="teacher-dashboard-table-wrap">
+                <table className="teacher-dashboard-table">
+                  <thead><tr><th>CLASS GROUP</th><th>SECTIONS</th><th>STUDENTS</th></tr></thead>
+                  <tbody>{classRows.map(item => (
+                    <tr key={item.id}>
+                      <td><span className="teacher-dashboard-table-title"><span className="teacher-dashboard-table-icon"><BookOpen size={16}/></span><b>{item.name}</b></span></td>
+                      <td>{item.sections}</td>
+                      <td><strong>{item.students.toLocaleString()}</strong></td>
+                    </tr>
+                  ))}</tbody>
+                </table>
               </div>
-            ) : <div className="teacher-dashboard-empty">No classes are assigned yet. Ask your IT Teacher to set up classes and student records.</div>}
+            ) : <div className="teacher-dashboard-empty"><CircleHelp size={22}/><b>No classes assigned</b><span>Ask your IT Teacher to set up your classes and student records.</span></div>}
         </section>
 
-        <section className="teacher-dashboard-panel">
+        <section className="teacher-dashboard-panel teacher-dashboard-exams-panel">
           <div className="teacher-dashboard-panel-head">
-            <div><h3>Your examinations</h3><p>Recently created examinations and their status.</p></div>
-            <button type="button" onClick={() => onNavigate('/teacher/exams')}>Open builder <ArrowRight size={15} /></button>
+            <div><h2>Recent examinations</h2><p>Your latest created examinations.</p></div>
+            <button type="button" onClick={() => onNavigate('/teacher/exams')}>View all <ArrowUpRight size={14}/></button>
           </div>
           {loading ? <div className="teacher-dashboard-empty">Loading examinations…</div> :
             exams.length ? (
-              <div className="teacher-dashboard-exam-list">
+              <div className="teacher-dashboard-recent-list">
                 {exams.slice(0, 6).map(exam => (
-                  <div className="teacher-dashboard-exam-row" key={exam.id}>
-                    <span className="teacher-dashboard-exam-icon"><ClipboardList size={18} /></span>
-                    <span className="teacher-dashboard-exam-name"><b>{exam.title}</b><small>{exam.questionCount} questions <i>·</i> {exam.assignedStudents} students <i>·</i> {exam.durationMinutes} min</small></span>
+                  <div className="teacher-dashboard-recent-item" key={exam.id}>
+                    <span className="teacher-dashboard-recent-icon"><CalendarDays size={16}/></span>
+                    <span className="teacher-dashboard-recent-copy"><b>{exam.title}</b><small>{exam.questionCount} questions <i>·</i> {exam.assignedStudents} students <i>·</i> {exam.durationMinutes} min</small></span>
                     <span className={'teacher-dashboard-status ' + (exam.status === 'published' ? 'published' : 'draft')}>{exam.status === 'published' ? 'Published' : 'Draft'}</span>
                   </div>
                 ))}
               </div>
-            ) : <div className="teacher-dashboard-empty">You have not created an examination yet. Start with the AI Exam Assistant.</div>}
+            ) : <div className="teacher-dashboard-empty"><ClipboardList size={22}/><b>No examinations yet</b><span>Create your first examination with the AI Exam Assistant.</span></div>}
         </section>
       </div>
     </div>
