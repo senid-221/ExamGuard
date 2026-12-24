@@ -143,7 +143,7 @@ BEGIN
     RAISE EXCEPTION 'TEACHER_CANNOT_READ_PLATFORM_TEXTBOOKS';
   END IF;
   IF NOT has_function_privilege('examguard_platform_app',
-    'public.examguard_platform_add_textbook(uuid,text,text,text,text,text,text,text,text,text,text,integer,bytea) THEN
+    'public.examguard_platform_add_textbook(uuid,text,text,text,text,text,text,text,text,text,text,integer,bytea)', 'EXECUTE') THEN
     RAISE EXCEPTION 'PLATFORM_TEXTBOOK_UPLOAD_FUNCTION_NOT_GRANTED';
   END IF;
 END
