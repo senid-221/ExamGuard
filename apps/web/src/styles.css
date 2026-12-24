@@ -1812,3 +1812,85 @@ table{max-width:100%}
   .teacher-mobile-tools { margin-bottom: 16px; padding: 10px; }
   .teacher-mobile-tools-list button { min-height: 40px; padding: 8px 10px; font-size: 10px; }
 }
+
+
+/* Restore the original Shadcn Admin neutral Teacher workspace shell.
+   ExamGuard brand blue remains reserved for primary actions and active accents. */
+.teacher-portal .portal-side {
+  background: #ffffff !important;
+  color: #3f3f46 !important;
+  border-right: 1px solid #e4e4e7;
+  box-shadow: none;
+}
+.teacher-portal .portal-side .auth-brand { color: #18181b; }
+.teacher-portal .portal-side .auth-brand small { color: #71717a; }
+.teacher-portal .portal-nav-title,
+.teacher-portal .portal-nav-subtitle { color: #71717a !important; }
+.teacher-portal .portal-side button.portal-nav,
+.teacher-portal .portal-side button.portal-nav:visited,
+.teacher-portal .portal-side button.portal-nav:not(.active) {
+  min-height: 40px;
+  border: 1px solid transparent !important;
+  border-radius: 8px;
+  background: transparent !important;
+  background-color: transparent !important;
+  color: #52525b !important;
+  -webkit-text-fill-color: #52525b !important;
+  box-shadow: none !important;
+  font-weight: 500;
+}
+.teacher-portal .portal-side button.portal-nav svg { color: #71717a !important; }
+.teacher-portal .portal-side button.portal-nav:hover:not(:disabled) {
+  border-color: transparent !important;
+  background: #f4f4f5 !important;
+  background-color: #f4f4f5 !important;
+  color: #18181b !important;
+  -webkit-text-fill-color: #18181b !important;
+}
+.teacher-portal .portal-side button.portal-nav.active,
+.teacher-portal .portal-side button.portal-nav.active:hover {
+  border-color: #e4e4e7 !important;
+  background: #f4f4f5 !important;
+  background-color: #f4f4f5 !important;
+  color: #18181b !important;
+  -webkit-text-fill-color: #18181b !important;
+  box-shadow: none !important;
+  font-weight: 600;
+}
+.teacher-portal .portal-side button.portal-nav.active svg { color: #2563eb !important; }
+.teacher-portal .portal-nav-group { border-left-color: transparent !important; }
+.teacher-portal .portal-profile { border-top-color: #e4e4e7 !important; }
+.teacher-portal .portal-profile b { color: #27272a !important; }
+.teacher-portal .portal-profile small { color: #71717a !important; }
+.teacher-portal .portal-profile .avatar { background: #f4f4f5; color: #52525b; }
+.teacher-portal .side-close { color: #52525b; }
+.teacher-portal .portal-header {
+  background: #ffffff;
+  border-bottom-color: #e4e4e7;
+  color: #71717a;
+}
+.teacher-portal .portal-header b { color: #27272a; }
+.teacher-portal .portal-content { color: #27272a; }
+.teacher-portal .portal-mobile-brand { display: none; }
+.teacher-portal .logout {
+  border-color: #e4e4e7;
+  background: #ffffff;
+  color: #52525b;
+}
+.teacher-portal .logout:hover { background: #f4f4f5; }
+.teacher-portal .teacher-mobile-tools-list button.active {
+  border-color: #d4d4d8;
+  background: #f4f4f5;
+  color: #18181b;
+}
+.teacher-portal .teacher-mobile-tools-list button.active svg { color: #2563eb; }
+.teacher-dashboard-home button.primary {
+  background: #2563eb !important;
+  border-color: #2563eb !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+@media (max-width: 760px) {
+  .teacher-portal .portal-side { box-shadow: 12px 0 32px rgba(24,24,27,.08); }
+  .teacher-portal .portal-mobile-brand { display: inline-flex; margin-right: 10px; }
+}
