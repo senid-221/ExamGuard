@@ -1569,6 +1569,7 @@ CREATE POLICY platform_textbooks_teacher_read
   USING (is_published = true);
 
 GRANT SELECT ON public.platform_textbooks TO examguard_app;
+GRANT SELECT ON public.users TO examguard_platform_owner;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.platform_textbooks TO examguard_platform_owner;
 GRANT INSERT ON public.audit_events TO examguard_platform_owner;
 
