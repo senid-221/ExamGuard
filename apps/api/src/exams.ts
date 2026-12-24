@@ -17,6 +17,7 @@ examsRouter.get('/available', requireAuth, requireRoles('student'), async (req, 
        WHERE e.institution_id=$2 AND e.status='published'
          AND (e.starts_at IS NULL OR e.starts_at <= now())
          AND (e.ends_at IS NULL OR e.ends_at > now())
+         AND EXISTS (SELECT 1 FROM exam_assignments ea WHERE ea.exam_id=e.id AND ea.student_id=$1 AND ea.institution_id=$2)
        ORDER BY e.starts_at NULLS FIRST, e.title`,
       [req.user!.id, req.user!.institutionId]
     ));
