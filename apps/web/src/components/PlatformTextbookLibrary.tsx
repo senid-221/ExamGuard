@@ -11,6 +11,14 @@ type Textbook = {
 };
 const API = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 
+const verifiedRebBooks = [
+  { title: 'Mathematics S1 Student Book', subjectName: 'Mathematics', gradeLevel: 'S1', publisher: 'Rwanda Basic Education Board (REB)', edition: 'Student Book', sourcePlatform: 'REB e-Learning', sourceUrl: 'https://elearning.reb.rw/pluginfile.php/86879/mod_resource/content/1/Math%20S1-SB.pdf', curriculumVersion: 'Rwanda CBC' },
+  { title: 'English S2 Student Book', subjectName: 'English', gradeLevel: 'S2', publisher: 'Rwanda Basic Education Board (REB)', edition: 'Student Book', sourcePlatform: 'REB e-Learning', sourceUrl: 'https://elearning.reb.rw/pluginfile.php/10097/mod_resource/content/1/English%20S2%20SB.pdf', curriculumVersion: 'Rwanda CBC' },
+  { title: 'Biology S4 Student Book', subjectName: 'Biology', gradeLevel: 'S4', publisher: 'Rwanda Basic Education Board (REB)', edition: 'First Edition', sourcePlatform: 'REB e-Learning', sourceUrl: 'https://elearning.reb.rw/pluginfile.php/35932/mod_resource/content/1/Biology%20S4%20%20SB.pdf', curriculumVersion: 'Rwanda CBC' },
+  { title: 'Chemistry S5 Student Book', subjectName: 'Chemistry', gradeLevel: 'S5', publisher: 'Rwanda Basic Education Board (REB)', edition: 'Student Book', sourcePlatform: 'REB e-Learning', sourceUrl: 'https://elearning.reb.rw/pluginfile.php/36276/mod_resource/content/1/Chemistry%20%20S5%20Students%20Book.pdf', curriculumVersion: 'Rwanda CBC' },
+  { title: 'Biology S6 Student Book', subjectName: 'Biology', gradeLevel: 'S6', publisher: 'Rwanda Basic Education Board (REB)', edition: 'First Edition', sourcePlatform: 'REB e-Learning', sourceUrl: 'https://elearning.reb.rw/pluginfile.php/42660/mod_resource/content/1/Biology%20Book%20S6.pdf', curriculumVersion: 'Rwanda CBC' }
+] as const;
+
 export function PlatformTextbookLibrary({ accessToken }: { accessToken: string }) {
   const [books, setBooks] = useState<Textbook[]>([]);
   const emptyForm = { title: '', subjectName: '', subjectCode: '', gradeLevel: '', publisher: '', edition: '', sourcePlatform: 'REB e-Learning', sourceUrl: '', curriculumVersion: 'Rwanda CBC', unitTopics: '' };
@@ -73,6 +81,13 @@ export function PlatformTextbookLibrary({ accessToken }: { accessToken: string }
     finally { setClassifying(false); }
   }
 
+
+  function chooseOfficialBook(book: typeof verifiedRebBooks[number]) {
+    setForm({ ...emptyForm, ...book });
+    setFile(null);
+    setError('');
+    setNotice('Official REB source selected. Review the details, then import the PDF into the shared library.');
+  }
 
   async function importOfficial() {
     if (!form.title.trim() || !form.subjectName.trim() || !form.gradeLevel.trim() || !form.sourceUrl.trim()) {
@@ -137,6 +152,8 @@ export function PlatformTextbookLibrary({ accessToken }: { accessToken: string }
     <div className="register-card-heading"><BookOpen size={22}/><div><h2>Central Textbook Library</h2><p>Add official curriculum books once and classify them by subject, grade, curriculum and units. AI will automatically find the right book for each teacher request.</p></div></div>
     {error && <div className="admin-alert error">{error}</div>}
     {notice && <div className="admin-alert success">{notice}</div>}
+    <div className="admin-toolbar"><div><h2>Verified REB book sources</h2><p>Choose a verified official PDF source to prefill its class, subject and link. Then review and import it.</p></div></div>
+    <div className="admin-staff-list">{verifiedRebBooks.map(book=><div key={book.gradeLevel + '-' + book.subjectName}><span className="staff-avatar"><BookOpen size={17}/></span><span><b>{book.title}</b><small>{book.gradeLevel} · {book.subjectName} · REB e-Learning</small></span><Button type="button" variant="outline" disabled={busy || classifying} onClick={()=>chooseOfficialBook(book)}>Select</Button></div>)}</div>
     <div className="admin-approval-fields">
       <label>Textbook title<Input value={form.title} onChange={e=>setForm(v=>({...v,title:e.target.value}))} placeholder="e.g. Senior 2 Mathematics"/></label>
       <label>Subject<Input value={form.subjectName} onChange={e=>setForm(v=>({...v,subjectName:e.target.value}))} placeholder="Use the same subject name shown to teachers"/></label>
