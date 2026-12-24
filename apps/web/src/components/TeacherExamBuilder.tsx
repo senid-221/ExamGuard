@@ -153,7 +153,7 @@ export function TeacherExamBuilder({ accessToken }: { accessToken: string }) {
     finally { setBusy(false); }
   }
 
-  function useChatDraft(draft: { questions: Array<{ type: string; question: string; options?: string[]; correctAnswer?: unknown; modelAnswer?: string; points?: number }> }) {
+  function useChatDraft(draft: { title?: string; instructions?: string; durationMinutes?: number; subject?: string; questions: Array<{ type: string; question: string; options?: string[]; correctAnswer?: unknown; modelAnswer?: string; points?: number }> }) {
     const imported: Question[] = draft.questions.map(q => ({
       type: q.type === 'multiple_choice' ? 'single_choice' : (['single_choice','true_false','short_answer','essay'].includes(q.type) ? q.type : 'short_answer') as Question['type'],
       prompt: String(q.question ?? ''),
@@ -162,8 +162,15 @@ export function TeacherExamBuilder({ accessToken }: { accessToken: string }) {
       points: Math.max(0.25, Number(q.points) || 1)
     }));
     setQuestions(imported);
+    if (draft.title) setTitle(draft.title);
+    if (draft.instructions) setInstructions(draft.instructions);
+    if (draft.durationMinutes) setDurationMinutes(Math.max(1, Math.min(600, draft.durationMinutes)));
+    if (draft.subject) {
+      const matchedSubject = subjects.find(subject => subject.name.trim().toLowerCase() === draft.subject!.trim().toLowerCase());
+      if (matchedSubject) setSubjectId(matchedSubject.id);
+    }
     setActiveTab('create');
-    setNotice('AI exam draft imported. Review every question and answer before saving.');
+    setNotice('AI exam draft imported. Review every question, answer, marks and source before saving.');
     setError('');
   }
 
