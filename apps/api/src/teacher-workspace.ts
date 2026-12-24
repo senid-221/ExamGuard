@@ -5,7 +5,6 @@ import { withTenant } from './db.js';
 
 export const teacherWorkspaceRouter = Router();
 const selectionSchema = z.object({
-  subjectId: z.string().uuid(),
   classIds: z.array(z.string().uuid()).min(1).max(40)
 });
 
@@ -53,11 +52,6 @@ teacherWorkspaceRouter.post('/students', requireAuth, requireRoles('teacher'), a
     if (!parsed.success) return res.status(400).json({ error: 'INVALID_SELECTION', details: parsed.error.flatten() });
     const institutionId = req.user!.institutionId!;
     const students = await withTenant(institutionId, async client => {
-      const subject = await client.query(
-        'SELECT id FROM subjects WHERE id=$1 AND institution_id=$2',
-        [parsed.data.subjectId, institutionId]
-      );
-      if (!subject.rowCount) return null;
       const classes = await client.query(
         `WITH RECURSIVE selected_classes AS (
            SELECT id, parent_id FROM institution_classes
@@ -82,7 +76,6 @@ teacherWorkspaceRouter.post('/students', requireAuth, requireRoles('teacher'), a
       );
       return result.rows;
     });
-    if (students === null) return res.status(404).json({ error: 'SUBJECT_NOT_FOUND' });
     res.json({ students });
   } catch (error) { next(error); }
 });
