@@ -1055,3 +1055,48 @@ button,a,input,textarea{outline-offset:2px}button:focus-visible,a:focus-visible,
   .it-management-main { padding: 22px 14px; }
   .it-panel, .it-class-card { padding: 16px; }
 }
+/* AutoExam-inspired ExamGuard AI experience — retains ExamGuard branding. */
+.teacher-ai-chat-heading{align-items:center}
+.teacher-ai-brand{display:flex;align-items:center;gap:10px;flex:0 0 auto}
+.teacher-ai-brand .brand-logo-image{display:block;max-width:112px;height:34px;object-fit:contain}
+.teacher-ai-brand-divider{width:1px;height:32px;background:#dce4f0}
+.teacher-ai-reference-picker{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.teacher-ai-secure-note{display:inline-flex;align-items:center;gap:5px;color:#315fba;font-size:10px;font-weight:700;white-space:nowrap}
+.teacher-ai-exam-spec{display:grid;gap:12px;padding:16px;background:#f7f9ff;border:1px solid #dce6fa;border-radius:12px}
+.teacher-ai-spec-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+.teacher-ai-spec-grid span{display:grid;gap:4px;min-width:0;padding:9px;background:#fff;border:1px solid #e5eaf3;border-radius:8px}
+.teacher-ai-spec-grid small{color:#7a879a;font-size:9px}
+.teacher-ai-spec-grid strong{color:#2c3c56;font-size:12px;overflow-wrap:anywhere}
+.teacher-ai-blueprint-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.teacher-ai-loading-card{display:flex;align-items:center;gap:13px;max-width:82%;padding:14px;background:#fff;border:1px solid #dce5f3;border-radius:13px;box-shadow:0 5px 18px rgba(35,62,105,.06)}
+.teacher-ai-loading-card>div{display:grid;gap:6px;min-width:0}
+.teacher-ai-loading-card b{color:#2e4161;font-size:12px}
+.teacher-ai-loading-card p{margin:0;color:#728098;font-size:10px;line-height:1.5}
+.teacher-ai-loading-orbit{display:grid;place-items:center;flex:0 0 42px;width:42px;height:42px;border:1px solid #dbe7ff;border-radius:50%;background:#f2f6ff;animation:teacher-ai-pulse 1.8s ease-in-out infinite}
+.teacher-ai-loading-orbit .brand-logo-image{width:28px;height:28px;object-fit:contain}
+.teacher-ai-progress-track{height:4px;overflow:hidden;background:#e8eef8;border-radius:99px}
+.teacher-ai-progress-track span{display:block;width:38%;height:100%;background:#326bd1;border-radius:99px;animation:teacher-ai-progress 1.5s ease-in-out infinite}
+.teacher-ai-error{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;background:#fff7f6;border:1px solid #f2d2ce;border-radius:9px;color:#9d3931;font-size:11px}
+.teacher-ai-error .text-button{flex:0 0 auto}
+.teacher-ai-welcome .brand-logo-image{max-width:150px;height:44px;object-fit:contain}
+.teacher-ai-draft-ready{background:#f7faff;border-color:#dce7f8}
+.teacher-ai-draft-ready>div{color:#2458a6}
+.teacher-ai-draft-ready p,.teacher-ai-draft-ready li{color:#526781}
+@keyframes teacher-ai-progress{0%{transform:translateX(-120%)}100%{transform:translateX(310%)}}
+@keyframes teacher-ai-pulse{0%,100%{transform:scale(.96);box-shadow:0 0 0 0 rgba(50,107,209,.08)}50%{transform:scale(1.04);box-shadow:0 0 0 7px rgba(50,107,209,.08)}}
+@media(max-width:680px){
+ .teacher-ai-chat-heading{flex-wrap:wrap}
+ .teacher-ai-brand{width:100%;padding-bottom:8px;border-bottom:1px solid #e7edf5}
+ .teacher-ai-brand-divider{display:none}
+ .teacher-ai-reference-picker{align-items:flex-start;flex-direction:column}
+ .teacher-ai-spec-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .teacher-ai-loading-card{max-width:100%}
+ .teacher-ai-blueprint-actions{align-items:stretch;flex-direction:column}
+ .teacher-ai-blueprint-actions button{width:100%;justify-content:center}
+}
+@media(prefers-reduced-motion:reduce){
+ .teacher-ai-loading-orbit,.teacher-ai-progress-track span,.teacher-ai-spin{animation:none!important}
+}
+
+.gform-brand-mark .brand-logo-image{display:block;width:auto;height:31px;max-width:112px;object-fit:contain}
+.gform-brand-mark{display:flex;align-items:center;justify-content:center;min-width:0}
