@@ -5,7 +5,8 @@ type Subject = { id: string; name: string };
 type Document = { id: string; subjectId: string; fileName: string; fileSizeBytes: number; createdAt: string; subjectName?: string };
 const API = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 
-export function TeacherBookLibrary({ accessToken, subjects }: { accessToken: string; subjects: Subject[] }) {
+export function TeacherBookLibrary({ accessToken }: { accessToken: string }) {
+  const [subjects, setSubjects] = useState<Subject[]>([]);
   const [subjectId, setSubjectId] = useState(subjects[0]?.id ?? '');
   const [documents, setDocuments] = useState<Document[]>([]);
   const [topic, setTopic] = useState('');
@@ -25,7 +26,17 @@ export function TeacherBookLibrary({ accessToken, subjects }: { accessToken: str
     if (!response.ok) throw new Error(data.message || data.error || 'Could not load reference books.');
     setDocuments(data.documents ?? []);
   }
-  useEffect(() => { void refresh().catch(e => setError(e.message)); }, [accessToken]);
+  useEffect(() => {
+    void Promise.all([
+      refresh(),
+      fetch(API + '/api/teacher-workspace/options', { headers }).then(async response => {
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.message || data.error || 'Could not load subjects.');
+        setSubjects(data.subjects ?? []);
+        if (data.subjects?.[0]?.id) setSubjectId(data.subjects[0].id);
+      })
+    ]).catch(e => setError(e instanceof Error ? e.message : 'Could not load teacher resources.'));
+  }, [accessToken]);
 
   async function upload(file?: File) {
     if (!file) return;
