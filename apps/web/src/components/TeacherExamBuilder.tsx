@@ -27,6 +27,7 @@ export function TeacherExamBuilder({ accessToken }: { accessToken: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [activeTab, setActiveTab] = useState<'create' | 'mine' | 'published'>('create');
 
   async function loadExams() {
     const r = await fetch(API + '/api/teacher-exams', { headers });
@@ -92,6 +93,12 @@ export function TeacherExamBuilder({ accessToken }: { accessToken: string }) {
   return <section className="dashboard-module teacher-exam-builder">
     <div className="module-heading"><span className="module-icon"><ClipboardList size={19}/></span><div className="module-heading-copy"><h2>Exam Builder — Manual & AI</h2><p>Tegura ikizamini intoki cyangwa winjize ibibazo byateguwe na AI, ubisuzume, ubike cyangwa utangaze.</p></div></div>
     {error && <div className="error">{error}</div>}{notice && <div className="notice">{notice}</div>}
+    <div className="exam-builder-tabs" role="tablist" aria-label="Exam Builder sections">
+      <button type="button" role="tab" aria-selected={activeTab === 'create'} className={activeTab === 'create' ? 'active' : ''} onClick={() => setActiveTab('create')}><Plus size={16}/> Create Exam</button>
+      <button type="button" role="tab" aria-selected={activeTab === 'mine'} className={activeTab === 'mine' ? 'active' : ''} onClick={() => setActiveTab('mine')}>My Exams <span>{exams.length}</span></button>
+      <button type="button" role="tab" aria-selected={activeTab === 'published'} className={activeTab === 'published' ? 'active' : ''} onClick={() => setActiveTab('published')}>Published Exams <span>{exams.filter(ex => ex.status === 'published').length}</span></button>
+    </div>
+    {activeTab === 'create' && <div className="exam-builder-panel">
     <div className="teacher-prep-settings">
       <label><b>Umutwe w’ikizamini</b><input value={title} onChange={e=>setTitle(e.target.value)} placeholder="Urugero: Mathematics — Term 1"/></label>
       <label><b>Isomo</b><select value={subjectId} onChange={e=>setSubjectId(e.target.value)}>{subjects.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
@@ -108,6 +115,7 @@ export function TeacherExamBuilder({ accessToken }: { accessToken: string }) {
     </div>
     <div className="teacher-class-picker"><h3>Shyiramo ibibazo AI yateguye</h3><p className="muted">Koresha AI draft yo muri Textbook Library, ukoporore JSON uyishyire hano. Banza usuzume ibibazo n’ibisubizo.</p><textarea rows={6} value={aiJson} onChange={e=>setAiJson(e.target.value)} placeholder='Paste AI JSON draft here…'/><button type="button" className="text-button" onClick={importAiDraft} disabled={!aiJson.trim()}>Injiza ibibazo bya AI</button></div>
     <div className="teacher-prep-settings"><button type="button" className="primary" disabled={busy} onClick={()=>void save(false)}><Save size={16}/> Bika nka Draft</button><button type="button" className="primary" disabled={busy} onClick={()=>void save(true)}><Send size={16}/> Tangaza ikizamini</button></div>
-    <div className="teacher-class-picker"><h3>Ibizamini wateguye</h3>{exams.map(ex=><div className="teacher-book-row" key={ex.id}><b>{ex.title}</b><span>{ex.status} · {ex.questionCount} questions · {ex.assignedStudents} students</span></div>)}{!exams.length&&<p className="muted">Nta kizamini urategura.</p>}</div>
+    </div>}
+    {activeTab !== 'create' && <div className="teacher-class-picker"><h3>{activeTab === 'published' ? 'Published Exams' : 'My Exams'}</h3>{exams.filter(ex => activeTab === 'published' ? ex.status === 'published' : true).map(ex=><div className="teacher-book-row" key={ex.id}><div><b>{ex.title}</b><small>{ex.status === 'published' ? 'Published' : 'Draft'} · {ex.questionCount} questions · {ex.assignedStudents} students</small></div><span>{ex.durationMinutes} min</span></div>)}{!exams.filter(ex => activeTab === 'published' ? ex.status === 'published' : true).length&&<p className="muted">{activeTab === 'published' ? 'No published exams yet.' : 'Nta kizamini urategura.'}</p>}</div>}
   </section>;
 }
