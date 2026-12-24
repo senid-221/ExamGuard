@@ -1390,3 +1390,53 @@ table{max-width:100%}
  .teacher-ai-starter-prompts button{width:100%;text-align:left}
  .teacher-ai-chat-compose{padding:9px}
 }
+
+
+/* Final responsive shell and ExamGuard editor surfaces. */
+.portal-mobile-brand{display:none;min-width:0;align-items:center}
+.teacher-portal .portal-header{gap:12px}
+.teacher-portal .portal-header .side-menu{display:none}
+.teacher-exam-builder.gform-shell{background:#f7f9fc;border:0;border-radius:16px;padding:18px;box-shadow:none}
+.gform-accent{display:none}
+.gform-title-card{padding-top:20px;border-top:3px solid #2563eb}
+.gform-card{border-color:#e1e8f2;border-radius:13px;box-shadow:0 2px 8px rgba(24,39,75,.035)}
+.gform-question-card{border-left:1px solid #e1e8f2}
+.gform-question-number{background:#eff6ff;color:#2563eb}
+.gform-icon-button:hover:not(:disabled){background:#eff6ff;color:#1d4ed8}
+.gform-shell .exam-builder-tabs{display:flex;gap:6px;overflow-x:auto;flex-wrap:nowrap;scrollbar-width:thin}
+.gform-shell .exam-builder-tabs button{flex:0 0 auto;white-space:nowrap;padding-inline:13px}
+.gform-shell .exam-builder-tabs button.active{background:#2563eb;color:#fff}
+.gform-intro{padding:4px 2px 12px}
+.gform-intro h2{font-size:21px;letter-spacing:-.5px}
+.gform-intro p{max-width:680px;line-height:1.6}
+.gform-top-actions .primary{background:#2563eb}
+.gform-top-actions .primary:hover:not(:disabled){background:#1d4ed8}
+@media(max-width:760px){
+ .teacher-portal .portal-header{height:60px;padding:0 12px;gap:9px}
+ .teacher-portal .portal-header .side-menu{display:grid;place-items:center;flex:0 0 36px;width:36px;height:36px;border:1px solid #e2e8f0;border-radius:9px;background:#fff;color:#334155}
+ .portal-mobile-brand{display:flex}
+ .portal-mobile-brand .brand-logo-image{height:28px;max-width:125px}
+ .teacher-portal .portal-header>div{flex:1;min-width:0}
+ .teacher-portal .portal-header>div b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px}
+ .teacher-portal .portal-header .logout{min-height:36px;padding:7px 9px;font-size:10px}
+ .teacher-portal .portal-header .logout svg{width:14px;height:14px}
+ .teacher-portal .portal-side{width:min(292px,88vw);padding:18px 14px;box-shadow:18px 0 45px rgba(15,35,70,.18)}
+ .teacher-portal .portal-side.open{transform:translateX(0)}
+ .teacher-portal .portal-side .portal-brand-row{padding-bottom:23px}
+ .teacher-portal .portal-nav{min-height:44px;border-radius:9px}
+ .teacher-exam-builder.gform-shell{padding:10px;border-radius:12px}
+ .gform-topbar{padding-bottom:14px}
+ .gform-brand b{font-size:13px}
+ .gform-shell .exam-builder-tabs{margin:12px -1px 15px;padding:4px}
+ .gform-shell .exam-builder-tabs button{min-height:40px;padding:9px 11px;font-size:10px}
+ .gform-intro h2{font-size:18px}
+}
+@media(max-width:390px){
+ .portal-mobile-brand .brand-logo-image{height:25px;max-width:105px}
+ .teacher-portal .portal-header{gap:6px;padding-inline:8px}
+ .teacher-portal .portal-header .logout{padding:6px}
+ .teacher-portal .portal-header .logout{font-size:0}
+ .teacher-portal .portal-header .logout svg{width:16px;height:16px}
+ .gform-top-actions{display:grid;grid-template-columns:1fr 1fr}
+ .gform-top-actions .gform-save-state{grid-column:1/-1}
+}
