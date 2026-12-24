@@ -1540,3 +1540,21 @@ END
 $rls$;
 
 COMMIT;
+
+
+-- SOURCE: database/migrations/032_teacher_workspace_read_grants.sql
+-- Least-privilege read access for Teacher Exam Preparation. RLS continues
+-- to restrict both tables to the transaction-local institution context.
+BEGIN;
+GRANT SELECT ON TABLE public.subjects, public.institutions TO examguard_app;
+DO $verify$
+BEGIN
+  IF NOT has_table_privilege('examguard_app', 'public.subjects', 'SELECT')
+     OR NOT has_table_privilege('examguard_app', 'public.institutions', 'SELECT')
+     OR NOT has_table_privilege('examguard_runtime', 'public.subjects', 'SELECT')
+     OR NOT has_table_privilege('examguard_runtime', 'public.institutions', 'SELECT') THEN
+    RAISE EXCEPTION 'TEACHER_WORKSPACE_READ_GRANTS_VERIFICATION_FAILED';
+  END IF;
+END
+$verify$;
+COMMIT;

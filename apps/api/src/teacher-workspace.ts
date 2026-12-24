@@ -13,20 +13,34 @@ teacherWorkspaceRouter.get('/options', requireAuth, requireRoles('teacher'), asy
   try {
     const institutionId = req.user!.institutionId!;
     const data = await withTenant(institutionId, async client => {
-      const [institution, subjects, classes] = await Promise.all([
-        client.query('SELECT id, name FROM institutions WHERE id=$1', [institutionId]),
-        client.query('SELECT id, name, code FROM subjects WHERE institution_id=$1 ORDER BY name', [institutionId]),
-        client.query(
-          `SELECT c.id, c.name, c.grade, c.section, c.parent_id AS "parentId",
-                  count(u.id)::int AS "studentCount"
-           FROM institution_classes c
-           LEFT JOIN users u ON u.class_id=c.id AND u.role::text='student' AND u.is_active=true
-           WHERE c.institution_id=$1
-           GROUP BY c.id
-           ORDER BY c.grade, c.parent_id NULLS FIRST, c.section NULLS FIRST`,
-          [institutionId]
-        )
-      ]);
+      // Keep the default S1-S6 parent classes available even if an IT Teacher
+      // has not opened the Classes & Students page yet.
+      await client.query(
+        `INSERT INTO institution_classes(institution_id, grade, name, created_by)
+         SELECT $1, grade, 'S' || grade::text, $2
+         FROM generate_series(1, 6) AS series(grade)
+         ON CONFLICT(institution_id, name) DO NOTHING`,
+        [institutionId, req.user!.id]
+      );
+      // Use one query at a time on this checked-out pg client.
+      const institution = await client.query(
+        'SELECT id, name FROM institutions WHERE id=$1',
+        [institutionId]
+      );
+      const subjects = await client.query(
+        'SELECT id, name, code FROM subjects WHERE institution_id=$1 ORDER BY name',
+        [institutionId]
+      );
+      const classes = await client.query(
+        `SELECT c.id, c.name, c.grade, c.section, c.parent_id AS "parentId",
+                count(u.id)::int AS "studentCount"
+         FROM institution_classes c
+         LEFT JOIN users u ON u.class_id=c.id AND u.role::text='student' AND u.is_active=true
+         WHERE c.institution_id=$1
+         GROUP BY c.id
+         ORDER BY c.grade, c.parent_id NULLS FIRST, c.section NULLS FIRST`,
+        [institutionId]
+      );
       return { institution: institution.rows[0] ?? null, subjects: subjects.rows, classes: classes.rows };
     });
     res.json(data);
