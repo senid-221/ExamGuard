@@ -37,7 +37,7 @@ teacherExamsRouter.get('/', requireAuth, requireRoles('teacher'), async (req, re
        LEFT JOIN exam_assignments ea ON ea.exam_id=e.id AND ea.institution_id=e.institution_id
        LEFT JOIN exam_questions eq ON eq.exam_id=e.id
        WHERE e.institution_id=$1 AND e.created_by=$2
-       GROUP BY e.id ORDER BY e.created_at DESC LIMIT 100`,
+       GROUP BY e.id ORDER BY e.title LIMIT 100`,
       [req.user!.institutionId, req.user!.id]
     ));
     res.json({ exams: exams.rows });
