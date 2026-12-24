@@ -107,11 +107,11 @@ teacherLibraryRouter.post('/exam-chat', ...teacherOnly, async (req, res, next) =
 
     const docs = await withTenant(req.user!.institutionId!, async client => {
       const result = await client.query(
-        \`SELECT d.id,d.file_name,d.file_data,s.id AS subject_id,s.name AS subject_name
+        `SELECT d.id,d.file_name,d.file_data,s.id AS subject_id,s.name AS subject_name
          FROM teacher_reference_documents d
          JOIN subjects s ON s.id=d.subject_id AND s.institution_id=d.institution_id
          WHERE d.institution_id=$1 AND d.uploaded_by=$2 AND d.id=ANY($3::uuid[])
-         ORDER BY d.file_name\`,
+         ORDER BY d.file_name`,
         [req.user!.institutionId, req.user!.id, parsed.data.documentIds]
       );
       return result.rows;
@@ -125,11 +125,11 @@ teacherLibraryRouter.post('/exam-chat', ...teacherOnly, async (req, res, next) =
     }
 
     const conversation = parsed.data.messages.map(message =>
-      \`\${message.role === 'assistant' ? 'AI assistant' : 'Teacher'}: \${message.content}\`
+      `${message.role === 'assistant' ? 'AI assistant' : 'Teacher'}: ${message.content}`
     ).join('\\n');
     const content: any[] = [{
       type: 'input_text',
-      text: \`You are ExamGuard's teacher-facing exam preparation assistant. Have a natural, concise chat with the teacher. Your first task is to collect and confirm all four required details: (1) subject, (2) topic, (3) unit, and (4) textbook page range. The teacher may say "whole book" instead of a page range. Ask only for missing details, preferably one clear question at a time. The available reference book subject is "\${docs[0].subject_name}". Confirm the teacher's subject matches it; if not, explain that they must select a reference book for that subject. Do not claim you have read a page unless the attached PDF supports it.
+      text: `You are ExamGuard's teacher-facing exam preparation assistant. Have a natural, concise chat with the teacher. Your first task is to collect and confirm all four required details: (1) subject, (2) topic, (3) unit, and (4) textbook page range. The teacher may say "whole book" instead of a page range. Ask only for missing details, preferably one clear question at a time. The available reference book subject is "${docs[0].subject_name}". Confirm the teacher's subject matches it; if not, explain that they must select a reference book for that subject. Do not claim you have read a page unless the attached PDF supports it.
 
 When all four details are present and the subject matches the selected reference books, generate a draft of 10 questions unless the teacher requested another count (maximum 30). Use a balanced mix of multiple choice, true/false, and short answer unless the teacher requested specific types or difficulty. Use ONLY the attached PDF textbooks and ONLY the requested page range as the factual source. Do not use outside knowledge. Do not invent facts, quotations, or page references. If page numbering is unclear or the requested pages are unavailable, ask the teacher to clarify instead of generating. Each question must include a sourceReference with the actual PDF page number when identifiable; otherwise say "Page not identified". For multiple choice, provide four options and one correct answer. For true/false, provide a correct answer. For short answer and essay, provide a model answer and marking points. All generated content is a draft for teacher review and must never be published automatically.
 
@@ -137,17 +137,17 @@ Return a JSON object only with this shape:
 {"reply":"message to show the teacher","ready":false,"examSpec":{"subject":"","topic":"","unit":"","pageRange":"","questionCount":10,"difficulty":"medium"},"draft":null}
 When ready is true, draft must be {"questions":[{"type":"multiple_choice|true_false|short_answer|essay","question":"...","options":["..."],"correctAnswer":"...","modelAnswer":"...","markingPoints":["..."],"sourceReference":"...","points":1}],"sourceNotes":["..."]}.
 Conversation so far:
-\${conversation}\`
+${conversation}`
     }];
     for (const doc of docs) content.push({
       type: 'input_file',
       filename: doc.file_name,
-      file_data: \`data:application/pdf;base64,\${Buffer.from(doc.file_data).toString('base64')}\`
+      file_data: `data:application/pdf;base64,${Buffer.from(doc.file_data).toString('base64')}`
     });
 
     const response = await fetch('https://api.openai.com/v1/responses', {
       method: 'POST',
-      headers: { Authorization: \`Bearer \${apiKey}\`, 'Content-Type': 'application/json' },
+      headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         model: process.env.OPENAI_MODEL || 'gpt-6.2-sol',
         store: false,
