@@ -121,7 +121,7 @@ export default function App() {
     if (role === 'student' && !studentRoutes.includes(pathname) && !isStudentExamRoute) navigate('/student/dashboard');
     else if (role === 'platform_admin' && pathname !== '/platform/dashboard') navigate('/platform/dashboard');
     else if (role === 'institution_admin' && pathname !== '/institution/dashboard') navigate('/institution/dashboard');
-    else if (role === 'it_teacher' && !['/it-teacher/dashboard', '/it-teacher/students', '/it-teacher/staff'].includes(pathname)) navigate('/it-teacher/dashboard');
+    else if (role === 'it_teacher' && !['/it-teacher/dashboard', '/it-teacher/students', '/it-teacher/staff', '/it-teacher/subjects'].includes(pathname)) navigate('/it-teacher/dashboard');
     else if (role === 'teacher' && !['/teacher/dashboard','/teacher/identity-review','/teacher/ai-marking','/teacher/proctor-signals','/teacher/marks-export'].includes(pathname)) navigate('/teacher/dashboard');
   }, [session, pathname, kioskMode, isAllowedKioskStudentRoute]);
 
