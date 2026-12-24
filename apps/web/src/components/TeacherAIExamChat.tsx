@@ -1,7 +1,9 @@
 import { useState } from 'react';
-import { BrainCircuit, Send, Sparkles, RefreshCw, CheckCircle2, BookOpen } from 'lucide-react';
+import { BrainCircuit, Send, Sparkles, RefreshCw, CheckCircle2, BookOpen, ArrowRight, RotateCcw, ShieldCheck } from 'lucide-react';
+import { BrandLogo } from './BrandLogo.js';
 
 type ChatMessage = { role: 'user' | 'assistant'; content: string };
+type ExamSpec = { subject: string; gradeLevel: string; topic: string; unit: string; pageRange?: string };
 type ExamDraft = { questions: Array<{ type: string; question: string; options?: string[]; correctAnswer?: unknown; modelAnswer?: string; markingPoints?: string[]; sourceReference?: string; points?: number }>; sourceNotes?: string[] };
 const API = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 
@@ -15,72 +17,132 @@ export function TeacherAIExamChat({ accessToken, onUseDraft }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [sources, setSources] = useState<string[]>([]);
-  const [examSpec, setExamSpec] = useState<{subject?:string;gradeLevel?:string;topic?:string;unit?:string;pageRange?:string}|null>(null);
+  const [examSpec, setExamSpec] = useState<ExamSpec | null>(null);
+  const [blueprintReady, setBlueprintReady] = useState(false);
+  const [phase, setPhase] = useState<'chat' | 'matching' | 'generating'>('chat');
+  const [retryText, setRetryText] = useState('');
 
-  async function sendMessage() {
-    const text = message.trim();
-    if (!text || busy) return;
-    const nextMessages: ChatMessage[] = [...messages, { role: 'user', content: text }];
-    setMessages(nextMessages);
-    setMessage('');
-    setError('');
+  async function requestAssistant(nextMessages: ChatMessage[], approveBlueprint = false, retrying = false) {
+    if (busy) return;
     setBusy(true);
+    setError('');
     setDraft(null);
+    setPhase(approveBlueprint ? 'generating' : 'matching');
     try {
       const response = await fetch(API + '/api/teacher-library/exam-chat', {
         method: 'POST',
         headers: { Authorization: 'Bearer ' + accessToken, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: nextMessages })
+        body: JSON.stringify({
+          messages: nextMessages,
+          ...(approveBlueprint && examSpec ? { approveBlueprint: true, examSpec } : {})
+        })
       });
       const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.message || data.error || data.status || 'The AI assistant could not respond.');
-      setMessages([...nextMessages, { role: 'assistant', content: data.reply }]);
+      if (!response.ok) {
+        const messages: Record<string, string> = {
+          AI_DISABLED: 'AI exam assistance is currently unavailable. Please contact your administrator.',
+          AI_NOT_CONFIGURED: 'The AI service is not configured yet. Please contact your administrator.',
+          AI_PROVIDER_ERROR: 'The AI service could not complete this request. Please try again.',
+          AI_INVALID_QUESTION_DRAFT: 'The AI returned an incomplete question draft. Please retry.'
+        };
+        throw new Error(messages[data.error] || data.message || data.error || data.status || 'The AI assistant could not respond.');
+      }
+      if (!retrying && !approveBlueprint) setMessages(nextMessages);
+      if (data.reply) setMessages(current => [...(retrying || approveBlueprint ? current : nextMessages), { role: 'assistant', content: data.reply }]);
       setSources(data.groundedIn ?? []);
-      setExamSpec(data.examSpec ?? null);
-      if (data.ready && data.draft) setDraft(data.draft);
+      setExamSpec(data.examSpec ?? examSpec);
+      setBlueprintReady(Boolean(data.blueprintReady));
+      if (data.ready && data.draft) {
+        setDraft(data.draft);
+        setBlueprintReady(false);
+      }
+      setRetryText('');
     } catch (e) {
-      setMessages(messages);
-      setMessage(text);
+      setRetryText(approveBlueprint ? '' : (nextMessages[nextMessages.length - 1]?.content ?? ''));
       setError(e instanceof Error ? e.message : 'The AI assistant could not respond.');
-    } finally { setBusy(false); }
+    } finally {
+      setBusy(false);
+      setPhase('chat');
+    }
+  }
+
+  async function sendMessage() {
+    const text = message.trim();
+    if (!text || busy) return;
+    const nextMessages = [...messages, { role: 'user' as const, content: text }];
+    setMessages(nextMessages);
+    setMessage('');
+    setBlueprintReady(false);
+    setExamSpec(null);
+    await requestAssistant(nextMessages);
+  }
+
+  async function approveBlueprint() {
+    if (!examSpec || busy) return;
+    await requestAssistant(messages, true);
+  }
+
+  async function retryRequest() {
+    if (!retryText || busy) return;
+    const nextMessages = [...messages, { role: 'user' as const, content: retryText }];
+    setMessages(nextMessages);
+    setMessage('');
+    await requestAssistant(nextMessages, false, true);
   }
 
   return <section className="teacher-ai-exam-chat">
     <div className="teacher-ai-chat-heading">
+      <div className="teacher-ai-brand"><BrandLogo size="sm"/><span className="teacher-ai-brand-divider"/></div>
       <span className="teacher-ai-chat-icon"><BrainCircuit size={20}/></span>
-      <div><h3>AI Exam Assistant</h3><p>Tell AI what exam you need. It automatically finds the matching approved textbook using subject, grade, unit and topic classification.</p></div>
+      <div><h3>AI Exam Assistant</h3><p>Prepare a curriculum-aligned exam from the official books in ExamGuard's central library.</p></div>
     </div>
     <div className="teacher-ai-reference-picker">
-      <div><b><BookOpen size={16}/> Automatic textbook matching</b><small>You do not need to search for or select books. ExamGuard AI selects matching official curriculum resources from the central catalog.</small></div>
+      <div><b><BookOpen size={16}/> Automatic textbook matching</b><small>ExamGuard finds the matching approved textbook using subject, class, topic and unit. You do not need to upload a book.</small></div>
+      <span className="teacher-ai-secure-note"><ShieldCheck size={14}/> Teacher approval required</span>
     </div>
     {examSpec && <div className="teacher-ai-exam-spec">
-      <b>Exam requirements identified</b>
-      <p>{[examSpec.subject,examSpec.gradeLevel,examSpec.topic,examSpec.unit].filter(Boolean).join(' · ')}</p>
-      {examSpec.pageRange && <small>Pages: {examSpec.pageRange}</small>}
-      {!examSpec.pageRange && <small>AI will use the relevant pages for the selected unit and topic.</small>}
+      <b>{blueprintReady ? 'Review your exam blueprint' : 'Exam requirements identified'}</b>
+      <div className="teacher-ai-spec-grid">
+        <span><small>Subject</small><strong>{examSpec.subject}</strong></span>
+        <span><small>Class</small><strong>{examSpec.gradeLevel}</strong></span>
+        <span><small>Topic</small><strong>{examSpec.topic}</strong></span>
+        <span><small>Unit</small><strong>{examSpec.unit}</strong></span>
+      </div>
+      <small>{examSpec.pageRange ? 'Textbook pages: ' + examSpec.pageRange : 'Pages: AI will use the relevant pages for this topic and unit.'}</small>
+      {blueprintReady && <div className="teacher-ai-blueprint-actions">
+        <button type="button" className="primary" disabled={busy} onClick={() => void approveBlueprint()}><CheckCircle2 size={16}/> Approve blueprint &amp; generate</button>
+        <button type="button" className="text-button" disabled={busy} onClick={() => { setBlueprintReady(false); setExamSpec(null); setMessage('Please revise the exam requirements: '); }}>Revise requirements</button>
+      </div>}
     </div>}
     <div className="teacher-ai-chat-window" aria-live="polite">
       {!messages.length && <div className="teacher-ai-welcome">
+        <BrandLogo size="lg"/>
         <Sparkles size={22}/>
         <b>Let's prepare your exam.</b>
-        <p>Tell me what you need. I will ask for the subject, class/grade, topic and unit, then find the right official textbook automatically.</p>
-        <small>Page numbers are optional. You can specify a range or let AI use the relevant pages for the unit.</small>
+        <p>Tell me the subject, class (S1–S6), topic and unit. I will find the matching official textbook and show you a blueprint to approve before generating questions.</p>
+        <small>Page numbers are optional. If you leave them blank, AI uses the relevant pages for the selected unit and topic.</small>
       </div>}
       {messages.map((item, index) => <div className={'teacher-ai-message ' + item.role} key={index}>
-        <span>{item.role === 'assistant' ? 'AI Assistant' : 'You'}</span><p>{item.content}</p>
+        <span>{item.role === 'assistant' ? 'ExamGuard AI' : 'You'}</span><p>{item.content}</p>
       </div>)}
-      {busy && <div className="teacher-ai-message assistant"><span>AI Assistant</span><p><RefreshCw size={14} className="teacher-ai-spin"/> Checking curriculum classification and matching textbooks…</p></div>}
+      {busy && <div className="teacher-ai-loading-card">
+        <span className="teacher-ai-loading-orbit"><BrandLogo size="sm"/></span>
+        <div><b>{phase === 'generating' ? 'Preparing your examination' : 'Finding your curriculum resources'}</b>
+          <p>{phase === 'generating' ? 'Reading the approved textbook and creating balanced questions…' : 'Checking the subject, class and matching official textbooks…'}</p>
+          <div className="teacher-ai-progress-track"><span/></div>
+        </div>
+      </div>}
     </div>
-    {error && <div className="error">{error}</div>}
+    {error && <div className="teacher-ai-error"><span>{error}</span>{retryText && <button type="button" className="text-button" onClick={() => void retryRequest()}><RotateCcw size={14}/> Retry</button>}</div>}
     <div className="teacher-ai-chat-compose">
-      <textarea rows={3} value={message} onChange={e => setMessage(e.target.value)} placeholder="Describe the exam you want to prepare…" onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void sendMessage(); } }}/>
-      <button type="button" className="primary" disabled={busy || !message.trim()} onClick={() => void sendMessage()}>{busy ? <RefreshCw size={16}/> : <Send size={16}/>} Send</button>
+      <textarea rows={3} value={message} onChange={e => setMessage(e.target.value)} placeholder="e.g. Prepare an S2 Biology exam on cells, Unit 3…" onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void sendMessage(); } }}/>
+      <button type="button" className="primary" disabled={busy || !message.trim()} onClick={() => void sendMessage()}>{busy ? <RefreshCw size={16} className="teacher-ai-spin"/> : <Send size={16}/>} Send</button>
     </div>
     {draft && <div className="teacher-ai-draft-ready">
-      <div><CheckCircle2 size={19}/><b>Exam draft is ready for review</b></div>
-      <p>Generated {draft.questions.length} questions using: {sources.join(', ')}. Review and edit every question before saving or publishing.</p>
+      <div><CheckCircle2 size={19}/><b>Your exam draft is ready</b></div>
+      <p>Generated {draft.questions.length} questions using: {sources.join(', ')}. Review every question, answer and source reference in the editor before saving or publishing.</p>
       {draft.sourceNotes?.length ? <ul>{draft.sourceNotes.map((note, index) => <li key={index}>{note}</li>)}</ul> : null}
-      <button type="button" className="primary" onClick={() => onUseDraft(draft)}>Use this draft in Exam Builder</button>
+      <button type="button" className="primary" onClick={() => onUseDraft(draft)}>Open questions in Exam Builder <ArrowRight size={16}/></button>
     </div>}
   </section>;
 }
