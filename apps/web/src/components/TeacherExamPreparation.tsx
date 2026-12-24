@@ -50,8 +50,8 @@ export function TeacherExamPreparation({ accessToken }: { accessToken: string })
   }
 
   async function loadStudents() {
-    if (!subjectId || !classIds.length) {
-      setError('Hitamo isomo nibura kimwe n’icyiciro kimwe.');
+    if (!classIds.length) {
+      setError('Banza uhitemo icyiciro kugira ngo ubone abanyeshuri bacyo.');
       return;
     }
     setBusy(true);
@@ -60,7 +60,7 @@ export function TeacherExamPreparation({ accessToken }: { accessToken: string })
       const response = await fetch(API + '/api/teacher-workspace/students', {
         method: 'POST',
         headers: { Authorization: 'Bearer ' + accessToken, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ subjectId, classIds })
+        body: JSON.stringify({ classIds })
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.message || data.error || 'Could not load students for this selection.');
@@ -113,7 +113,7 @@ export function TeacherExamPreparation({ accessToken }: { accessToken: string })
         </div>
         {roots.length === 0 && <div className="teacher-classes-empty"><Users size={20}/><span><b>No classes found</b><small>Classes created by your institution will appear here.</small></span></div>}
       </div>
-      <button className="primary" onClick={() => void loadStudents()} disabled={busy || !subjects.length || !subjectId || !classIds.length}>
+      <button type="button" className="primary" onClick={() => void loadStudents()} disabled={busy || !classIds.length}>
         {busy ? <><RefreshCw size={16}/> Loading students…</> : <><Users size={16}/> Show students</>}
       </button>
       {loaded && <div className="teacher-student-selection">
@@ -127,7 +127,7 @@ export function TeacherExamPreparation({ accessToken }: { accessToken: string })
           <input type="checkbox" checked={studentIds.includes(student.id)} onChange={() => toggleStudent(student.id)}/>
           <span><b>{student.fullName}</b><small>{student.sdmsCode || 'No SDMS code'}</small></span>
         </label>)}
-        {students.length === 0 && <p>No active students were found in the selected classes.</p>}
+        {students.length === 0 && <p>No students were found in the selected classes.</p>}
       </div>}
       <div className="teacher-shuffle-options">
         <h3><Shuffle size={17}/> Question and answer order</h3>
