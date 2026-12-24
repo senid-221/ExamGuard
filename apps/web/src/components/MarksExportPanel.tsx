@@ -37,7 +37,6 @@ export function MarksExportPanel({ accessToken }: { accessToken: string }) {
       <label className="export-label">Select examination<select value={examId} onChange={e => setExamId(e.target.value)} disabled={loading || exams.length === 0}><option value="">{exams.length ? 'Choose an examination' : 'No examinations available'}</option>{exams.map(exam => <option key={exam.id} value={exam.id}>{exam.title}</option>)}</select></label>
       <Button className="export-button" onClick={() => void download()} disabled={loading || downloading || exams.length === 0}><Download size={16}/>{downloading ? 'Preparing Excel file…' : 'Download marks spreadsheet'}</Button>
       {loading && <span className="export-loading"><LoaderCircle size={14}/> Loading examinations…</span>}
-      <p className="module-footnote">Students who have not attempted the selected exam are included with a “not_started” status. Marks remain blank until grading is completed.</p>
     </CardContent>
   </Card>;
 }
