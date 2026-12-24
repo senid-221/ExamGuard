@@ -23,11 +23,11 @@ CREATE POLICY exam_assignments_tenant_policy ON public.exam_assignments
     institution_id = NULLIF(current_setting('app.institution_id', true), '')::uuid
     AND EXISTS (
       SELECT 1 FROM public.examinations e
-      WHERE e.id = exam_id AND e.institution_id = institution_id
+      WHERE e.id = exam_id AND e.institution_id = exam_assignments.institution_id
     )
     AND EXISTS (
       SELECT 1 FROM public.users u
-      WHERE u.id = student_id AND u.institution_id = institution_id
+      WHERE u.id = student_id AND u.institution_id = exam_assignments.institution_id
         AND u.role::text = 'student'
     )
   );
