@@ -50,7 +50,7 @@ export function IdentityReviewPanel({ accessToken }: Props) {
   return <Card className="dashboard-module">
     <CardHeader><div className="module-heading"><span className="module-icon"><ScanFace size={19}/></span><div className="module-heading-copy"><div className="module-title-line"><CardTitle>Student identity review</CardTitle><Badge variant={pending ? 'secondary' : 'outline'}>{pending} pending</Badge></div><CardDescription>Verify AI-assisted face matches before allowing an exam attempt.</CardDescription></div><Button variant="outline" size="sm" onClick={() => void load()}><RefreshCw size={14}/> Refresh</Button></div></CardHeader>
     <CardContent>
-      <div className="module-note"><ShieldAlert size={16}/><span>The match category is reported by the student browser and is not a server-verified biometric result. View the protected SDMS photo and physically confirm the student before deciding. Never approve or reject from the AI label alone.</span></div>
+      <div className="module-note"><ShieldAlert size={16}/><span>AI face-match results are only indicators. Check the student's identity yourself before making a decision.</span></div>
       {error && <div className="error">{error}</div>}
       {reviews.length === 0 ? <div className="module-empty"><UserRoundCheck size={25}/><b>No identity reviews yet</b><span>New face-match reviews will appear here.</span></div> :
         <div className="module-list">{reviews.map(review => <article className="module-list-item" key={review.id}>

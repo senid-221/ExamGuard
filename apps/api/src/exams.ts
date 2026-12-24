@@ -48,7 +48,7 @@ examsRouter.post('/:examId/start', requireAuth, requireRoles('student'), async (
         : await client.query('SELECT id, started_at, status FROM exam_attempts WHERE exam_id=$1 AND student_id=$2', [exam.id, req.user!.id]);
       const attempt = attemptResult.rows[0];
       if (attempt.status !== 'in_progress') return { error: 'ATTEMPT_ALREADY_FINISHED' as const, status: attempt.status };
-      // Questions are deliberately withheld until a teacher approves the SDMS identity check.
+      // Face Matching is disabled; exam questions are released after secure kiosk activation.
       return { exam, attempt, questions: [] };
     });
     if (result && 'error' in result) return res.status(result.error === 'EXAM_NOT_AVAILABLE' ? 404 : 409).json(result);
@@ -69,12 +69,6 @@ examsRouter.get('/attempts/:attemptId', requireAuth, requireRoles('student'), as
         [parsed.data, req.user!.id, req.user!.institutionId]
       );
       if (!attempt.rowCount) return null;
-      const identity = await client.query(
-        `SELECT status FROM student_identity_match_reviews
-         WHERE attempt_id=$1 AND student_id=$2 AND institution_id=$3`,
-        [parsed.data, req.user!.id, req.user!.institutionId]
-      );
-      if (identity.rows[0]?.status !== 'approved') return { identityApprovalRequired: true, attempt: attempt.rows[0], questions: [] };
       const questions = await client.query(
         `SELECT q.id, q.question_type, q.prompt, q.options,
                 COALESCE(eq.points_override, q.points) AS points, eq.position,
@@ -99,11 +93,6 @@ examsRouter.put('/attempts/:attemptId/answers/:questionId', requireAuth, require
     const body = answerBody.safeParse(req.body);
     if (!attemptId.success || !questionId.success || !body.success) return res.status(400).json({ error: 'INVALID_INPUT' });
     const result = await withTenant(req.user!.institutionId!, async client => {
-      const identity = await client.query(
-        `SELECT status FROM student_identity_match_reviews WHERE attempt_id=$1 AND student_id=$2 AND institution_id=$3`,
-        [attemptId.data, req.user!.id, req.user!.institutionId]
-      );
-      if (identity.rows[0]?.status !== 'approved') return false;
       const active = await client.query(
         `SELECT a.id FROM exam_attempts a JOIN examinations e ON e.id=a.exam_id
          WHERE a.id=$1 AND a.student_id=$2 AND a.institution_id=$3 AND a.status='in_progress'

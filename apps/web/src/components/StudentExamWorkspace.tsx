@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { BookOpenCheck, Clock3, LogOut } from 'lucide-react';
 import { BrandLogo } from './BrandLogo';
 import { ExamGuardMonitor } from './ExamGuardMonitor';
-import { LocalFaceMatch } from './LocalFaceMatch';
+import { KioskExamActivation } from './KioskExamActivation';
 import { LocalProctorMonitor } from './LocalProctorMonitor';
 
 type Exam = { id: string; title: string; instructions: string | null; duration_minutes: number; attempt_id: string | null; attempt_status: string | null; started_at: string | null };
@@ -215,47 +215,19 @@ export function StudentExamWorkspace({ accessToken, fullName, pathname, onNaviga
   }, [active, identityApproved]);
 
   if (active) return <div className="student-exam-shell">
-    <LocalFaceMatch accessToken={accessToken} attemptId={active.attempt.id} onReviewPending={() => setIdentityApproved(false)} onApproved={(startedAt) => {
-      void (async () => {
-        // Require the managed Microsoft Edge profile; the local Agent will relaunch this exact profile in kiosk mode.
-        if (!navigator.userAgent.includes('Edg/')) throw new Error('Open ExamGuard using the ExamGuard desktop shortcut in Microsoft Edge.');
-        // Device identity comes from the loopback-only Windows Agent, never from a user-entered device ID.
-        const challengeBytes = crypto.getRandomValues(new Uint8Array(32));
-        const challenge = Array.from(challengeBytes, value => value.toString(16).padStart(2, '0')).join('');
-        const localResponse = await fetch(`http://127.0.0.1:17831/status?challenge=${challenge}`, { mode: 'cors', cache: 'no-store' });
-        if (!localResponse.ok) throw new Error('ExamGuard Windows Kiosk Agent is not responding. Contact the school IT Teacher.');
-        const localAgent = await localResponse.json();
-        if (!localAgent.deviceId) throw new Error('This Windows PC is not enrolled in ExamGuard Kiosk Management.');
-        if (!localAgent.challengeSignature) throw new Error('The local Agent could not prove this school device identity.');
-        const kiosk = await request('/kiosk/sessions/start', 'POST', { attemptId: active.attempt.id, deviceId: localAgent.deviceId, challenge, challengeSignature: localAgent.challengeSignature });
-        const sessionId = kiosk.session?.id;
-        if (!sessionId) throw new Error('The server did not create a kiosk session.');
-        // Wait for the local Agent to receive the signed lease and enter kiosk mode.
-        let kioskReady = false;
-        for (let i = 0; i < 60; i++) {
-          const statusResponse = await fetch('http://127.0.0.1:17831/status', { mode: 'cors', cache: 'no-store' });
-          if (statusResponse.ok) {
-            const status = await statusResponse.json();
-            if (status.activeSessionId === sessionId) { kioskReady = true; break; }
-          }
-          await new Promise(resolve => window.setTimeout(resolve, 500));
-        }
-        if (!kioskReady) throw new Error('Windows Kiosk did not confirm the exam session. Do not continue; ask the IT Teacher to check the enrolled PC.');
-        const data = await request(`/exams/attempts/${active.attempt.id}`);
-        if (data.identityApprovalRequired) throw new Error('Teacher approval is not yet available.');
-        const initial: Record<string, unknown> = {};
-        for (const q of data.questions as Question[]) if (q.answer !== null && q.answer !== undefined) initial[q.id] = q.answer;
-        setAnswers(initial);
-        setActive(current => current ? { ...current, attempt: { ...data.attempt, started_at: startedAt }, questions: data.questions } : current);
-        setIdentityApproved(true);
-      })().catch(e => setError(e instanceof Error ? e.message : 'Could not activate the approved exam and Windows kiosk.'));
+    <KioskExamActivation accessToken={accessToken} attemptId={active.attempt.id} onActivated={(data) => {
+      const initial: Record<string, unknown> = {};
+      for (const q of data.questions as Question[]) if (q.answer !== null && q.answer !== undefined) initial[q.id] = q.answer;
+      setAnswers(initial);
+      setActive(current => current ? { ...current, attempt: data.attempt, questions: data.questions } : current);
+      setIdentityApproved(true);
     }} />
     {identityApproved && <LocalProctorMonitor attemptId={active.attempt.id} accessToken={accessToken} onCameraState={handleCameraState} />}
     {identityApproved && <ExamGuardMonitor attemptId={active.attempt.id} accessToken={accessToken} startedAt={active.attempt.started_at} durationMinutes={active.exam.duration_minutes} apiBaseUrl={API} onFinished={status => { setFinished(status === 'voided' ? 'Your attempt was ended after a second integrity incident.' : 'Your examination has been submitted.'); setActive(null); onNavigate('/student/dashboard'); void loadExams(); }} />}
     <main className="student-exam-content"><div className="student-exam-heading"><div><span className="eyebrow">SECURE EXAMINATION</span><h1>{active.exam.title}</h1><p>{active.exam.instructions || 'Read each question carefully and submit before the timer ends.'}</p></div><button className="primary" onClick={submit} disabled={busy || !identityApproved || !cameraHealthy}>Submit exam</button></div>
       {error && <div className="error">{error}</div>}
       {teacherWarning && <div className="notice" role="alert"><b>Teacher warning</b><p>{teacherWarning}</p></div>}
-      {!identityApproved ? <div className="notice">Your exam questions are locked until your teacher confirms the SDMS identity check. Keep the camera page open or contact your supervisor.</div> : !cameraHealthy ? <div className="notice">Camera connection lost. Your exam questions are locked until your teacher requests a reconnect and you confirm camera access. The exam timer continues.</div> : <>{active.questions.map((q, index) => <section className="student-question" key={q.id}><div className="student-question-meta"><b>Question {index + 1}</b><span>{q.points} points</span></div><h2>{q.prompt}</h2>
+      {!identityApproved ? <div className="notice">Starting your secure Windows kiosk session. Keep this page open.</div> : !cameraHealthy ? <div className="notice">Camera connection lost. Reconnect your camera to continue. The exam timer continues.</div> : <>{active.questions.map((q, index) => <section className="student-question" key={q.id}><div className="student-question-meta"><b>Question {index + 1}</b><span>{q.points} points</span></div><h2>{q.prompt}</h2>
         {Array.isArray(q.options) && q.options.length > 0 ? <div className="student-options">{q.options.map((option: any, i) => { const value = typeof option === 'string' ? option : String(option.value ?? option.id ?? option.label ?? i); const label = typeof option === 'string' ? option : String(option.label ?? option.text ?? value); return <label key={value}><input type={q.question_type === 'multiple_choice' ? 'checkbox' : 'radio'} name={q.id} checked={q.question_type === 'multiple_choice' ? Array.isArray(answers[q.id]) && (answers[q.id] as unknown[]).includes(value) : answers[q.id] === value} onChange={e => { if (q.question_type === 'multiple_choice') { const prev = Array.isArray(answers[q.id]) ? answers[q.id] as string[] : []; void saveAnswer(q.id, e.target.checked ? [...prev, value] : prev.filter(x => x !== value)); } else void saveAnswer(q.id, value); }} /><span>{label}</span></label>; })}</div> : <textarea value={String(answers[q.id] ?? '')} onChange={e => { setAnswers(current => ({ ...current, [q.id]: e.target.value })); }}  placeholder="Type your answer here…" rows={4} />}
       </section>)}
       <button className="primary full" onClick={submit} disabled={busy || !identityApproved || !cameraHealthy}>Submit examination</button></>}
@@ -282,7 +254,7 @@ export function StudentExamWorkspace({ accessToken, fullName, pathname, onNaviga
         {loading ? <p>Loading examination…</p> : selectedExam ? <section className="student-instructions-card">
           <div className="student-instructions-row"><Clock3/><div><b>Duration</b><span>{selectedExam.duration_minutes} minutes</span></div></div>
           <div className="student-instructions-copy"><b>Instructions from your teacher</b><p>{selectedExam.instructions || 'Read each question carefully. Your answers are saved as you work. Submit your examination before the timer ends.'}</p></div>
-          <div className="student-instructions-copy"><b>Before you begin</b><ul><li>Use a stable internet connection and keep this page open.</li><li>Allow camera access for identity verification.</li><li>Complete the examination independently.</li><li>Your answers will be submitted when the timer expires.</li></ul></div>
+          <div className="student-instructions-copy"><b>Before you begin</b><ul><li>Use a stable internet connection and keep this page open.</li><li>Allow camera access for AI exam monitoring.</li><li>Complete the examination independently.</li><li>Your answers will be submitted when the timer expires.</li></ul></div>
           <div className="secure-preflight-notice"><b>Secure Exam Mode is required</b><p>Before continuing, ExamGuard checks camera access and enters fullscreen. Keep this page open throughout the examination. Your browser cannot block every other app or device.</p></div><button className="primary" onClick={() => void prepareSecureExam(selectedExam)} disabled={busy || Boolean(selectedExam.attempt_status && selectedExam.attempt_status !== 'in_progress')}>{busy ? 'Checking device…' : selectedExam.attempt_status === 'in_progress' ? 'Resume in Secure Exam Mode' : selectedExam.attempt_status ? 'Already completed' : 'Run device check and begin'}</button>
         </section> : <div className="student-empty">This examination is not available.</div>}
       </> : <>

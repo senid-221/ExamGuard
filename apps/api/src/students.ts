@@ -103,8 +103,20 @@ studentsRouter.post('/import', requireAuth, requireRoles('it_teacher'), async(re
     if(!body.success)return res.status(400).json({error:'INVALID_IMPORT_INPUT',message:'Choose a class and a valid Excel workbook.'});
     const buffer=Buffer.from(body.data.fileBase64,'base64');
     if(buffer.length>1_500_000)return res.status(413).json({error:'FILE_TOO_LARGE',message:'Excel workbook must be smaller than 1.5 MB.'});
+    // Excel table metadata is optional for this import. Some spreadsheet
+    // editors write table relationships that ExcelJS cannot resolve and its
+    // worksheet model loader then crashes while reading table.name. Ignore
+    // tableParts and read the underlying worksheet cells instead.
     const workbook=new ExcelJS.Workbook();
-    await workbook.xlsx.load(buffer as any);
+    try {
+      await workbook.xlsx.load(buffer as any, { ignoreNodes: ['tableParts'] });
+    } catch (error) {
+      console.error('[students/import] workbook parsing failed', error);
+      return res.status(400).json({
+        error: 'INVALID_EXCEL_WORKBOOK',
+        message: 'The Excel file could not be read. Save it as a standard .xlsx workbook and try again.'
+      });
+    }
     const sheet=workbook.worksheets[0];
     if(!sheet)return res.status(400).json({error:'EMPTY_WORKBOOK'});
     const header=sheet.getRow(1).values as unknown[];
@@ -151,8 +163,10 @@ studentsRouter.post('/import', requireAuth, requireRoles('it_teacher'), async(re
             : 'This record conflicts with an existing database record.';
         } else if (e?.code === '23503') {
           reason = 'The selected class or account reference is no longer valid. Refresh the class list and try again.';
+        } else if (e?.code === '23502' && e?.table === 'users' && e?.column === 'email') {
+          reason = 'Database migration required: the users.email column must allow NULL for SDMS-based student accounts. Ask the administrator to apply migration 031_student_email_nullable.sql.';
         } else if (e?.code === '23502') {
-          reason = 'A required student field is missing. Check the SDMS Code and Full Name.';
+          reason = 'A required database field is missing. Contact the system administrator with the import row number.';
         } else if (e?.code === '23514') {
           reason = 'One of the student details does not meet the database validation rules. Check the SDMS Code and Full Name.';
         } else if (e?.code === '42501') {

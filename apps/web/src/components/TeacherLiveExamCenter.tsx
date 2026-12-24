@@ -155,7 +155,7 @@ export function TeacherLiveExamCenter({ accessToken }: { accessToken: string }) 
         <span className="module-icon module-icon-amber"><Activity size={19}/></span>
         <div className="module-heading-copy">
           <div className="module-title-line"><CardTitle>Live Exam Control Center</CardTitle><Badge variant={visible.length ? 'secondary' : 'outline'}>{visible.length} active</Badge></div>
-          <CardDescription>Live student sessions, security status, teacher actions and examination reports. Refreshes every 5 seconds.</CardDescription>
+          <CardDescription>View active student sessions and examination status.</CardDescription>
         </div>
         <div className="module-actions">
           <Button variant="outline" size="sm" disabled={refreshing} onClick={() => void load()}><RefreshCw size={14}/>Refresh</Button>
@@ -178,11 +178,11 @@ export function TeacherLiveExamCenter({ accessToken }: { accessToken: string }) 
             {examOptions.map(exam => <option key={exam.id} value={exam.id}>{exam.title}</option>)}
           </select>
         </label>
-        <span className="module-footnote">Online = heartbeat received in the last 30 seconds.</span>
+        
       </div>
       {error && <div className="error">{error}</div>}
       {loading ? <div className="module-empty"><span className="ui-spinner"/><span>Loading active examinations…</span></div> :
-        visible.length === 0 ? <div className="module-empty"><Activity size={25}/><b>No active examination sessions</b><span>Students will appear here after starting an examination and passing identity approval.</span></div> :
+        visible.length === 0 ? <div className="module-empty"><Activity size={25}/><b>No active examination sessions</b><span>Students will appear here when they start an examination.</span></div> :
         <div className="live-exam-list">{visible.map(attempt => {
           const cameraOk = attempt.camera_healthy === true;
           const fullOk = attempt.fullscreen_active === true;
