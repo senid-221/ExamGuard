@@ -586,3 +586,13 @@ button,a,input,textarea{outline-offset:2px}button:focus-visible,a:focus-visible,
   opacity: .55;
   cursor: not-allowed;
 }
+
+/* Dedicated Teacher Exam Builder navigation tabs */
+.exam-builder-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0 20px;padding:6px;background:#eef3fb;border:1px solid #dce6f5;border-radius:13px}
+.exam-builder-tabs button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:9px 14px;border:1px solid transparent;border-radius:9px;background:transparent;color:#40516d;font:inherit;font-weight:650;cursor:pointer}
+.exam-builder-tabs button.active{background:#2563eb;color:#fff;box-shadow:0 2px 7px rgba(37,99,235,.18)}
+.exam-builder-tabs button span{display:inline-grid;place-items:center;min-width:21px;height:21px;padding:0 6px;border-radius:999px;background:rgba(100,116,139,.14);font-size:12px}
+.exam-builder-tabs button.active span{background:rgba(255,255,255,.2);color:#fff}
+.exam-builder-panel{display:grid;gap:16px}
+.exam-builder-panel>.teacher-class-picker,.exam-builder-panel>.teacher-prep-settings{margin-top:4px}
+@media(max-width:560px){.exam-builder-tabs{display:grid;grid-template-columns:1fr}.exam-builder-tabs button{width:100%}}
