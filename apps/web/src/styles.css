@@ -1100,3 +1100,118 @@ button,a,input,textarea{outline-offset:2px}button:focus-visible,a:focus-visible,
 
 .gform-brand-mark .brand-logo-image{display:block;width:auto;height:31px;max-width:112px;object-fit:contain}
 .gform-brand-mark{display:flex;align-items:center;justify-content:center;min-width:0}
+
+
+/* Mobile and tablet layout hardening across ExamGuard workspaces. */
+*,*::before,*::after{box-sizing:border-box}
+html,body,#root{max-width:100%;min-width:320px}
+body{overflow-x:hidden}
+img,svg,video,canvas{max-width:100%}
+button,a,input,select,textarea{touch-action:manipulation}
+.portal-content,.portal-main,.dashboard-module,.dashboard-modules,.teacher-exam-builder,.it-management-main{min-width:0;max-width:100%}
+.dashboard-modules{grid-template-columns:repeat(2,minmax(0,1fr))}
+.dashboard-modules>*{min-width:0;max-width:100%}
+.table-scroll,.it-table-wrap,.admin-table-wrap,.teacher-table-wrap{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+table{max-width:100%}
+.teacher-book-row,.teacher-class-option,.teacher-student-option{min-width:0}
+.teacher-book-row>*{min-width:0;overflow-wrap:anywhere}
+.portal-header>div{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.portal-header .logout{flex:0 0 auto;min-height:40px}
+.portal-nav{min-height:44px}
+.gform-top-actions,.gform-bottom-actions,.gform-section-label,.teacher-ai-blueprint-actions{min-width:0}
+.gform-top-actions button,.gform-bottom-actions button{min-height:42px}
+.gform-meta-grid>*{min-width:0}
+.gform-meta-grid input,.gform-meta-grid select,.gform-question-tools input,.gform-answer-key select,.gform-ai-card textarea{max-width:100%;min-width:0}
+.gform-question-card,.gform-card{min-width:0;max-width:100%}
+.gform-option-row input{min-width:0}
+@media(max-width:900px){
+ .portal-content{padding:26px 20px}
+ .dashboard-modules{gap:14px}
+ .dashboard-module .ui-card-header{padding:17px 18px 0}
+ .dashboard-module .ui-card-content{padding:14px 18px 18px}
+ .it-management-main{padding:24px 16px}
+ .it-classes{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:760px){
+ .portal-header{gap:8px}
+ .portal-header>div{flex:1}
+ .portal-content{padding:22px 14px}
+ .page-heading{margin-bottom:18px}
+ .page-heading h1{font-size:clamp(22px,6vw,28px);line-height:1.2;overflow-wrap:anywhere}
+ .page-heading p{font-size:13px;line-height:1.55}
+ .registration-grid,.dashboard-modules{grid-template-columns:minmax(0,1fr)}
+ .dashboard-modules{gap:13px;margin-top:16px}
+ .dashboard-module .ui-card-header{padding:16px 16px 0}
+ .dashboard-module .ui-card-content{padding:13px 16px 16px}
+ .form-panel,.info-panel,.welcome-panel{min-width:0;padding:17px}
+ .stack{gap:14px}
+ .stack label{font-size:13px}
+ .stack input,.stack select,.stack textarea{font-size:16px;min-height:44px}
+ .portal-header .logout{padding:8px 10px;font-size:12px}
+ .portal-header .logout svg{width:15px;height:15px}
+ .it-management-header{height:auto;min-height:62px;padding:10px 14px;gap:10px;flex-wrap:wrap}
+ .it-user{max-width:100%;flex-wrap:wrap}
+ .it-tabs{max-width:100%;overflow-x:auto;white-space:nowrap;-webkit-overflow-scrolling:touch}
+ .it-tabs button{flex:0 0 auto;min-height:44px}
+ .it-classes,.it-student-grid{grid-template-columns:minmax(0,1fr)}
+ .it-panel,.it-class-card{min-width:0;padding:15px}
+ .it-subclass-row{gap:8px;flex-wrap:wrap}
+ .it-subclass-row button,.it-add-subclass button,.it-results button{min-height:40px}
+ .teacher-exam-builder.gform-shell{padding:10px}
+ .gform-topbar{gap:12px}
+ .gform-brand{min-width:0}
+ .gform-top-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .gform-save-state{grid-column:1/-1;overflow-wrap:anywhere}
+ .gform-top-actions button{min-width:0;min-height:44px;padding:9px 8px;font-size:12px}
+ .gform-card{padding:14px}
+ .gform-title-field input,.gform-description-field textarea,.gform-meta-grid input,.gform-meta-grid select,.gform-question-prompt,.gform-option-row input,.gform-question-tools input,.gform-answer-key select,.gform-ai-card textarea{font-size:16px!important}
+ .gform-question-layout{grid-template-columns:minmax(0,1fr);gap:10px}
+ .gform-question-tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+ .gform-question-tools label{width:auto;min-width:0}
+ .gform-question-tools .gform-icon-button{margin:0;justify-content:center;min-height:42px}
+ .gform-question-tools .gform-icon-button small{font-size:11px}
+ .gform-option-row{gap:6px}
+ .gform-option-row input{width:100%}
+ .gform-assignment-card .teacher-class-grid,.gform-student-list{grid-template-columns:minmax(0,1fr)}
+ .gform-section-label{gap:10px}
+ .gform-section-label .primary{width:100%;justify-content:center;min-height:44px}
+ .gform-bottom-actions{grid-template-columns:minmax(0,1fr);gap:8px}
+ .gform-bottom-actions button{width:100%;min-height:46px}
+ .teacher-ai-exam-chat,.teacher-ai-chat-window,.teacher-ai-reference-picker{min-width:0;max-width:100%}
+ .teacher-ai-chat-window{max-height:60vh;padding:12px}
+ .teacher-ai-chat-compose textarea{font-size:16px}
+ .teacher-ai-reference-list{grid-template-columns:minmax(0,1fr)}
+ .kiosk-shell{padding:14px!important}
+ .kiosk-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .kiosk-device-grid{grid-template-columns:minmax(0,1fr)}
+ .kiosk-section{padding:14px}
+ .kiosk-section-head{align-items:flex-start;flex-direction:column}
+ .kiosk-section-head>*{max-width:100%}
+ .student-workspace-content,.student-exam-content{padding:22px 14px 36px}
+ .student-workspace-header{gap:10px}
+ .student-exam-heading{gap:12px}
+ .student-question{padding:15px}
+ .student-question h2{font-size:16px;line-height:1.55}
+ .student-options label{min-height:44px;font-size:14px}
+}
+@media(max-width:420px){
+ .portal-header{padding:0 10px}
+ .portal-content{padding:18px 10px}
+ .portal-header .logout{gap:5px;padding:7px 8px}
+ .dashboard-module .ui-card-header{padding:14px 13px 0}
+ .dashboard-module .ui-card-content{padding:12px 13px 14px}
+ .it-management-main{padding:18px 10px}
+ .it-panel,.it-class-card{padding:13px}
+ .gform-top-actions{grid-template-columns:minmax(0,1fr)}
+ .gform-save-state{grid-column:auto}
+ .gform-top-actions button{width:100%}
+ .gform-question-tools{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .kiosk-stats{grid-template-columns:minmax(0,1fr)}
+ .kiosk-token-row{align-items:stretch}
+ .kiosk-token-row .kiosk-btn{width:100%}
+ .student-exam-card{padding:14px}
+ .student-user{gap:8px;font-size:12px}
+}
+@media(hover:none){
+ .kiosk-device:hover,.kiosk-btn:hover{transform:none}
+}
