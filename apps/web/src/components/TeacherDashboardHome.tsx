@@ -6,7 +6,6 @@ type Exam = { id: string; title: string; status: string; durationMinutes: number
 
 export function TeacherDashboardHome({ accessToken, fullName }: {
   accessToken: string;
-  onNavigate: (path: string) => void;
   fullName?: string;
 }) {
   const [classes, setClasses] = useState<SchoolClass[]>([]);
