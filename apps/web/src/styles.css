@@ -468,3 +468,43 @@ button,a,input,textarea{outline-offset:2px}button:focus-visible,a:focus-visible,
   background: #b91c1c;
   border-color: #b91c1c;
 }
+
+
+/* Teacher workspace taskbar: professional blue navigation, scoped to Teacher role. */
+.teacher-portal .portal-side {
+  background: #1e40af;
+  color: #eff6ff;
+}
+.teacher-portal .portal-side .auth-brand small {
+  color: #bfdbfe;
+}
+.teacher-portal .portal-nav-title {
+  color: #bfdbfe;
+}
+.teacher-portal .portal-nav {
+  color: #dbeafe;
+}
+.teacher-portal .portal-nav:hover {
+  background: #2563eb;
+  color: #fff;
+}
+.teacher-portal .portal-nav.active {
+  background: #1e3a8a;
+  color: #fff;
+  box-shadow: inset 3px 0 0 #93c5fd;
+}
+.teacher-portal .portal-nav-group {
+  border-left-color: #60a5fa;
+}
+.teacher-portal .portal-nav-subtitle {
+  color: #bfdbfe;
+}
+.teacher-portal .portal-profile {
+  border-top-color: #3b82f6;
+}
+.teacher-portal .portal-profile b {
+  color: #fff;
+}
+.teacher-portal .portal-profile small {
+  color: #dbeafe;
+}
