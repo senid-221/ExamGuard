@@ -31,7 +31,7 @@ teacherLibraryRouter.get('/documents', ...teacherOnly, async (req, res, next) =>
               b.publisher, b.edition
        FROM platform_textbooks b
        JOIN subjects s ON s.institution_id=$1
-         AND (s.code=b.subject_code OR (b.subject_code IS NULL AND lower(s.name)=lower(b.subject_name)))
+         AND (s.code=b.subject_code OR lower(s.name)=lower(b.subject_name))
        WHERE b.is_published=true
        ORDER BY b.subject_name, b.grade_level NULLS FIRST, b.title`,
       [req.user!.institutionId]
