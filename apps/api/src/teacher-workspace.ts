@@ -35,7 +35,7 @@ teacherWorkspaceRouter.get('/options', requireAuth, requireRoles('teacher'), asy
         `SELECT c.id, c.name, c.grade, c.section, c.parent_id AS "parentId",
                 count(u.id)::int AS "studentCount"
          FROM institution_classes c
-         LEFT JOIN users u ON u.class_id=c.id AND u.role::text='student' AND u.is_active=true
+         LEFT JOIN users u ON u.class_id=c.id AND u.role::text='student'
          WHERE c.institution_id=$1
          GROUP BY c.id
          ORDER BY c.grade, c.parent_id NULLS FIRST, c.section NULLS FIRST`,
