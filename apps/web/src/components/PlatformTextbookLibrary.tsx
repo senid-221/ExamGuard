@@ -6,13 +6,15 @@ import { Input } from './ui/input';
 type Textbook = {
   id: string; title: string; subjectName: string; subjectCode?: string | null;
   gradeLevel?: string | null; publisher?: string | null; edition?: string | null;
+  sourcePlatform?: string; sourceUrl?: string | null; curriculumVersion?: string | null; unitTopics?: string | null;
   fileName: string; fileSizeBytes: number; createdAt: string;
 };
 const API = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 
 export function PlatformTextbookLibrary({ accessToken }: { accessToken: string }) {
   const [books, setBooks] = useState<Textbook[]>([]);
-  const [form, setForm] = useState({ title: '', subjectName: '', subjectCode: '', gradeLevel: '', publisher: '', edition: '' });
+  const emptyForm = { title: '', subjectName: '', subjectCode: '', gradeLevel: '', publisher: '', edition: '', sourcePlatform: 'REB e-Learning', sourceUrl: '', curriculumVersion: 'Rwanda CBC', unitTopics: '' };
+  const [form, setForm] = useState(emptyForm);
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -48,7 +50,7 @@ export function PlatformTextbookLibrary({ accessToken }: { accessToken: string }
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.message || data.error || 'Could not save this textbook.');
       setNotice('Textbook saved to the shared ExamGuard library. Teachers can now use it in AI Exam Assistant.');
-      setForm({ title: '', subjectName: '', subjectCode: '', gradeLevel: '', publisher: '', edition: '' });
+      setForm(emptyForm);
       setFile(null);
       await refresh();
     } catch (e) { setError(e instanceof Error ? e.message : 'Textbook upload failed.'); }
@@ -69,7 +71,7 @@ export function PlatformTextbookLibrary({ accessToken }: { accessToken: string }
   }
 
   return <section className="admin-form-card platform-textbook-library">
-    <div className="register-card-heading"><BookOpen size={22}/><div><h2>Central Textbook Library</h2><p>Upload approved textbooks once. They become available to teachers across ExamGuard institutions and to the AI Exam Assistant.</p></div></div>
+    <div className="register-card-heading"><BookOpen size={22}/><div><h2>Central Textbook Library</h2><p>Add official curriculum books once and classify them by subject, grade, curriculum and units. AI will automatically find the right book for each teacher request.</p></div></div>
     {error && <div className="admin-alert error">{error}</div>}
     {notice && <div className="admin-alert success">{notice}</div>}
     <div className="admin-approval-fields">
@@ -80,10 +82,16 @@ export function PlatformTextbookLibrary({ accessToken }: { accessToken: string }
       <label>Publisher (optional)<Input value={form.publisher} onChange={e=>setForm(v=>({...v,publisher:e.target.value}))} placeholder="Publisher name"/></label>
       <label>Edition (optional)<Input value={form.edition} onChange={e=>setForm(v=>({...v,edition:e.target.value}))} placeholder="Edition / year"/></label>
     </div>
+    <div className="admin-approval-fields">
+      <label>Official source<select value={form.sourcePlatform} onChange={e=>setForm(v=>({...v,sourcePlatform:e.target.value}))}><option value="REB e-Learning">REB e-Learning</option><option value="NESA Resources">NESA Resources</option><option value="Other approved source">Other approved source</option></select></label>
+      <label>Official source URL (required for online resources)<Input value={form.sourceUrl} onChange={e=>setForm(v=>({...v,sourceUrl:e.target.value}))} placeholder="https://elearning.reb.rw/..."/></label>
+      <label>Curriculum version<Input value={form.curriculumVersion} onChange={e=>setForm(v=>({...v,curriculumVersion:e.target.value}))} placeholder="e.g. Rwanda CBC 2025/2026"/></label>
+      <label>Units and topics covered<textarea rows={3} value={form.unitTopics} onChange={e=>setForm(v=>({...v,unitTopics:e.target.value}))} placeholder="List unit names, topics, keywords, and page ranges. AI uses these to find the right book."/></label>
+    </div>
     <label className="platform-textbook-file">PDF textbook (maximum 12 MB)<input type="file" accept="application/pdf,.pdf" disabled={busy} onChange={e=>setFile(e.target.files?.[0] ?? null)}/></label>
     {file && <p className="admin-muted">{file.name} · {(file.size / 1024 / 1024).toFixed(1)} MB</p>}
     <Button type="button" className="admin-submit" disabled={busy || !file || !form.title.trim() || !form.subjectName.trim()} onClick={()=>void upload()}>{busy?<LoaderCircle size={17} className="spin"/>:<FileUp size={17}/>} Save to central library</Button>
     <div className="admin-toolbar"><div><h2>Stored textbooks ({books.length})</h2><p>Published books available to teachers and AI.</p></div><Button type="button" variant="outline" disabled={busy} onClick={()=>void refresh()}>Refresh</Button></div>
-    <div className="admin-staff-list">{books.map(book=><div key={book.id}><span className="staff-avatar"><BookOpen size={17}/></span><span><b>{book.title}</b><small>{book.subjectName}{book.gradeLevel ? ' · ' + book.gradeLevel : ''} · {book.fileName} · {(book.fileSizeBytes/1024/1024).toFixed(1)} MB</small></span><button type="button" className="text-button" disabled={busy} onClick={()=>void remove(book)} aria-label={'Delete '+book.title}><Trash2 size={16}/></button></div>)}{books.length===0&&<div className="admin-empty">No textbooks have been added to the central library yet.</div>}</div>
+    <div className="admin-staff-list">{books.map(book=><div key={book.id}><span className="staff-avatar"><BookOpen size={17}/></span><span><b>{book.title}</b><small>{book.subjectName}{book.gradeLevel ? ' · ' + book.gradeLevel : ''}{book.sourcePlatform ? ' · ' + book.sourcePlatform : ''} · {book.fileName} · {(book.fileSizeBytes/1024/1024).toFixed(1)} MB</small></span><button type="button" className="text-button" disabled={busy} onClick={()=>void remove(book)} aria-label={'Delete '+book.title}><Trash2 size={16}/></button></div>)}{books.length===0&&<div className="admin-empty">No textbooks have been added to the central library yet.</div>}</div>
   </section>;
 }
