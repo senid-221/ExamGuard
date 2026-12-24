@@ -74,10 +74,10 @@ export function TeacherAIExamChat({ accessToken, onUseDraft }: {
     </div>
 
     <div className="teacher-ai-reference-picker">
-      <div><b><BookOpen size={16}/> Reference textbooks</b><small>Select approved books from the shared ExamGuard catalog. Select books for one subject only.</small></div>
+      <div><b><BookOpen size={16}/> Reference textbooks</b><small>Select up to five approved books from the shared ExamGuard catalog. Select books for one subject only.</small></div>
       {documents.length ? <div className="teacher-ai-reference-list">
         {documents.map(doc => <label key={doc.id}>
-          <input type="checkbox" checked={selectedIds.includes(doc.id)} onChange={e => setSelectedIds(old => e.target.checked ? [...old, doc.id] : old.filter(id => id !== doc.id))}/>
+          <input type="checkbox" checked={selectedIds.includes(doc.id)} disabled={!selectedIds.includes(doc.id) && selectedIds.length >= 5} onChange={e => setSelectedIds(old => e.target.checked ? [...old, doc.id] : old.filter(id => id !== doc.id))}/>
           <span><b>{doc.title || doc.fileName}</b><small>{doc.subjectName || 'Reference book'}{doc.gradeLevel ? ' · ' + doc.gradeLevel : ''}</small></span>
         </label>)}
       </div> : <p className="teacher-ai-empty-books">No approved textbooks are available yet. Contact your Platform Admin to add books to the central library.</p>}
