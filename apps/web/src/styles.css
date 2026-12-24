@@ -1714,3 +1714,101 @@ table{max-width:100%}
  .teacher-dashboard-metric-card>strong{font-size:22px}
  .teacher-dashboard-status{font-size:8px;padding:3px 5px}
 }
+
+
+/* Teaching Tools: always-visible compact navigation on teacher mobile screens. */
+.teacher-mobile-tools { display: none; }
+@media (max-width: 760px) {
+  .teacher-portal .portal-side {
+    height: 100dvh;
+    max-height: 100dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: max(18px, env(safe-area-inset-bottom));
+  }
+  .teacher-portal .portal-side.open { transform: translateX(0); }
+  .teacher-portal .portal-nav-group {
+    display: grid;
+    gap: 5px;
+    flex: 0 0 auto;
+    margin: 8px 0 16px;
+  }
+  .teacher-portal .portal-nav-group .portal-nav-subtitle {
+    display: block;
+    padding: 10px 11px 7px;
+    font-size: 10px;
+    line-height: 1.3;
+    letter-spacing: .12em;
+  }
+  .teacher-portal .portal-side button.portal-nav {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    width: 100%;
+    min-height: 46px;
+    padding: 11px 13px;
+    font-size: 12px;
+    line-height: 1.35;
+    white-space: normal;
+  }
+  .teacher-portal .portal-profile { flex: 0 0 auto; margin-top: 18px; }
+  .teacher-mobile-tools {
+    display: grid;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+    margin: 0 0 20px;
+    padding: 12px;
+    border: 1px solid #e4e4e7;
+    border-radius: 11px;
+    background: #fff;
+  }
+  .teacher-mobile-tools-label {
+    color: #71717a;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: .12em;
+  }
+  .teacher-mobile-tools-list {
+    display: flex;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 1px 1px 6px;
+    scrollbar-width: thin;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+  }
+  .teacher-mobile-tools-list button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    flex: 0 0 auto;
+    min-height: 42px;
+    max-width: 190px;
+    padding: 9px 12px;
+    border: 1px solid #e4e4e7;
+    border-radius: 8px;
+    background: #fff;
+    color: #3f3f46;
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .teacher-mobile-tools-list button svg { flex: 0 0 auto; color: #64748b; }
+  .teacher-mobile-tools-list button.active {
+    border-color: #2563eb;
+    background: #eff6ff;
+    color: #1d4ed8;
+  }
+  .teacher-mobile-tools-list button.active svg { color: #1d4ed8; }
+}
+@media (max-width: 390px) {
+  .teacher-mobile-tools { margin-bottom: 16px; padding: 10px; }
+  .teacher-mobile-tools-list button { min-height: 40px; padding: 8px 10px; font-size: 10px; }
+}
