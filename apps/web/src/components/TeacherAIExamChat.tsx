@@ -3,8 +3,8 @@ import { BrainCircuit, Send, Sparkles, RefreshCw, CheckCircle2, BookOpen, ArrowR
 import { BrandLogo } from './BrandLogo.js';
 
 type ChatMessage = { role: 'user' | 'assistant'; content: string };
-type ExamSpec = { subject: string; gradeLevel: string; topic: string; unit: string; pageRange?: string };
-type ExamDraft = { questions: Array<{ type: string; question: string; options?: string[]; correctAnswer?: unknown; modelAnswer?: string; markingPoints?: string[]; sourceReference?: string; points?: number }>; sourceNotes?: string[] };
+type ExamSpec = { subject: string; gradeLevel: string; topic: string; unit: string; pageRange?: string; title?: string; durationMinutes?: number; questionCount?: number; questionTypes?: string[]; difficulty?: 'easy'|'medium'|'hard' };
+type ExamDraft = { title?: string; instructions?: string; durationMinutes?: number; subject?: string; questions: Array<{ type: string; question: string; options?: string[]; correctAnswer?: unknown; modelAnswer?: string; markingPoints?: string[]; sourceReference?: string; points?: number }>; sourceNotes?: string[] };
 const API = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 
 export function TeacherAIExamChat({ accessToken, onUseDraft }: {
@@ -43,7 +43,11 @@ export function TeacherAIExamChat({ accessToken, onUseDraft }: {
           AI_DISABLED: 'AI exam assistance is currently unavailable. Please contact your administrator.',
           AI_NOT_CONFIGURED: 'The AI service is not configured yet. Please contact your administrator.',
           AI_PROVIDER_ERROR: 'The AI service could not complete this request. Please try again.',
-          AI_INVALID_QUESTION_DRAFT: 'The AI returned an incomplete question draft. Please retry.'
+          AI_INVALID_QUESTION_DRAFT: 'The AI returned an incomplete question draft. Please retry.',
+          AI_RATE_LIMITED: 'AI usage is temporarily limited. Wait a moment, then retry.',
+          AI_AUTH_FAILED: 'The AI API key was rejected. Ask the Platform Admin to check the server configuration.',
+          AI_PROVIDER_UNAVAILABLE: 'The AI service is temporarily unavailable. Please retry shortly.',
+          TEXTBOOK_CONTEXT_TOO_LARGE: 'The matched textbooks are too large to process together. Ask the Platform Admin to optimize the library PDFs.'
         };
         throw new Error(messages[data.error] || data.message || data.error || data.status || 'The AI assistant could not respond.');
       }
@@ -118,8 +122,12 @@ export function TeacherAIExamChat({ accessToken, onUseDraft }: {
         <span><small>Class</small><strong>{examSpec.gradeLevel}</strong></span>
         <span><small>Topic</small><strong>{examSpec.topic}</strong></span>
         <span><small>Unit</small><strong>{examSpec.unit}</strong></span>
+        <span><small>Questions</small><strong>{examSpec.questionCount ?? 10}</strong></span>
+        <span><small>Duration</small><strong>{examSpec.durationMinutes ?? 60} min</strong></span>
+        <span><small>Difficulty</small><strong>{(examSpec.difficulty ?? 'medium').replace(/^./, value => value.toUpperCase())}</strong></span>
       </div>
-      <small>{examSpec.pageRange ? 'Textbook pages: ' + examSpec.pageRange : 'Pages: AI will use the relevant pages for this topic and unit.'}</small>
+      {examSpec.title && <p className="teacher-ai-blueprint-title">{examSpec.title}</p>}
+      <small>Question types: {(examSpec.questionTypes ?? ['multiple_choice','short_answer']).map(type => type.replace('_',' ')).join(', ')} · {examSpec.pageRange ? 'Textbook pages: ' + examSpec.pageRange : 'AI will use the relevant pages for this topic and unit.'}</small>
       {blueprintReady && <div className="teacher-ai-blueprint-actions">
         <button type="button" className="primary" disabled={busy} onClick={() => void approveBlueprint()}><CheckCircle2 size={16}/> Approve blueprint &amp; generate</button>
         <button type="button" className="text-button" disabled={busy} onClick={() => { setBlueprintReady(false); setExamSpec(null); setMessage('Please revise the exam requirements: '); }}>Revise requirements</button>
