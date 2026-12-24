@@ -2498,3 +2498,70 @@ tr:hover td{background:#f8fbff}
   .portal-header{padding:0 9px}
   .auth-card{padding:22px 16px}
 }
+
+
+/* Final specificity pass: replace the former Exam Builder skin with Exam-App surfaces. */
+.teacher-portal .teacher-exam-builder.gform-shell{
+  padding:16px;background:#fff;border:1px solid var(--eg-border);border-radius:4px;box-shadow:none
+}
+.teacher-portal .teacher-exam-builder .gform-topbar,
+.teacher-portal .teacher-exam-builder .gform-card,
+.teacher-portal .teacher-exam-builder .teacher-class-picker,
+.teacher-portal .teacher-exam-builder .gform-assignment-card,
+.teacher-portal .teacher-exam-builder .gform-question-card,
+.teacher-portal .teacher-exam-builder .teacher-ai-studio-heading,
+.teacher-portal .teacher-exam-builder .teacher-ai-reference-picker,
+.teacher-portal .teacher-exam-builder .teacher-ai-exam-spec,
+.teacher-portal .teacher-exam-builder .teacher-ai-draft-ready,
+.teacher-portal .teacher-exam-builder .teacher-ai-chat-compose{
+  border:1px solid var(--eg-border);border-radius:4px;background:#fff;box-shadow:none
+}
+.teacher-portal .teacher-exam-builder .gform-topbar{padding:13px 15px}
+.teacher-portal .teacher-exam-builder .gform-card{padding:17px}
+.teacher-portal .teacher-exam-builder .gform-question-card{border-left:1px solid var(--eg-border);padding:15px}
+.teacher-portal .teacher-exam-builder .gform-section-label b,
+.teacher-portal .teacher-exam-builder .gform-section-label h3{color:var(--eg-primary)}
+.teacher-portal .teacher-exam-builder .exam-builder-tabs{
+  border:1px solid var(--eg-border);border-radius:4px;background:#f7f9fc;padding:4px
+}
+.teacher-portal .teacher-exam-builder .exam-builder-tabs button{
+  border-radius:3px;background:transparent;color:#52627b
+}
+.teacher-portal .teacher-exam-builder .exam-builder-tabs button.active{
+  background:var(--eg-primary);color:#fff;box-shadow:none
+}
+.teacher-portal .teacher-exam-builder .exam-builder-tabs button span{
+  border-radius:3px;background:#edf2f8;color:#52627b
+}
+.teacher-portal .teacher-exam-builder .exam-builder-tabs button.active span{background:#294b80;color:#fff}
+.teacher-portal .teacher-exam-builder .primary,
+.teacher-portal .teacher-exam-builder .gform-top-actions .primary,
+.teacher-portal .teacher-exam-builder .gform-bottom-actions .primary,
+.teacher-portal .teacher-exam-builder .gform-section-label .primary,
+.teacher-portal .teacher-exam-builder .gform-assignment-card>.primary,
+.teacher-portal .teacher-exam-builder .teacher-ai-chat-compose button,
+.teacher-portal .teacher-exam-builder .teacher-ai-blueprint-actions .primary,
+.teacher-portal .teacher-exam-builder .teacher-ai-draft-ready .primary{
+  min-height:38px;padding:9px 13px;border:1px solid var(--eg-primary);
+  border-radius:4px;background:var(--eg-primary);color:#fff;box-shadow:none;font-size:12px
+}
+.teacher-portal .teacher-exam-builder .gform-publish{
+  background:var(--eg-accent)!important;border-color:var(--eg-accent)!important
+}
+.teacher-portal .teacher-exam-builder .primary:hover:not(:disabled),
+.teacher-portal .teacher-exam-builder .teacher-ai-chat-compose button:hover:not(:disabled){
+  background:var(--eg-primary-hover);border-color:var(--eg-primary-hover)
+}
+.teacher-portal .teacher-exam-builder .teacher-ai-chat-window{border:1px solid var(--eg-border);border-radius:4px;background:#f7f9fc}
+.teacher-portal .teacher-exam-builder .teacher-ai-message,
+.teacher-portal .teacher-exam-builder .teacher-ai-message.user{border-radius:4px;box-shadow:none}
+.teacher-portal .teacher-exam-builder .teacher-ai-message.user{background:#eaf7fc;border-color:#c5e9f4}
+.teacher-portal .teacher-exam-builder input,
+.teacher-portal .teacher-exam-builder select,
+.teacher-portal .teacher-exam-builder textarea{border-color:#d4deeb;border-radius:4px;box-shadow:none}
+.teacher-portal .teacher-exam-builder .gform-question-tools{border-left:1px solid #e8edf4}
+@media(max-width:760px){
+  .teacher-portal .teacher-exam-builder.gform-shell{padding:10px}
+  .teacher-portal .teacher-exam-builder .gform-card{padding:12px}
+  .teacher-portal .teacher-exam-builder .gform-question-card{padding:12px}
+}
