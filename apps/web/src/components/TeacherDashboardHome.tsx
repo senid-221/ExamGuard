@@ -4,7 +4,7 @@ import { BookOpen, CalendarDays, CheckCircle2, ClipboardList, GraduationCap, Use
 type SchoolClass = { id: string; name: string; grade: number; section: string | null; parentId: string | null; studentCount: number };
 type Exam = { id: string; title: string; status: string; durationMinutes: number; totalPoints: number; assignedStudents: number; questionCount: number };
 
-export function TeacherDashboardHome({ accessToken, onNavigate, fullName }: {
+export function TeacherDashboardHome({ accessToken, fullName }: {
   accessToken: string;
   onNavigate: (path: string) => void;
   fullName?: string;
