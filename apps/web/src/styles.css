@@ -1300,3 +1300,93 @@ table{max-width:100%}
   .teacher-ai-spec-grid { grid-template-columns: minmax(0, 1fr); }
   .gform-question-tools { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+
+
+/* ExamGuard AI Studio — guided, responsive exam-creation workspace. */
+.teacher-ai-exam-chat{max-width:1080px;gap:14px}
+.teacher-ai-studio-heading{
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:18px;
+  padding:22px 24px;background:linear-gradient(120deg,#fff 0%,#f5f9ff 100%);
+  border:1px solid #dfe8f7;border-radius:16px;box-shadow:0 5px 18px rgba(28,63,120,.045)
+}
+.teacher-ai-studio-brand{display:flex;align-items:center;gap:14px}
+.teacher-ai-studio-divider{height:42px;width:1px;background:#dce5f2}
+.teacher-ai-studio-copy{min-width:0}
+.teacher-ai-eyebrow{display:flex;align-items:center;gap:6px;color:#2563eb;font-size:9px;font-weight:800;letter-spacing:1.25px}
+.teacher-ai-studio-copy h3{margin:7px 0 4px;color:#172b4d;font-size:20px;letter-spacing:-.45px}
+.teacher-ai-studio-copy p{max-width:620px;margin:0;color:#718096;font-size:11px;line-height:1.65}
+.teacher-ai-studio-status{display:flex;align-items:center;gap:7px;padding:7px 10px;border:1px solid #dbeafe;border-radius:999px;background:#eff6ff;color:#2458b7;font-size:10px;font-weight:700;white-space:nowrap}
+.teacher-ai-studio-status i{width:7px;height:7px;border-radius:50%;background:#16a36a;box-shadow:0 0 0 3px #dcfce7}
+.teacher-ai-workflow{display:flex;align-items:center;gap:10px;padding:13px 18px;background:#fff;border:1px solid #e2e8f0;border-radius:13px}
+.teacher-ai-workflow>div{display:grid;grid-template-columns:27px auto;grid-template-rows:auto auto;align-items:center;column-gap:8px;min-width:0}
+.teacher-ai-workflow>div>span{grid-row:1/3;width:27px;height:27px;display:grid;place-items:center;border:1px solid #cbd5e1;border-radius:50%;color:#718096;font-size:11px;font-weight:750}
+.teacher-ai-workflow>div b{color:#475569;font-size:10px}
+.teacher-ai-workflow>div small{color:#94a3b8;font-size:9px}
+.teacher-ai-workflow>div.complete>span{background:#2563eb;border-color:#2563eb;color:#fff}
+.teacher-ai-workflow>div.complete b{color:#1d4ed8}
+.teacher-ai-workflow>i{height:1px;flex:1;min-width:16px;background:#dbe3ef}
+.teacher-ai-reference-picker{grid-template-columns:minmax(0,1fr) auto;align-items:center;padding:14px 17px;border-color:#dce8fb;background:#fbfdff}
+.teacher-ai-secure-note{display:flex;align-items:center;gap:6px;color:#2563eb;font-size:10px;font-weight:650;white-space:nowrap}
+.teacher-ai-exam-spec{padding:19px;border:1px solid #bfdbfe;border-radius:14px;background:linear-gradient(135deg,#eff6ff,#fff)}
+.teacher-ai-exam-spec>b{display:block;margin-bottom:13px;color:#1e40af;font-size:13px}
+.teacher-ai-spec-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+.teacher-ai-spec-grid>span{padding:11px 12px;border:1px solid #dbeafe;border-radius:9px;background:#fff}
+.teacher-ai-spec-grid small{display:block;margin-bottom:5px;color:#7b8da8;font-size:9px}
+.teacher-ai-spec-grid strong{display:block;color:#243b60;font-size:11px;overflow-wrap:anywhere}
+.teacher-ai-blueprint-actions{display:flex;align-items:center;gap:12px;margin-top:15px;padding-top:13px;border-top:1px solid #dbeafe}
+.teacher-ai-blueprint-actions .primary{background:#2563eb}
+.teacher-ai-chat-window{min-height:340px;max-height:600px;padding:22px;background:#f8faff;border-color:#e0e8f5;border-radius:15px}
+.teacher-ai-welcome{max-width:580px;padding:18px 10px}
+.teacher-ai-welcome>b{font-size:17px;color:#1e3355}
+.teacher-ai-welcome>p{max-width:500px;font-size:12px}
+.teacher-ai-starter-prompts{display:flex;justify-content:center;flex-wrap:wrap;gap:7px;margin-top:8px}
+.teacher-ai-starter-prompts>span{width:100%;color:#8997ab;font-size:9px;font-weight:700;letter-spacing:.7px;text-transform:uppercase}
+.teacher-ai-starter-prompts button{padding:8px 10px;border:1px solid #dbe6f7;border-radius:999px;background:#fff;color:#315b9e;font-size:10px;cursor:pointer}
+.teacher-ai-starter-prompts button:hover{border-color:#93b4ef;background:#eff6ff;color:#1d4ed8}
+.teacher-ai-message{max-width:min(82%,680px);padding:13px 15px;border-radius:14px;box-shadow:0 1px 3px rgba(15,35,70,.035)}
+.teacher-ai-message.user{border-color:#cfe0ff;background:#eaf2ff}
+.teacher-ai-message.assistant{border-color:#e2e8f0;background:#fff}
+.teacher-ai-loading-card{display:flex;align-items:center;gap:13px;max-width:85%;padding:14px 16px;border:1px solid #dbeafe;border-radius:13px;background:#fff}
+.teacher-ai-chat-compose{padding:13px;border-color:#dce5f2;border-radius:14px;box-shadow:0 4px 16px rgba(24,50,90,.04)}
+.teacher-ai-chat-compose textarea{min-height:78px;border-color:#d4deec;font-size:12px}
+.teacher-ai-chat-compose button{min-width:94px;background:#2563eb}
+.teacher-ai-chat-compose button:hover:not(:disabled){background:#1d4ed8}
+.teacher-ai-compose-hint{margin:-7px 3px 0;color:#94a3b8;font-size:9px}
+.teacher-ai-error{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border:1px solid #fecaca;border-radius:10px;background:#fff7f7;color:#b42318;font-size:11px}
+.teacher-ai-error .text-button{margin:0;color:#b42318}
+.teacher-ai-draft-ready{border-color:#bbd4ff;background:#f2f7ff}
+.teacher-ai-draft-ready>div{color:#1d4ed8}
+.teacher-ai-draft-ready p,.teacher-ai-draft-ready li{color:#4b6285}
+.teacher-ai-draft-ready .primary{background:#2563eb}
+@media(max-width:760px){
+ .teacher-ai-studio-heading{grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:16px}
+ .teacher-ai-studio-brand{grid-column:1/-1}
+ .teacher-ai-studio-divider{height:30px}
+ .teacher-ai-studio-copy h3{font-size:17px}
+ .teacher-ai-studio-status{grid-column:2;grid-row:2;align-self:start}
+ .teacher-ai-reference-picker{grid-template-columns:1fr}
+ .teacher-ai-secure-note{white-space:normal}
+ .teacher-ai-spec-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .teacher-ai-chat-window{min-height:300px;max-height:55vh;padding:13px}
+ .teacher-ai-workflow{gap:6px;padding:11px 9px}
+ .teacher-ai-workflow>div{column-gap:6px}
+ .teacher-ai-workflow>div b{font-size:9px}
+ .teacher-ai-workflow>div small{font-size:8px}
+ .teacher-ai-blueprint-actions{align-items:stretch;flex-direction:column}
+ .teacher-ai-blueprint-actions button{width:100%;justify-content:center}
+}
+@media(max-width:420px){
+ .teacher-ai-studio-heading{grid-template-columns:1fr;padding:14px}
+ .teacher-ai-studio-brand{grid-column:auto}
+ .teacher-ai-studio-status{grid-column:auto;grid-row:auto;justify-self:start}
+ .teacher-ai-workflow{gap:4px}
+ .teacher-ai-workflow>div{grid-template-columns:22px auto;column-gap:5px}
+ .teacher-ai-workflow>div>span{width:22px;height:22px;font-size:9px}
+ .teacher-ai-workflow>div b{font-size:8px}
+ .teacher-ai-workflow>div small{font-size:7px}
+ .teacher-ai-workflow>i{min-width:8px}
+ .teacher-ai-spec-grid{grid-template-columns:1fr 1fr}
+ .teacher-ai-starter-prompts{display:grid;grid-template-columns:1fr}
+ .teacher-ai-starter-prompts button{width:100%;text-align:left}
+ .teacher-ai-chat-compose{padding:9px}
+}
