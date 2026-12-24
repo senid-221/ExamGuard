@@ -1,0 +1,69 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import { requireAuth, requireRoles } from './auth.js';
+import { platformPool } from './db.js';
+
+export const platformLibraryRouter = Router();
+const adminOnly = [requireAuth, requireRoles('platform_admin')];
+const uploadSchema = z.object({
+  title: z.string().trim().min(2).max(220),
+  subjectName: z.string().trim().min(2).max(160),
+  subjectCode: z.string().trim().max(80).optional().default(''),
+  gradeLevel: z.string().trim().max(40).optional().default(''),
+  publisher: z.string().trim().max(160).optional().default(''),
+  edition: z.string().trim().max(80).optional().default(''),
+  fileName: z.string().trim().min(1).max(180),
+  mimeType: z.literal('application/pdf'),
+  base64: z.string().min(100).max(16_777_216)
+});
+
+function getPlatformPool() {
+  if (!platformPool) throw Object.assign(new Error('PLATFORM_DATABASE_UNAVAILABLE'), { statusCode: 503 });
+  return platformPool;
+}
+
+platformLibraryRouter.get('/textbooks', ...adminOnly, async (_req, res, next) => {
+  try {
+    const result = await getPlatformPool().query('SELECT public.examguard_platform_list_textbooks() AS textbooks');
+    res.json({ textbooks: result.rows[0]?.textbooks ?? [] });
+  } catch (error) { next(error); }
+});
+
+platformLibraryRouter.post('/textbooks', ...adminOnly, async (req, res, next) => {
+  try {
+    const parsed = uploadSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: 'INVALID_TEXTBOOK_UPLOAD', details: parsed.error.flatten() });
+    const input = parsed.data;
+    const fileData = Buffer.from(input.base64, 'base64');
+    if (fileData.length < 100 || fileData.length > 12 * 1024 * 1024 ||
+        !fileData.subarray(0, 5).equals(Buffer.from('%PDF-'))) {
+      return res.status(400).json({ error: 'PDF_INVALID_OR_TOO_LARGE', message: 'Upload a valid PDF no larger than 12 MB.' });
+    }
+    const result = await getPlatformPool().query(
+      'SELECT public.examguard_platform_add_textbook($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) AS id',
+      [req.user!.id, input.title, input.subjectName, input.subjectCode, input.gradeLevel,
+       input.publisher, input.edition, input.fileName, fileData.length, fileData]
+    );
+    res.status(201).json({ textbook: { id: result.rows[0].id, title: input.title, subjectName: input.subjectName, fileName: input.fileName, fileSizeBytes: fileData.length } });
+  } catch (error: any) {
+    if (error?.code === '42501') return res.status(403).json({ error: 'PLATFORM_ADMIN_REQUIRED' });
+    if (error?.code === '22023') return res.status(400).json({ error: 'INVALID_TEXTBOOK_UPLOAD' });
+    next(error);
+  }
+});
+
+platformLibraryRouter.delete('/textbooks/:textbookId', ...adminOnly, async (req, res, next) => {
+  try {
+    const id = z.string().uuid().safeParse(req.params.textbookId);
+    if (!id.success) return res.status(400).json({ error: 'INVALID_TEXTBOOK_ID' });
+    const result = await getPlatformPool().query(
+      'SELECT public.examguard_platform_delete_textbook($1,$2) AS deleted',
+      [req.user!.id, id.data]
+    );
+    if (!result.rows[0]?.deleted) return res.status(404).json({ error: 'TEXTBOOK_NOT_FOUND' });
+    res.json({ deleted: true });
+  } catch (error: any) {
+    if (error?.code === '42501') return res.status(403).json({ error: 'PLATFORM_ADMIN_REQUIRED' });
+    next(error);
+  }
+});
