@@ -6,12 +6,14 @@ on:
     branches: [main]
     paths:
       - "windows-kiosk/**"
+      - "apps/web/public/logo.png"
       - "scripts/build-kiosk-installer.mjs"
       - ".github/workflows/kiosk-installer.yml"
   push:
     branches: [main]
     paths:
       - "windows-kiosk/**"
+      - "apps/web/public/logo.png"
       - "scripts/build-kiosk-installer.mjs"
       - ".github/workflows/kiosk-installer.yml"
 
@@ -34,10 +36,50 @@ jobs:
       - name: Install Inno Setup
         shell: pwsh
         run: choco install innosetup --yes --no-progress
+      - name: Create ExamGuard branded wizard assets
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          $out = Join-Path $PWD "dist/installer"
+          New-Item -ItemType Directory -Force $out | Out-Null
+          $source = [System.Drawing.Image]::FromFile((Join-Path $PWD "apps/web/public/logo.png"))
+          try {
+            $canvas = [System.Drawing.Bitmap]::new(164, 314)
+            $g = [System.Drawing.Graphics]::FromImage($canvas)
+            try {
+              $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::HighQuality
+              $g.Clear([System.Drawing.Color]::FromArgb(12, 28, 54))
+              $scale = [Math]::Min(132.0 / $source.Width, 132.0 / $source.Height)
+              $w = [int]($source.Width * $scale)
+              $h = [int]($source.Height * $scale)
+              $x = [int]((164 - $w) / 2)
+              $y = 62
+              $g.DrawImage($source, $x, $y, $w, $h)
+              $font = [System.Drawing.Font]::new("Segoe UI", 12, [System.Drawing.FontStyle]::Bold)
+              $brush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::White)
+              try { $g.DrawString("EXAMGUARD", $font, $brush, 17, 220) } finally { $font.Dispose(); $brush.Dispose() }
+              $smallFont = [System.Drawing.Font]::new("Segoe UI", 7)
+              $muted = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(190, 210, 235))
+              try { $g.DrawString("SECURE EXAM SESSIONS", $smallFont, $muted, 17, 246) } finally { $smallFont.Dispose(); $muted.Dispose() }
+              $canvas.Save((Join-Path $out "ExamGuard-Wizard.bmp"), [System.Drawing.Imaging.ImageFormat]::Bmp)
+            } finally { $g.Dispose(); $canvas.Dispose() }
+          } finally { $source.Dispose() }
+          $iconSource = [System.Drawing.Image]::FromFile((Join-Path $PWD "apps/web/public/logo.png"))
+          $iconBitmap = [System.Drawing.Bitmap]::new($iconSource, 64, 64)
+          try {
+            $iconHandle = $iconBitmap.GetHicon()
+            $icon = [System.Drawing.Icon]::FromHandle($iconHandle)
+            $stream = [System.IO.File]::Create((Join-Path $out "ExamGuard.ico"))
+            try { $icon.Save($stream) } finally {
+              $stream.Dispose()
+              $icon.Dispose()
+              Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class ExamGuardNativeIcon { [DllImport("user32.dll", SetLastError=true)] public static extern bool DestroyIcon(IntPtr handle); }'
+              [ExamGuardNativeIcon]::DestroyIcon($iconHandle) | Out-Null
+            }
+          } finally { $iconBitmap.Dispose(); $iconSource.Dispose() }
       - name: Compile ExamGuard Setup EXE
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force dist/installer | Out-Null
           $pf86 = [Environment]::GetFolderPath('ProgramFilesX86')
           & (Join-Path $pf86 'Inno Setup 6\ISCC.exe') windows-kiosk/ExamGuard-Setup.iss
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed: $LASTEXITCODE" }
