@@ -25,13 +25,16 @@ const generateSchema = z.object({
 teacherLibraryRouter.get('/documents', ...teacherOnly, async (req, res, next) => {
   try {
     const result = await withTenant(req.user!.institutionId!, client => client.query(
-      `SELECT d.id,d.subject_id AS "subjectId",d.file_name AS "fileName",
-              d.file_size_bytes AS "fileSizeBytes",d.created_at AS "createdAt",s.name AS "subjectName"
-       FROM teacher_reference_documents d
-       JOIN subjects s ON s.id=d.subject_id AND s.institution_id=d.institution_id
-       WHERE d.institution_id=$1 AND d.uploaded_by=$2
-       ORDER BY d.created_at DESC`,
-      [req.user!.institutionId, req.user!.id]
+      `SELECT b.id, s.id AS "subjectId", b.file_name AS "fileName",
+              b.file_size_bytes AS "fileSizeBytes", b.created_at AS "createdAt",
+              b.subject_name AS "subjectName", b.title, b.grade_level AS "gradeLevel",
+              b.publisher, b.edition
+       FROM platform_textbooks b
+       JOIN subjects s ON s.institution_id=$1
+         AND (s.code=b.subject_code OR (b.subject_code IS NULL AND lower(s.name)=lower(b.subject_name)))
+       WHERE b.is_published=true
+       ORDER BY b.subject_name, b.grade_level NULLS FIRST, b.title`,
+      [req.user!.institutionId]
     ));
     res.json({ documents: result.rows });
   } catch (error) { next(error); }
@@ -107,19 +110,18 @@ teacherLibraryRouter.post('/exam-chat', ...teacherOnly, async (req, res, next) =
 
     const docs = await withTenant(req.user!.institutionId!, async client => {
       const result = await client.query(
-        `SELECT d.id,d.file_name,d.file_data,s.id AS subject_id,s.name AS subject_name
-         FROM teacher_reference_documents d
-         JOIN subjects s ON s.id=d.subject_id AND s.institution_id=d.institution_id
-         WHERE d.institution_id=$1 AND d.uploaded_by=$2 AND d.id=ANY($3::uuid[])
-         ORDER BY d.file_name`,
-        [req.user!.institutionId, req.user!.id, parsed.data.documentIds]
+        `SELECT b.id,b.file_name,b.file_data,b.subject_name
+         FROM platform_textbooks b
+         WHERE b.is_published=true AND b.id=ANY($1::uuid[])
+         ORDER BY b.file_name`,
+        [parsed.data.documentIds]
       );
       return result.rows;
     });
     if (docs.length !== parsed.data.documentIds.length) {
       return res.status(400).json({ error: 'REFERENCE_DOCUMENTS_NOT_FOUND', message: 'Select reference books uploaded to your Teacher Book Library.' });
     }
-    const subjectIds = [...new Set(docs.map((doc: any) => doc.subject_id))];
+    const subjectIds = [...new Set(docs.map((doc: any) => String(doc.subject_name).toLowerCase()))];
     if (subjectIds.length !== 1) {
       return res.status(400).json({ error: 'SELECT_ONE_SUBJECT', message: 'Select reference books for one subject at a time.' });
     }
@@ -205,9 +207,9 @@ teacherLibraryRouter.post('/generate-questions', ...teacherOnly, async (req, res
       const subject = await client.query('SELECT name FROM subjects WHERE id=$1 AND institution_id=$2', [input.subjectId, req.user!.institutionId]);
       if (!subject.rowCount) return null;
       const result = await client.query(
-        `SELECT id,file_name,file_data FROM teacher_reference_documents
-         WHERE institution_id=$1 AND uploaded_by=$2 AND subject_id=$3 AND id=ANY($4::uuid[])`,
-        [req.user!.institutionId, req.user!.id, input.subjectId, input.documentIds]
+        `SELECT id,file_name,file_data,subject_name FROM platform_textbooks
+         WHERE is_published=true AND lower(subject_name)=lower($1) AND id=ANY($2::uuid[])`,
+        [subject.rows[0].name, input.documentIds]
       );
       return { subjectName: subject.rows[0].name, rows: result.rows };
     });
