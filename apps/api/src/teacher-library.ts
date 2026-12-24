@@ -167,7 +167,12 @@ teacherLibraryRouter.post('/exam-chat', ...teacherOnly, async (req, res, next) =
       gradeLevel: z.string().trim().min(1).max(40),
       topic: z.string().trim().min(2).max(180),
       unit: z.string().trim().min(1).max(180),
-      pageRange: z.string().trim().max(80).optional().default('')
+      pageRange: z.string().trim().max(80).optional().default(''),
+      title: z.string().trim().max(180).optional().default(''),
+      durationMinutes: z.number().int().min(1).max(600).optional().default(60),
+      questionCount: z.number().int().min(1).max(30).optional().default(10),
+      questionTypes: z.array(z.enum(['multiple_choice','true_false','short_answer','essay'])).min(1).max(4).optional().default(['multiple_choice','short_answer']),
+      difficulty: z.enum(['easy','medium','hard']).optional().default('medium')
     });
     const spec = specSchema.safeParse(classification.examSpec);
     if (!spec.success) return res.status(502).json({ error: 'AI_INVALID_EXAM_SPEC' });
