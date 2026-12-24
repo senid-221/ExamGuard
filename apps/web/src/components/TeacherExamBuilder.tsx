@@ -30,7 +30,7 @@ export function TeacherExamBuilder({ accessToken }: { accessToken: string }) {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [activeTab, setActiveTab] = useState<'create' | 'mine' | 'published' | 'chat'>('create');
-  const [draftId] = useState(() => {
+  const [draftId, setDraftId] = useState(() => {
     const key = 'examguard-current-builder-draft';
     const existing = window.localStorage.getItem(key);
     if (existing) return existing;
@@ -142,6 +142,12 @@ export function TeacherExamBuilder({ accessToken }: { accessToken: string }) {
       const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.message || d.error || d.error || 'Could not save exam.');
       setNotice(publish ? 'The exam was published and assigned to the selected students.' : 'The exam was saved as a draft.');
       setTitle(''); setInstructions(''); setQuestions([blankQuestion()]); setStudentIds([]); setStudents([]);
+      const nextDraftId = window.crypto.randomUUID();
+      window.localStorage.setItem('examguard-current-builder-draft', nextDraftId);
+      setDraftId(nextDraftId);
+      setSavedVersion(0);
+      setVersions([]);
+      setShowVersions(false);
       await loadExams();
     } catch(e) { setError(e instanceof Error ? e.message : 'Could not save exam.'); }
     finally { setBusy(false); }
