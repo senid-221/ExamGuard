@@ -51,7 +51,7 @@ export function TeacherExamPreparation({ accessToken }: { accessToken: string })
 
   async function loadStudents() {
     if (!classIds.length) {
-      setError('Banza uhitemo icyiciro kugira ngo ubone abanyeshuri bacyo.');
+      setError('Select a class to view its students.');
       return;
     }
     setBusy(true);
@@ -81,7 +81,7 @@ export function TeacherExamPreparation({ accessToken }: { accessToken: string })
       <span className="module-icon"><BookOpen size={19}/></span>
       <div className="module-heading-copy">
         <div className="module-title-line"><h2>Exam preparation</h2></div>
-        <p>Hitamo amasomo n'ibyiciro wigishamo, hanyuma uhitemo abanyeshuri bazakora ikizamini.</p>
+        <p>Select the subjects and classes you teach, then choose the students who will take the exam.</p>
       </div>
     </div>
     {error && <div className="error">{error}</div>}
