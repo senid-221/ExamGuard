@@ -508,3 +508,36 @@ button,a,input,textarea{outline-offset:2px}button:focus-visible,a:focus-visible,
 .teacher-portal .portal-profile small {
   color: #dbeafe;
 }
+
+
+/* Fix Teacher taskbar navigation buttons being painted white by global button styles. */
+.teacher-portal .portal-side button.portal-nav,
+.teacher-portal .portal-side button.portal-nav:visited {
+  background: transparent !important;
+  background-color: transparent !important;
+  color: #eff6ff !important;
+  opacity: 1 !important;
+  -webkit-text-fill-color: #eff6ff;
+}
+.teacher-portal .portal-side button.portal-nav svg {
+  color: currentColor !important;
+  opacity: 1 !important;
+}
+.teacher-portal .portal-side button.portal-nav:hover:not(:disabled) {
+  background: #2563eb !important;
+  background-color: #2563eb !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff;
+}
+.teacher-portal .portal-side button.portal-nav.active,
+.teacher-portal .portal-side button.portal-nav.active:hover {
+  background: #1e3a8a !important;
+  background-color: #1e3a8a !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff;
+  box-shadow: inset 3px 0 0 #93c5fd;
+}
+.teacher-portal .portal-side button.portal-nav:focus-visible {
+  outline: 2px solid #bfdbfe;
+  outline-offset: 2px;
+}
