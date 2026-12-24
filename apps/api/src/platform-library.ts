@@ -12,6 +12,10 @@ const uploadSchema = z.object({
   gradeLevel: z.string().trim().max(40).optional().default(''),
   publisher: z.string().trim().max(160).optional().default(''),
   edition: z.string().trim().max(80).optional().default(''),
+  sourcePlatform: z.string().trim().max(120).optional().default('REB e-Learning'),
+  sourceUrl: z.string().url().max(1000).optional().or(z.literal('')).default(''),
+  curriculumVersion: z.string().trim().max(100).optional().default(''),
+  unitTopics: z.string().trim().max(4000).optional().default(''),
   fileName: z.string().trim().min(1).max(180),
   mimeType: z.literal('application/pdf'),
   base64: z.string().min(100).max(16_777_216)
@@ -40,9 +44,10 @@ platformLibraryRouter.post('/textbooks', ...adminOnly, async (req, res, next) =>
       return res.status(400).json({ error: 'PDF_INVALID_OR_TOO_LARGE', message: 'Upload a valid PDF no larger than 12 MB.' });
     }
     const result = await getPlatformPool().query(
-      'SELECT public.examguard_platform_add_textbook($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) AS id',
+      'SELECT public.examguard_platform_add_textbook($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) AS id',
       [req.user!.id, input.title, input.subjectName, input.subjectCode, input.gradeLevel,
-       input.publisher, input.edition, input.fileName, fileData.length, fileData]
+       input.publisher, input.edition, input.sourcePlatform, input.sourceUrl, input.curriculumVersion,
+       input.unitTopics, input.fileName, fileData.length, fileData]
     );
     res.status(201).json({ textbook: { id: result.rows[0].id, title: input.title, subjectName: input.subjectName, fileName: input.fileName, fileSizeBytes: fileData.length } });
   } catch (error: any) {
