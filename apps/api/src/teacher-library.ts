@@ -198,6 +198,7 @@ teacherLibraryRouter.post('/exam-chat', ...teacherOnly, async (req, res, next) =
         reply: 'I found matching official textbook resources. Please review and approve this exam blueprint before I generate the questions.',
         ready: true, blueprintReady: true, examSpec: spec.data, draft: null,
         groundedIn: selected.rows.map((book: any) => book.title + ' (' + book.source_platform + ')'),
+        sources: sourceList,
         teacherApprovalRequired: true
       });
     }
@@ -269,6 +270,7 @@ Return JSON only:
       reply: `I found ${selected.rows.length} matching official textbook(s) for ${spec.data.subject} — ${spec.data.gradeLevel}, and prepared a draft from the requested unit. Please review every question and source reference before using it.`,
       ready: true, examSpec: spec.data, draft,
       groundedIn: selected.rows.map((book: any) => book.title + ' (' + book.source_platform + ')'),
+      sources: sourceList,
       teacherApprovalRequired: true
     });
   } catch (error) { next(error); }
