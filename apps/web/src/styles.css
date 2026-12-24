@@ -897,3 +897,155 @@ button,a,input,textarea{outline-offset:2px}button:focus-visible,a:focus-visible,
  .teacher-ai-chat-compose button{width:100%}
  .teacher-ai-message{max-width:95%}
 }
+
+
+/* ExamGuard unified blue design system — shared dashboard, cards and forms */
+:root {
+  --examguard-primary: #2563eb;
+  --examguard-primary-hover: #1d4ed8;
+  --examguard-primary-soft: #eff6ff;
+  --examguard-border: #e2e8f0;
+  --examguard-surface: #ffffff;
+  --examguard-page: #f7f9fc;
+  --examguard-text: #172b4d;
+  --examguard-muted: #718096;
+}
+.primary,
+.it-primary,
+.gform-section-label .primary,
+.gform-bottom-actions .primary,
+.gform-assignment-card > .primary {
+  background: var(--examguard-primary) !important;
+  border-color: var(--examguard-primary) !important;
+}
+.primary:hover:not(:disabled),
+.it-primary:hover:not(:disabled),
+.gform-section-label .primary:hover:not(:disabled),
+.gform-bottom-actions .primary:hover:not(:disabled),
+.gform-assignment-card > .primary:hover:not(:disabled) {
+  background: var(--examguard-primary-hover) !important;
+  border-color: var(--examguard-primary-hover) !important;
+}
+.primary:focus-visible,
+.it-primary:focus-visible,
+.gform-shell button:focus-visible,
+.it-management button:focus-visible {
+  outline: 3px solid rgba(37,99,235,.24);
+  outline-offset: 2px;
+}
+
+/* Shared dashboard card surfaces and spacing */
+.dashboard-modules { gap: 18px; }
+.dashboard-module,
+.teacher-dashboard-home > section,
+.teacher-dashboard-home > .dashboard-module {
+  border-radius: 12px;
+}
+.dashboard-module .ui-card-header { padding: 20px 22px 0; }
+.dashboard-module .ui-card-content { padding: 16px 22px 22px; }
+.teacher-book-library .teacher-class-picker,
+.teacher-book-library .teacher-book-upload,
+.teacher-book-library .teacher-subject-field,
+.teacher-book-library .teacher-ai-draft {
+  padding: 16px;
+  border: 1px solid var(--examguard-border);
+  border-radius: 12px;
+  background: var(--examguard-surface);
+  margin: 14px 0;
+}
+.teacher-book-library .teacher-book-list {
+  display: grid;
+  gap: 8px;
+  margin: 14px 0;
+}
+.teacher-book-library .teacher-book-row {
+  border: 1px solid var(--examguard-border);
+  border-radius: 10px;
+  padding: 12px 14px;
+  background: var(--examguard-surface);
+}
+.teacher-book-library .teacher-prep-settings { gap: 14px; margin: 14px 0; }
+.teacher-book-library .teacher-shuffle-options { margin: 14px 0; }
+.teacher-book-library .primary { min-height: 40px; border-radius: 8px; }
+
+/* Exam Builder shares the ExamGuard blue instead of a separate purple theme */
+.teacher-exam-builder.gform-shell {
+  background: var(--examguard-page);
+  border: 1px solid var(--examguard-border);
+  border-radius: 14px;
+  padding: 20px;
+}
+.gform-brand-mark,
+.gform-accent { background: var(--examguard-primary); }
+.gform-publish,
+.gform-shell .exam-builder-tabs button.active,
+.gform-section-label .primary,
+.gform-bottom-actions .primary,
+.gform-assignment-card > .primary {
+  background: var(--examguard-primary) !important;
+}
+.gform-publish:hover:not(:disabled) { background: var(--examguard-primary-hover) !important; }
+.gform-title-field input:focus,
+.gform-description-field textarea:focus { border-bottom-color: var(--examguard-primary) !important; }
+.gform-question-card { border-left-color: var(--examguard-primary); }
+.gform-question-number {
+  background: var(--examguard-primary-soft);
+  color: var(--examguard-primary);
+}
+.gform-card {
+  border: 1px solid var(--examguard-border);
+  border-radius: 12px;
+  box-shadow: 0 1px 3px rgba(23,43,77,.045);
+  padding: 20px 22px;
+}
+.gform-editor { gap: 16px; }
+.gform-shell .exam-builder-tabs { border-radius: 12px; }
+.gform-meta-grid { gap: 16px; }
+.gform-question-layout { gap: 18px; }
+
+/* IT Teacher workspace uses the same blue-and-white card system */
+.it-management {
+  background: var(--examguard-page);
+  color: var(--examguard-text);
+}
+.it-management-header { border-bottom-color: var(--examguard-border); }
+.it-management-main { padding: 30px 20px; }
+.it-tabs { gap: 8px; margin: 18px 0 20px; }
+.it-tabs button.active {
+  color: var(--examguard-primary);
+  border-bottom-color: var(--examguard-primary);
+}
+.it-panel,
+.it-class-card,
+.it-manual-student,
+.it-results {
+  background: var(--examguard-surface);
+  border: 1px solid var(--examguard-border);
+  border-radius: 12px;
+  box-shadow: 0 1px 3px rgba(23,43,77,.035);
+}
+.it-panel,
+.it-class-card { padding: 20px 22px; margin-bottom: 16px; }
+.it-classes { gap: 16px; }
+.it-primary { border-radius: 8px; min-height: 40px; }
+.it-subclass-row button,
+.it-add-subclass button,
+.it-results button {
+  border-radius: 8px;
+  border-color: #cbd8ea;
+  color: #2457a6;
+}
+.it-file-drop {
+  border-color: #b8c9e2;
+  border-radius: 12px;
+  background: #fbfdff;
+}
+.it-manual-student { padding: 18px; margin: 16px 0; }
+.it-results { background: #f8fbff; border-color: #dbeafe; }
+.it-staff-list { border-top-color: var(--examguard-border); }
+@media (max-width: 700px) {
+  .teacher-exam-builder.gform-shell { padding: 12px; border-radius: 12px; }
+  .gform-card { padding: 16px; }
+  .it-management-main { padding: 22px 14px; }
+  .it-panel, .it-class-card { padding: 16px; }
+}
