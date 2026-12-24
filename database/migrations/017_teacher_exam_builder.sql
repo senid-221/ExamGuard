@@ -33,5 +33,10 @@ CREATE POLICY exam_assignments_tenant_policy ON public.exam_assignments
   );
 
 GRANT SELECT, INSERT, DELETE ON public.exam_assignments TO examguard_runtime;
+-- The runtime role writes the exam and question records within the tenant transaction.
+GRANT SELECT, INSERT ON public.examinations, public.question_banks,
+  public.questions, public.exam_questions TO examguard_runtime;
+GRANT SELECT (id, institution_id, role, is_active) ON public.users TO examguard_runtime;
+GRANT SELECT ON public.subjects TO examguard_runtime;
 
 COMMIT;
