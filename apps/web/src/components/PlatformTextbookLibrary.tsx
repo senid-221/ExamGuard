@@ -1,0 +1,89 @@
+import { useEffect, useState } from 'react';
+import { BookOpen, FileUp, LoaderCircle, Trash2 } from 'lucide-react';
+import { Button } from './ui/button';
+import { Input } from './ui/input';
+
+type Textbook = {
+  id: string; title: string; subjectName: string; subjectCode?: string | null;
+  gradeLevel?: string | null; publisher?: string | null; edition?: string | null;
+  fileName: string; fileSizeBytes: number; createdAt: string;
+};
+const API = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
+
+export function PlatformTextbookLibrary({ accessToken }: { accessToken: string }) {
+  const [books, setBooks] = useState<Textbook[]>([]);
+  const [form, setForm] = useState({ title: '', subjectName: '', subjectCode: '', gradeLevel: '', publisher: '', edition: '' });
+  const [file, setFile] = useState<File | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const headers = { Authorization: 'Bearer ' + accessToken, 'Content-Type': 'application/json' };
+
+  async function refresh() {
+    const response = await fetch(API + '/api/platform-library/textbooks', { headers });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.message || data.error || 'Could not load the platform textbook catalog.');
+    setBooks(data.textbooks ?? []);
+  }
+  useEffect(() => { void refresh().catch(e => setError(e instanceof Error ? e.message : 'Could not load textbooks.')); }, [accessToken]);
+
+  async function upload() {
+    if (!file) { setError('Choose a PDF textbook first.'); return; }
+    if (file.type !== 'application/pdf' || file.size > 12 * 1024 * 1024) {
+      setError('Select a valid PDF no larger than 12 MB.'); return;
+    }
+    if (!form.title.trim() || !form.subjectName.trim()) { setError('Enter the textbook title and subject.'); return; }
+    setBusy(true); setError(''); setNotice('');
+    try {
+      const base64 = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('Could not read this PDF.'));
+        reader.onload = () => resolve(String(reader.result).split(',')[1] || '');
+        reader.readAsDataURL(file);
+      });
+      const response = await fetch(API + '/api/platform-library/textbooks', {
+        method: 'POST', headers,
+        body: JSON.stringify({ ...form, fileName: file.name, mimeType: 'application/pdf', base64 })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.message || data.error || 'Could not save this textbook.');
+      setNotice('Textbook saved to the shared ExamGuard library. Teachers can now use it in AI Exam Assistant.');
+      setForm({ title: '', subjectName: '', subjectCode: '', gradeLevel: '', publisher: '', edition: '' });
+      setFile(null);
+      await refresh();
+    } catch (e) { setError(e instanceof Error ? e.message : 'Textbook upload failed.'); }
+    finally { setBusy(false); }
+  }
+
+  async function remove(book: Textbook) {
+    if (!window.confirm('Delete "' + book.title + '" from the shared textbook library? Teachers will no longer be able to select it.')) return;
+    setBusy(true); setError(''); setNotice('');
+    try {
+      const response = await fetch(API + '/api/platform-library/textbooks/' + book.id, { method: 'DELETE', headers });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.message || data.error || 'Could not delete this textbook.');
+      setNotice('Textbook removed from the shared library.');
+      await refresh();
+    } catch (e) { setError(e instanceof Error ? e.message : 'Delete failed.'); }
+    finally { setBusy(false); }
+  }
+
+  return <section className="admin-form-card platform-textbook-library">
+    <div className="register-card-heading"><BookOpen size={22}/><div><h2>Central Textbook Library</h2><p>Upload approved textbooks once. They become available to teachers across ExamGuard institutions and to the AI Exam Assistant.</p></div></div>
+    {error && <div className="admin-alert error">{error}</div>}
+    {notice && <div className="admin-alert success">{notice}</div>}
+    <div className="admin-approval-fields">
+      <label>Textbook title<Input value={form.title} onChange={e=>setForm(v=>({...v,title:e.target.value}))} placeholder="e.g. Senior 2 Mathematics"/></label>
+      <label>Subject<Input value={form.subjectName} onChange={e=>setForm(v=>({...v,subjectName:e.target.value}))} placeholder="Use the same subject name shown to teachers"/></label>
+      <label>Subject code (optional)<Input value={form.subjectCode} onChange={e=>setForm(v=>({...v,subjectCode:e.target.value}))} placeholder="e.g. RW-MATHEMATICS"/></label>
+      <label>Grade / level<Input value={form.gradeLevel} onChange={e=>setForm(v=>({...v,gradeLevel:e.target.value}))} placeholder="e.g. S2"/></label>
+      <label>Publisher (optional)<Input value={form.publisher} onChange={e=>setForm(v=>({...v,publisher:e.target.value}))} placeholder="Publisher name"/></label>
+      <label>Edition (optional)<Input value={form.edition} onChange={e=>setForm(v=>({...v,edition:e.target.value}))} placeholder="Edition / year"/></label>
+    </div>
+    <label className="platform-textbook-file">PDF textbook (maximum 12 MB)<input type="file" accept="application/pdf,.pdf" disabled={busy} onChange={e=>setFile(e.target.files?.[0] ?? null)}/></label>
+    {file && <p className="admin-muted">{file.name} · {(file.size / 1024 / 1024).toFixed(1)} MB</p>}
+    <Button type="button" className="admin-submit" disabled={busy || !file || !form.title.trim() || !form.subjectName.trim()} onClick={()=>void upload()}>{busy?<LoaderCircle size={17} className="spin"/>:<FileUp size={17}/>} Save to central library</Button>
+    <div className="admin-toolbar"><div><h2>Stored textbooks ({books.length})</h2><p>Published books available to teachers and AI.</p></div><Button type="button" variant="outline" disabled={busy} onClick={()=>void refresh()}>Refresh</Button></div>
+    <div className="admin-staff-list">{books.map(book=><div key={book.id}><span className="staff-avatar"><BookOpen size={17}/></span><span><b>{book.title}</b><small>{book.subjectName}{book.gradeLevel ? ' · ' + book.gradeLevel : ''} · {book.fileName} · {(book.fileSizeBytes/1024/1024).toFixed(1)} MB</small></span><button type="button" className="text-button" disabled={busy} onClick={()=>void remove(book)} aria-label={'Delete '+book.title}><Trash2 size={16}/></button></div>)}{books.length===0&&<div className="admin-empty">No textbooks have been added to the central library yet.</div>}</div>
+  </section>;
+}
