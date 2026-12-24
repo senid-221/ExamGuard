@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { BookOpen, BrainCircuit, Send, Sparkles, RefreshCw, CheckCircle2 } from 'lucide-react';
 
-type ReferenceDocument = { id: string; subjectId: string; fileName: string; subjectName?: string };
+type ReferenceDocument = { id: string; subjectId: string; fileName: string; title?: string; gradeLevel?: string; subjectName?: string };
 type ChatMessage = { role: 'user' | 'assistant'; content: string };
 type ExamDraft = { questions: Array<{ type: string; question: string; options?: string[]; correctAnswer?: unknown; modelAnswer?: string; markingPoints?: string[]; sourceReference?: string; points?: number }>; sourceNotes?: string[] };
 
@@ -38,7 +38,7 @@ export function TeacherAIExamChat({ accessToken, onUseDraft }: {
     const text = message.trim();
     if (!text || busy) return;
     if (!selectedIds.length) {
-      setError('Select at least one reference book from your Teacher Book Library.');
+      setError('Select at least one book from the shared Textbook Library.');
       return;
     }
     const nextMessages: ChatMessage[] = [...messages, { role: 'user', content: text }];
@@ -74,13 +74,13 @@ export function TeacherAIExamChat({ accessToken, onUseDraft }: {
     </div>
 
     <div className="teacher-ai-reference-picker">
-      <div><b><BookOpen size={16}/> Reference textbooks</b><small>Select one or more PDFs uploaded to your Teacher Book Library. Select books for one subject only.</small></div>
+      <div><b><BookOpen size={16}/> Reference textbooks</b><small>Select approved books from the shared ExamGuard catalog. Select books for one subject only.</small></div>
       {documents.length ? <div className="teacher-ai-reference-list">
         {documents.map(doc => <label key={doc.id}>
           <input type="checkbox" checked={selectedIds.includes(doc.id)} onChange={e => setSelectedIds(old => e.target.checked ? [...old, doc.id] : old.filter(id => id !== doc.id))}/>
-          <span><b>{doc.fileName}</b><small>{doc.subjectName || 'Reference book'}</small></span>
+          <span><b>{doc.title || doc.fileName}</b><small>{doc.subjectName || 'Reference book'}{doc.gradeLevel ? ' · ' + doc.gradeLevel : ''}</small></span>
         </label>)}
-      </div> : <p className="teacher-ai-empty-books">No reference books found. Upload a PDF in Teacher Book Library before starting the chat.</p>}
+      </div> : <p className="teacher-ai-empty-books">No approved textbooks are available yet. Contact your Platform Admin to add books to the central library.</p>}
     </div>
 
     <div className="teacher-ai-chat-window" aria-live="polite">
