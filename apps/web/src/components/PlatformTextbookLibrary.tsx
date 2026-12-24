@@ -78,7 +78,7 @@ export function PlatformTextbookLibrary({ accessToken }: { accessToken: string }
     if (file.type !== 'application/pdf' || file.size > 12 * 1024 * 1024) {
       setError('Select a valid PDF no larger than 12 MB.'); return;
     }
-    if (!form.title.trim() || !form.subjectName.trim()) { setError('Enter the textbook title and subject.'); return; }
+    if (!form.title.trim() || !form.subjectName.trim() || !form.gradeLevel.trim() || !form.sourceUrl.trim()) { setError('Confirm the textbook title, subject, grade and official source URL.'); return; }
     setBusy(true); setError(''); setNotice('');
     try {
       const base64 = await readPdfBase64(file);
@@ -123,7 +123,7 @@ export function PlatformTextbookLibrary({ accessToken }: { accessToken: string }
     </div>
     <div className="admin-approval-fields">
       <label>Official source<select value={form.sourcePlatform} onChange={e=>setForm(v=>({...v,sourcePlatform:e.target.value}))}><option value="REB e-Learning">REB e-Learning</option><option value="NESA Resources">NESA Resources</option><option value="Other approved source">Other approved source</option></select></label>
-      <label>Official source URL (required for online resources)<Input value={form.sourceUrl} onChange={e=>setForm(v=>({...v,sourceUrl:e.target.value}))} placeholder="https://elearning.reb.rw/..."/></label>
+      <label>Official source URL (required)<Input value={form.sourceUrl} onChange={e=>setForm(v=>({...v,sourceUrl:e.target.value}))} placeholder="https://elearning.reb.rw/..."/></label>
       <label>Curriculum version<Input value={form.curriculumVersion} onChange={e=>setForm(v=>({...v,curriculumVersion:e.target.value}))} placeholder="e.g. Rwanda CBC 2025/2026"/></label>
       <label>Units and topics covered<textarea rows={3} value={form.unitTopics} onChange={e=>setForm(v=>({...v,unitTopics:e.target.value}))} placeholder="List unit names, topics, keywords, and page ranges. AI uses these to find the right book."/></label>
     </div>
@@ -131,7 +131,7 @@ export function PlatformTextbookLibrary({ accessToken }: { accessToken: string }
     {file && <p className="admin-muted">{file.name} · {(file.size / 1024 / 1024).toFixed(1)} MB</p>}
     <Button type="button" variant="outline" disabled={busy || classifying || !file} onClick={()=>void classify()}>{classifying?<LoaderCircle size={17} className="spin"/>:<BookOpen size={17}/>} Auto-classify PDF with AI</Button>
     {classificationNotes && <p className="admin-muted">AI classification notes: {classificationNotes}</p>}
-    <Button type="button" className="admin-submit" disabled={busy || classifying || !file || !form.title.trim() || !form.subjectName.trim()} onClick={()=>void upload()}>{busy?<LoaderCircle size={17} className="spin"/>:<FileUp size={17}/>} Save to central library</Button>
+    <Button type="button" className="admin-submit" disabled={busy || classifying || !file || !form.title.trim() || !form.subjectName.trim() || !form.gradeLevel.trim() || !form.sourceUrl.trim()} onClick={()=>void upload()}>{busy?<LoaderCircle size={17} className="spin"/>:<FileUp size={17}/>} Save to central library</Button>
     <div className="admin-toolbar"><div><h2>Stored textbooks ({books.length})</h2><p>Published books available to teachers and AI.</p></div><Button type="button" variant="outline" disabled={busy} onClick={()=>void refresh()}>Refresh</Button></div>
     <div className="admin-staff-list">{books.map(book=><div key={book.id}><span className="staff-avatar"><BookOpen size={17}/></span><span><b>{book.title}</b><small>{book.subjectName}{book.gradeLevel ? ' · ' + book.gradeLevel : ''}{book.sourcePlatform ? ' · ' + book.sourcePlatform : ''} · {book.fileName} · {(book.fileSizeBytes/1024/1024).toFixed(1)} MB</small></span><button type="button" className="text-button" disabled={busy} onClick={()=>void remove(book)} aria-label={'Delete '+book.title}><Trash2 size={16}/></button></div>)}{books.length===0&&<div className="admin-empty">No textbooks have been added to the central library yet.</div>}</div>
   </section>;
