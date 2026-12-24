@@ -77,11 +77,9 @@ teacherLibraryRouter.post('/exam-chat', ...teacherOnly, async (req, res, next) =
     const model = process.env.OPENAI_MODEL || 'gpt-6.2-sol';
 
     const catalog = await withTenant(req.user!.institutionId!, client => client.query(
-      `SELECT DISTINCT title, subject_name AS "subjectName", grade_level AS "gradeLevel",
-              source_platform AS "sourcePlatform", curriculum_version AS "curriculumVersion",
-              unit_topics AS "unitTopics", source_url AS "sourceUrl"
-       FROM platform_textbooks WHERE is_published=true
-       ORDER BY subject_name, grade_level, title`
+      `SELECT DISTINCT subject_name AS "subjectName", grade_level AS "gradeLevel"
+       FROM platform_textbooks WHERE is_published=true AND grade_level IS NOT NULL
+       ORDER BY subject_name, grade_level`
     ));
     if (!catalog.rowCount) {
       return res.json({
@@ -94,9 +92,7 @@ teacherLibraryRouter.post('/exam-chat', ...teacherOnly, async (req, res, next) =
       `${message.role === 'assistant' ? 'AI assistant' : 'Teacher'}: ${message.content}`
     ).join('\\n');
     const catalogSummary = catalog.rows.map((book: any) => ({
-      title: book.title, subject: book.subjectName, grade: book.gradeLevel,
-      source: book.sourcePlatform, curriculum: book.curriculumVersion,
-      unitsAndTopics: book.unitTopics
+      subject: book.subjectName, grade: book.gradeLevel
     }));
     const classifyResponse = await fetch('https://api.openai.com/v1/responses', {
       method: 'POST',
