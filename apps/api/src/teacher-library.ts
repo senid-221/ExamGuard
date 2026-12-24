@@ -28,7 +28,9 @@ teacherLibraryRouter.get('/documents', ...teacherOnly, async (req, res, next) =>
       `SELECT b.id, s.id AS "subjectId", b.file_name AS "fileName",
               b.file_size_bytes AS "fileSizeBytes", b.created_at AS "createdAt",
               b.subject_name AS "subjectName", b.title, b.grade_level AS "gradeLevel",
-              b.publisher, b.edition
+              b.publisher, b.edition, b.source_platform AS "sourcePlatform",
+              b.source_url AS "sourceUrl", b.curriculum_version AS "curriculumVersion",
+              b.unit_topics AS "unitTopics"
        FROM platform_textbooks b
        JOIN subjects s ON s.institution_id=$1
          AND (s.code=b.subject_code OR lower(s.name)=lower(b.subject_name))
@@ -40,46 +42,12 @@ teacherLibraryRouter.get('/documents', ...teacherOnly, async (req, res, next) =>
   } catch (error) { next(error); }
 });
 
-teacherLibraryRouter.post('/documents', ...teacherOnly, async (req, res, next) => {
-  try {
-    const parsed = uploadSchema.safeParse(req.body);
-    if (!parsed.success) return res.status(400).json({ error: 'INVALID_UPLOAD', details: parsed.error.flatten() });
-    const { subjectId, fileName, mimeType, base64 } = parsed.data;
-    const fileData = Buffer.from(base64, 'base64');
-    if (!fileData.subarray(0, 5).equals(Buffer.from('%PDF-')) || fileData.length > 12 * 1024 * 1024) {
-      return res.status(400).json({ error: 'PDF_INVALID_OR_TOO_LARGE', message: 'Upload a valid PDF no larger than 12 MB.' });
-    }
-    const saved = await withTenant(req.user!.institutionId!, async client => {
-      const subject = await client.query('SELECT id FROM subjects WHERE id=$1 AND institution_id=$2', [subjectId, req.user!.institutionId]);
-      if (!subject.rowCount) return null;
-      const count = await client.query('SELECT count(*)::int AS total FROM teacher_reference_documents WHERE institution_id=$1 AND uploaded_by=$2', [req.user!.institutionId, req.user!.id]);
-      if (Number(count.rows[0].total) >= 20) throw new Error('REFERENCE_DOCUMENT_LIMIT');
-      const result = await client.query(
-        `INSERT INTO teacher_reference_documents(institution_id,subject_id,uploaded_by,file_name,mime_type,file_size_bytes,file_data)
-         VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id,file_name AS "fileName",file_size_bytes AS "fileSizeBytes",created_at AS "createdAt"`,
-        [req.user!.institutionId, subjectId, req.user!.id, fileName, mimeType, fileData.length, fileData]
-      );
-      return result.rows[0];
-    });
-    if (!saved) return res.status(404).json({ error: 'SUBJECT_NOT_FOUND' });
-    res.status(201).json({ document: saved });
-  } catch (error) {
-    if (error instanceof Error && error.message === 'REFERENCE_DOCUMENT_LIMIT') return res.status(409).json({ error: error.message });
-    next(error);
-  }
+teacherLibraryRouter.post('/documents', ...teacherOnly, async (_req, res) => {
+  res.status(410).json({ error: 'CENTRAL_LIBRARY_ONLY', message: 'Textbooks are managed centrally by Platform Admin. Use AI Exam Assistant to find the correct book automatically.' });
 });
 
-teacherLibraryRouter.delete('/documents/:documentId', ...teacherOnly, async (req, res, next) => {
-  try {
-    const id = uuid.safeParse(req.params.documentId);
-    if (!id.success) return res.status(400).json({ error: 'INVALID_DOCUMENT_ID' });
-    const result = await withTenant(req.user!.institutionId!, client => client.query(
-      'DELETE FROM teacher_reference_documents WHERE id=$1 AND institution_id=$2 AND uploaded_by=$3 RETURNING id',
-      [id.data, req.user!.institutionId, req.user!.id]
-    ));
-    if (!result.rowCount) return res.status(404).json({ error: 'DOCUMENT_NOT_FOUND' });
-    res.json({ deleted: true });
-  } catch (error) { next(error); }
+teacherLibraryRouter.delete('/documents/:documentId', ...teacherOnly, async (_req, res) => {
+  res.status(410).json({ error: 'CENTRAL_LIBRARY_ONLY', message: 'Teachers cannot remove shared textbooks. Contact Platform Admin.' });
 });
 
 function outputText(payload: any): string {
