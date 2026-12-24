@@ -163,8 +163,10 @@ studentsRouter.post('/import', requireAuth, requireRoles('it_teacher'), async(re
             : 'This record conflicts with an existing database record.';
         } else if (e?.code === '23503') {
           reason = 'The selected class or account reference is no longer valid. Refresh the class list and try again.';
+        } else if (e?.code === '23502' && e?.table === 'users' && e?.column === 'email') {
+          reason = 'Database migration required: the users.email column must allow NULL for SDMS-based student accounts. Ask the administrator to apply migration 031_student_email_nullable.sql.';
         } else if (e?.code === '23502') {
-          reason = 'A required student field is missing. Check the SDMS Code and Full Name.';
+          reason = 'A required database field is missing. Contact the system administrator with the import row number.';
         } else if (e?.code === '23514') {
           reason = 'One of the student details does not meet the database validation rules. Check the SDMS Code and Full Name.';
         } else if (e?.code === '42501') {
