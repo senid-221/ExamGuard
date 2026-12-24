@@ -941,3 +941,6 @@ button,a,input,textarea{outline-offset:2px}button:focus-visible,a:focus-visible,
 @media(prefers-reduced-motion:reduce){
  .teacher-ai-loading-orbit,.teacher-ai-progress-track span,.teacher-ai-spin{animation:none!important}
 }
+
+.gform-brand-mark .brand-logo-image{display:block;width:auto;height:31px;max-width:112px;object-fit:contain}
+.gform-brand-mark{display:flex;align-items:center;justify-content:center;min-width:0}
