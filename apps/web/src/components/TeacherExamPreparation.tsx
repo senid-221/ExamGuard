@@ -86,35 +86,34 @@ export function TeacherExamPreparation({ accessToken }: { accessToken: string })
     </div>
     {error && <div className="error">{error}</div>}
     {loading ? <p>Loading institution, subjects and classes…</p> : <>
-      <div className="form-panel">
-        <label><b>Institution</b><input value={institution?.name ?? 'Institution not available'} readOnly /></label>
-        <label><b>Select subject</b>
-          <select value={subjectId} onChange={e => { setSubjectId(e.target.value); setLoaded(false); setStudents([]); setStudentIds([]); }}>
-            {subjects.length === 0 && <option value="">No subjects available</option>}
+      <div className="teacher-prep-settings">
+        <div className="teacher-institution-chip"><span>Institution</span><b>{institution?.name ?? 'Institution not available'}</b></div>
+        <label className="teacher-subject-field"><b>Select subject</b>
+          {subjects.length > 0 ? <select value={subjectId} onChange={e => { setSubjectId(e.target.value); setLoaded(false); setStudents([]); setStudentIds([]); }}>
             {subjects.map(subject => <option key={subject.id} value={subject.id}>{subject.name}{subject.code ? ' (' + subject.code + ')' : ''}</option>)}
-          </select>
+          </select> : <div className="teacher-subject-empty"><BookOpen size={18}/><span><b>No subjects have been added yet</b><small>Ask your Institution Admin to add subjects to this institution. They will appear here automatically.</small></span></div>}
         </label>
       </div>
       <div className="teacher-class-picker">
-        <h3>Choose classes you teach</h3>
-        <div className="registration-grid">
+        <div className="teacher-class-picker-heading"><div><h3>Choose classes you teach</h3><p>Select one or more classes. You can select a full class or individual streams.</p></div><span>{classIds.length} selected</span></div>
+        <div className="teacher-class-grid">
           {roots.map(root => {
             const children = classes.filter(item => item.parentId === root.id);
-            return <div className="info-panel" key={root.id}>
-              <label className="teacher-class-option">
+            return <div className="teacher-class-card" key={root.id}>
+              <label className="teacher-class-option teacher-class-parent">
                 <input type="checkbox" checked={classIds.includes(root.id)} onChange={() => toggleClass(root.id)}/>
-                <b>{root.name}</b><small>{root.studentCount} students in main class</small>
+                <span className="teacher-class-copy"><b>{root.name}</b><small>{root.studentCount} students · Main class</small></span>
               </label>
-              {children.map(child => <label className="teacher-class-option teacher-subclass-option" key={child.id}>
+              {children.length > 0 && <div className="teacher-subclass-list">{children.map(child => <label className="teacher-class-option teacher-subclass-option" key={child.id}>
                 <input type="checkbox" checked={classIds.includes(child.id)} onChange={() => toggleClass(child.id)}/>
-                <span><b>{child.name}</b><small>{child.studentCount} students</small></span>
-              </label>)}
+                <span className="teacher-class-copy"><b>{child.name}</b><small>{child.studentCount} students</small></span>
+              </label>)}</div>}
             </div>;
           })}
         </div>
-        {roots.length === 0 && <p>No classes have been created for this institution yet.</p>}
+        {roots.length === 0 && <div className="teacher-classes-empty"><Users size={20}/><span><b>No classes found</b><small>Classes created by your institution will appear here.</small></span></div>}
       </div>
-      <button className="primary" onClick={() => void loadStudents()} disabled={busy || !subjectId || !classIds.length}>
+      <button className="primary" onClick={() => void loadStudents()} disabled={busy || !subjects.length || !subjectId || !classIds.length}>
         {busy ? <><RefreshCw size={16}/> Loading students…</> : <><Users size={16}/> Show students</>}
       </button>
       {loaded && <div className="teacher-student-selection">
