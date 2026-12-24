@@ -75,7 +75,7 @@ teacherWorkspaceRouter.post('/students', requireAuth, requireRoles('teacher'), a
       const result = await client.query(
         `SELECT id, full_name AS "fullName", sdms_code AS "sdmsCode", class_id AS "classId"
          FROM users
-         WHERE institution_id=$1 AND role::text='student' AND is_active=true
+         WHERE institution_id=$1 AND role::text='student'
            AND class_id=ANY($2::uuid[])
          ORDER BY full_name`,
         [institutionId, classIds]
