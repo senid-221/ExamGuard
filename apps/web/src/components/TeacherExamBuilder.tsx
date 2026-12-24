@@ -62,7 +62,7 @@ export function TeacherExamBuilder({ accessToken }: { accessToken: string }) {
       const raw = Array.isArray(parsed) ? parsed : parsed.questions;
       if (!Array.isArray(raw) || !raw.length) throw new Error('Nta bibazo bibonetse muri AI draft.');
       const imported: Question[] = raw.map((q: any) => {
-        const type = ['single_choice','multiple_choice','true_false','short_answer','essay'].includes(q.type) ? q.type : 'short_answer';
+        const type = q.type === 'multiple_choice' ? 'single_choice' : ['single_choice','true_false','short_answer','essay'].includes(q.type) ? q.type : 'short_answer';
         return { type, prompt: String(q.question ?? q.prompt ?? ''), options: Array.isArray(q.options) ? q.options.map(String) : [],
           answerKey: q.correctAnswer ?? q.modelAnswer ?? '', points: Math.max(0.25, Number(q.points) || 1) };
       });
