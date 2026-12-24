@@ -1547,6 +1547,10 @@ CREATE TABLE IF NOT EXISTS public.platform_textbooks (
   grade_level text,
   publisher text,
   edition text,
+  source_platform text NOT NULL DEFAULT 'REB e-Learning',
+  source_url text,
+  curriculum_version text,
+  unit_topics text,
   file_name text NOT NULL,
   mime_type text NOT NULL DEFAULT 'application/pdf' CHECK (mime_type = 'application/pdf'),
   file_size_bytes integer NOT NULL CHECK (file_size_bytes > 0 AND file_size_bytes <= 12582912),
@@ -1559,6 +1563,8 @@ CREATE TABLE IF NOT EXISTS public.platform_textbooks (
 
 CREATE INDEX IF NOT EXISTS platform_textbooks_catalog_idx
   ON public.platform_textbooks (is_published, lower(subject_name), grade_level, title);
+CREATE INDEX IF NOT EXISTS platform_textbooks_source_idx
+  ON public.platform_textbooks (source_platform, curriculum_version);
 
 ALTER TABLE public.platform_textbooks ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.platform_textbooks FORCE ROW LEVEL SECURITY;
@@ -1587,6 +1593,8 @@ BEGIN
   SELECT coalesce(jsonb_agg(jsonb_build_object(
     'id', id, 'title', title, 'subjectName', subject_name, 'subjectCode', subject_code,
     'gradeLevel', grade_level, 'publisher', publisher, 'edition', edition,
+    'sourcePlatform', source_platform, 'sourceUrl', source_url,
+    'curriculumVersion', curriculum_version, 'unitTopics', unit_topics,
     'fileName', file_name, 'fileSizeBytes', file_size_bytes,
     'isPublished', is_published, 'createdAt', created_at
   ) ORDER BY lower(subject_name), title), '[]'::jsonb)
@@ -1601,8 +1609,9 @@ GRANT EXECUTE ON FUNCTION public.examguard_platform_list_textbooks(uuid) TO exam
 
 CREATE OR REPLACE FUNCTION public.examguard_platform_add_textbook(
   p_actor_id uuid, p_title text, p_subject_name text, p_subject_code text,
-  p_grade_level text, p_publisher text, p_edition text, p_file_name text,
-  p_file_size_bytes integer, p_file_data bytea
+  p_grade_level text, p_publisher text, p_edition text, p_source_platform text,
+  p_source_url text, p_curriculum_version text, p_unit_topics text,
+  p_file_name text, p_file_size_bytes integer, p_file_data bytea
 ) RETURNS uuid
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -1623,11 +1632,14 @@ BEGIN
   END IF;
   INSERT INTO public.platform_textbooks(
     title, subject_name, subject_code, grade_level, publisher, edition,
+    source_platform, source_url, curriculum_version, unit_topics,
     file_name, file_size_bytes, file_data, uploaded_by
   ) VALUES (
     btrim(p_title), btrim(p_subject_name), nullif(btrim(p_subject_code), ''),
     nullif(btrim(p_grade_level), ''), nullif(btrim(p_publisher), ''),
-    nullif(btrim(p_edition), ''), btrim(p_file_name), p_file_size_bytes, p_file_data, p_actor_id
+    nullif(btrim(p_edition), ''), coalesce(nullif(btrim(p_source_platform), ''), 'REB e-Learning'),
+    nullif(btrim(p_source_url), ''), nullif(btrim(p_curriculum_version), ''),
+    nullif(btrim(p_unit_topics), ''), btrim(p_file_name), p_file_size_bytes, p_file_data, p_actor_id
   ) RETURNING id INTO v_id;
   INSERT INTO public.audit_events(institution_id, actor_id, event_type, target_type, target_id, metadata)
   VALUES (NULL, p_actor_id, 'platform_textbook_uploaded', 'platform_textbook', v_id,
@@ -1635,10 +1647,10 @@ BEGIN
   RETURN v_id;
 END
 $function$;
-ALTER FUNCTION public.examguard_platform_add_textbook(uuid,text,text,text,text,text,text,text,integer,bytea)
+ALTER FUNCTION public.examguard_platform_add_textbook(uuid,text,text,text,text,text,text,text,text,text,text,integer,bytea)
   OWNER TO examguard_platform_owner;
-REVOKE ALL ON FUNCTION public.examguard_platform_add_textbook(uuid,text,text,text,text,text,text,text,integer,bytea) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.examguard_platform_add_textbook(uuid,text,text,text,text,text,text,text,integer,bytea)
+REVOKE ALL ON FUNCTION public.examguard_platform_add_textbook(uuid,text,text,text,text,text,text,text,text,text,text,integer,bytea) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.examguard_platform_add_textbook(uuid,text,text,text,text,text,text,text,text,text,text,integer,bytea)
   TO examguard_platform_app;
 
 CREATE OR REPLACE FUNCTION public.examguard_platform_delete_textbook(p_actor_id uuid, p_textbook_id uuid)
@@ -1668,7 +1680,7 @@ BEGIN
     RAISE EXCEPTION 'TEACHER_CANNOT_READ_PLATFORM_TEXTBOOKS';
   END IF;
   IF NOT has_function_privilege('examguard_platform_app',
-    'public.examguard_platform_add_textbook(uuid,text,text,text,text,text,text,text,integer,bytea)', 'EXECUTE') THEN
+    'public.examguard_platform_add_textbook(uuid,text,text,text,text,text,text,text,text,text,text,integer,bytea) THEN
     RAISE EXCEPTION 'PLATFORM_TEXTBOOK_UPLOAD_FUNCTION_NOT_GRANTED';
   END IF;
 END
