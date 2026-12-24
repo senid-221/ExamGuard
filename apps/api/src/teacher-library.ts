@@ -119,7 +119,7 @@ teacherLibraryRouter.post('/exam-chat', ...teacherOnly, async (req, res, next) =
       return result.rows;
     });
     if (docs.length !== parsed.data.documentIds.length) {
-      return res.status(400).json({ error: 'REFERENCE_DOCUMENTS_NOT_FOUND', message: 'Select reference books uploaded to your Teacher Book Library.' });
+      return res.status(400).json({ error: 'REFERENCE_DOCUMENTS_NOT_FOUND', message: 'Select books from the shared Textbook Library.' });
     }
     const subjectIds = [...new Set(docs.map((doc: any) => String(doc.subject_name).toLowerCase()))];
     if (subjectIds.length !== 1) {
