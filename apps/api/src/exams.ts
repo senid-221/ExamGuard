@@ -34,8 +34,8 @@ examsRouter.post('/:examId/start', requireAuth, requireRoles('student'), async (
         `SELECT id, title, instructions, duration_minutes FROM examinations
          WHERE id=$1 AND institution_id=$2 AND status='published'
            AND (starts_at IS NULL OR starts_at <= now())
-           AND (ends_at IS NULL OR ends_at > now()) FOR SHARE`,
-        [parsed.data, req.user!.institutionId]
+           AND (ends_at IS NULL OR ends_at > now())\n           AND EXISTS (SELECT 1 FROM exam_assignments ea WHERE ea.exam_id=examinations.id AND ea.student_id=$3 AND ea.institution_id=$2)\n         FOR SHARE`,
+        [parsed.data, req.user!.institutionId, req.user!.id]
       );
       const exam = examResult.rows[0];
       if (!exam) return { error: 'EXAM_NOT_AVAILABLE' as const };
