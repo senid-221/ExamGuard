@@ -30,10 +30,7 @@ export function PublicHomePage() {
           <div className="eg-hero-proof"><span><CheckCircle2 size={16}/> Teacher-supervised AI</span><span><CheckCircle2 size={16}/> Secure exam workflows</span></div>
         </div>
         <div className="eg-hero-visual">
-          <picture>
-            <source media="(min-width: 651px)" srcSet="/eg-assets/students-computer-exam-desktop.svg" type="image/svg+xml" />
-            <img className="eg-hero-photo" src="/eg-assets/students-computer-exam.jpg" alt="Students seated at desktop computers during a computer-based examination" fetchPriority="high" />
-          </picture>
+          <img className="eg-hero-photo" src="/eg-assets/students-computer-exam-desktop.svg" alt="Students seated at desktop computers during a computer-based examination" fetchPriority="high" decoding="async" />
           <div className="eg-photo-label"><span className="eg-photo-label-icon"><ShieldCheck size={19}/></span><span><b>Confidence in every exam</b><small>Secure • Smart • Fair</small></span></div>
           <div className="eg-floating-stat"><span><Users size={17}/></span><div><b>Connected learning</b><small>Students and teachers</small></div></div>
         </div>
@@ -52,10 +49,7 @@ export function PublicHomePage() {
 
       <section className="eg-how" id="how-it-works">
         <div className="eg-how-photo">
-          <picture>
-            <source media="(min-width: 651px)" srcSet="/eg-assets/teacher-computer-class-desktop.svg" type="image/svg+xml" />
-            <img src="/eg-assets/teacher-computer-class.jpg" alt="Teacher guiding students as they learn using computers in a classroom" loading="lazy" />
-          </picture>
+          <img src="/eg-assets/teacher-computer-class-desktop.svg" alt="Teacher guiding students as they learn using computers in a classroom" loading="lazy" decoding="async" />
         </div>
         <div className="eg-how-copy"><span className="eg-eyebrow">A CLEARER WAY TO EXAMINE</span><h2>Technology that supports teachers and students.</h2><p>ExamGuard brings examination preparation, secure delivery, identity review, marking, and reporting into one connected workflow.</p><ul><li><CheckCircle2/> Teachers review important AI-assisted decisions.</li><li><CheckCircle2/> Students access exams through their assigned accounts.</li><li><CheckCircle2/> Institutions get clearer examination oversight.</li></ul></div>
       </section>
