@@ -8,6 +8,9 @@ Status: **durable store implementation added; not wired into kiosk policy execut
 - Protects the store directory and files with explicit SYSTEM and local Administrators
   Full Control ACLs; inherited permissions are removed.
 - Validates the baseline SHA-256 before accepting a manifest and again when reading it.
+- Reads legacy manifest/snapshot schema v1 without an attempt binding, and supports schema v2
+  with a required, immutable attempt ID. The schema version is never inferred or upgraded
+  silently; v1 remains diagnostic-compatible while v2 is required for lease-to-exam binding.
 - Uses a named cross-process semaphore to serialize asynchronous store operations safely.
 - Writes manifest and active-pointer files through flushed temporary files followed by
   atomic rename. The initial `Captured` journal record is flushed before publishing the

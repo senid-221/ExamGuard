@@ -37,11 +37,10 @@ public sealed class RecoveryPrepareSessionDispatcherTests
 
         var active = await store.ReadActiveAsync(CancellationToken.None);
         Assert.NotNull(active);
-        using var snapshot = JsonDocument.Parse(active!.BaselineSnapshotJson);
-        // AttemptId is validated at the signed command boundary and echoed in the
-        // dispatcher response; the immutable baseline schema is bound by transaction,
-        // device, and session identity and intentionally excludes AttemptId.
-        Assert.False(snapshot.RootElement.TryGetProperty("attemptId", out _));
+        Assert.Equal(payload.AttemptId, active!.AttemptId);
+        using var snapshot = JsonDocument.Parse(active.BaselineSnapshotJson);
+        Assert.Equal(2, snapshot.RootElement.GetProperty("schemaVersion").GetInt32());
+        Assert.Equal(payload.AttemptId, snapshot.RootElement.GetProperty("attemptId").GetString());
         Assert.Equal(payload.TransactionId, snapshot.RootElement.GetProperty("transactionId").GetString());
         Assert.Equal(payload.DeviceId, snapshot.RootElement.GetProperty("deviceId").GetString());
         Assert.Equal(payload.SessionId, snapshot.RootElement.GetProperty("sessionId").GetString());

@@ -51,10 +51,11 @@ public sealed class RecoveryBaselineTransactionFactory
 
         var snapshot = new
         {
-            schemaVersion = 1,
+            schemaVersion = 2,
             transactionId = request.TransactionId,
             deviceId = request.DeviceId,
             sessionId = request.SessionId,
+            attemptId = request.AttemptId,
             capturedAtUtc = captured.CapturedAtUtc.ToString("O"),
             adapters = new[]
             {
@@ -66,8 +67,8 @@ public sealed class RecoveryBaselineTransactionFactory
         var json = JsonSerializer.Serialize(snapshot, new JsonSerializerOptions(JsonSerializerDefaults.Web));
         var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(json))).ToLowerInvariant();
         var manifest = new RecoveryTransactionManifest(
-            1, request.TransactionId, request.DeviceId, request.SessionId,
-            DateTimeOffset.UtcNow.ToString("O"), json, hash);
+            2, request.TransactionId, request.DeviceId, request.SessionId,
+            DateTimeOffset.UtcNow.ToString("O"), json, hash, request.AttemptId);
 
         await _store.CreateAsync(manifest, cancellationToken);
         return manifest;

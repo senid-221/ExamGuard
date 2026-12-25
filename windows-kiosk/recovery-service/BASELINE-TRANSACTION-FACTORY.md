@@ -4,7 +4,11 @@ This change adds an explicit orchestration boundary between the read-only Window
 
 - Requires valid transaction, device, and session identifiers.
 - Invokes the read-only capture provider and validates both adapter states again.
-- Serializes a versioned baseline snapshot containing exactly the Assigned Access and Keyboard Filter original states, computes SHA-256, and persists the immutable manifest through the protected store.
+- Serializes baseline snapshot schema v2 with transaction, device, session, and attempt IDs,
+  plus exactly the Assigned Access and Keyboard Filter original states; computes SHA-256 and
+  persists the immutable manifest through the protected store.
+- Legacy v1 manifests remain readable for diagnostics, but do not satisfy the new attempt-bound
+  lease bridge contract.
 - The store's initial journal state is `Captured`; this factory performs no further state transition.
 
 ## Safety boundary
