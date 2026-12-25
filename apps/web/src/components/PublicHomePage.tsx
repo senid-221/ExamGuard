@@ -23,7 +23,7 @@ export function PublicHomePage() {
         <nav className="eg-home-nav" aria-label="Main navigation">
           <a href="#features">Features</a><a href="#how-it-works">How it works</a><a href="#portals">Login portals</a>
         </nav>
-        <a className="eg-home-header-cta" href="#portals">Get started <ArrowRight size={16}/></a>
+        <a className="eg-home-header-cta" href="/admin">Admin login <ArrowRight size={16}/></a>
       </header>
 
       <section className="eg-hero">
@@ -33,7 +33,6 @@ export function PublicHomePage() {
           <p>One trusted platform to create, deliver, monitor, and manage examinations with confidence.</p>
           <div className="eg-hero-actions">
             <a className="eg-btn-primary" href="#portals">Access ExamGuard <ArrowRight size={17}/></a>
-            <a className="eg-btn-secondary" href="#features">Explore features</a>
           </div>
           <div className="eg-hero-proof"><span><CheckCircle2 size={16}/> Teacher-supervised AI</span><span><CheckCircle2 size={16}/> Secure exam workflows</span></div>
         </div>
@@ -65,7 +64,7 @@ export function PublicHomePage() {
 
       <section className="eg-how" id="how-it-works">
         <div className="eg-how-photo"><img src="/eg-assets/teacher-computer-class.jpg" alt="Teacher guiding students as they learn using computers in a classroom" loading="lazy" /></div>
-        <div className="eg-how-copy"><span className="eg-eyebrow">A CLEARER WAY TO EXAMINE</span><h2>Technology that supports teachers and students.</h2><p>ExamGuard brings examination preparation, secure delivery, identity review, marking, and reporting into one connected workflow.</p><ul><li><CheckCircle2/> Teachers review important AI-assisted decisions.</li><li><CheckCircle2/> Students access exams through their assigned accounts.</li><li><CheckCircle2/> Institutions get clearer examination oversight.</li></ul><a className="eg-btn-primary" href="#portals">Enter your portal <ArrowRight size={17}/></a></div>
+        <div className="eg-how-copy"><span className="eg-eyebrow">A CLEARER WAY TO EXAMINE</span><h2>Technology that supports teachers and students.</h2><p>ExamGuard brings examination preparation, secure delivery, identity review, marking, and reporting into one connected workflow.</p><ul><li><CheckCircle2/> Teachers review important AI-assisted decisions.</li><li><CheckCircle2/> Students access exams through their assigned accounts.</li><li><CheckCircle2/> Institutions get clearer examination oversight.</li></ul></div>
       </section>
 
       <footer className="eg-home-footer"><div><BrandLogo size="sm"/><p>Secure. Smart. Fair. Examinations.</p></div><div className="eg-footer-links"><a href="#features">Features</a><a href="#portals">Login portals</a><a href="mailto:support@examguard.rw">Help &amp; Support</a></div><small>© {new Date().getFullYear()} ExamGuard. All rights reserved. Photography: Timbu and Kialo Edu.</small></footer>
