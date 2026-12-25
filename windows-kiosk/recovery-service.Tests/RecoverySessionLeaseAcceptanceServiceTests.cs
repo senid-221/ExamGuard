@@ -17,25 +17,30 @@ public sealed class RecoverySessionLeaseAcceptanceServiceTests : IDisposable
     private static readonly DateTimeOffset Now = new(2026, 12, 25, 20, 30, 0, TimeSpan.Zero);
     private readonly string _root = Path.Combine(Path.GetTempPath(), "ExamGuard-Lease-Acceptance-" + Guid.NewGuid().ToString("N"));
     private readonly string _keys = Path.Combine(Path.GetTempPath(), "ExamGuard-Lease-Keys-" + Guid.NewGuid().ToString("N"));
+    private readonly string _leaseRoot = Path.Combine(Path.GetTempPath(), "ExamGuard-Lease-Store-" + Guid.NewGuid().ToString("N"));
 
     [Fact]
-    public async Task AcceptsOnlyServerSignedLeaseBoundToActiveV2Manifest()
+    public async Task AcceptsOnlyServerSignedLeaseBoundToActiveV2ManifestAndPersistsClaims()
     {
         var fixture = ReadFixture();
         var store = NewStore();
         var manifest = CreateManifest(AttemptId);
         await store.CreateAsync(manifest, CancellationToken.None);
-        var keyStore = NewKeyStore(fixture.PublicKeyPem);
-        var verifier = new RecoveryBaselinePreLockdownVerifier(store);
-        var service = new RecoverySessionLeaseAcceptanceService(store, verifier, keyStore, DeviceId);
+        var service = NewService(store, NewKeyStore(fixture.PublicKeyPem));
 
-        var verified = await service.VerifyActiveLeaseAsync(fixture.Lease, Now, CancellationToken.None);
+        var accepted = await service.AcceptActiveLeaseAsync(fixture.Lease, Now, CancellationToken.None);
+        var persisted = await NewAcceptanceStore().ReadAsync(CancellationToken.None);
 
-        Assert.Equal(DeviceId, verified.DeviceId);
-        Assert.Equal(SessionId, verified.SessionId);
-        Assert.Equal(AttemptId, verified.AttemptId);
-        Assert.Equal(InstitutionId, verified.InstitutionId);
-        Assert.Equal(ExamId, verified.ExamId);
+        Assert.Equal(DeviceId, accepted.Lease.DeviceId);
+        Assert.Equal(SessionId, accepted.Lease.SessionId);
+        Assert.Equal(AttemptId, accepted.Lease.AttemptId);
+        Assert.Equal(InstitutionId, accepted.Lease.InstitutionId);
+        Assert.Equal(ExamId, accepted.Lease.ExamId);
+        Assert.False(accepted.AlreadyAccepted);
+        Assert.NotNull(persisted);
+        Assert.Equal(manifest.TransactionId, persisted.TransactionId);
+        Assert.Equal(accepted.Acceptance.LeaseSha256, persisted.LeaseSha256);
+        Assert.Equal(accepted.Lease.DeadlineUtc, persisted.DeadlineUtc);
     }
 
     [Fact]
@@ -43,24 +48,22 @@ public sealed class RecoverySessionLeaseAcceptanceServiceTests : IDisposable
     {
         var store = NewStore();
         await store.CreateAsync(CreateManifest(null), CancellationToken.None);
-        var service = new RecoverySessionLeaseAcceptanceService(
-            store, new RecoveryBaselinePreLockdownVerifier(store), NewKeyStore(ReadFixture().PublicKeyPem), DeviceId);
+        var service = NewService(store, NewKeyStore(ReadFixture().PublicKeyPem));
 
         await Assert.ThrowsAsync<InvalidDataException>(() =>
-            service.VerifyActiveLeaseAsync(ReadFixture().Lease, Now, CancellationToken.None));
+            service.AcceptActiveLeaseAsync(ReadFixture().Lease, Now, CancellationToken.None));
     }
 
     [Fact]
     public async Task RejectsLeaseForAnotherAttemptEvenWhenItsSignatureIsValid()
     {
-        var otherAttempt = Guid.NewGuid().ToString();
         var store = NewStore();
-        await store.CreateAsync(CreateManifest(otherAttempt), CancellationToken.None);
-        var service = new RecoverySessionLeaseAcceptanceService(
-            store, new RecoveryBaselinePreLockdownVerifier(store), NewKeyStore(ReadFixture().PublicKeyPem), DeviceId);
+        await store.CreateAsync(CreateManifest(Guid.NewGuid().ToString()), CancellationToken.None);
+        var service = NewService(store, NewKeyStore(ReadFixture().PublicKeyPem));
 
         await Assert.ThrowsAsync<InvalidDataException>(() =>
-            service.VerifyActiveLeaseAsync(ReadFixture().Lease, Now, CancellationToken.None));
+            service.AcceptActiveLeaseAsync(ReadFixture().Lease, Now, CancellationToken.None));
+        Assert.Null(await NewAcceptanceStore().ReadAsync(CancellationToken.None));
     }
 
     [Fact]
@@ -69,11 +72,10 @@ public sealed class RecoverySessionLeaseAcceptanceServiceTests : IDisposable
         var store = NewStore();
         await store.CreateAsync(CreateManifest(AttemptId), CancellationToken.None);
         var emptyKeyStore = new TrustedLeasePublicKeyStore(_keys);
-        var service = new RecoverySessionLeaseAcceptanceService(
-            store, new RecoveryBaselinePreLockdownVerifier(store), emptyKeyStore, DeviceId);
+        var service = NewService(store, emptyKeyStore);
 
         await Assert.ThrowsAsync<InvalidDataException>(() =>
-            service.VerifyActiveLeaseAsync(ReadFixture().Lease, Now, CancellationToken.None));
+            service.AcceptActiveLeaseAsync(ReadFixture().Lease, Now, CancellationToken.None));
     }
 
     [Fact]
@@ -85,7 +87,14 @@ public sealed class RecoverySessionLeaseAcceptanceServiceTests : IDisposable
     }
 
     private ProtectedRecoveryTransactionStore NewStore() =>
-        new(_root, "Local\\ExamGuardLeaseAcceptance-" + Guid.NewGuid().ToString("N"));
+        new(_root, "ExamGuardLeaseAcceptanceTransaction-" + Guid.NewGuid().ToString("N"));
+
+    private RecoverySessionLeaseAcceptanceStore NewAcceptanceStore() =>
+        new(_leaseRoot, "ExamGuardLeaseAcceptanceStore-" + Path.GetRandomFileName());
+
+    private RecoverySessionLeaseAcceptanceService NewService(
+        IProtectedRecoveryTransactionStore store, ITrustedLeasePublicKeyStore keys) =>
+        new(store, new RecoveryBaselinePreLockdownVerifier(store), keys, NewAcceptanceStore(), DeviceId);
 
     private TrustedLeasePublicKeyStore NewKeyStore(string pem)
     {
@@ -143,5 +152,6 @@ public sealed class RecoverySessionLeaseAcceptanceServiceTests : IDisposable
     {
         if (Directory.Exists(_root)) Directory.Delete(_root, recursive: true);
         if (Directory.Exists(_keys)) Directory.Delete(_keys, recursive: true);
+        if (Directory.Exists(_leaseRoot)) Directory.Delete(_leaseRoot, recursive: true);
     }
 }
