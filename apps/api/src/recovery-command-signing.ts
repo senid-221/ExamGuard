@@ -1,4 +1,4 @@
-import { constants, sign as rsaSign } from 'node:crypto';
+import { constants, createPublicKey, sign as rsaSign, verify as rsaVerify } from 'node:crypto';
 
 export interface RecoveryCommandPayload {
   schemaVersion: 1;
@@ -85,4 +85,81 @@ function validateRecoveryCommandPayload(payload: RecoveryCommandPayload): void {
     throw new Error('Invalid recovery command reason.');
   if (payload.command === 'EmergencyRelease' && !payload.reason?.trim())
     throw new Error('EmergencyRelease requires an audit reason.');
+}
+
+
+export interface PrepareSessionAcknowledgement {
+  Status: 'BaselineCaptured';
+  CommandId: string;
+  Command: 'PrepareSession';
+  ErrorCode: null;
+  CurrentState: 'Captured';
+  BaselineSha256: string;
+  TransactionId: string;
+  DeviceId: string;
+  SessionId: string;
+  AttemptId: string;
+  JournalSequence: number;
+  JournalEntrySha256: string;
+  AcknowledgementSignature: string;
+}
+
+const canonicalUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const sha256Hex = /^[0-9a-f]{64}$/;
+
+/** Exact newline-delimited contract shared with RecoveryPrepareAcknowledgementSigner.cs. */
+export function canonicalizePrepareAcknowledgement(value: PrepareSessionAcknowledgement): Buffer {
+  if (!value || value.Status !== 'BaselineCaptured' || value.Command !== 'PrepareSession' ||
+      value.ErrorCode !== null || value.CurrentState !== 'Captured' ||
+      !canonicalUuid.test(value.CommandId) || !canonicalUuid.test(value.TransactionId) ||
+      !canonicalUuid.test(value.DeviceId) || !canonicalUuid.test(value.SessionId) ||
+      !canonicalUuid.test(value.AttemptId) || !sha256Hex.test(value.BaselineSha256) ||
+      !sha256Hex.test(value.JournalEntrySha256) || value.JournalSequence !== 1 ||
+      typeof value.AcknowledgementSignature !== 'string') {
+    throw new Error('PrepareSession acknowledgement is incomplete or malformed.');
+  }
+
+  return Buffer.from([
+    'ExamGuard.PrepareSessionAck.v1',
+    value.Status,
+    value.Command,
+    value.CurrentState,
+    value.CommandId,
+    value.TransactionId,
+    value.DeviceId,
+    value.SessionId,
+    value.AttemptId,
+    value.BaselineSha256,
+    String(value.JournalSequence),
+    value.JournalEntrySha256,
+  ].join('\\n'), 'utf8');
+}
+
+/** Verify the LocalSystem-signed baseline acknowledgement with the enrolled device public key. */
+export function verifyPrepareAcknowledgement(
+  value: PrepareSessionAcknowledgement,
+  publicKeyPem: string,
+): boolean {
+  if (typeof publicKeyPem !== 'string' || !publicKeyPem.includes('PUBLIC KEY') ||
+      publicKeyPem.includes('PRIVATE KEY')) {
+    throw new Error('A public acknowledgement key is required.');
+  }
+  const signatureText = value?.AcknowledgementSignature;
+  if (typeof signatureText !== 'string' || !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(signatureText)) {
+    throw new Error('Acknowledgement signature is not valid Base64.');
+  }
+  const signature = Buffer.from(signatureText, 'base64');
+  if (signature.length < 256 || signature.length > 1024 || signature.toString('base64') !== signatureText) {
+    throw new Error('Acknowledgement signature length or encoding is invalid.');
+  }
+  const key = createPublicKey(publicKeyPem);
+  if (key.asymmetricKeyType !== 'rsa' || (key.asymmetricKeyDetails?.modulusLength ?? 0) < 2048) {
+    throw new Error('Acknowledgement public key must be RSA 2048-bit or stronger.');
+  }
+  const canonical = canonicalizePrepareAcknowledgement(value);
+  return rsaVerify('sha256', canonical, {
+    key,
+    padding: constants.RSA_PKCS1_PSS_PADDING,
+    saltLength: 32,
+  }, signature);
 }
