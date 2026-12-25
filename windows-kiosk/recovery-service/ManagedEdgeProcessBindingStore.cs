@@ -175,6 +175,10 @@ public sealed class ManagedEdgeProcessBindingStore : IManagedEdgeProcessBindingS
             binding.ProcessId <= 0 || binding.WindowsSessionId < 0 ||
             binding.ProcessCreatedAtUtc.Offset != TimeSpan.Zero ||
             binding.ProcessCreatedAtUtc > record.AcceptedAtUtc.AddSeconds(5) ||
+            !System.Text.RegularExpressions.Regex.IsMatch(binding.OwnerSid ?? "",
+                @"^S-1-5-21-(?:[0-9]+-){3}[0-9]+$",
+                System.Text.RegularExpressions.RegexOptions.CultureInvariant |
+                System.Text.RegularExpressions.RegexOptions.IgnoreCase) ||
             string.IsNullOrWhiteSpace(binding.ExecutablePath) ||
             string.IsNullOrWhiteSpace(binding.IsolatedProfilePath))
             throw new InvalidDataException("Managed Edge process binding fields are invalid.");

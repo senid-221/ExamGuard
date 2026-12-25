@@ -8,6 +8,7 @@ public sealed class ManagedEdgeProcessBindingStoreTests : IDisposable
     private const string TransactionId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
     private const string DeviceId = "11111111-1111-4111-8111-111111111111";
     private const string SessionId = "22222222-2222-4222-8222-222222222222";
+    private const string StudentSid = "S-1-5-21-100-200-300-1001";
     private const string AttemptId = "33333333-3333-4333-8333-333333333333";
     private readonly string _root = Path.Combine(Path.GetTempPath(), "ExamGuard-Edge-Bindings-" + Guid.NewGuid().ToString("N"));
     private readonly string _profiles;
@@ -31,7 +32,7 @@ public sealed class ManagedEdgeProcessBindingStoreTests : IDisposable
             new string('a', 64),
             new ManagedEdgeProcessBinding(pid, Created, 3,
                 @"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
-                profile ?? Path.Combine(_profiles, session ?? SessionId)),
+                profile ?? Path.Combine(_profiles, session ?? SessionId)) { OwnerSid = StudentSid },
             Accepted);
 
     [Fact]
@@ -79,6 +80,18 @@ public sealed class ManagedEdgeProcessBindingStoreTests : IDisposable
     public async Task RejectsProfileOutsideExactSessionDirectory()
     {
         var changed = Record(profile: Path.Combine(_profiles, SessionId + "-other"));
+
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            NewStore().AcceptVerifiedAsync(changed, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task RejectsBindingWithoutVerifiedOwnerSid()
+    {
+        var changed = Record() with
+        {
+            Binding = Record().Binding with { OwnerSid = "" }
+        };
 
         await Assert.ThrowsAsync<InvalidDataException>(() =>
             NewStore().AcceptVerifiedAsync(changed, CancellationToken.None));

@@ -11,10 +11,11 @@ public sealed class ManagedEdgeProcessIdentityMatcherTests
     private const int SessionId = 3;
     private const string EdgePath = @"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe";
     private const string ProfilePath = @"C:\ProgramData\ExamGuard\EdgeProfile\Session-abc";
+    private const string StudentSid = "S-1-5-21-100-200-300-1001";
     private const string OtherProfilePath = @"C:\Users\Student\AppData\Local\Microsoft\Edge\User Data";
 
     private static ManagedEdgeProcessBinding Binding() =>
-        new(Pid, Created, SessionId, EdgePath, ProfilePath);
+        new(Pid, Created, SessionId, EdgePath, ProfilePath) { OwnerSid = StudentSid };
 
     private static ManagedEdgeProcessSnapshot Snapshot(
         int? pid = null,
@@ -27,7 +28,8 @@ public sealed class ManagedEdgeProcessIdentityMatcherTests
             created ?? Created,
             sessionId ?? SessionId,
             executablePath ?? EdgePath,
-            commandLine ?? $"\"{EdgePath}\" --user-data-dir=\"{ProfilePath}\" --kiosk https://examguard.example");
+            commandLine ?? $"\"{EdgePath}\" --user-data-dir=\"{ProfilePath}\" --kiosk https://examguard.example")
+        { OwnerSid = StudentSid };
 
     [Fact]
     public void MatchesOnlyExactManagedEdgeProcessIdentity()
@@ -46,6 +48,13 @@ public sealed class ManagedEdgeProcessIdentityMatcherTests
     {
         Assert.False(ManagedEdgeProcessIdentityMatcher.Matches(
             Binding(), Snapshot(created: Created.AddSeconds(1))));
+    }
+
+    [Fact]
+    public void RejectsDifferentWindowsOwnerSid()
+    {
+        Assert.False(ManagedEdgeProcessIdentityMatcher.Matches(
+            Binding(), Snapshot() with { OwnerSid = "S-1-5-21-100-200-300-1002" }));
     }
 
     [Fact]
