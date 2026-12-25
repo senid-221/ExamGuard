@@ -74,8 +74,11 @@ public sealed class RecoveryReleaseCommandPipeServer : BackgroundService
         }
     }
 
-    private static NamedPipeServerStream CreateServerInstance(string studentSid)
+    internal static PipeSecurity CreatePipeSecurity(string studentSid)
     {
+        if (!IsValidSid(studentSid))
+            throw new ArgumentException("A valid local/domain student account SID is required.", nameof(studentSid));
+
         var security = new PipeSecurity();
         security.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
         security.AddAccessRule(new PipeAccessRule(
@@ -86,6 +89,12 @@ public sealed class RecoveryReleaseCommandPipeServer : BackgroundService
             new SecurityIdentifier(studentSid),
             PipeAccessRights.ReadWrite,
             AccessControlType.Allow));
+        return security;
+    }
+
+    internal static NamedPipeServerStream CreateServerInstance(string studentSid)
+    {
+        var security = CreatePipeSecurity(studentSid);
 
         var descriptorBytes = security.GetSecurityDescriptorBinaryForm();
         var descriptor = Marshal.AllocHGlobal(descriptorBytes.Length);
@@ -199,7 +208,7 @@ public sealed class RecoveryReleaseCommandPipeServer : BackgroundService
         string.Equals(command, "ReleaseExam", StringComparison.Ordinal) ||
         string.Equals(command, "EmergencyRelease", StringComparison.Ordinal);
 
-    private static bool IsValidSid(string? sid) =>
+    internal static bool IsValidSid(string? sid) =>
         !string.IsNullOrWhiteSpace(sid) &&
         System.Text.RegularExpressions.Regex.IsMatch(
             sid,
