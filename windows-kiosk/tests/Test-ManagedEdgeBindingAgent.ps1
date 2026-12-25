@@ -17,28 +17,28 @@ $assertionAst = $ast.Find({
 if (-not $assertionAst) { throw 'Durable acknowledgement validator was not found.' }
 Invoke-Expression $assertionAst.Extent.Text
 
-$pid = 4820
+$testProcessId = 4820
 $valid = [pscustomobject]@{
   status = 'Accepted'
   durable = $true
-  processId = $pid
+  processId = $testProcessId
   transactionId = [Guid]::NewGuid().ToString()
   sessionId = [Guid]::NewGuid().ToString()
 }
-if (-not (Assert-ManagedEdgeBindingAcknowledgement $valid $pid)) {
+if (-not (Assert-ManagedEdgeBindingAcknowledgement $valid $testProcessId)) {
   throw 'A valid durable acknowledgement was not accepted.'
 }
 
 $invalidResponses = @(
-  [pscustomobject]@{ status='Rejected'; durable=$true; processId=$pid; transactionId=$valid.transactionId; sessionId=$valid.sessionId },
-  [pscustomobject]@{ status='Accepted'; durable=$false; processId=$pid; transactionId=$valid.transactionId; sessionId=$valid.sessionId },
-  [pscustomobject]@{ status='Accepted'; durable=$true; processId=($pid + 1); transactionId=$valid.transactionId; sessionId=$valid.sessionId },
-  [pscustomobject]@{ status='Accepted'; durable=$true; processId=$pid; transactionId='not-a-guid'; sessionId=$valid.sessionId },
-  [pscustomobject]@{ status='Accepted'; durable=$true; processId=$pid; transactionId=$valid.transactionId; sessionId=$null }
+  [pscustomobject]@{ status='Rejected'; durable=$true; processId=$testProcessId; transactionId=$valid.transactionId; sessionId=$valid.sessionId },
+  [pscustomobject]@{ status='Accepted'; durable=$false; processId=$testProcessId; transactionId=$valid.transactionId; sessionId=$valid.sessionId },
+  [pscustomobject]@{ status='Accepted'; durable=$true; processId=($testProcessId + 1); transactionId=$valid.transactionId; sessionId=$valid.sessionId },
+  [pscustomobject]@{ status='Accepted'; durable=$true; processId=$testProcessId; transactionId='not-a-guid'; sessionId=$valid.sessionId },
+  [pscustomobject]@{ status='Accepted'; durable=$true; processId=$testProcessId; transactionId=$valid.transactionId; sessionId=$null }
 )
 foreach ($response in $invalidResponses) {
   $rejected = $false
-  try { Assert-ManagedEdgeBindingAcknowledgement $response $pid | Out-Null }
+  try { Assert-ManagedEdgeBindingAcknowledgement $response $testProcessId | Out-Null }
   catch { $rejected = $true }
   if (-not $rejected) { throw 'An invalid or non-durable SYSTEM acknowledgement was accepted.' }
 }
