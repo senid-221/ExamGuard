@@ -55,7 +55,6 @@ public sealed class RecoveryBaselineTransactionFactory
             transactionId = request.TransactionId,
             deviceId = request.DeviceId,
             sessionId = request.SessionId,
-            attemptId = request.AttemptId,
             capturedAtUtc = captured.CapturedAtUtc.ToString("O"),
             adapters = new[]
             {
