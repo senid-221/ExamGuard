@@ -34,6 +34,30 @@ builder.Services.AddSingleton<IRecoveryCommandDispatcher, RecoveryCommandDispatc
 builder.Services.AddSingleton<IReadOnlyCommandRunner, WindowsPowerShellCommandRunner>();
 builder.Services.AddSingleton<IManagedEdgeReleaseGate, DenyAllManagedEdgeReleaseGate>();
 builder.Services.AddSingleton<IManagedEdgeProcessController, WindowsManagedEdgeProcessController>();
+builder.Services.AddSingleton<ManagedEdgeProcessBindingAcceptanceService>(services =>
+{
+    var common = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
+    var configuredEdgePaths = (Environment.GetEnvironmentVariable("EXAMGUARD_TRUSTED_EDGE_PATHS") ?? "")
+        .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+    var trustedEdgePaths = configuredEdgePaths.Length > 0
+        ? configuredEdgePaths
+        : new[]
+        {
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),
+                "Microsoft", "Edge", "Application", "msedge.exe"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+                "Microsoft", "Edge", "Application", "msedge.exe")
+        };
+    return new ManagedEdgeProcessBindingAcceptanceService(
+        services.GetRequiredService<IProtectedRecoveryTransactionStore>(),
+        services.GetRequiredService<IRecoverySessionLeaseAcceptanceStore>(),
+        services.GetRequiredService<IManagedEdgeProcessBindingStore>(),
+        services.GetRequiredService<IManagedEdgeProcessController>(),
+        Environment.GetEnvironmentVariable("EXAMGUARD_STUDENT_SID")?.Trim() ?? "",
+        Environment.GetEnvironmentVariable("EXAMGUARD_DEVICE_ID")?.Trim() ?? "",
+        Path.Combine(common, "ExamGuard", "EdgeProfiles"),
+        trustedEdgePaths);
+});
 builder.Services.AddSingleton<ManagedEdgeProcessReleaseCoordinator>();
 builder.Services.AddSingleton<IWindowsBootTimeProvider, WindowsBootTimeProvider>();
 builder.Services.AddSingleton<IRecoveryPolicyRestoreAdapter, WindowsAssignedAccessRestoreAdapter>();
@@ -44,5 +68,6 @@ builder.Services.AddHostedService<RecoveryWorker>();
 builder.Services.AddHostedService<RecoveryCommandPipeServer>();
 builder.Services.AddHostedService<RecoveryPrepareBrokerPipeServer>();
 builder.Services.AddHostedService<RecoverySessionLeasePipeServer>();
+builder.Services.AddHostedService<ManagedEdgeProcessBindingPipeServer>();
 
 await builder.Build().RunAsync();
