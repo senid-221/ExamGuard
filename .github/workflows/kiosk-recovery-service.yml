@@ -6,6 +6,7 @@ on:
       - "windows-kiosk/recovery-service/**"
       - "windows-kiosk/recovery-service.Tests/**"
       - "windows-kiosk/*.ps1"
+      - "windows-kiosk/tests/**"
       - ".github/workflows/kiosk-recovery-service.yml"
   push:
     branches: [main]
@@ -13,6 +14,7 @@ on:
       - "windows-kiosk/recovery-service/**"
       - "windows-kiosk/recovery-service.Tests/**"
       - "windows-kiosk/*.ps1"
+      - "windows-kiosk/tests/**"
       - ".github/workflows/kiosk-recovery-service.yml"
 
 permissions:
@@ -35,11 +37,14 @@ jobs:
             $errors = $null
             [System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$tokens, [ref]$errors) | Out-Null
             if ($errors.Count -gt 0) {
-              $errors | ForEach-Object { Write-Error "$($file.Name): $($_.Message)" }
+              $errors | ForEach-Object { Write-Error "$($file.Name):$($_.Extent.StartLineNumber):$($_.Extent.StartColumnNumber): $($_.Message)" }
               throw "PowerShell syntax validation failed for $($file.Name)"
             }
             Write-Host "PowerShell syntax OK: $($file.Name)"
           }
+      - name: Verify Agent RSA-PSS public-key parser and shared lease fixture
+        shell: pwsh
+        run: ./windows-kiosk/tests/Verify-SessionLeasePublicKey.ps1
       - name: Restore
         run: dotnet restore windows-kiosk/recovery-service/ExamGuard.RecoveryService.csproj
       - name: Build

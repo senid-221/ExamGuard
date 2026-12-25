@@ -112,17 +112,88 @@ function Get-HmacBase64Url([string]$Key,[string]$Message) {
     return [Convert]::ToBase64String($hmac.ComputeHash([Text.Encoding]::UTF8.GetBytes($Message))).TrimEnd('=').Replace('+','-').Replace('/','_')
   } finally { $hmac.Dispose() }
 }
-function Test-SignedLease([string]$Lease,[string]$DeviceToken) {
+function Read-DerElement([byte[]]$Data,[int]$Offset) {
+  $cursor = $Offset
+  if ($cursor -lt 0 -or $cursor -ge $Data.Length) { throw "Public key DER is truncated at offset $cursor (length $($Data.Length))." }
+  $tag = [int]$Data[$cursor]; $cursor++
+  if ($cursor -ge $Data.Length) { throw 'Public key DER length is missing.' }
+  $firstLength = [int]$Data[$cursor]; $cursor++
+  if (($firstLength -band 0x80) -eq 0) { $length = $firstLength }
+  else {
+    $lengthBytes = $firstLength -band 0x7f
+    if ($lengthBytes -lt 1 -or $lengthBytes -gt 4 -or ($cursor + $lengthBytes) -gt $Data.Length) { throw 'Public key DER length encoding is invalid.' }
+    if ($Data[$cursor] -eq 0) { throw 'Public key DER length is not canonical.' }
+    $length = 0
+    for ($i=0; $i -lt $lengthBytes; $i++) { $length = ($length -shl 8) -bor [int]$Data[$cursor]; $cursor++ }
+    if ($length -lt 128) { throw 'Public key DER length is not canonical.' }
+  }
+  if ($length -lt 0 -or $length -gt 16384 -or ($cursor + $length) -gt $Data.Length) { throw 'Public key DER element exceeds its bounds.' }
+  return [pscustomobject]@{ Tag=$tag; Offset=$cursor; Length=$length; EndOffset=($cursor + $length) }
+}
+function Import-RsaPublicKeyPem([string]$Path) {
+  $pem = [IO.File]::ReadAllText($Path)
+  if ($pem -notmatch '^\s*-----BEGIN PUBLIC KEY-----' -or $pem -match 'PRIVATE KEY') { throw 'Trusted lease key must be a public SubjectPublicKeyInfo PEM.' }
+  $body = [regex]::Replace($pem,'-----BEGIN PUBLIC KEY-----|-----END PUBLIC KEY-----|\s','')
+  $der = [Convert]::FromBase64String($body)
+  $outer = Read-DerElement $der 0
+  if ($outer.Tag -ne 0x30 -or $outer.EndOffset -ne $der.Length) { throw 'Public key DER outer sequence is invalid.' }
+  $algorithm = Read-DerElement $der $outer.Offset
+  if ($algorithm.Tag -ne 0x30 -or $algorithm.EndOffset -gt $outer.EndOffset) { throw 'Public key algorithm sequence is invalid.' }
+  $oid = Read-DerElement $der $algorithm.Offset
+  $expectedOid = [byte[]](0x2a,0x86,0x48,0x86,0xf7,0x0d,0x01,0x01,0x01)
+  if ($oid.Tag -ne 0x06 -or $oid.Length -ne $expectedOid.Length) { throw 'Public key is not RSA.' }
+  for ($i=0; $i -lt $expectedOid.Length; $i++) { if ($der[$oid.Offset + $i] -ne $expectedOid[$i]) { throw 'Public key is not RSA.' } }
+  $algorithmOffset = $oid.EndOffset
+  if ($algorithmOffset -lt $algorithm.EndOffset) {
+    $nullElement = Read-DerElement $der $algorithmOffset
+    if ($nullElement.Tag -ne 0x05 -or $nullElement.Length -ne 0) { throw 'RSA public key algorithm parameters are invalid.' }
+    $algorithmOffset = $nullElement.EndOffset
+  }
+  if ($algorithmOffset -ne $algorithm.EndOffset) { throw 'RSA public key algorithm has unexpected data.' }
+  $bitString = Read-DerElement $der $algorithm.EndOffset
+  if ($bitString.Tag -ne 0x03 -or $bitString.Length -lt 2 -or $bitString.EndOffset -ne $outer.EndOffset -or $der[$bitString.Offset] -ne 0) { throw 'RSA public key bit string is invalid.' }
+  $rsaSequence = Read-DerElement $der ($bitString.Offset + 1)
+  if ($rsaSequence.Tag -ne 0x30 -or $rsaSequence.EndOffset -ne $bitString.EndOffset) { throw 'RSA key sequence is invalid.' }
+  $modulusElement = Read-DerElement $der $rsaSequence.Offset
+  $exponentElement = Read-DerElement $der $modulusElement.EndOffset
+  if ($modulusElement.Tag -ne 0x02 -or $exponentElement.Tag -ne 0x02 -or $exponentElement.EndOffset -ne $rsaSequence.EndOffset) { throw 'RSA modulus or exponent is invalid.' }
+  [byte[]]$modulus = $der[$modulusElement.Offset..($modulusElement.EndOffset - 1)]
+  [byte[]]$exponent = $der[$exponentElement.Offset..($exponentElement.EndOffset - 1)]
+  while ($modulus.Length -gt 1 -and $modulus[0] -eq 0) { $modulus = $modulus[1..($modulus.Length - 1)] }
+  while ($exponent.Length -gt 1 -and $exponent[0] -eq 0) { $exponent = $exponent[1..($exponent.Length - 1)] }
+  if ($modulus.Length -lt 256 -or $modulus.Length -gt 1024 -or $exponent.Length -lt 1 -or $exponent.Length -gt 8) { throw 'RSA public key size is outside the supported range.' }
+  $parameters = New-Object Security.Cryptography.RSAParameters
+  $parameters.Modulus = $modulus
+  $parameters.Exponent = $exponent
+  $rsa = [Security.Cryptography.RSACng]::new()
+  try { $rsa.ImportParameters($parameters); return $rsa } catch { $rsa.Dispose(); throw }
+}
+function Test-SignedLease([string]$Lease) {
+  if ([string]::IsNullOrWhiteSpace($Lease) -or $Lease.Length -gt 12288) { throw 'Lease size is invalid.' }
   $parts = $Lease.Split('.')
-  if ($parts.Count -ne 2) { throw 'Lease format is invalid.' }
-  $key = Get-DeviceHmacKey $DeviceToken
-  $expected = Get-HmacBase64Url $key $parts[0]
-  if ($expected -cne $parts[1]) { throw 'Lease signature verification failed.' }
-  $payload = $parts[0].Replace('-','+').Replace('_','/')
-  while ($payload.Length % 4) { $payload += '=' }
-  $claims = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($payload)) | ConvertFrom-Json
-  if ([int]$claims.v -ne 1 -or [string]$claims.deviceId -ne $script:DeviceId) { throw 'Lease is not valid for this enrolled device.' }
-  if ([int64]$claims.deadline -le [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()) { throw 'Lease has expired.' }
+  if ($parts.Count -ne 3 -or $parts[0] -notmatch '^[A-Za-z0-9._-]{1,128}$') { throw 'Lease format or signing key ID is invalid.' }
+  foreach ($segment in @($parts[1],$parts[2])) { if ($segment -notmatch '^[A-Za-z0-9_-]+$') { throw 'Lease contains non-canonical base64url data.' } }
+  $payloadText = $parts[1].Replace('-','+').Replace('_','/')
+  while ($payloadText.Length % 4) { $payloadText += '=' }
+  $signatureText = $parts[2].Replace('-','+').Replace('_','/')
+  while ($signatureText.Length % 4) { $signatureText += '=' }
+  $payloadBytes = [Convert]::FromBase64String($payloadText)
+  $signature = [Convert]::FromBase64String($signatureText)
+  if ([Convert]::ToBase64String($payloadBytes).TrimEnd('=').Replace('+','-').Replace('/','_') -cne $parts[1] -or [Convert]::ToBase64String($signature).TrimEnd('=').Replace('+','-').Replace('/','_') -cne $parts[2]) { throw 'Lease base64url encoding is not canonical.' }
+  $keyPath = Join-Path $env:ProgramData ('ExamGuard\Keys\' + $parts[0] + '.pem')
+  if (-not (Test-Path -LiteralPath $keyPath -PathType Leaf)) { throw 'The trusted server lease verification public key is missing.' }
+  $rsa = Import-RsaPublicKeyPem $keyPath
+  try {
+    if ($signature.Length -ne ($rsa.KeySize / 8)) { throw 'Lease signature size is invalid.' }
+    $valid = $rsa.VerifyData([Text.Encoding]::ASCII.GetBytes($parts[1]),$signature,[Security.Cryptography.HashAlgorithmName]::SHA256,[Security.Cryptography.RSASignaturePadding]::Pss)
+    if (-not $valid) { throw 'Lease signature verification failed.' }
+  } finally { $rsa.Dispose() }
+  $claims = [Text.Encoding]::UTF8.GetString($payloadBytes) | ConvertFrom-Json -ErrorAction Stop
+  $uuid = '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
+  if ([int]$claims.v -ne 1 -or [string]$claims.deviceId -ne $script:DeviceId -or [string]$claims.sessionId -notmatch $uuid -or [string]$claims.attemptId -notmatch $uuid -or [string]$claims.institutionId -notmatch $uuid -or [string]$claims.examId -notmatch $uuid) { throw 'Lease identity or version is invalid for this enrolled device.' }
+  $now = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+  if ([int64]$claims.issuedAt -gt ($now + 30000)) { throw 'Lease issue time is too far in the future.' }
+  if ([int64]$claims.deadline -le $now -or [int64]$claims.deadline -le [int64]$claims.issuedAt) { throw 'Lease has expired or its deadline is invalid.' }
   return $claims
 }
 function Schedule-LocalRelease([string]$SessionId,[int64]$RemainingMs) {
@@ -177,7 +248,7 @@ function Release-ActiveSession([string]$Reason) {
 function Start-KioskSession($Reply) {
   $session = $Reply.session
   if (-not $session -or -not $session.lease) { throw 'Missing signed kiosk lease.' }
-  $claims = Test-SignedLease $session.lease $script:DeviceToken
+  $claims = Test-SignedLease $session.lease
   if ([string]$claims.sessionId -ne [string]$session.id) { throw 'Lease session does not match the command.' }
   if ($script:ActiveSessionId -eq [string]$session.id) {
     if (@(Get-ManagedKioskEdgeProcesses).Count -gt 0) { return }

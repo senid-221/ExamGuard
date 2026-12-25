@@ -38,7 +38,7 @@ The installer:
 - creates a per-device RSA acknowledgement key pair under `%ProgramData%\ExamGuard\DeviceIdentity`; the private key is ACL-restricted to SYSTEM/Administrators and the public key is readable by the configured student account;
 - verifies that the public PEM key is RSA and at least 2048 bits, and rejects private-key PEM material;
 - copies the published service files under Program Files with SYSTEM/Administrators-only ACLs;
-- protects the key and transaction directories for SYSTEM/Administrators;
+- protects private key and transaction directories for SYSTEM/Administrators; trusted API public keys under `%ProgramData%\ExamGuard\Keys` are readable by the dedicated student account so the Agent can verify RSA-PSS session leases;
 - configures the service to run as LocalSystem and writes `EXAMGUARD_DEVICE_ID`, `EXAMGUARD_STUDENT_SID`, and `EXAMGUARD_DEVICE_ACK_PRIVATE_KEY_PATH` as service-specific environment variables;
 - configures service restart recovery and starts the service.
 

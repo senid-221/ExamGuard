@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import { constants, createHash, createHmac, randomBytes, randomUUID, sign as rsaSign, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import { pool, platformPool, withTenant } from './db.js';
 import { requireAuth, requireRoles } from './auth.js';
@@ -14,10 +14,31 @@ const admin = [requireAuth, requireRoles('platform_admin')];
 type PlatformInstitution = { id?: string; institution_id?: string; name?: string; [key: string]: unknown };
 type KioskDevice = { id: string; institution_id: string; device_token_hash: string };
 
-function signLease(deviceTokenHash: string, claims: Record<string, unknown>) {
+type RecoverySigningMaterial = { keyId: string; privateKeyPem: string };
+
+function getRecoverySigningMaterial(): RecoverySigningMaterial | null {
+  const keyId = process.env.RECOVERY_COMMAND_SIGNING_KEY_ID?.trim() || '';
+  const privateKeyB64 = process.env.RECOVERY_COMMAND_SIGNING_PRIVATE_KEY_B64?.trim() || '';
+  if (!/^[A-Za-z0-9._-]{1,128}$/.test(keyId) || !privateKeyB64) return null;
+  try {
+    const decoded = Buffer.from(privateKeyB64, 'base64');
+    if (!decoded.length || decoded.toString('base64').replace(/=+$/, '') !== privateKeyB64.replace(/=+$/, '')) return null;
+    const privateKeyPem = decoded.toString('utf8');
+    if (!privateKeyPem.includes('PRIVATE KEY') || privateKeyPem.includes('PUBLIC KEY')) return null;
+    return { keyId, privateKeyPem };
+  } catch {
+    return null;
+  }
+}
+
+function signLease(claims: Record<string, unknown>, signing: RecoverySigningMaterial) {
   const payload = Buffer.from(JSON.stringify(claims)).toString('base64url');
-  const signature = createHmac('sha256', deviceTokenHash).update(payload).digest('base64url');
-  return `${payload}.${signature}`;
+  const signature = rsaSign('sha256', Buffer.from(payload, 'ascii'), {
+    key: signing.privateKeyPem,
+    padding: constants.RSA_PKCS1_PSS_PADDING,
+    saltLength: 32
+  }).toString('base64url');
+  return `${signing.keyId}.${payload}.${signature}`;
 }
 
 async function listPlatformInstitutions(actorId: string): Promise<PlatformInstitution[]> {
@@ -365,23 +386,8 @@ kioskRouter.post('/sessions/start', requireAuth, requireRoles('student'), async 
     return res.status(400).json({ error: 'INVALID_SESSION_START' });
   }
 
-  const keyId = process.env.RECOVERY_COMMAND_SIGNING_KEY_ID?.trim() || '';
-  const privateKeyB64 = process.env.RECOVERY_COMMAND_SIGNING_PRIVATE_KEY_B64?.trim() || '';
-  if (!/^[A-Za-z0-9._-]{1,128}$/.test(keyId) || !privateKeyB64) {
-    return res.status(503).json({ error: 'PROTECTED_RECOVERY_SIGNING_NOT_CONFIGURED' });
-  }
-
-  let privateKeyPem = '';
-  try {
-    const decoded = Buffer.from(privateKeyB64, 'base64');
-    if (!decoded.length || decoded.toString('base64').replace(/=+$/, '') !== privateKeyB64.replace(/=+$/, '')) {
-      return res.status(503).json({ error: 'PROTECTED_RECOVERY_SIGNING_NOT_CONFIGURED' });
-    }
-    privateKeyPem = decoded.toString('utf8');
-    if (!privateKeyPem.includes('PRIVATE KEY') || privateKeyPem.includes('PUBLIC KEY')) {
-      return res.status(503).json({ error: 'PROTECTED_RECOVERY_SIGNING_NOT_CONFIGURED' });
-    }
-  } catch {
+  const signingMaterial = getRecoverySigningMaterial();
+  if (!signingMaterial) {
     return res.status(503).json({ error: 'PROTECTED_RECOVERY_SIGNING_NOT_CONFIGURED' });
   }
 
@@ -502,7 +508,7 @@ kioskRouter.post('/sessions/start', requireAuth, requireRoles('student'), async 
         expiresAtUtc,
         nonce
       };
-      const envelope = signRecoveryCommand(payload,keyId,privateKeyPem);
+      const envelope = signRecoveryCommand(payload,signingMaterial.keyId,signingMaterial.privateKeyPem);
       return { kind: 'prepared' as const, envelope, sessionId, expiresAt: pending.rows[0].expires_at };
     });
 
@@ -769,7 +775,9 @@ kioskRouter.post('/agent/heartbeat', authenticateAgent, async (req: any, res, ne
         };
       }
 
-      const lease = signLease(device.device_token_hash, {
+      const signingMaterial = getRecoverySigningMaterial();
+      if (!signingMaterial) return { command: 'signing_unavailable' as const };
+      const lease = signLease({
         v: 1,
         sessionId: session.id,
         deviceId: device.id,
@@ -778,7 +786,7 @@ kioskRouter.post('/agent/heartbeat', authenticateAgent, async (req: any, res, ne
         examId: session.exam_id,
         issuedAt: Date.now(),
         deadline: new Date(session.expires_at).getTime()
-      });
+      }, signingMaterial);
       return {
         command: 'start' as const,
         serverTime: new Date().toISOString(),
@@ -793,6 +801,9 @@ kioskRouter.post('/agent/heartbeat', authenticateAgent, async (req: any, res, ne
       };
     });
 
+    if (response.command === 'signing_unavailable') {
+      return res.status(503).json({ error: 'PROTECTED_RECOVERY_SIGNING_NOT_CONFIGURED' });
+    }
     res.json(response);
   } catch (error) {
     next(error);

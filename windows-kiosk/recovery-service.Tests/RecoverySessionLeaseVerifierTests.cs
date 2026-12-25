@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using ExamGuard.RecoveryService;
@@ -7,7 +8,7 @@ namespace ExamGuard.RecoveryService.Tests;
 
 public sealed class RecoverySessionLeaseVerifierTests
 {
-    private const string DeviceToken = "ExamGuard-fixture-device-token-2026";
+    private const string KeyId = "examguard-recovery-2026";
     private static readonly DateTimeOffset Now =
         new(2026, 12, 25, 20, 30, 0, TimeSpan.Zero);
     private static readonly RecoverySessionLeaseIdentity Expected = new(
@@ -17,19 +18,24 @@ public sealed class RecoverySessionLeaseVerifierTests
         "44444444-4444-4444-8444-444444444444",
         "55555555-5555-4555-8555-555555555555");
 
-    private static string FixtureLease()
+    private static (string KeyId, string PublicKeyPem, string Lease) Fixture()
     {
         var path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "typescript-session-lease.json");
         using var fixture = JsonDocument.Parse(File.ReadAllText(path));
-        return fixture.RootElement.GetProperty("lease").GetString()!;
+        return (
+            fixture.RootElement.GetProperty("keyId").GetString()!,
+            fixture.RootElement.GetProperty("publicKeyPem").GetString()!,
+            fixture.RootElement.GetProperty("lease").GetString()!);
     }
 
     [Fact]
-    public void VerifiesApiCompatibleHmacLeaseAndAllIdentityClaims()
+    public void VerifiesApiCompatibleRsaPssLeaseAndAllIdentityClaims()
     {
-        var verified = RecoverySessionLeaseVerifier.Verify(FixtureLease(), DeviceToken, Expected, Now);
+        var fixture = Fixture();
+        var verified = RecoverySessionLeaseVerifier.Verify(fixture.Lease, fixture.KeyId, fixture.PublicKeyPem, Expected, Now);
 
         Assert.Equal(1, verified.Version);
+        Assert.Equal(KeyId, verified.KeyId);
         Assert.Equal(Expected.DeviceId, verified.DeviceId);
         Assert.Equal(Expected.SessionId, verified.SessionId);
         Assert.Equal(Expected.AttemptId, verified.AttemptId);
@@ -40,22 +46,27 @@ public sealed class RecoverySessionLeaseVerifierTests
     }
 
     [Fact]
-    public void RejectsWrongDeviceToken()
+    public void RejectsUntrustedKeyIdAndWrongPublicKey()
     {
-        Assert.Throws<System.Security.Cryptography.CryptographicException>(() =>
-            RecoverySessionLeaseVerifier.Verify(FixtureLease(), DeviceToken + "-wrong", Expected, Now));
+        var fixture = Fixture();
+        Assert.Throws<InvalidDataException>(() =>
+            RecoverySessionLeaseVerifier.Verify(fixture.Lease, "other-key", fixture.PublicKeyPem, Expected, Now));
+
+        using var other = RSA.Create(3072);
+        Assert.Throws<CryptographicException>(() =>
+            RecoverySessionLeaseVerifier.Verify(fixture.Lease, fixture.KeyId, other.ExportSubjectPublicKeyInfoPem(), Expected, Now));
     }
 
     [Fact]
     public void RejectsTamperedPayload()
     {
-        var lease = FixtureLease();
-        var parts = lease.Split('.');
-        var payload = Encoding.UTF8.GetString(Decode(parts[0])).Replace("\"examId\":\"5555", "\"examId\":\"6555");
-        var tampered = Encode(Encoding.UTF8.GetBytes(payload)) + "." + parts[1];
+        var fixture = Fixture();
+        var parts = fixture.Lease.Split('.');
+        var payload = Encoding.UTF8.GetString(Decode(parts[1])).Replace("\"examId\":\"5555", "\"examId\":\"6555");
+        var tampered = parts[0] + "." + Encode(Encoding.UTF8.GetBytes(payload)) + "." + parts[2];
 
-        Assert.Throws<System.Security.Cryptography.CryptographicException>(() =>
-            RecoverySessionLeaseVerifier.Verify(tampered, DeviceToken, Expected, Now));
+        Assert.Throws<CryptographicException>(() =>
+            RecoverySessionLeaseVerifier.Verify(tampered, fixture.KeyId, fixture.PublicKeyPem, Expected, Now));
     }
 
     [Theory]
@@ -66,6 +77,7 @@ public sealed class RecoverySessionLeaseVerifierTests
     [InlineData("ExamId")]
     public void RejectsEveryIdentityMismatch(string property)
     {
+        var fixture = Fixture();
         var mismatched = property switch
         {
             "DeviceId" => Expected with { DeviceId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" },
@@ -76,23 +88,17 @@ public sealed class RecoverySessionLeaseVerifierTests
         };
 
         Assert.Throws<InvalidDataException>(() =>
-            RecoverySessionLeaseVerifier.Verify(FixtureLease(), DeviceToken, mismatched, Now));
+            RecoverySessionLeaseVerifier.Verify(fixture.Lease, fixture.KeyId, fixture.PublicKeyPem, mismatched, Now));
     }
 
     [Fact]
-    public void RejectsExpiredLease()
+    public void RejectsExpiredAndFutureIssuedLeases()
     {
         var expired = SignPayload("{\"v\":1,\"sessionId\":\"22222222-2222-4222-8222-222222222222\",\"deviceId\":\"11111111-1111-4111-8111-111111111111\",\"attemptId\":\"33333333-3333-4333-8333-333333333333\",\"institutionId\":\"44444444-4444-4444-8444-444444444444\",\"examId\":\"55555555-5555-4555-8555-555555555555\",\"issuedAt\":1798228800000,\"deadline\":1798230599999}");
-        Assert.Throws<InvalidDataException>(() =>
-            RecoverySessionLeaseVerifier.Verify(expired, DeviceToken, Expected, Now));
-    }
-
-    [Fact]
-    public void RejectsFutureIssuedLeaseOutsideClockSkew()
-    {
         var future = SignPayload("{\"v\":1,\"sessionId\":\"22222222-2222-4222-8222-222222222222\",\"deviceId\":\"11111111-1111-4111-8111-111111111111\",\"attemptId\":\"33333333-3333-4333-8333-333333333333\",\"institutionId\":\"44444444-4444-4444-8444-444444444444\",\"examId\":\"55555555-5555-4555-8555-555555555555\",\"issuedAt\":1798230631000,\"deadline\":1798232400000}");
-        Assert.Throws<InvalidDataException>(() =>
-            RecoverySessionLeaseVerifier.Verify(future, DeviceToken, Expected, Now));
+
+        Assert.Throws<InvalidDataException>(() => RecoverySessionLeaseVerifier.Verify(expired.Lease, expired.KeyId, expired.PublicKeyPem, Expected, Now));
+        Assert.Throws<InvalidDataException>(() => RecoverySessionLeaseVerifier.Verify(future.Lease, future.KeyId, future.PublicKeyPem, Expected, Now));
     }
 
     [Fact]
@@ -101,27 +107,29 @@ public sealed class RecoverySessionLeaseVerifierTests
         var unknown = SignPayload("{\"v\":1,\"sessionId\":\"22222222-2222-4222-8222-222222222222\",\"deviceId\":\"11111111-1111-4111-8111-111111111111\",\"attemptId\":\"33333333-3333-4333-8333-333333333333\",\"institutionId\":\"44444444-4444-4444-8444-444444444444\",\"examId\":\"55555555-5555-4555-8555-555555555555\",\"issuedAt\":1798228800000,\"deadline\":1798232400000,\"admin\":true}");
         var duplicate = SignPayload("{\"v\":1,\"v\":1,\"sessionId\":\"22222222-2222-4222-8222-222222222222\",\"deviceId\":\"11111111-1111-4111-8111-111111111111\",\"attemptId\":\"33333333-3333-4333-8333-333333333333\",\"institutionId\":\"44444444-4444-4444-8444-444444444444\",\"examId\":\"55555555-5555-4555-8555-555555555555\",\"issuedAt\":1798228800000,\"deadline\":1798232400000}");
 
-        Assert.Throws<InvalidDataException>(() => RecoverySessionLeaseVerifier.Verify(unknown, DeviceToken, Expected, Now));
-        Assert.Throws<InvalidDataException>(() => RecoverySessionLeaseVerifier.Verify(duplicate, DeviceToken, Expected, Now));
+        Assert.Throws<InvalidDataException>(() => RecoverySessionLeaseVerifier.Verify(unknown.Lease, unknown.KeyId, unknown.PublicKeyPem, Expected, Now));
+        Assert.Throws<InvalidDataException>(() => RecoverySessionLeaseVerifier.Verify(duplicate.Lease, duplicate.KeyId, duplicate.PublicKeyPem, Expected, Now));
     }
 
     [Theory]
-    [InlineData("a.b")]
-    [InlineData("====.abcd")]
-    [InlineData("eyJ2IjoxfQ==.abcd")]
+    [InlineData("a.b.c")]
+    [InlineData("bad-key.====.abcd")]
+    [InlineData("bad-key.eyJ2IjoxfQ==.abcd")]
     public void RejectsMalformedOrNonCanonicalBase64Url(string lease)
     {
+        var fixture = Fixture();
         Assert.ThrowsAny<Exception>(() =>
-            RecoverySessionLeaseVerifier.Verify(lease, DeviceToken, Expected, Now));
+            RecoverySessionLeaseVerifier.Verify(lease, fixture.KeyId, fixture.PublicKeyPem, Expected, Now));
     }
 
-    private static string SignPayload(string json)
+    private static (string KeyId, string PublicKeyPem, string Lease) SignPayload(string json)
     {
-        var tokenHash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(DeviceToken))).ToLowerInvariant();
-        var key = Encoding.UTF8.GetBytes(tokenHash);
+        using var rsa = RSA.Create(3072);
+        const string keyId = "examguard-test-key";
         var payload = Encode(Encoding.UTF8.GetBytes(json));
-        var signature = System.Security.Cryptography.HMACSHA256.HashData(key, Encoding.ASCII.GetBytes(payload));
-        return payload + "." + Encode(signature);
+        var signature = rsa.SignData(
+            Encoding.ASCII.GetBytes(payload), HashAlgorithmName.SHA256, RSASignaturePadding.Pss);
+        return (keyId, rsa.ExportSubjectPublicKeyInfoPem(), keyId + "." + payload + "." + Encode(signature));
     }
 
     private static byte[] Decode(string value)
