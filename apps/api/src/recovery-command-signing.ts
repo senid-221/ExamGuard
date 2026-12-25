@@ -132,7 +132,7 @@ export function canonicalizePrepareAcknowledgement(value: PrepareSessionAcknowle
     value.BaselineSha256,
     String(value.JournalSequence),
     value.JournalEntrySha256,
-  ].join('\\n'), 'utf8');
+  ].join('\n'), 'utf8');
 }
 
 /** Verify the LocalSystem-signed baseline acknowledgement with the enrolled device public key. */
