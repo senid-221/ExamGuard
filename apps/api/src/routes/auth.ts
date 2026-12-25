@@ -41,12 +41,12 @@ authRouter.get('/me', requireAuth, (req, res) => res.json({ user: req.user }));
 
 const changePasswordSchema = z.object({
   currentPassword: z.string().min(1).max(200),
-  newPassword: z.string().min(10).max(200)
+  newPassword: z.string().min(8).max(200)
 });
 authRouter.post('/change-password', requireAuth, async (req, res, next) => {
   try {
     const parsed = changePasswordSchema.safeParse(req.body);
-    if (!parsed.success) return res.status(400).json({ error: 'INVALID_INPUT', message: 'New password must be at least 10 characters.' });
+    if (!parsed.success) return res.status(400).json({ error: 'INVALID_INPUT', message: 'New password must be at least 8 characters.' });
     if (req.user!.role === 'platform_admin') {
       if (!platformPool) return res.status(503).json({ error: 'PLATFORM_DATABASE_UNAVAILABLE' });
       if (!req.user!.email) return res.status(403).json({ error: 'PLATFORM_ADMIN_NOT_FOUND' });
