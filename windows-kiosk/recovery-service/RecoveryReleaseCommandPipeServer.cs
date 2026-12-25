@@ -110,7 +110,7 @@ public sealed class RecoveryReleaseCommandPipeServer : BackgroundService
             var handle = CreateNamedPipeW(
                 $@"\\.\pipe\{PipeName}",
                 PipeAccessDuplex | FileFlagOverlapped,
-                PipeTypeByte | PipeReadModeByte | PipeWait | PipeRejectRemoteClientsFlag,
+                BuildPipeMode(),
                 MaximumInstances,
                 RecoveryPipeProtocol.MaximumFrameBytes,
                 RecoveryPipeProtocol.MaximumFrameBytes,
@@ -135,6 +135,9 @@ public sealed class RecoveryReleaseCommandPipeServer : BackgroundService
     private const uint PipeTypeByte = 0x00000000;
     private const uint PipeReadModeByte = 0x00000000;
     private const uint PipeWait = 0x00000000;
+
+    internal static uint BuildPipeMode() =>
+        PipeTypeByte | PipeReadModeByte | PipeWait | PipeRejectRemoteClientsFlag;
 
     [StructLayout(LayoutKind.Sequential)]
     private struct NativeSecurityAttributes
@@ -189,7 +192,7 @@ public sealed class RecoveryReleaseCommandPipeServer : BackgroundService
         }
     }
 
-    private static bool IsConfiguredStudentClient(NamedPipeServerStream pipe, string expectedSid)
+    internal static bool IsConfiguredStudentClient(NamedPipeServerStream pipe, string expectedSid)
     {
         var authorized = false;
         pipe.RunAsClient(() =>
