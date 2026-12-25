@@ -63,10 +63,10 @@ export function TeacherDashboardHome({ accessToken, fullName }: {
   const published = exams.filter(exam => exam.status === 'published').length;
   const drafts = exams.filter(exam => exam.status === 'draft').length;
   const metrics = [
-    { label: 'Total students', value: totalStudents, note: 'Across your assigned classes', Icon: Users },
-    { label: 'Class groups', value: classRows.length, note: classes.length + ' classes and sections', Icon: GraduationCap },
-    { label: 'Examinations', value: exams.length, note: drafts + ' saved drafts', Icon: ClipboardList },
-    { label: 'Published exams', value: published, note: 'Published to assigned students', Icon: CheckCircle2 }
+    { label: 'Total students', value: totalStudents, note: '', Icon: Users },
+    { label: 'Class groups', value: classRows.length, note: classes.length + ' ', Icon: GraduationCap },
+    { label: 'Examinations', value: exams.length, note: drafts + ' ', Icon: ClipboardList },
+    { label: 'Published exams', value: published, note: '', Icon: CheckCircle2 }
   ];
 
   return (
@@ -89,7 +89,7 @@ export function TeacherDashboardHome({ accessToken, fullName }: {
       <div className="teacher-dashboard-content-grid">
         <section className="teacher-dashboard-panel teacher-dashboard-classes-panel">
           <div className="teacher-dashboard-panel-head">
-            <div><h2>Classes overview</h2><p>Your class groups and registered learners.</p></div>
+            <div><h2>Classes overview</h2></div>
             <span className="teacher-dashboard-count">{loading ? '—' : classRows.length}</span>
           </div>
           {loading ? <div className="teacher-dashboard-empty">Loading classes…</div> :
@@ -111,7 +111,7 @@ export function TeacherDashboardHome({ accessToken, fullName }: {
 
         <section className="teacher-dashboard-panel teacher-dashboard-exams-panel">
           <div className="teacher-dashboard-panel-head">
-            <div><h2>Recent examinations</h2><p>Your latest created examinations.</p></div>
+            <div><h2>Recent examinations</h2></div>
           </div>
           {loading ? <div className="teacher-dashboard-empty">Loading examinations…</div> :
             exams.length ? (
