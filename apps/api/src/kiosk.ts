@@ -3,6 +3,7 @@ import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import { pool, platformPool, withTenant } from './db.js';
 import { requireAuth, requireRoles } from './auth.js';
+import { normalizeAcknowledgementPublicKey } from './kiosk-device-key.js';
 
 export const kioskRouter = Router();
 
@@ -289,7 +290,6 @@ kioskRouter.post('/agent/acknowledgement-key', authenticateAgent, async (req: an
     }).safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: 'INVALID_ACKNOWLEDGEMENT_PUBLIC_KEY' });
 
-    const { normalizeAcknowledgementPublicKey } = await import('./kiosk-device-key.js');
     let enrolledKey: ReturnType<typeof normalizeAcknowledgementPublicKey>;
     try {
       enrolledKey = normalizeAcknowledgementPublicKey(parsed.data.publicKeyPem);
