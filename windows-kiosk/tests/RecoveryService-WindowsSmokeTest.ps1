@@ -53,6 +53,8 @@ try {
   $rsa = [System.Security.Cryptography.RSA]::Create(3072)
   [IO.File]::WriteAllText($tempKey, $rsa.ExportSubjectPublicKeyInfoPem(), [Text.UTF8Encoding]::new($false))
 
+  $createdProgramFilesRoot = $true
+  $createdProgramDataRoot = $true
   $installArgs = @{
     PublishDirectory = (Resolve-Path -LiteralPath $PublishDirectory).Path
     DeviceId = $deviceId
@@ -62,10 +64,6 @@ try {
   }
   & $installer @installArgs
   if ($LASTEXITCODE -ne 0) { throw "Recovery Service installation script failed with exit code $LASTEXITCODE." }
-
-  $createdProgramFilesRoot = Test-Path -LiteralPath $programFilesRoot
-  $createdProgramDataRoot = Test-Path -LiteralPath $programDataRoot
-  $createdService = [bool](Get-Service -Name $serviceName -ErrorAction SilentlyContinue)
 
   $service = Get-CimInstance Win32_Service -Filter "Name='$serviceName'"
   Assert ($null -ne $service) 'Windows did not register the Recovery Service.'
