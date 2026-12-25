@@ -115,6 +115,20 @@ test('kiosk session leases are server-signed RSA-PSS envelopes, not device-token
   assert.ok(!signer.includes('createHmac'));
 });
 
+test('Windows agent verifies RSA-PSS session leases using only the trusted public key', async () => {
+  const agent = await read('../../../windows-kiosk/ExamGuard-Kiosk-Agent.ps1');
+  const installer = await read('../../../windows-kiosk/Install-ExamGuard-RecoveryService.ps1');
+  const verifierStart = agent.indexOf('function Test-SignedLease');
+  const verifierEnd = agent.indexOf('function Schedule-LocalRelease', verifierStart);
+  const verifier = agent.slice(verifierStart, verifierEnd);
+  assert.ok(verifier.includes('RSASignaturePadding]::Pss'));
+  assert.ok(verifier.includes('ExamGuard\\Keys\\'));
+  assert.ok(verifier.includes('$rsa.VerifyData'));
+  assert.ok(!verifier.includes('Get-DeviceHmacKey'));
+  assert.ok(installer.includes("$studentSidObject,'ReadAndExecute'"),
+    'only trusted public verification keys may be readable by the interactive student account');
+});
+
 test('Windows agent relays only bounded signed prepare envelopes to the restricted LocalSystem broker', async () => {
   const agent = await read('../../../windows-kiosk/ExamGuard-Kiosk-Agent.ps1');
   assert.ok(agent.includes("'ExamGuard.PrepareSession.v1'"), 'agent must target the dedicated prepare pipe');
