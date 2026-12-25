@@ -23,7 +23,8 @@ const roleName: Record<string,string> = { platform_admin: 'Platform Admin', inst
 
 const SHORT_TO_FULL: Record<string, string> = {
   '/teacher': '/teacher-login', '/instutition': '/institution-login', '/student': '/student/login', '/it-teacher': '/it-teacher-login',
-  '/a': '/admin', '/a/home': '/platform/dashboard',
+  '/a': '/admin', '/a/login': '/admin', '/a/home': '/platform/dashboard',
+  '/platform/login': '/admin', '/platform': '/platform/dashboard',
   '/i': '/institution-login', '/i/home': '/institution/dashboard',
   '/it': '/it-teacher-login', '/it/home': '/it-teacher/dashboard',
   '/it/students': '/it-teacher/students', '/it/staff': '/it-teacher/staff', '/it/subjects': '/it-teacher/subjects',
@@ -31,7 +32,7 @@ const SHORT_TO_FULL: Record<string, string> = {
   '/t/identity': '/teacher/identity-review', '/t/marking': '/teacher/ai-marking',
   '/t/proctor': '/teacher/proctor-signals', '/t/marks': '/teacher/marks-export',
   '/s': '/student/login', '/s/home': '/student/dashboard', '/s/exams': '/student/exams',
-  '/register': '/instution-registration'
+  '/register': '/institution/register', '/instution-registration': '/institution/register'
 };
 const FULL_TO_SHORT = Object.fromEntries(Object.entries(SHORT_TO_FULL).map(([shortPath, fullPath]) => [fullPath, shortPath])) as Record<string, string>;
 
@@ -69,10 +70,18 @@ export default function App() {
     if (launchedByKiosk) sessionStorage.setItem('examguard_kiosk_mode', '1');
     return launchedByKiosk || sessionStorage.getItem('examguard_kiosk_mode') === '1';
   });
-  const loginAudience: 'student' | 'teacher' | 'it_teacher' | 'admin' | 'institution' = pathname === '/teacher-login' ? 'teacher' : pathname === '/it-teacher-login' ? 'it_teacher' : pathname === '/institution-login' ? 'institution' : pathname === '/admin' ? 'admin' : 'student';
+  const loginAudience: 'student' | 'teacher' | 'it_teacher' | 'admin' | 'institution' =
+    pathname === '/teacher-login' || pathname.startsWith('/teacher/') ? 'teacher' :
+    pathname === '/it-teacher-login' || pathname.startsWith('/it-teacher/') ? 'it_teacher' :
+    pathname === '/institution-login' || pathname.startsWith('/institution/') ? 'institution' :
+    pathname === '/admin' || pathname.startsWith('/platform/') ? 'admin' : 'student';
   const isKnownPublicRoute = kioskMode
     ? pathname === '/student/login'
-    : ['/', '/student/login', '/teacher-login', '/it-teacher-login', '/admin', '/institution-login', '/instution-registration'].includes(pathname);
+    : pathname === '/' || pathname === '/student/login' || pathname === '/teacher-login' ||
+      pathname === '/it-teacher-login' || pathname === '/admin' || pathname === '/institution-login' ||
+      pathname === '/institution/register' || pathname.startsWith('/platform/') ||
+      pathname.startsWith('/institution/') || pathname.startsWith('/teacher/') ||
+      pathname.startsWith('/it-teacher/');
   const isAllowedKioskStudentRoute = pathname === '/student/login' || pathname === '/student/dashboard' || pathname === '/student/exams' || /^\/student\/exams\/[^/]+\/(instructions|take)$/.test(pathname);
 
   function navigate(path: string) {
@@ -105,7 +114,7 @@ export default function App() {
     if (localStorage.getItem('examguard_session')) return;
     if (pathname === '/teacher/login') navigate('/teacher-login');
     else if (pathname === '/it-teacher/login') navigate('/it-teacher-login');
-    else if (pathname === '/institution/register') navigate('/instution-registration');
+    else if (pathname === '/institution/register') navigate('/register');
     else if (pathname === '/platform/dashboard') navigate('/admin');
     else if (pathname === '/institution/dashboard') navigate('/institution-login');
     else if (pathname.startsWith('/teacher/')) navigate('/teacher-login');
@@ -213,7 +222,7 @@ export default function App() {
 
   if (!session && pathname === '/') return <PublicHomePage />;
   if (!session && pathname === '/portals') return <PortalLoginPage />;
-  if (pathname === '/instution-registration' && !session) return <InstitutionRegistrationPage />;
+  if (pathname === '/institution/register' && !session) return <InstitutionRegistrationPage />;
   if (!session && !isKnownPublicRoute) return <div className="auth-shell"><div className="auth-card"><BrandLogo size="lg" tagline /><div className="auth-intro"><h1>Page not found</h1><p>The page you requested does not exist or its address has changed.</p></div><Button className="primary full" onClick={() => navigate('/')}>Go to Student Login</Button></div></div>;
   if (!session) {
     const audienceTitle = loginAudience === 'student' ? 'Student Login' : loginAudience === 'teacher' ? 'Teacher Login' : loginAudience === 'it_teacher' ? 'IT Teacher Login' : loginAudience === 'institution' ? 'Institution Admin Login' : 'Platform Admin Login';
