@@ -51,7 +51,7 @@ public sealed class RecoveryLeaseDeadlineAssessmentTests
         var result = Assess(
             elapsed: TimeSpan.FromMinutes(10),
             wallClock: Accepted.AddMinutes(10),
-            currentBoot: Boot.AddHours(3));
+            currentBoot: Boot.AddHours(1));
 
         Assert.Equal(RecoveryLeaseDeadlineStatus.RevalidationRequired, result.Status);
         Assert.Null(result.Remaining);
