@@ -155,10 +155,10 @@ export function PlatformTextbookLibrary({ accessToken }: { accessToken: string }
   }
 
   return <section className="admin-form-card platform-textbook-library">
-    <div className="register-card-heading"><BookOpen size={22}/><div><h2>Central Textbook Library</h2><p>Add official curriculum books once and classify them by subject, grade, curriculum and units. AI will automatically find the right book for each teacher request.</p></div></div>
+    <div className="register-card-heading"><BookOpen size={22}/><div><h2>Central Textbook Library</h2><p>Shyiramo ibitabo byemewe kugira ngo AI ibihuze n’amasomo y’abarimu.</p></div></div>
     {error && <div className="admin-alert error">{error}</div>}
     {notice && <div className="admin-alert success">{notice}</div>}
-    <div className="admin-toolbar"><div><h2>Verified REB book sources</h2><p>Choose a REB resource, open its official folder, and use the exact PDF download link. Incomplete or unverified file URLs are not prefilled.</p></div></div>
+    <div className="admin-toolbar"><div><h2>Verified REB book sources</h2><p>Hitamo igitabo cya REB, ufungure folder yacyo, ukoreshe link yuzuye ya PDF.</p></div></div>
     <div className="admin-staff-list"><div className="admin-muted"><a href={REB_S1_FOLDER_URL} target="_blank" rel="noopener noreferrer">Open official REB S1 Students’ Books & Teachers’ Guides 2026 folder</a></div>{verifiedRebBooks.map(book=><div key={book.gradeLevel + '-' + book.subjectName}><span className="staff-avatar"><BookOpen size={17}/></span><span><b>{book.title}</b><small>{book.gradeLevel} · {book.subjectName} · REB e-Learning</small></span><Button type="button" variant="outline" disabled={busy || classifying} onClick={()=>chooseOfficialBook(book)} >Use details</Button></div>)}</div>
     <div className="admin-approval-fields">
       <label>Textbook title<Input value={form.title} onChange={e=>setForm(v=>({...v,title:e.target.value}))} placeholder="e.g. Senior 2 Mathematics"/></label>
@@ -174,16 +174,16 @@ export function PlatformTextbookLibrary({ accessToken }: { accessToken: string }
       <label>Official source<select value={form.sourcePlatform} onChange={e=>setForm(v=>({...v,sourcePlatform:e.target.value}))}><option value="REB e-Learning">REB e-Learning</option><option value="NESA Resources">NESA Resources</option><option value="Other approved source">Other approved source</option></select></label>
       <label>Official source URL (required)<Input value={form.sourceUrl} onChange={e=>setForm(v=>({...v,sourceUrl:e.target.value}))} placeholder="https://elearning.reb.rw/..."/></label>
       <label>Curriculum version<Input value={form.curriculumVersion} onChange={e=>setForm(v=>({...v,curriculumVersion:e.target.value}))} placeholder="e.g. Rwanda CBC 2025/2026"/></label>
-      <label>Units and topics covered<textarea rows={3} value={form.unitTopics} onChange={e=>setForm(v=>({...v,unitTopics:e.target.value}))} placeholder="List unit names, topics, keywords, and page ranges. AI uses these to find the right book."/></label>
+      <label>Units and topics covered<textarea rows={3} value={form.unitTopics} onChange={e=>setForm(v=>({...v,unitTopics:e.target.value}))} placeholder="Andika units na topics biri muri iki gitabo."/></label>
     </div>
     <label className="platform-textbook-file">PDF textbook (maximum 50 MB)<input type="file" accept="application/pdf,.pdf" disabled={busy || classifying} onChange={e=>{setFile(e.target.files?.[0] ?? null);setClassificationNotes('');}}/></label>
     {file && <p className="admin-muted">{file.name} · {(file.size / 1024 / 1024).toFixed(1)} MB</p>}
-    <Button type="button" variant="outline" disabled={busy || classifying || !file} onClick={()=>void classify()}>{classifying?<LoaderCircle size={17} className="spin"/>:<BookOpen size={17}/>} Auto-classify PDF with AI</Button>
-    <Button type="button" variant="outline" disabled={busy || classifying || !form.sourceUrl.trim() || !form.title.trim() || !form.subjectName.trim() || !form.gradeLevel.trim() || form.sourcePlatform === 'Other approved source'} onClick={()=>void importOfficial()}>{busy?<LoaderCircle size={17} className="spin"/>:<FileUp size={17}/>} Import directly from official REB / NESA URL</Button>
-    <p className="admin-muted">Paste a direct HTTPS PDF link from elearning.reb.rw or nesa.gov.rw. ExamGuard downloads and validates the PDF on the server; no manual file upload is needed.</p>
+    <Button type="button" variant="outline" disabled={busy || classifying || !file} onClick={()=>void classify()}>{classifying?<LoaderCircle size={17} className="spin"/>:<BookOpen size={17}/>} Soma amakuru ya PDF ukoresheje AI</Button>
+    <Button type="button" variant="outline" disabled={busy || classifying || !form.sourceUrl.trim() || !form.title.trim() || !form.subjectName.trim() || !form.gradeLevel.trim() || form.sourcePlatform === 'Other approved source'} onClick={()=>void importOfficial()}>{busy?<LoaderCircle size={17} className="spin"/>:<FileUp size={17}/>} Kurura PDF kuri REB / NESA</Button>
+    <p className="admin-muted">Shyiramo link yuzuye ya PDF yo kuri REB cyangwa NESA.</p>
     {classificationNotes && <p className="admin-muted">AI classification notes: {classificationNotes}</p>}
     <Button type="button" className="admin-submit" disabled={busy || classifying || !file || !form.title.trim() || !form.subjectName.trim() || !form.gradeLevel.trim() || !form.sourceUrl.trim()} onClick={()=>void upload()}>{busy?<LoaderCircle size={17} className="spin"/>:<FileUp size={17}/>} Save to central library</Button>
-    <div className="admin-toolbar"><div><h2>Stored textbooks ({books.length})</h2><p>Published books available to teachers and AI.</p></div><Button type="button" variant="outline" disabled={busy} onClick={()=>void refresh()}>Refresh</Button></div>
+    <div className="admin-toolbar"><div><h2>Stored textbooks ({books.length})</h2><p>Ibitabo abarimu na AI bashobora gukoresha.</p></div><Button type="button" variant="outline" disabled={busy} onClick={()=>void refresh()}>Refresh</Button></div>
     <div className="admin-staff-list">{books.map(book=><div key={book.id}><span className="staff-avatar"><BookOpen size={17}/></span><span><b>{book.title}</b><small>{book.subjectName}{book.gradeLevel ? ' · ' + book.gradeLevel : ''}{book.pathway && book.pathway !== 'all' ? ' · ' + book.pathway.replace(/_/g, ' ') : ''}{book.resourceType ? ' · ' + book.resourceType.replace(/_/g, ' ') : ''}{book.sourcePlatform ? ' · ' + book.sourcePlatform : ''} · {book.fileName} · {(book.fileSizeBytes/1024/1024).toFixed(1)} MB</small></span><button type="button" className="text-button" disabled={busy} onClick={()=>void remove(book)} aria-label={'Delete '+book.title}><Trash2 size={16}/></button></div>)}{books.length===0&&<div className="admin-empty">No textbooks have been added to the central library yet.</div>}</div>
   </section>;
 }
