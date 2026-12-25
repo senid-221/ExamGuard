@@ -132,11 +132,20 @@ test('Windows agent verifies RSA-PSS session leases using only the trusted publi
 test('Windows Agent requires LocalSystem manifest-bound lease verification before kiosk launch', async () => {
   const agent = await read('../../../windows-kiosk/ExamGuard-Kiosk-Agent.ps1');
   const service = await read('../../../windows-kiosk/recovery-service/RecoverySessionLeasePipeServer.cs');
+  const acceptance = await read('../../../windows-kiosk/recovery-service/RecoverySessionLeaseAcceptanceService.cs');
+  const durableStore = await read('../../../windows-kiosk/recovery-service/RecoverySessionLeaseAcceptanceStore.cs');
+  const worker = await read('../../../windows-kiosk/recovery-service/RecoveryWorker.cs');
   assert.ok(agent.includes("'ExamGuard.SessionLease.v1'"));
   assert.ok(agent.includes('Invoke-SessionLeaseVerifier $session.lease'));
+  assert.ok(agent.includes('$reply.durable -ne $true'));
   assert.ok(service.includes('PipeRejectRemoteClientsFlag'));
   assert.ok(service.includes('IsConfiguredStudentClient'));
-  assert.ok(service.includes('VerifyActiveLeaseAsync'));
+  assert.ok(service.includes('AcceptActiveLeaseAsync'));
+  assert.ok(acceptance.includes('_acceptanceStore.AcceptAsync'));
+  assert.ok(durableStore.includes('AtomicWriteAsync'));
+  assert.ok(durableStore.includes('A replayed or out-of-order session lease'));
+  assert.ok(worker.includes('InspectAcceptedLeaseDeadlineAsync'));
+  assert.ok(worker.includes('does not terminate Edge or restore Windows policy'));
 });
 
 test('Windows agent relays only bounded signed prepare envelopes to the restricted LocalSystem broker', async () => {
