@@ -398,9 +398,10 @@ kioskRouter.post('/sessions/start', requireAuth, requireRoles('student'), async 
 
     const result = await withTenant(institutionId, async (client) => {
       const deviceResult = await client.query(
-        `SELECT id,device_token_hash,ack_public_key_pem,ack_public_key_fingerprint
+        `SELECT id,device_token_hash,ack_public_key_pem,ack_public_key_fingerprint,last_seen_at
          FROM kiosk_devices
          WHERE id=$1 AND institution_id=$2 AND device_status='active'
+           AND last_seen_at > now()-interval '45 seconds'
          FOR UPDATE`,
         [parsed.data.deviceId, institutionId]
       );
@@ -432,6 +433,15 @@ kioskRouter.post('/sessions/start', requireAuth, requireRoles('student'), async 
       );
       const attempt = attemptResult.rows[0];
       if (!attempt || attempt.status !== 'in_progress') return { kind: 'attempt_unavailable' as const };
+
+      const identityReview = await client.query(
+        `SELECT status FROM student_identity_match_reviews
+         WHERE attempt_id=$1 AND student_id=$2 AND institution_id=$3`,
+        [parsed.data.attemptId,studentId,institutionId]
+      );
+      if (identityReview.rows[0]?.status !== 'approved') {
+        return { kind: 'identity_approval_required' as const };
+      }
 
       const deadline = new Date(new Date(attempt.started_at).getTime() + Number(attempt.duration_minutes) * 60_000);
       if (!Number.isFinite(deadline.getTime()) || deadline.getTime() <= Date.now()) {
@@ -486,6 +496,7 @@ kioskRouter.post('/sessions/start', requireAuth, requireRoles('student'), async 
     if (result.kind === 'device_key_missing') return res.status(409).json({ error: 'DEVICE_ACKNOWLEDGEMENT_KEY_NOT_REGISTERED' });
     if (result.kind === 'device_proof_invalid') return res.status(401).json({ error: 'DEVICE_PROOF_INVALID' });
     if (result.kind === 'attempt_unavailable') return res.status(409).json({ error: 'EXAM_ATTEMPT_NOT_ACTIVE' });
+    if (result.kind === 'identity_approval_required') return res.status(409).json({ error: 'IDENTITY_APPROVAL_REQUIRED' });
     if (result.kind === 'attempt_expired') return res.status(409).json({ error: 'EXAM_ATTEMPT_EXPIRED' });
     if (result.kind === 'device_busy') return res.status(409).json({ error: 'KIOSK_DEVICE_ALREADY_IN_USE' });
     return res.status(201).json({
