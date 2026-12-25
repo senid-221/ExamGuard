@@ -448,6 +448,20 @@ kioskRouter.post('/sessions/start', requireAuth, requireRoles('student'), async 
         return { kind: 'attempt_expired' as const };
       }
 
+      const existingSession = await client.query(
+        `SELECT s.id,s.expires_at
+         FROM kiosk_sessions s
+         JOIN kiosk_prepare_requests p ON p.session_id=s.id
+           AND p.institution_id=s.institution_id AND p.status='verified'
+         WHERE s.institution_id=$1 AND s.device_id=$2
+           AND s.attempt_id=$3 AND s.student_id=$4 AND s.status='active'
+         LIMIT 1 FOR UPDATE OF s`,
+        [institutionId,parsed.data.deviceId,parsed.data.attemptId,studentId]
+      );
+      if (existingSession.rowCount) {
+        return { kind: 'active_session' as const, sessionId: existingSession.rows[0].id, expiresAt: existingSession.rows[0].expires_at };
+      }
+
       const activeSession = await client.query(
         `SELECT id FROM kiosk_sessions
          WHERE institution_id=$1 AND (device_id=$2 OR attempt_id=$3) AND status='active'
@@ -499,10 +513,12 @@ kioskRouter.post('/sessions/start', requireAuth, requireRoles('student'), async 
     if (result.kind === 'identity_approval_required') return res.status(409).json({ error: 'IDENTITY_APPROVAL_REQUIRED' });
     if (result.kind === 'attempt_expired') return res.status(409).json({ error: 'EXAM_ATTEMPT_EXPIRED' });
     if (result.kind === 'device_busy') return res.status(409).json({ error: 'KIOSK_DEVICE_ALREADY_IN_USE' });
+    if (result.kind === 'active_session') return res.status(200).json({ sessionId: result.sessionId, expiresAt: result.expiresAt, existingSession: true });
     return res.status(201).json({
       sessionId: result.sessionId,
       expiresAt: result.expiresAt,
-      prepareEnvelope: result.envelope
+      prepareEnvelope: result.envelope,
+      existingSession: false
     });
   } catch (error) {
     if ((error as { code?: string }).code === '23505') {
@@ -553,7 +569,8 @@ kioskRouter.post('/sessions/acknowledge', requireAuth, requireRoles('student'), 
         [parsed.data.sessionId,institutionId,studentId]
       );
       const pending = pendingResult.rows[0];
-      if (!pending || pending.status !== 'pending' || new Date(pending.expires_at).getTime() <= Date.now()) {
+      if (!pending || !['pending','verified'].includes(pending.status) ||
+          (pending.status === 'pending' && new Date(pending.expires_at).getTime() <= Date.now())) {
         return { kind: 'pending_missing' as const };
       }
       if (pending.attempt_status !== 'in_progress' || pending.device_status !== 'active') {
@@ -599,6 +616,20 @@ kioskRouter.post('/sessions/acknowledge', requireAuth, requireRoles('student'), 
                   'Protected kiosk preparation signature failed verification',$5::jsonb)`,
           [institutionId,pending.device_id,pending.session_id,studentId,JSON.stringify({ reason:'signature_invalid' })]
         );
+        return { kind: 'ack_invalid' as const };
+      }
+
+      if (pending.status === 'verified') {
+        const sameAcknowledgement = pending.acknowledgement_sha256 === hash(acknowledgement.AcknowledgementSignature);
+        const existing = await client.query(
+          `SELECT id,expires_at FROM kiosk_sessions
+           WHERE id=$1 AND institution_id=$2 AND device_id=$3
+             AND attempt_id=$4 AND student_id=$5 AND status='active'`,
+          [pending.session_id,institutionId,pending.device_id,pending.attempt_id,studentId]
+        );
+        if (sameAcknowledgement && existing.rowCount) {
+          return { kind: 'verified' as const, expiresAt: existing.rows[0].expires_at.toISOString() };
+        }
         return { kind: 'ack_invalid' as const };
       }
 
