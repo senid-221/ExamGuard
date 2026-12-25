@@ -44,15 +44,22 @@ The installer:
 
 Re-running with the same key ID is allowed only when the public key is identical. Key rotation must use a new key ID; do not overwrite trusted key material in place.
 
+## API signing-key configuration
+
+The matching API private key must be configured server-side as `RECOVERY_COMMAND_SIGNING_PRIVATE_KEY_B64` (base64-encoded PKCS#8 PEM) and `RECOVERY_COMMAND_SIGNING_KEY_ID`. Keep the private key in the hosting provider's secret manager only. Provision only the matching public PEM to this installer using `-PublicKeyPath`; never copy the private key to Windows or commit private material.
+
+Example key generation on a trusted administrator workstation:
+
+```sh
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out examguard-recovery-private.pem
+openssl pkey -in examguard-recovery-private.pem -pubout -out examguard-recovery-public.pem
+base64 -w 0 examguard-recovery-private.pem
+```
+
+Store the base64 output as the server secret, and give only `examguard-recovery-public.pem` to the Windows service installer. Use the same KeyId in the API configuration and installer. Do not paste the private key into chat or source control.
+
 ## Current integration boundary
 
-This is only the local service installation step. The API does not yet issue a signed `PrepareSession` envelope from the student exam-start route, the interactive Agent does not yet relay that envelope through `ExamGuard.PrepareSession.v1`, and the API does not yet verify a cryptographically authenticated baseline acknowledgement. Therefore:
+The API/Agent code now implements a two-step flow: the student route issues a short-lived signed `PrepareSession` envelope only after validating the active attempt, teacher identity approval, recent device heartbeat, and device HMAC proof; the browser relays it through the loopback agent; the LocalSystem broker captures and signs the baseline acknowledgement; and the API verifies the device signature before creating an active `kiosk_sessions` row. The Agent registers the public acknowledgement key from `%ProgramData%\\ExamGuard\\DeviceIdentity\\ack-public.pem` on startup and retries registration while the key file is present.
 
-- `POST /api/kiosk/sessions/start` must remain fail-closed with HTTP 503;
-- installing or starting this service does not make a kiosk session recovery-protected;
-- no Windows policy is changed by baseline capture;
-- do not enable production lockdown or remove the API gate.
-
-The service signs a successful `BaselineCaptured` pipe response using the protected per-device private key. The public half is stored at `%ProgramData%\ExamGuard\DeviceIdentity\ack-public.pem`. The next API/Agent integration step must register this public key to the enrolled device and verify the signature. Until that work is complete, the student exam-start route must remain fail-closed.
-
-The service installation script has PowerShell syntax validation in CI, but has not been acceptance-tested on a real Windows device in this change. Validate service startup identity, broker SID authorization, trusted-key loading, baseline capture, restart behavior, ACLs, and administrator recovery on a disposable VM before any school deployment.
+This code still requires migration 042, the API signing secret and matching public key to be provisioned, and Windows 10/11 acceptance tests. Baseline capture remains read-only: it does not apply Assigned Access or Keyboard Filter policies and does not constitute full OS lockdown. Keep production approval false until the full acceptance gates pass.

@@ -1,9 +1,10 @@
 import { Router } from 'express';
-import { createHash, createHmac, randomBytes } from 'node:crypto';
+import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import { pool, platformPool, withTenant } from './db.js';
 import { requireAuth, requireRoles } from './auth.js';
 import { normalizeAcknowledgementPublicKey } from './kiosk-device-key.js';
+import { signRecoveryCommand, verifyPrepareAcknowledgement, type PrepareSessionAcknowledgement } from './recovery-command-signing.js';
 
 export const kioskRouter = Router();
 
@@ -352,7 +353,7 @@ kioskRouter.post('/agent/acknowledgement-key', authenticateAgent, async (req: an
   }
 });
 
-kioskRouter.post('/sessions/start', requireAuth, requireRoles('student'), async (req, res) => {
+kioskRouter.post('/sessions/start', requireAuth, requireRoles('student'), async (req, res, next) => {
   const parsed = z.object({
     attemptId: z.string().uuid(),
     deviceId: z.string().uuid(),
@@ -364,10 +365,324 @@ kioskRouter.post('/sessions/start', requireAuth, requireRoles('student'), async 
     return res.status(400).json({ error: 'INVALID_SESSION_START' });
   }
 
-  // Fail closed until the signed PrepareSession -> protected Windows baseline
-  // -> device-bound API acknowledgement handshake is implemented and verified.
-  // A database kiosk_sessions row alone must never authorize Windows lockdown.
-  return res.status(503).json({ error: 'PROTECTED_RECOVERY_PREPARATION_REQUIRED' });
+  const keyId = process.env.RECOVERY_COMMAND_SIGNING_KEY_ID?.trim() || '';
+  const privateKeyB64 = process.env.RECOVERY_COMMAND_SIGNING_PRIVATE_KEY_B64?.trim() || '';
+  if (!/^[A-Za-z0-9._-]{1,128}$/.test(keyId) || !privateKeyB64) {
+    return res.status(503).json({ error: 'PROTECTED_RECOVERY_SIGNING_NOT_CONFIGURED' });
+  }
+
+  let privateKeyPem = '';
+  try {
+    const decoded = Buffer.from(privateKeyB64, 'base64');
+    if (!decoded.length || decoded.toString('base64').replace(/=+$/, '') !== privateKeyB64.replace(/=+$/, '')) {
+      return res.status(503).json({ error: 'PROTECTED_RECOVERY_SIGNING_NOT_CONFIGURED' });
+    }
+    privateKeyPem = decoded.toString('utf8');
+    if (!privateKeyPem.includes('PRIVATE KEY') || privateKeyPem.includes('PUBLIC KEY')) {
+      return res.status(503).json({ error: 'PROTECTED_RECOVERY_SIGNING_NOT_CONFIGURED' });
+    }
+  } catch {
+    return res.status(503).json({ error: 'PROTECTED_RECOVERY_SIGNING_NOT_CONFIGURED' });
+  }
+
+  try {
+    const institutionId = req.user!.institutionId;
+    const studentId = req.user!.id;
+    const now = new Date();
+    const issuedAtUtc = now.toISOString();
+    const expiresAtUtc = new Date(now.getTime() + 2 * 60_000).toISOString();
+    const sessionId = randomUUID();
+    const transactionId = randomUUID();
+    const commandId = randomUUID();
+    const nonce = randomBytes(24).toString('base64url');
+
+    const result = await withTenant(institutionId, async (client) => {
+      const deviceResult = await client.query(
+        `SELECT id,device_token_hash,ack_public_key_pem,ack_public_key_fingerprint,last_seen_at
+         FROM kiosk_devices
+         WHERE id=$1 AND institution_id=$2 AND device_status='active'
+           AND last_seen_at > now()-interval '45 seconds'
+         FOR UPDATE`,
+        [parsed.data.deviceId, institutionId]
+      );
+      const device = deviceResult.rows[0];
+      if (!device) return { kind: 'device_missing' as const };
+      if (!device.ack_public_key_pem || !device.ack_public_key_fingerprint) {
+        return { kind: 'device_key_missing' as const };
+      }
+
+      if (!/^[a-f0-9]{64}$/.test(String(device.device_token_hash || ''))) {
+        return { kind: 'device_proof_invalid' as const };
+      }
+      const expected = createHmac('sha256', Buffer.from(device.device_token_hash, 'utf8'))
+        .update(parsed.data.challenge)
+        .digest('base64url');
+      const expectedBytes = Buffer.from(expected);
+      const suppliedBytes = Buffer.from(parsed.data.challengeSignature);
+      if (expectedBytes.length !== suppliedBytes.length || !timingSafeEqual(expectedBytes, suppliedBytes)) {
+        return { kind: 'device_proof_invalid' as const };
+      }
+
+      const attemptResult = await client.query(
+        `SELECT a.id,a.status,a.started_at,a.exam_id,e.duration_minutes
+         FROM exam_attempts a
+         JOIN examinations e ON e.id=a.exam_id AND e.institution_id=a.institution_id
+         WHERE a.id=$1 AND a.institution_id=$2 AND a.student_id=$3
+         FOR UPDATE OF a`,
+        [parsed.data.attemptId, institutionId, studentId]
+      );
+      const attempt = attemptResult.rows[0];
+      if (!attempt || attempt.status !== 'in_progress') return { kind: 'attempt_unavailable' as const };
+
+      const identityReview = await client.query(
+        `SELECT status FROM student_identity_match_reviews
+         WHERE attempt_id=$1 AND student_id=$2 AND institution_id=$3`,
+        [parsed.data.attemptId,studentId,institutionId]
+      );
+      if (identityReview.rows[0]?.status !== 'approved') {
+        return { kind: 'identity_approval_required' as const };
+      }
+
+      const deadline = new Date(new Date(attempt.started_at).getTime() + Number(attempt.duration_minutes) * 60_000);
+      if (!Number.isFinite(deadline.getTime()) || deadline.getTime() <= Date.now()) {
+        return { kind: 'attempt_expired' as const };
+      }
+
+      const existingSession = await client.query(
+        `SELECT s.id,s.expires_at
+         FROM kiosk_sessions s
+         JOIN kiosk_prepare_requests p ON p.session_id=s.id
+           AND p.institution_id=s.institution_id AND p.status='verified'
+         WHERE s.institution_id=$1 AND s.device_id=$2
+           AND s.attempt_id=$3 AND s.student_id=$4 AND s.status='active'
+         LIMIT 1 FOR UPDATE OF s`,
+        [institutionId,parsed.data.deviceId,parsed.data.attemptId,studentId]
+      );
+      if (existingSession.rowCount) {
+        return { kind: 'active_session' as const, sessionId: existingSession.rows[0].id, expiresAt: existingSession.rows[0].expires_at };
+      }
+
+      const activeSession = await client.query(
+        `SELECT id FROM kiosk_sessions
+         WHERE institution_id=$1 AND (device_id=$2 OR attempt_id=$3) AND status='active'
+         LIMIT 1 FOR UPDATE`,
+        [institutionId, parsed.data.deviceId, parsed.data.attemptId]
+      );
+      if (activeSession.rowCount) return { kind: 'device_busy' as const };
+
+      await client.query(
+        `UPDATE kiosk_prepare_requests
+         SET status='expired'
+         WHERE institution_id=$1 AND status='pending' AND expires_at<=now()`,
+        [institutionId]
+      );
+
+      const pending = await client.query(
+        `INSERT INTO kiosk_prepare_requests(
+           session_id,institution_id,device_id,attempt_id,student_id,
+           transaction_id,command_id,nonce_hash,challenge_hash,
+           issued_at,expires_at,status
+         ) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'pending')
+         RETURNING session_id,transaction_id,command_id,expires_at`,
+        [
+          sessionId,institutionId,parsed.data.deviceId,parsed.data.attemptId,studentId,
+          transactionId,commandId,hash(nonce),hash(parsed.data.challenge),issuedAtUtc,expiresAtUtc
+        ]
+      );
+
+      const payload = {
+        schemaVersion: 1 as const,
+        commandId,
+        deviceId: parsed.data.deviceId,
+        transactionId,
+        sessionId,
+        command: 'PrepareSession' as const,
+        attemptId: parsed.data.attemptId,
+        issuedAtUtc,
+        expiresAtUtc,
+        nonce
+      };
+      const envelope = signRecoveryCommand(payload,keyId,privateKeyPem);
+      return { kind: 'prepared' as const, envelope, sessionId, expiresAt: pending.rows[0].expires_at };
+    });
+
+    if (result.kind === 'device_missing') return res.status(404).json({ error: 'KIOSK_DEVICE_NOT_FOUND' });
+    if (result.kind === 'device_key_missing') return res.status(409).json({ error: 'DEVICE_ACKNOWLEDGEMENT_KEY_NOT_REGISTERED' });
+    if (result.kind === 'device_proof_invalid') return res.status(401).json({ error: 'DEVICE_PROOF_INVALID' });
+    if (result.kind === 'attempt_unavailable') return res.status(409).json({ error: 'EXAM_ATTEMPT_NOT_ACTIVE' });
+    if (result.kind === 'identity_approval_required') return res.status(409).json({ error: 'IDENTITY_APPROVAL_REQUIRED' });
+    if (result.kind === 'attempt_expired') return res.status(409).json({ error: 'EXAM_ATTEMPT_EXPIRED' });
+    if (result.kind === 'device_busy') return res.status(409).json({ error: 'KIOSK_DEVICE_ALREADY_IN_USE' });
+    if (result.kind === 'active_session') return res.status(200).json({ sessionId: result.sessionId, expiresAt: result.expiresAt, existingSession: true });
+    return res.status(201).json({
+      sessionId: result.sessionId,
+      expiresAt: result.expiresAt,
+      prepareEnvelope: result.envelope,
+      existingSession: false
+    });
+  } catch (error) {
+    if ((error as { code?: string }).code === '23505') {
+      return res.status(409).json({ error: 'KIOSK_PREPARATION_ALREADY_PENDING' });
+    }
+    next(error);
+  }
+});
+
+kioskRouter.post('/sessions/acknowledge', requireAuth, requireRoles('student'), async (req, res, next) => {
+  const parsed = z.object({
+    sessionId: z.string().uuid(),
+    acknowledgement: z.object({
+      Status: z.literal('BaselineCaptured'),
+      CommandId: z.string().uuid(),
+      Command: z.literal('PrepareSession'),
+      ErrorCode: z.null(),
+      CurrentState: z.literal('Captured'),
+      BaselineSha256: z.string().regex(/^[a-f0-9]{64}$/),
+      TransactionId: z.string().uuid(),
+      DeviceId: z.string().uuid(),
+      SessionId: z.string().uuid(),
+      AttemptId: z.string().uuid(),
+      JournalSequence: z.literal(1),
+      JournalEntrySha256: z.string().regex(/^[a-f0-9]{64}$/),
+      AcknowledgementSignature: z.string().min(300).max(2048)
+    }).strict()
+  }).strict().safeParse(req.body);
+
+  if (!parsed.success || !req.user!.institutionId) {
+    return res.status(400).json({ error: 'INVALID_PREPARE_ACKNOWLEDGEMENT' });
+  }
+
+  try {
+    const institutionId = req.user!.institutionId;
+    const studentId = req.user!.id;
+    const acknowledgement = parsed.data.acknowledgement as PrepareSessionAcknowledgement;
+    const result = await withTenant(institutionId, async (client) => {
+      const pendingResult = await client.query(
+        `SELECT p.*,d.ack_public_key_pem,d.ack_public_key_fingerprint,d.device_status,
+                a.status AS attempt_status,a.started_at,e.duration_minutes
+         FROM kiosk_prepare_requests p
+         JOIN kiosk_devices d ON d.id=p.device_id AND d.institution_id=p.institution_id
+         JOIN exam_attempts a ON a.id=p.attempt_id AND a.institution_id=p.institution_id
+         JOIN examinations e ON e.id=a.exam_id AND e.institution_id=a.institution_id
+         WHERE p.session_id=$1 AND p.institution_id=$2 AND p.student_id=$3
+         FOR UPDATE OF p,a`,
+        [parsed.data.sessionId,institutionId,studentId]
+      );
+      const pending = pendingResult.rows[0];
+      if (!pending || !['pending','verified'].includes(pending.status) ||
+          (pending.status === 'pending' && new Date(pending.expires_at).getTime() <= Date.now())) {
+        return { kind: 'pending_missing' as const };
+      }
+      if (pending.attempt_status !== 'in_progress' || pending.device_status !== 'active') {
+        return { kind: 'attempt_unavailable' as const };
+      }
+
+      const bindingMatches =
+        acknowledgement.SessionId === pending.session_id &&
+        acknowledgement.TransactionId === pending.transaction_id &&
+        acknowledgement.CommandId === pending.command_id &&
+        acknowledgement.DeviceId === pending.device_id &&
+        acknowledgement.AttemptId === pending.attempt_id;
+      if (!bindingMatches || !pending.ack_public_key_pem || !pending.ack_public_key_fingerprint) {
+        await client.query(
+          `UPDATE kiosk_prepare_requests SET status='failed' WHERE session_id=$1 AND institution_id=$2 AND status='pending'`,
+          [pending.session_id,institutionId]
+        );
+        await client.query(
+          `INSERT INTO kiosk_audit_events(institution_id,device_id,session_id,actor_user_id,event_type,severity,description,metadata)
+           VALUES($1,$2,$3,$4,'kiosk_prepare_ack_rejected','critical',
+                  'Protected kiosk preparation acknowledgement did not match its pending request',$5::jsonb)`,
+          [institutionId,pending.device_id,pending.session_id,studentId,JSON.stringify({ reason:'binding_mismatch' })]
+        );
+        return { kind: 'ack_invalid' as const };
+      }
+
+      let verified = false;
+      try {
+        const enrolledKey = normalizeAcknowledgementPublicKey(pending.ack_public_key_pem);
+        verified = enrolledKey.fingerprint === pending.ack_public_key_fingerprint &&
+          verifyPrepareAcknowledgement(acknowledgement,enrolledKey.publicKeyPem);
+      } catch {
+        verified = false;
+      }
+      if (!verified) {
+        await client.query(
+          `UPDATE kiosk_prepare_requests SET status='failed' WHERE session_id=$1 AND institution_id=$2 AND status='pending'`,
+          [pending.session_id,institutionId]
+        );
+        await client.query(
+          `INSERT INTO kiosk_audit_events(institution_id,device_id,session_id,actor_user_id,event_type,severity,description,metadata)
+           VALUES($1,$2,$3,$4,'kiosk_prepare_ack_rejected','critical',
+                  'Protected kiosk preparation signature failed verification',$5::jsonb)`,
+          [institutionId,pending.device_id,pending.session_id,studentId,JSON.stringify({ reason:'signature_invalid' })]
+        );
+        return { kind: 'ack_invalid' as const };
+      }
+
+      if (pending.status === 'verified') {
+        const sameAcknowledgement = pending.acknowledgement_sha256 === hash(acknowledgement.AcknowledgementSignature) &&
+          pending.baseline_sha256 === acknowledgement.BaselineSha256 &&
+          pending.journal_entry_sha256 === acknowledgement.JournalEntrySha256;
+        const existing = await client.query(
+          `SELECT id,expires_at FROM kiosk_sessions
+           WHERE id=$1 AND institution_id=$2 AND device_id=$3
+             AND attempt_id=$4 AND student_id=$5 AND status='active'`,
+          [pending.session_id,institutionId,pending.device_id,pending.attempt_id,studentId]
+        );
+        if (sameAcknowledgement && existing.rowCount) {
+          return { kind: 'verified' as const, expiresAt: existing.rows[0].expires_at.toISOString() };
+        }
+        return { kind: 'ack_invalid' as const };
+      }
+
+      const deadline = new Date(new Date(pending.started_at).getTime() + Number(pending.duration_minutes) * 60_000);
+      if (!Number.isFinite(deadline.getTime()) || deadline.getTime() <= Date.now()) {
+        await client.query(
+          `UPDATE kiosk_prepare_requests SET status='expired' WHERE session_id=$1 AND institution_id=$2 AND status='pending'`,
+          [pending.session_id,institutionId]
+        );
+        return { kind: 'attempt_expired' as const };
+      }
+
+      await client.query(
+        `INSERT INTO kiosk_sessions(
+           id,institution_id,device_id,attempt_id,student_id,status,started_at,expires_at
+         ) VALUES($1,$2,$3,$4,$5,'active',$6,$7)`,
+        [pending.session_id,institutionId,pending.device_id,pending.attempt_id,studentId,pending.started_at,deadline]
+      );
+      await client.query(
+        `UPDATE kiosk_prepare_requests
+         SET status='verified',verified_at=now(),
+             baseline_sha256=$3,journal_entry_sha256=$4,acknowledgement_sha256=$5
+         WHERE session_id=$1 AND institution_id=$2 AND status='pending'`,
+        [
+          pending.session_id,institutionId,acknowledgement.BaselineSha256,
+          acknowledgement.JournalEntrySha256,hash(acknowledgement.AcknowledgementSignature)
+        ]
+      );
+      await client.query(
+        `INSERT INTO kiosk_audit_events(institution_id,device_id,session_id,actor_user_id,event_type,severity,description,metadata)
+         VALUES($1,$2,$3,$4,'kiosk_recovery_baseline_verified','info',
+                'Protected Windows recovery baseline acknowledgement verified by API',$5::jsonb)`,
+        [institutionId,pending.device_id,pending.session_id,studentId,JSON.stringify({
+          transactionId: pending.transaction_id,
+          commandId: pending.command_id,
+          baselineSha256: acknowledgement.BaselineSha256,
+          journalEntrySha256: acknowledgement.JournalEntrySha256,
+          journalSequence: acknowledgement.JournalSequence
+        })]
+      );
+      return { kind: 'verified' as const, expiresAt: deadline.toISOString() };
+    });
+
+    if (result.kind === 'pending_missing') return res.status(404).json({ error: 'KIOSK_PREPARATION_NOT_FOUND_OR_EXPIRED' });
+    if (result.kind === 'attempt_unavailable') return res.status(409).json({ error: 'EXAM_ATTEMPT_NOT_ACTIVE' });
+    if (result.kind === 'ack_invalid') return res.status(401).json({ error: 'PROTECTED_PREPARATION_ACKNOWLEDGEMENT_INVALID' });
+    if (result.kind === 'attempt_expired') return res.status(409).json({ error: 'EXAM_ATTEMPT_EXPIRED' });
+    return res.status(201).json({ verified: true, session: { id: parsed.data.sessionId, expiresAt: result.expiresAt } });
+  } catch (error) {
+    next(error);
+  }
 });
 
 kioskRouter.post('/agent/heartbeat', authenticateAgent, async (req: any, res, next) => {
