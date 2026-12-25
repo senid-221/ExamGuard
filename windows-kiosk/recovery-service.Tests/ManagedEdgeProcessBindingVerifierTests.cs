@@ -26,7 +26,8 @@ public sealed class ManagedEdgeProcessBindingVerifierTests
 
     private ManagedEdgeProcessSnapshot Snapshot() =>
         new(Pid, Created, 4, EdgePath,
-            $"\\"{EdgePath}\\" --user-data-dir=\\"{Path.Combine(_profilesRoot, SessionId)}\\" --kiosk https://examguard.example")
+            string.Concat("\"", EdgePath, "\" --user-data-dir=\"",
+                Path.Combine(_profilesRoot, SessionId), "\" --kiosk https://examguard.example"))
         { OwnerSid = StudentSid };
 
     private ManagedEdgeProcessBindingRecord Verify(
