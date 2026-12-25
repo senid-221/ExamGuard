@@ -92,7 +92,7 @@ export function PlatformTextbookLibrary({ accessToken }: { accessToken: string }
     setForm({ ...emptyForm, ...book });
     setFile(null);
     setError('');
-    setNotice('Official REB source selected. Review the details, then import the PDF into the shared library.');
+    setNotice('Book details filled in. Open the official REB folder, copy the exact PDF download link into Official source URL, then import the PDF. The book has not been downloaded yet.');
   }
 
   async function importOfficial() {
@@ -159,7 +159,7 @@ export function PlatformTextbookLibrary({ accessToken }: { accessToken: string }
     {error && <div className="admin-alert error">{error}</div>}
     {notice && <div className="admin-alert success">{notice}</div>}
     <div className="admin-toolbar"><div><h2>Verified REB book sources</h2><p>Choose a REB resource, open its official folder, and use the exact PDF download link. Incomplete or unverified file URLs are not prefilled.</p></div></div>
-    <div className="admin-staff-list"><div className="admin-muted"><a href={REB_S1_FOLDER_URL} target="_blank" rel="noopener noreferrer">Open official REB S1 Students’ Books & Teachers’ Guides 2026 folder</a></div>{verifiedRebBooks.map(book=><div key={book.gradeLevel + '-' + book.subjectName}><span className="staff-avatar"><BookOpen size={17}/></span><span><b>{book.title}</b><small>{book.gradeLevel} · {book.subjectName} · REB e-Learning</small></span><Button type="button" variant="outline" disabled={busy || classifying} onClick={()=>chooseOfficialBook(book)}>Select</Button></div>)}</div>
+    <div className="admin-staff-list"><div className="admin-muted"><a href={REB_S1_FOLDER_URL} target="_blank" rel="noopener noreferrer">Open official REB S1 Students’ Books & Teachers’ Guides 2026 folder</a></div>{verifiedRebBooks.map(book=><div key={book.gradeLevel + '-' + book.subjectName}><span className="staff-avatar"><BookOpen size={17}/></span><span><b>{book.title}</b><small>{book.gradeLevel} · {book.subjectName} · REB e-Learning</small></span><Button type="button" variant="outline" disabled={busy || classifying} onClick={()=>chooseOfficialBook(book)} >Use details</Button></div>)}</div>
     <div className="admin-approval-fields">
       <label>Textbook title<Input value={form.title} onChange={e=>setForm(v=>({...v,title:e.target.value}))} placeholder="e.g. Senior 2 Mathematics"/></label>
       <label>Subject<Input value={form.subjectName} onChange={e=>setForm(v=>({...v,subjectName:e.target.value}))} placeholder="Use the same subject name shown to teachers"/></label>
