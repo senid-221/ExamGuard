@@ -103,7 +103,18 @@ async function fetchOfficialPdf(sourceUrl: string, sourcePlatform: string): Prom
   let current = new URL(sourceUrl);
   if (!isApprovedSource(current, sourcePlatform)) throw Object.assign(new Error('SOURCE_NOT_OFFICIAL'), { statusCode: 400 });
   for (let attempt = 0; attempt < 4; attempt++) {
-    const response = await fetch(current, { redirect: 'manual', signal: AbortSignal.timeout(25_000) });
+    let response: Response;
+    try {
+      response = await fetch(current, { redirect: 'manual', signal: AbortSignal.timeout(25_000) });
+    } catch (error: any) {
+      console.error('[Platform Library] Official PDF request failed', {
+        host: current.hostname,
+        path: current.pathname,
+        error: error?.cause?.code || error?.name || 'FETCH_ERROR',
+        message: String(error?.cause?.message || error?.message || 'Unknown fetch error').slice(0, 300)
+      });
+      throw Object.assign(new Error('OFFICIAL_PDF_NETWORK_ERROR'), { statusCode: 502 });
+    }
     if ([301, 302, 303, 307, 308].includes(response.status)) {
       const location = response.headers.get('location');
       if (!location || attempt === 3) throw Object.assign(new Error('SOURCE_REDIRECT_INVALID'), { statusCode: 400 });
@@ -111,7 +122,15 @@ async function fetchOfficialPdf(sourceUrl: string, sourcePlatform: string): Prom
       if (!isApprovedSource(current, sourcePlatform)) throw Object.assign(new Error('SOURCE_REDIRECT_NOT_OFFICIAL'), { statusCode: 400 });
       continue;
     }
-    if (!response.ok) throw Object.assign(new Error('OFFICIAL_PDF_DOWNLOAD_FAILED'), { statusCode: 502 });
+    if (!response.ok) {
+      console.error('[Platform Library] Official PDF source returned an HTTP error', {
+        host: current.hostname,
+        path: current.pathname,
+        status: response.status,
+        statusText: response.statusText
+      });
+      throw Object.assign(new Error('OFFICIAL_PDF_DOWNLOAD_FAILED'), { statusCode: 502 });
+    }
     const declaredLength = Number(response.headers.get('content-length') || 0);
     if (declaredLength > 12 * 1024 * 1024) throw Object.assign(new Error('PDF_INVALID_OR_TOO_LARGE'), { statusCode: 413 });
     const bytes = Buffer.from(await response.arrayBuffer());
