@@ -28,7 +28,8 @@ public sealed class ManagedEdgeProcessIdentityMatcherTests
             created ?? Created,
             sessionId ?? SessionId,
             executablePath ?? EdgePath,
-            commandLine ?? $"\"{EdgePath}\" --user-data-dir=\"{ProfilePath}\" --kiosk https://examguard.example");
+            commandLine ?? $"\"{EdgePath}\" --user-data-dir=\"{ProfilePath}\" --kiosk https://examguard.example")
+        { OwnerSid = StudentSid };
 
     [Fact]
     public void MatchesOnlyExactManagedEdgeProcessIdentity()
