@@ -27,8 +27,10 @@ public sealed class RecoveryBaselineTransactionFactoryTests : IDisposable
         var active = await store.ReadActiveAsync(CancellationToken.None);
         Assert.NotNull(active);
         using var document = JsonDocument.Parse(active!.BaselineSnapshotJson);
-        Assert.Equal(1, document.RootElement.GetProperty("schemaVersion").GetInt32());
-        Assert.False(document.RootElement.TryGetProperty("attemptId", out _));
+        Assert.Equal(2, manifest.SchemaVersion);
+        Assert.Equal(request.AttemptId, manifest.AttemptId);
+        Assert.Equal(2, document.RootElement.GetProperty("schemaVersion").GetInt32());
+        Assert.Equal(request.AttemptId, document.RootElement.GetProperty("attemptId").GetString());
         Assert.Equal(request.DeviceId, document.RootElement.GetProperty("deviceId").GetString());
         Assert.Equal(request.SessionId, document.RootElement.GetProperty("sessionId").GetString());
         Assert.Equal(2, document.RootElement.GetProperty("adapters").GetArrayLength());
@@ -39,6 +41,7 @@ public sealed class RecoveryBaselineTransactionFactoryTests : IDisposable
         var verified = await verifier.VerifyActiveBaselineAsync(
             request.DeviceId, request.SessionId, CancellationToken.None);
         Assert.Equal(request.TransactionId, verified.TransactionId);
+        Assert.Equal(request.AttemptId, verified.AttemptId);
         var history = await store.ReadJournalAsync(request.TransactionId, CancellationToken.None);
         Assert.Single(history);
         Assert.Equal("Captured", history[0].State);
