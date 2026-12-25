@@ -94,10 +94,17 @@ function Start-ManagedEdge([string]$Url,[bool]$Kiosk) {
   } else {
     $arguments += '"' + $Url + '"'
   }
-  Start-Process -FilePath $script:EdgePath -ArgumentList ($arguments -join ' ') | Out-Null
+  $started = Start-Process -FilePath $script:EdgePath -ArgumentList ($arguments -join ' ') -PassThru
   Start-Sleep -Seconds 2
-  $process = Get-ManagedEdgeProcesses | Select-Object -First 1
-  if (-not $process) { throw 'Could not verify the ExamGuard-managed Microsoft Edge process.' }
+  # Bind the exact process returned by Start-Process, not an arbitrary Edge child.
+  $process = Get-CimInstance Win32_Process -Filter "ProcessId=$([int]$started.Id)" -ErrorAction SilentlyContinue
+  $expectedProfileArgument = '--user-data-dir="' + $script:ProfilePath + '"'
+  if (-not $process -or
+      $process.Name -cne 'msedge.exe' -or
+      -not [string]::Equals([string]$process.ExecutablePath, [string]$script:EdgePath, [StringComparison]::OrdinalIgnoreCase) -or
+      -not ([string]$process.CommandLine).Contains($expectedProfileArgument)) {
+    throw 'Could not verify the exact ExamGuard-managed Microsoft Edge browser process.'
+  }
   return [int]$process.ProcessId
 }
 function Assert-ManagedEdgeBindingAcknowledgement($Response, [int]$ProcessId) {
