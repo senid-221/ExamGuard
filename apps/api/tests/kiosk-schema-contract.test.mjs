@@ -69,3 +69,13 @@ test('kiosk session start fails closed until protected recovery preparation is v
   assert.ok(sessionInsert === -1 || sessionInsert > gate, 'no kiosk session may be created before protected recovery preparation');
   assert.ok(startRoute.includes('signed PrepareSession'), 'the gate must document the required signed preparation handshake');
 });
+
+test('Windows agent relays only bounded signed prepare envelopes to the restricted LocalSystem broker', async () => {
+  const agent = await read('../../../windows-kiosk/ExamGuard-Kiosk-Agent.ps1');
+  assert.ok(agent.includes("'ExamGuard.PrepareSession.v1'"), 'agent must target the dedicated prepare pipe');
+  assert.ok(agent.includes("'/prepare-session'"), 'agent must expose the browser relay route');
+  assert.ok(agent.includes('$request.ContentLength64 -gt 16384'), 'agent must bound incoming envelope size');
+  assert.ok(agent.includes("$origin -ne $script:Config.WebOrigin"), 'agent must enforce the configured web origin');
+  assert.ok(agent.includes('$pipe.Write($envelopeBytes,0,$envelopeBytes.Length)'), 'agent must forward the original signed envelope bytes');
+  assert.ok(agent.includes("$parsedResponse.status -eq 'BaselineCaptured'"), 'agent must not treat an unexecuted broker response as successful preparation');
+});
