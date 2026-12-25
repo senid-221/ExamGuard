@@ -67,6 +67,7 @@ builder.Services.AddSingleton<RecoveryEffectiveStateVerifier>();
 builder.Services.AddHostedService<RecoveryWorker>();
 builder.Services.AddHostedService<RecoveryCommandPipeServer>();
 builder.Services.AddHostedService<RecoveryPrepareBrokerPipeServer>();
+builder.Services.AddHostedService<RecoveryReleaseCommandPipeServer>();
 builder.Services.AddHostedService<RecoverySessionLeasePipeServer>();
 builder.Services.AddHostedService<ManagedEdgeProcessBindingPipeServer>();
 
