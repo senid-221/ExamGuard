@@ -407,16 +407,3 @@ try {
     $script:Listener.Close()
   }
 }
-) {
-    $key = Get-DeviceHmacKey $script:DeviceToken
-    $signature = Get-HmacBase64Url $key $challenge
-  }
-  $body = @{
-    deviceId=$script:DeviceId
-    agentVersion=$AgentVersion
-    activeSessionId=$script:ActiveSessionId
-    challengeSignature=$signature
-    state=$(if($script:ActiveSessionId){'kiosk_active'}else{'idle'})
-  } | ConvertTo-Json -Compress
-  Write-LocalJsonResponse $response 200 $body
-}
