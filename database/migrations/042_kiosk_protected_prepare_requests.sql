@@ -47,6 +47,10 @@ CREATE UNIQUE INDEX IF NOT EXISTS kiosk_prepare_one_pending_per_device
   ON public.kiosk_prepare_requests(device_id)
   WHERE status='pending';
 
+CREATE UNIQUE INDEX IF NOT EXISTS kiosk_prepare_one_pending_per_attempt
+  ON public.kiosk_prepare_requests(attempt_id)
+  WHERE status='pending';
+
 CREATE INDEX IF NOT EXISTS kiosk_prepare_institution_status_expiry_idx
   ON public.kiosk_prepare_requests(institution_id,status,expires_at);
 
