@@ -10,6 +10,7 @@ builder.Services.AddHostedService<LocalSystemServiceStartupGuard>();
 builder.Services.AddSingleton<IReplayProtectionStore, ReplayProtectionStore>();
 builder.Services.AddSingleton<IProtectedRecoveryTransactionStore, ProtectedRecoveryTransactionStore>();
 builder.Services.AddSingleton<IRecoverySessionLeaseAcceptanceStore, RecoverySessionLeaseAcceptanceStore>();
+builder.Services.AddSingleton<IManagedEdgeProcessBindingStore, ManagedEdgeProcessBindingStore>();
 builder.Services.AddSingleton<RecoveryBaselinePreLockdownVerifier>();
 builder.Services.AddSingleton<ITrustedLeasePublicKeyStore>(_ =>
     new TrustedLeasePublicKeyStore(Path.Combine(
