@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { generateKeyPairSync, verify, constants } from 'node:crypto';
-import { canonicalizeRecoveryCommand, signRecoveryCommand } from '../dist/recovery-command-signing.js';
+import { generateKeyPairSync, sign, verify, constants } from 'node:crypto';
+import { canonicalizeRecoveryCommand, signRecoveryCommand, canonicalizePrepareAcknowledgement, verifyPrepareAcknowledgement } from '../dist/recovery-command-signing.js';
 
 const payload = {
   schemaVersion: 1,
@@ -76,4 +76,66 @@ test('shared cross-runtime fixture verifies with Node RSA-PSS and canonical byte
   assert.equal(verify('sha256', bytes, {
     key: publicKey, padding: constants.RSA_PKCS1_PSS_PADDING, saltLength: 32,
   }, Buffer.from(fixture.signature, 'base64')), true);
+});
+
+
+test('PrepareSession acknowledgement canonical bytes match the LocalSystem signer contract', () => {
+  const acknowledgement = {
+    Status: 'BaselineCaptured',
+    CommandId: '123e4567-e89b-12d3-a456-426614174000',
+    Command: 'PrepareSession',
+    ErrorCode: null,
+    CurrentState: 'Captured',
+    BaselineSha256: 'a'.repeat(64),
+    TransactionId: '223e4567-e89b-12d3-a456-426614174000',
+    DeviceId: '323e4567-e89b-12d3-a456-426614174000',
+    SessionId: '423e4567-e89b-12d3-a456-426614174000',
+    AttemptId: '523e4567-e89b-12d3-a456-426614174000',
+    JournalSequence: 1,
+    JournalEntrySha256: 'b'.repeat(64),
+    AcknowledgementSignature: 'placeholder',
+  };
+  assert.equal(canonicalizePrepareAcknowledgement(acknowledgement).toString('utf8'),
+    ['ExamGuard.PrepareSessionAck.v1','BaselineCaptured','PrepareSession','Captured',
+      acknowledgement.CommandId,acknowledgement.TransactionId,acknowledgement.DeviceId,
+      acknowledgement.SessionId,acknowledgement.AttemptId,'a'.repeat(64),'1','b'.repeat(64)].join('\\n'));
+});
+
+test('verifies device acknowledgement using RSA-PSS and rejects tampering', () => {
+  const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 3072 });
+  const acknowledgement = {
+    Status: 'BaselineCaptured',
+    CommandId: '123e4567-e89b-12d3-a456-426614174000',
+    Command: 'PrepareSession',
+    ErrorCode: null,
+    CurrentState: 'Captured',
+    BaselineSha256: 'a'.repeat(64),
+    TransactionId: '223e4567-e89b-12d3-a456-426614174000',
+    DeviceId: '323e4567-e89b-12d3-a456-426614174000',
+    SessionId: '423e4567-e89b-12d3-a456-426614174000',
+    AttemptId: '523e4567-e89b-12d3-a456-426614174000',
+    JournalSequence: 1,
+    JournalEntrySha256: 'b'.repeat(64),
+    AcknowledgementSignature: '',
+  };
+  acknowledgement.AcknowledgementSignature = sign('sha256', canonicalizePrepareAcknowledgement(acknowledgement), {
+    key: privateKey, padding: constants.RSA_PKCS1_PSS_PADDING, saltLength: 32,
+  }).toString('base64');
+  const publicPem = publicKey.export({ type: 'spki', format: 'pem' }).toString();
+  assert.equal(verifyPrepareAcknowledgement(acknowledgement, publicPem), true);
+  assert.equal(verifyPrepareAcknowledgement({ ...acknowledgement, BaselineSha256: 'c'.repeat(64) }, publicPem), false);
+  assert.throws(() => verifyPrepareAcknowledgement(acknowledgement, privateKey.export({ type: 'pkcs8', format: 'pem' }).toString()), /public acknowledgement key/);
+});
+
+test('rejects malformed or non-captured prepare acknowledgements', () => {
+  const base = {
+    Status: 'BaselineCaptured', CommandId: '123e4567-e89b-12d3-a456-426614174000',
+    Command: 'PrepareSession', ErrorCode: null, CurrentState: 'Captured',
+    BaselineSha256: 'a'.repeat(64), TransactionId: '223e4567-e89b-12d3-a456-426614174000',
+    DeviceId: '323e4567-e89b-12d3-a456-426614174000', SessionId: '423e4567-e89b-12d3-a456-426614174000',
+    AttemptId: '523e4567-e89b-12d3-a456-426614174000', JournalSequence: 1,
+    JournalEntrySha256: 'b'.repeat(64), AcknowledgementSignature: 'AA==',
+  };
+  assert.throws(() => canonicalizePrepareAcknowledgement({ ...base, Status: 'VerifiedNotExecuted' }), /incomplete or malformed/);
+  assert.throws(() => canonicalizePrepareAcknowledgement({ ...base, JournalSequence: 2 }), /incomplete or malformed/);
 });
