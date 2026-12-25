@@ -103,6 +103,18 @@ test('kiosk protected preparation migration is tenant-scoped and replay resistan
   }
 });
 
+test('kiosk session leases are server-signed RSA-PSS envelopes, not device-token HMACs', async () => {
+  const api = await read('../../../apps/api/src/kiosk.ts');
+  const signerStart = api.indexOf('function signLease');
+  const signerEnd = api.indexOf('async function listPlatformInstitutions');
+  const signer = api.slice(signerStart, signerEnd);
+  assert.ok(signer.includes('rsaSign'));
+  assert.ok(signer.includes('RSA_PKCS1_PSS_PADDING'));
+  assert.ok(signer.includes('saltLength: 32'));
+  assert.ok(signer.includes('${signing.keyId}.${payload}.${signature}'));
+  assert.ok(!signer.includes('createHmac'));
+});
+
 test('Windows agent relays only bounded signed prepare envelopes to the restricted LocalSystem broker', async () => {
   const agent = await read('../../../windows-kiosk/ExamGuard-Kiosk-Agent.ps1');
   assert.ok(agent.includes("'ExamGuard.PrepareSession.v1'"), 'agent must target the dedicated prepare pipe');
