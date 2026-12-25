@@ -131,8 +131,9 @@ public sealed class RecoverySessionLeasePipeServer : BackgroundService
         {
             var frame = await RecoveryPipeProtocol.ReadFrameAsync(pipe, timeout.Token);
             var lease = ParseLeaseRequest(frame);
-            var verified = await _acceptance.VerifyActiveLeaseAsync(
+            var accepted = await _acceptance.AcceptActiveLeaseAsync(
                 lease, DateTimeOffset.UtcNow, timeout.Token);
+            var verified = accepted.Lease;
             var claims = new
             {
                 v = verified.Version,
@@ -147,7 +148,14 @@ public sealed class RecoverySessionLeasePipeServer : BackgroundService
             };
             await RecoveryPipeProtocol.WriteFrameAsync(
                 pipe,
-                JsonSerializer.SerializeToUtf8Bytes(new { status = "Verified", claims }),
+                JsonSerializer.SerializeToUtf8Bytes(new
+                {
+                    status = "Verified",
+                    durable = true,
+                    alreadyAccepted = accepted.AlreadyAccepted,
+                    acceptanceSha256 = accepted.Acceptance.LeaseSha256,
+                    claims
+                }),
                 timeout.Token);
         }
         catch (OperationCanceledException) when (!stoppingToken.IsCancellationRequested)
