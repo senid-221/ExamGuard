@@ -36,13 +36,13 @@ const FULL_TO_SHORT = Object.fromEntries(Object.entries(SHORT_TO_FULL).map(([sho
 function toCanonicalRoute(path: string) {
   const direct = SHORT_TO_FULL[path];
   if (direct) return direct;
-  const shortExam = path.match(/^\\/s\\/exams\\/([^/]+)\\/(instructions|take)$/);
+  const shortExam = path.match(/^\/s\/exams\/([^/]+)\/(instructions|take)$/);
   return shortExam ? `/student/exams/${shortExam[1]}/${shortExam[2]}` : path;
 }
 function toShortRoute(path: string) {
   const direct = FULL_TO_SHORT[path];
   if (direct) return direct;
-  const fullExam = path.match(/^\\/student\\/exams\\/([^/]+)\\/(instructions|take)$/);
+  const fullExam = path.match(/^\/student\/exams\/([^/]+)\/(instructions|take)$/);
   return fullExam ? `/s/exams/${fullExam[1]}/${fullExam[2]}` : path;
 }
 
