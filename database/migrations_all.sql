@@ -1,4 +1,6 @@
 -- ExamGuard consolidated migrations 002-022
+-- DEPRECATED PARTIAL BUNDLE: this historical snapshot does not include all current migrations. Do not use for new deployments. Run `npm run build` and apply the generated `dist/database/migrations_all.sql` only to a NEW database after `database/schema.sql`.
+-- Existing databases must apply only migrations not already recorded in their deployment history.
 -- Apply only after database/schema.sql has been applied.
 -- Do not run if any of these migrations have already been applied.
 
