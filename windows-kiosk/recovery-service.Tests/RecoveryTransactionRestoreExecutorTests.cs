@@ -433,7 +433,7 @@ public sealed class RecoveryTransactionRestoreExecutorTests
     private sealed class ThrowingRestoreAdapter(string adapterId, List<string> calls) : IRecoveryPolicyRestoreAdapter
     {
         public string AdapterId => adapterId;
-        public Task<bool> IsCurrentLockdownStateAsync(JsonElement originalState, CancellationToken cancellationToken) =>
+        public Task<bool> IsSafeToContinueRestoreAsync(JsonElement originalState, bool resumingInterruptedRestore, CancellationToken cancellationToken) =>
             Task.FromResult(true);
         public Task RestoreBaselineAsync(JsonElement originalState, CancellationToken cancellationToken)
         {
@@ -448,7 +448,7 @@ public sealed class RecoveryTransactionRestoreExecutorTests
         : IRecoveryPolicyRestoreAdapter
     {
         public string AdapterId => adapterId;
-        public Task<bool> IsCurrentLockdownStateAsync(JsonElement originalState, CancellationToken cancellationToken) =>
+        public Task<bool> IsSafeToContinueRestoreAsync(JsonElement originalState, bool resumingInterruptedRestore, CancellationToken cancellationToken) =>
             Task.FromResult(true);
 
         public Task RestoreBaselineAsync(JsonElement originalState, CancellationToken cancellationToken)
@@ -468,7 +468,7 @@ public sealed class RecoveryTransactionRestoreExecutorTests
         : IRecoveryPolicyRestoreAdapter
     {
         public string AdapterId => adapterId;
-        public Task<bool> IsCurrentLockdownStateAsync(JsonElement originalState, CancellationToken cancellationToken) =>
+        public Task<bool> IsSafeToContinueRestoreAsync(JsonElement originalState, bool resumingInterruptedRestore, CancellationToken cancellationToken) =>
             Task.FromResult(false);
         public Task RestoreBaselineAsync(JsonElement originalState, CancellationToken cancellationToken)
         {
@@ -483,7 +483,7 @@ public sealed class RecoveryTransactionRestoreExecutorTests
         : IRecoveryPolicyRestoreAdapter
     {
         public string AdapterId => adapterId;
-        public Task<bool> IsCurrentLockdownStateAsync(JsonElement originalState, CancellationToken cancellationToken) =>
+        public Task<bool> IsSafeToContinueRestoreAsync(JsonElement originalState, bool resumingInterruptedRestore, CancellationToken cancellationToken) =>
             Task.FromResult(true);
 
         public Task RestoreBaselineAsync(JsonElement originalState, CancellationToken cancellationToken)
