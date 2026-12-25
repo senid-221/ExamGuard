@@ -8,8 +8,8 @@ public sealed record RecoverySessionLeaseIdentity(
     string DeviceId,
     string SessionId,
     string AttemptId,
-    string InstitutionId,
-    string ExamId);
+    string? InstitutionId = null,
+    string? ExamId = null);
 
 public sealed record VerifiedRecoverySessionLease(
     int Version,
@@ -134,8 +134,8 @@ public static class RecoverySessionLeaseVerifier
             Match(deviceId, expected.DeviceId, "deviceId");
             Match(sessionId, expected.SessionId, "sessionId");
             Match(attemptId, expected.AttemptId, "attemptId");
-            Match(institutionId, expected.InstitutionId, "institutionId");
-            Match(examId, expected.ExamId, "examId");
+            if (expected.InstitutionId is not null) Match(institutionId, expected.InstitutionId, "institutionId");
+            if (expected.ExamId is not null) Match(examId, expected.ExamId, "examId");
 
             DateTimeOffset issuedAt;
             DateTimeOffset deadline;
@@ -159,6 +159,17 @@ public static class RecoverySessionLeaseVerifier
                 version, parts[0], deviceId, sessionId, attemptId, institutionId, examId,
                 issuedAt, deadline);
         }
+    }
+
+    public static string GetKeyId(string lease)
+    {
+        if (string.IsNullOrWhiteSpace(lease) || lease.Length > MaximumLeaseCharacters)
+            throw new InvalidDataException("Session lease size is invalid.");
+        var parts = lease.Split('.');
+        if (parts.Length != 3 || string.IsNullOrWhiteSpace(parts[0]) || parts[0].Length > 128 ||
+            !parts[0].All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '-'))
+            throw new InvalidDataException("Session lease format or signing key ID is invalid.");
+        return parts[0];
     }
 
     private static byte[] DecodeBase64Url(string value, int maximumBytes, string field)
@@ -212,8 +223,8 @@ public static class RecoverySessionLeaseVerifier
         ValidateUuid(identity.DeviceId, "expected deviceId");
         ValidateUuid(identity.SessionId, "expected sessionId");
         ValidateUuid(identity.AttemptId, "expected attemptId");
-        ValidateUuid(identity.InstitutionId, "expected institutionId");
-        ValidateUuid(identity.ExamId, "expected examId");
+        if (identity.InstitutionId is not null) ValidateUuid(identity.InstitutionId, "expected institutionId");
+        if (identity.ExamId is not null) ValidateUuid(identity.ExamId, "expected examId");
     }
 
     private static void ValidateUuid(string value, string name)
