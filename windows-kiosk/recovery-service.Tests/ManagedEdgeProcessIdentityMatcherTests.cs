@@ -51,6 +51,13 @@ public sealed class ManagedEdgeProcessIdentityMatcherTests
     }
 
     [Fact]
+    public void RejectsDifferentWindowsOwnerSid()
+    {
+        Assert.False(ManagedEdgeProcessIdentityMatcher.Matches(
+            Binding(), Snapshot() with { OwnerSid = "S-1-5-21-100-200-300-1002" }));
+    }
+
+    [Fact]
     public void RejectsDifferentWindowsSession()
     {
         Assert.False(ManagedEdgeProcessIdentityMatcher.Matches(
