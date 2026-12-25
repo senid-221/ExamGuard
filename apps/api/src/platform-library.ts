@@ -1,3 +1,4 @@
+import { spawn } from 'node:child_process';
 import { Router } from 'express';
 import { z } from 'zod';
 import { requireAuth, requireRoles } from './auth.js';
@@ -99,6 +100,48 @@ function isApprovedSource(url: URL, sourcePlatform: string): boolean {
      (sourcePlatform === 'NESA Resources' && isNesa));
 }
 
+
+async function fetchOfficialPdfWithCurl(sourceUrl: string): Promise<{ status: number; location: string | null; bytes: Buffer }> {
+  return new Promise((resolve, reject) => {
+    const child = spawn('curl', [
+      '--silent', '--show-error', '--max-time', '60', '--max-filesize', String(50 * 1024 * 1024),
+      '--dump-header', '/dev/stderr', '--output', '-', '--write-out',
+      '\\n__EXAMGUARD_HTTP_STATUS__%{http_code}\\n', sourceUrl
+    ], { stdio: ['ignore', 'pipe', 'pipe'] });
+    const chunks: Buffer[] = [];
+    let totalBytes = 0;
+    let stderr = '';
+    child.stdout.on('data', (chunk: Buffer) => {
+      totalBytes += chunk.length;
+      if (totalBytes > 50 * 1024 * 1024 + 128) {
+        child.kill('SIGKILL');
+        reject(new Error('Official PDF exceeds the 50 MB limit.'));
+        return;
+      }
+      chunks.push(Buffer.from(chunk));
+    });
+    child.stderr.on('data', (chunk: Buffer) => { stderr = (stderr + chunk.toString('utf8')).slice(-16_000); });
+    child.on('error', reject);
+    child.on('close', (code) => {
+      const output = Buffer.concat(chunks);
+      const marker = Buffer.from('\\n__EXAMGUARD_HTTP_STATUS__');
+      const markerIndex = output.lastIndexOf(marker);
+      if (code !== 0 || markerIndex < 0) {
+        reject(new Error(stderr.slice(-500) || `curl exited with code ${code}`));
+        return;
+      }
+      const statusText = output.subarray(markerIndex + marker.length).toString('utf8').trim();
+      const status = Number(statusText);
+      if (!Number.isInteger(status) || status < 100 || status > 599) {
+        reject(new Error('curl returned an invalid HTTP status.'));
+        return;
+      }
+      const location = stderr.match(/^location:\\s*(.+)$/im)?.[1]?.trim() || null;
+      resolve({ status, location, bytes: output.subarray(0, markerIndex) });
+    });
+  });
+}
+
 async function fetchOfficialPdf(sourceUrl: string, sourcePlatform: string): Promise<{ bytes: Buffer; finalUrl: string }> {
   let current = new URL(sourceUrl);
   if (!isApprovedSource(current, sourcePlatform)) throw Object.assign(new Error('SOURCE_NOT_OFFICIAL'), { statusCode: 400 });
@@ -107,13 +150,37 @@ async function fetchOfficialPdf(sourceUrl: string, sourcePlatform: string): Prom
     try {
       response = await fetch(current, { redirect: 'manual', signal: AbortSignal.timeout(25_000) });
     } catch (error: any) {
-      console.error('[Platform Library] Official PDF request failed', {
-        host: current.hostname,
-        path: current.pathname,
-        error: error?.cause?.code || error?.name || 'FETCH_ERROR',
-        message: String(error?.cause?.message || error?.message || 'Unknown fetch error').slice(0, 300)
-      });
-      throw Object.assign(new Error('OFFICIAL_PDF_NETWORK_ERROR'), { statusCode: 502 });
+      try {
+        // Some REB downloads advertise an incorrect Content-Length. Node's fetch
+        // rejects those responses; curl can still stream and verify the PDF body.
+        const fallback = await fetchOfficialPdfWithCurl(current.toString());
+        if ([301, 302, 303, 307, 308].includes(fallback.status)) {
+          if (!fallback.location || attempt === 3) throw new Error('Invalid official-source redirect.');
+          current = new URL(fallback.location, current);
+          if (!isApprovedSource(current, sourcePlatform)) throw new Error('Redirect left the approved REB/NESA hosts.');
+          continue;
+        }
+        if (fallback.status < 200 || fallback.status >= 300) {
+          console.error('[Platform Library] Official PDF curl fallback returned HTTP error', {
+            host: current.hostname, path: current.pathname, status: fallback.status
+          });
+          throw new Error(`Official source returned HTTP ${fallback.status}.`);
+        }
+        if (fallback.bytes.length < 100 || fallback.bytes.length > 50 * 1024 * 1024 ||
+            !fallback.bytes.subarray(0, 5).equals(Buffer.from('%PDF-'))) {
+          throw new Error('Official source did not return a valid PDF within the 50 MB limit.');
+        }
+        return { bytes: fallback.bytes, finalUrl: current.toString() };
+      } catch (fallbackError: any) {
+        console.error('[Platform Library] Official PDF request failed', {
+          host: current.hostname,
+          path: current.pathname,
+          error: error?.cause?.code || error?.name || 'FETCH_ERROR',
+          message: String(error?.cause?.message || error?.message || 'Unknown fetch error').slice(0, 300),
+          fallbackMessage: String(fallbackError?.message || 'curl fallback failed').slice(0, 300)
+        });
+        throw Object.assign(new Error('OFFICIAL_PDF_NETWORK_ERROR'), { statusCode: 502 });
+      }
     }
     if ([301, 302, 303, 307, 308].includes(response.status)) {
       const location = response.headers.get('location');
