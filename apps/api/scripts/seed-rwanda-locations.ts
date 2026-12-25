@@ -2,8 +2,8 @@ import 'dotenv/config';
 import pg from 'pg';
 
 const { Pool } = pg;
-const connectionString = process.env.PLATFORM_DATABASE_URL;
-if (!connectionString) throw new Error('PLATFORM_DATABASE_URL is required for the one-time reference-data import.');
+const connectionString = process.env.DATABASE_URL;
+if (!connectionString) throw new Error('DATABASE_URL with database-owner permissions is required for the one-time reference-data import.');
 const pool = new Pool({ connectionString, ssl: process.env.NODE_ENV === 'production' ? { rejectUnauthorized: false } : undefined, max: 2 });
 
 const endpoint = 'https://gis-server.statistics.gov.rw/server/rest/services/Hosted/Village_Boundary_2022/FeatureServer/3/query';
