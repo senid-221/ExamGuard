@@ -107,20 +107,23 @@ function Start-ManagedEdge([string]$Url,[bool]$Kiosk) {
   }
   return [int]$process.ProcessId
 }
-function Assert-ManagedEdgeBindingAcknowledgement($Response, [int]$ProcessId) {
+function Assert-ManagedEdgeBindingAcknowledgement($Response, [int]$ProcessId, [string]$ExpectedSessionId) {
   $transactionId = [Guid]::Empty
   $sessionId = [Guid]::Empty
+  $expectedSession = [Guid]::Empty
   if ($ProcessId -le 0 -or
       [string]$Response.status -cne 'Accepted' -or
       $Response.durable -ne $true -or
       [int]$Response.processId -ne $ProcessId -or
       -not [Guid]::TryParse([string]$Response.transactionId, [ref]$transactionId) -or
-      -not [Guid]::TryParse([string]$Response.sessionId, [ref]$sessionId)) {
+      -not [Guid]::TryParse([string]$Response.sessionId, [ref]$sessionId) -or
+      -not [Guid]::TryParse($ExpectedSessionId, [ref]$expectedSession) -or
+      $sessionId -ne $expectedSession) {
     throw 'SYSTEM did not return a valid durable acknowledgement for this Edge process.'
   }
   return $true
 }
-function Register-ManagedEdgeProcessBinding([int]$ProcessId) {
+function Register-ManagedEdgeProcessBinding([int]$ProcessId, [string]$ExpectedSessionId) {
   if ($ProcessId -le 0) { throw 'Managed Edge process ID must be positive.' }
   $pipe = [IO.Pipes.NamedPipeClientStream]::new(
     '.', 'ExamGuard.ManagedEdgeBinding.v1',
@@ -154,7 +157,7 @@ function Register-ManagedEdgeProcessBinding([int]$ProcessId) {
         throw 'SYSTEM returned an incomplete binding response.'
       }
       $response = [Text.Encoding]::UTF8.GetString($responseBytes) | ConvertFrom-Json -ErrorAction Stop
-      Assert-ManagedEdgeBindingAcknowledgement $response $ProcessId | Out-Null
+      Assert-ManagedEdgeBindingAcknowledgement $response $ProcessId $ExpectedSessionId | Out-Null
       Write-AgentLog "SYSTEM durably accepted managed Edge binding. EdgePID=$ProcessId"
       return $response
     } finally {
@@ -348,7 +351,7 @@ function Start-KioskSession($Reply) {
     $edgePid = Start-ManagedEdge $url $true
     # The exam is not considered started until LocalSystem has independently
     # verified the PID and durably stored its process identity binding.
-    Register-ManagedEdgeProcessBinding $edgePid | Out-Null
+    Register-ManagedEdgeProcessBinding $edgePid $script:ActiveSessionId | Out-Null
   } catch {
     Release-ActiveSession 'managed_edge_binding_or_launch_failed'
     throw
