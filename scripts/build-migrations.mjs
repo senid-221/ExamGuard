@@ -16,7 +16,7 @@ export async function buildMigrationBundle(outputDirectory = path.join(root, 'di
   for (let index = 0; index < manifest.migrations.length; index += 1) {
     const entry = manifest.migrations[index];
     if (entry.version !== index + 1) throw new Error('MIGRATION_VERSIONS_MUST_BE_CONTIGUOUS');
-    if (typeof entry.file !== 'string' || !/^[0-9]{3}_[a-z0-9_]+\\.sql$/.test(entry.file)) {
+    if (typeof entry.file !== 'string' || !/^[0-9]{3}_[a-z0-9_]+\.sql$/.test(entry.file)) {
       throw new Error('INVALID_MIGRATION_FILENAME');
     }
     if (listed.has(entry.file)) throw new Error('DUPLICATE_MIGRATION_FILE');
@@ -40,7 +40,7 @@ export async function buildMigrationBundle(outputDirectory = path.join(root, 'di
       '-- ============================================================',
       sql.trim(),
       ''
-    ].join('\\n'));
+    ].join('\n'));
   }
 
   await mkdir(outputDirectory, { recursive: true });
@@ -51,7 +51,7 @@ export async function buildMigrationBundle(outputDirectory = path.join(root, 'di
     '-- Canonical order: database/migrations/migration-order.json.',
     '',
     ...sections
-  ].join('\\n');
+  ].join('\n');
   const outputPath = path.join(outputDirectory, 'migrations_all.sql');
   await writeFile(outputPath, output, 'utf8');
   return { outputPath, migrationCount: manifest.migrations.length, lastVersion: manifest.migrations.length };
