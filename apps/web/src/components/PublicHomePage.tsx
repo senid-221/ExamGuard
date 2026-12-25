@@ -1,12 +1,5 @@
-import { ArrowRight, BookOpenCheck, BrainCircuit, CheckCircle2, ClipboardCheck, GraduationCap, ScanFace, ShieldCheck, Sparkles, Users, Building2, MonitorCog } from 'lucide-react';
+import { ArrowRight, BrainCircuit, CheckCircle2, ClipboardCheck, GraduationCap, ScanFace, ShieldCheck, Sparkles, Users } from 'lucide-react';
 import { BrandLogo } from './BrandLogo';
-
-const portals = [
-  { title: 'Platform Admin', description: 'Manage the ExamGuard platform and institutions.', href: '/admin', icon: ShieldCheck },
-  { title: 'Institution', description: 'Manage your school, staff, and examination activity.', href: '/instutition', icon: Building2 },
-  { title: 'Teacher', description: 'Create exams, review identity checks, and manage marks.', href: '/teacher', icon: GraduationCap },
-  { title: 'Student', description: 'Access your examinations and view your learning activity.', href: '/student', icon: BookOpenCheck },
-];
 
 const features = [
   { icon: BrainCircuit, title: 'AI-assisted exam creation', text: 'Build structured examinations with teacher review and control.' },
@@ -21,9 +14,9 @@ export function PublicHomePage() {
       <header className="eg-home-header">
         <a className="eg-home-brand" href="/" aria-label="ExamGuard home"><BrandLogo size="lg" /></a>
         <nav className="eg-home-nav" aria-label="Main navigation">
-          <a href="#features">Features</a><a href="#how-it-works">How it works</a><a href="#portals">Login portals</a>
+          <a href="#features">Features</a><a href="#how-it-works">How it works</a>
         </nav>
-        <a className="eg-home-header-cta" href="/admin">Admin login <ArrowRight size={16}/></a>
+        <a className="eg-home-header-cta" href="#features">Get started <ArrowRight size={16}/></a>
       </header>
 
       <section className="eg-hero">
@@ -32,7 +25,7 @@ export function PublicHomePage() {
           <h1>Secure. Smart. <span>Fair.</span> Examinations.</h1>
           <p>One trusted platform to create, deliver, monitor, and manage examinations with confidence.</p>
           <div className="eg-hero-actions">
-            <a className="eg-btn-primary" href="#portals">Access ExamGuard <ArrowRight size={17}/></a>
+            <a className="eg-btn-primary" href="#features">Explore ExamGuard <ArrowRight size={17}/></a>
           </div>
           <div className="eg-hero-proof"><span><CheckCircle2 size={16}/> Teacher-supervised AI</span><span><CheckCircle2 size={16}/> Secure exam workflows</span></div>
         </div>
@@ -49,14 +42,6 @@ export function PublicHomePage() {
         <div><GraduationCap/><span><b>Built for education</b><small>School-focused workflows</small></span></div>
       </section>
 
-      <section className="eg-section eg-portals" id="portals">
-        <div className="eg-section-heading"><span className="eg-eyebrow">GET STARTED</span><h2>Choose your ExamGuard portal</h2><p>Sign in through the workspace that matches your role.</p></div>
-        <div className="eg-portal-grid">
-          {portals.map(({title,description,href,icon:Icon}) => <a className="eg-portal-card" href={href} key={title}><span className="eg-portal-icon"><Icon size={23}/></span><span className="eg-portal-text"><b>{title}</b><small>{description}</small></span><span className="eg-portal-arrow"><ArrowRight size={18}/></span></a>)}
-        </div>
-        <a className="eg-it-link" href="/it-teacher"><MonitorCog size={16}/> IT Teacher login <ArrowRight size={15}/></a>
-      </section>
-
       <section className="eg-section eg-features" id="features">
         <div className="eg-section-heading"><span className="eg-eyebrow">ONE CONNECTED PLATFORM</span><h2>Everything needed for a better examination experience</h2><p>Tools that help institutions run organized exams while keeping teachers in charge of important decisions.</p></div>
         <div className="eg-feature-grid">{features.map(({icon:Icon,title,text}) => <article className="eg-feature-card" key={title}><span className="eg-feature-icon"><Icon size={22}/></span><h3>{title}</h3><p>{text}</p></article>)}</div>
@@ -67,7 +52,7 @@ export function PublicHomePage() {
         <div className="eg-how-copy"><span className="eg-eyebrow">A CLEARER WAY TO EXAMINE</span><h2>Technology that supports teachers and students.</h2><p>ExamGuard brings examination preparation, secure delivery, identity review, marking, and reporting into one connected workflow.</p><ul><li><CheckCircle2/> Teachers review important AI-assisted decisions.</li><li><CheckCircle2/> Students access exams through their assigned accounts.</li><li><CheckCircle2/> Institutions get clearer examination oversight.</li></ul></div>
       </section>
 
-      <footer className="eg-home-footer"><div><BrandLogo size="sm"/><p>Secure. Smart. Fair. Examinations.</p></div><div className="eg-footer-links"><a href="#features">Features</a><a href="#portals">Login portals</a><a href="mailto:support@examguard.rw">Help &amp; Support</a></div><small>© {new Date().getFullYear()} ExamGuard. All rights reserved. Photography: Timbu and Kialo Edu.</small></footer>
+      <footer className="eg-home-footer"><div><BrandLogo size="sm"/><p>Secure. Smart. Fair. Examinations.</p></div><div className="eg-footer-links"><a href="#features">Features</a><a href="mailto:support@examguard.rw">Help &amp; Support</a></div><small>© {new Date().getFullYear()} ExamGuard. All rights reserved. Photography: Timbu and Kialo Edu.</small></footer>
     </main>
   );
 }
