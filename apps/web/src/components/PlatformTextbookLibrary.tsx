@@ -57,8 +57,8 @@ export function PlatformTextbookLibrary({ accessToken }: { accessToken: string }
 
   async function classify() {
     if (!file) { setError('Choose a PDF textbook first.'); return; }
-    if (file.type !== 'application/pdf' || file.size > 12 * 1024 * 1024) {
-      setError('Select a valid PDF no larger than 12 MB.'); return;
+    if (file.type !== 'application/pdf' || file.size > 50 * 1024 * 1024) {
+      setError('Select a valid PDF no larger than 50 MB.'); return;
     }
     setClassifying(true); setError(''); setNotice(''); setClassificationNotes('');
     try {
@@ -120,8 +120,8 @@ export function PlatformTextbookLibrary({ accessToken }: { accessToken: string }
 
   async function upload() {
     if (!file) { setError('Choose a PDF textbook first.'); return; }
-    if (file.type !== 'application/pdf' || file.size > 12 * 1024 * 1024) {
-      setError('Select a valid PDF no larger than 12 MB.'); return;
+    if (file.type !== 'application/pdf' || file.size > 50 * 1024 * 1024) {
+      setError('Select a valid PDF no larger than 50 MB.'); return;
     }
     if (!form.title.trim() || !form.subjectName.trim() || !form.gradeLevel.trim() || !form.sourceUrl.trim()) { setError('Confirm the textbook title, subject, grade and official source URL.'); return; }
     setBusy(true); setError(''); setNotice('');
@@ -176,7 +176,7 @@ export function PlatformTextbookLibrary({ accessToken }: { accessToken: string }
       <label>Curriculum version<Input value={form.curriculumVersion} onChange={e=>setForm(v=>({...v,curriculumVersion:e.target.value}))} placeholder="e.g. Rwanda CBC 2025/2026"/></label>
       <label>Units and topics covered<textarea rows={3} value={form.unitTopics} onChange={e=>setForm(v=>({...v,unitTopics:e.target.value}))} placeholder="List unit names, topics, keywords, and page ranges. AI uses these to find the right book."/></label>
     </div>
-    <label className="platform-textbook-file">PDF textbook (maximum 12 MB)<input type="file" accept="application/pdf,.pdf" disabled={busy || classifying} onChange={e=>{setFile(e.target.files?.[0] ?? null);setClassificationNotes('');}}/></label>
+    <label className="platform-textbook-file">PDF textbook (maximum 50 MB)<input type="file" accept="application/pdf,.pdf" disabled={busy || classifying} onChange={e=>{setFile(e.target.files?.[0] ?? null);setClassificationNotes('');}}/></label>
     {file && <p className="admin-muted">{file.name} · {(file.size / 1024 / 1024).toFixed(1)} MB</p>}
     <Button type="button" variant="outline" disabled={busy || classifying || !file} onClick={()=>void classify()}>{classifying?<LoaderCircle size={17} className="spin"/>:<BookOpen size={17}/>} Auto-classify PDF with AI</Button>
     <Button type="button" variant="outline" disabled={busy || classifying || !form.sourceUrl.trim() || !form.title.trim() || !form.subjectName.trim() || !form.gradeLevel.trim() || form.sourcePlatform === 'Other approved source'} onClick={()=>void importOfficial()}>{busy?<LoaderCircle size={17} className="spin"/>:<FileUp size={17}/>} Import directly from official REB / NESA URL</Button>
