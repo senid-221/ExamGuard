@@ -248,7 +248,13 @@ function Release-ActiveSession([string]$Reason) {
 function Start-KioskSession($Reply) {
   $session = $Reply.session
   if (-not $session -or -not $session.lease) { throw 'Missing signed kiosk lease.' }
-  $claims = Test-SignedLease $session.lease
+  $localClaims = Test-SignedLease $session.lease
+  $claims = Invoke-SessionLeaseVerifier $session.lease
+  foreach ($claimName in @('deviceId','sessionId','attemptId','institutionId','examId','issuedAt','deadline')) {
+    if ([string]$localClaims.$claimName -cne [string]$claims.$claimName) {
+      throw "LocalSystem lease verification did not match the signed claim '$claimName'."
+    }
+  }
   if ([string]$claims.sessionId -ne [string]$session.id) { throw 'Lease session does not match the command.' }
   if ($script:ActiveSessionId -eq [string]$session.id) {
     if (@(Get-ManagedKioskEdgeProcesses).Count -gt 0) { return }
@@ -371,6 +377,38 @@ function Invoke-PrepareBroker([string]$EnvelopeJson) {
   } finally {
     $pipe.Dispose()
   }
+}
+function Invoke-SessionLeaseVerifier([string]$Lease) {
+  $requestJson = @{ lease=$Lease } | ConvertTo-Json -Compress
+  $requestBytes = [Text.Encoding]::UTF8.GetBytes($requestJson)
+  if ($requestBytes.Length -lt 2 -or $requestBytes.Length -gt 16384) { throw 'Session lease request size is invalid.' }
+  $pipe = [IO.Pipes.NamedPipeClientStream]::new('.', 'ExamGuard.SessionLease.v1', [IO.Pipes.PipeDirection]::InOut)
+  try {
+    $pipe.Connect(5000)
+    $header = [BitConverter]::GetBytes([int]$requestBytes.Length)
+    $pipe.Write($header,0,$header.Length)
+    $pipe.Write($requestBytes,0,$requestBytes.Length)
+    $pipe.Flush()
+    $responseHeader = New-Object byte[] 4
+    $headerRead = 0
+    while ($headerRead -lt 4) {
+      $count = $pipe.Read($responseHeader,$headerRead,4-$headerRead)
+      if ($count -le 0) { throw 'Session lease service closed before returning a response header.' }
+      $headerRead += $count
+    }
+    $responseLength = [BitConverter]::ToInt32($responseHeader,0)
+    if ($responseLength -lt 2 -or $responseLength -gt 16384) { throw 'Session lease service response size is invalid.' }
+    $responseBytes = New-Object byte[] $responseLength
+    $responseRead = 0
+    while ($responseRead -lt $responseLength) {
+      $count = $pipe.Read($responseBytes,$responseRead,$responseLength-$responseRead)
+      if ($count -le 0) { throw 'Session lease service returned an incomplete response.' }
+      $responseRead += $count
+    }
+    $reply = [Text.Encoding]::UTF8.GetString($responseBytes) | ConvertFrom-Json -ErrorAction Stop
+    if ([string]$reply.status -cne 'Verified' -or -not $reply.claims) { throw 'LocalSystem rejected the signed session lease.' }
+    return $reply.claims
+  } finally { $pipe.Dispose() }
 }
 function Write-LocalJsonResponse($Response,[int]$StatusCode,[string]$Json) {
   $bytes = [Text.Encoding]::UTF8.GetBytes($Json)
