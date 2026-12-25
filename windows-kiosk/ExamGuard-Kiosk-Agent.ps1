@@ -5,7 +5,7 @@ param(
   [string]$ReleaseSessionId
 )
 $ErrorActionPreference = 'Stop'
-$AgentVersion = '0.3.1'
+$AgentVersion = '0.3.2'
 $ConfigPath = Join-Path $StatePath 'agent-config.json'
 $DevicePath = Join-Path $StatePath 'device.json'
 $TokenPath = Join-Path $StatePath 'device-token.dpapi'
@@ -189,16 +189,33 @@ function Start-KioskSession($Reply) {
   $remaining = [Math]::Max(0,[int64]$claims.deadline - $serverNow)
   if ($remaining -le 0) { throw 'No remaining lease time.' }
   $url = "$($script:Config.WebOrigin.TrimEnd('/'))/student/exams/$($claims.examId)/take?egKioskSession=$($claims.sessionId)"
+  # Persist the authorized session and register its local deadline watchdog
+  # BEFORE launching Edge. If the agent is interrupted immediately after the
+  # browser process starts, the scheduled task can still identify and close the
+  # managed profile at the signed lease deadline.
   $leaseClock = [Diagnostics.Stopwatch]::StartNew()
-  $edgePid = Start-ManagedEdge $url $true
-  $elapsedDuringLaunch = $leaseClock.ElapsedMilliseconds
-  if ($elapsedDuringLaunch -ge $remaining) { Stop-ManagedEdge; throw 'The signed kiosk lease expired while Edge was launching.' }
   $script:ActiveSessionId = [string]$session.id
   $script:ActiveRemainingMs = $remaining
   $script:ActiveStopwatch = $leaseClock
+  @{ sessionId=$script:ActiveSessionId; processId=$null; deadline=[int64]$claims.deadline } |
+    ConvertTo-Json | Set-Content -LiteralPath $ActiveSessionPath -Encoding UTF8
+  $watchdogRemaining = [Math]::Max(0, $remaining - $leaseClock.ElapsedMilliseconds)
+  Schedule-LocalRelease $script:ActiveSessionId $watchdogRemaining
+
+  try {
+    $edgePid = Start-ManagedEdge $url $true
+  } catch {
+    Release-ActiveSession 'managed_edge_launch_failed'
+    throw
+  }
+
+  $elapsedDuringLaunch = $leaseClock.ElapsedMilliseconds
+  if ($elapsedDuringLaunch -ge $remaining) {
+    Release-ActiveSession 'lease_expired_during_edge_launch'
+    throw 'The signed kiosk lease expired while Edge was launching.'
+  }
   @{ sessionId=$script:ActiveSessionId; processId=$edgePid; deadline=[int64]$claims.deadline } |
     ConvertTo-Json | Set-Content -LiteralPath $ActiveSessionPath -Encoding UTF8
-  Schedule-LocalRelease $script:ActiveSessionId ($remaining - $elapsedDuringLaunch)
   Invoke-AgentApi '/agent/started' $script:DeviceToken @{ sessionId=$script:ActiveSessionId; processId=$edgePid } | Out-Null
   Write-AgentLog "Kiosk session started. SessionId=$($script:ActiveSessionId), EdgePID=$edgePid, leaseMs=$remaining"
 }
