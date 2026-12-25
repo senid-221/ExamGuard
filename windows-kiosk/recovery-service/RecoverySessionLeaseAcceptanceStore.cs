@@ -70,8 +70,11 @@ public sealed class RecoverySessionLeaseAcceptanceStore : IRecoverySessionLeaseA
             {
                 RejectReparsePoint(path);
                 var previous = await ReadFileAsync(path, cancellationToken);
-                if (SameSession(previous, record))
+                if (string.Equals(previous.TransactionId, record.TransactionId, StringComparison.Ordinal))
                 {
+                    if (!SameSession(previous, record))
+                        throw new InvalidDataException("A lease cannot change identity bindings within an active recovery transaction.");
+
                     if (string.Equals(previous.LeaseSha256, record.LeaseSha256, StringComparison.Ordinal) &&
                         previous.IssuedAtUtc == record.IssuedAtUtc &&
                         previous.DeadlineUtc == record.DeadlineUtc)
