@@ -100,6 +100,19 @@ function Start-ManagedEdge([string]$Url,[bool]$Kiosk) {
   if (-not $process) { throw 'Could not verify the ExamGuard-managed Microsoft Edge process.' }
   return [int]$process.ProcessId
 }
+function Assert-ManagedEdgeBindingAcknowledgement($Response, [int]$ProcessId) {
+  $transactionId = [Guid]::Empty
+  $sessionId = [Guid]::Empty
+  if ($ProcessId -le 0 -or
+      [string]$Response.status -cne 'Accepted' -or
+      $Response.durable -ne $true -or
+      [int]$Response.processId -ne $ProcessId -or
+      -not [Guid]::TryParse([string]$Response.transactionId, [ref]$transactionId) -or
+      -not [Guid]::TryParse([string]$Response.sessionId, [ref]$sessionId)) {
+    throw 'SYSTEM did not return a valid durable acknowledgement for this Edge process.'
+  }
+  return $true
+}
 function Register-ManagedEdgeProcessBinding([int]$ProcessId) {
   if ($ProcessId -le 0) { throw 'Managed Edge process ID must be positive.' }
   $pipe = [IO.Pipes.NamedPipeClientStream]::new(
@@ -134,13 +147,7 @@ function Register-ManagedEdgeProcessBinding([int]$ProcessId) {
         throw 'SYSTEM returned an incomplete binding response.'
       }
       $response = [Text.Encoding]::UTF8.GetString($responseBytes) | ConvertFrom-Json -ErrorAction Stop
-      if ([string]$response.status -cne 'Accepted' -or
-          $response.durable -ne $true -or
-          [int]$response.processId -ne $ProcessId -or
-          -not [Guid]::TryParse([string]$response.transactionId, [ref]([Guid]::Empty)) -or
-          -not [Guid]::TryParse([string]$response.sessionId, [ref]([Guid]::Empty))) {
-        throw 'SYSTEM did not return a valid durable acknowledgement for this Edge process.'
-      }
+      Assert-ManagedEdgeBindingAcknowledgement $response $ProcessId | Out-Null
       Write-AgentLog "SYSTEM durably accepted managed Edge binding. EdgePID=$ProcessId"
       return $response
     } finally {
