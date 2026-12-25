@@ -170,11 +170,11 @@ export function TeacherBookLibrary({ accessToken }: { accessToken: string }) {
     </div>
 
     <div className="teacher-book-section">
-      <div className="teacher-book-section-heading"><h3>Ibitabo washyizemo</h3><span>{documents.length}</span></div>
+      <div className="teacher-book-section-heading"><h3>Ibitabo by’abarimu mu kigo</h3><span>{documents.length}</span></div>
       {loading ? <p className="muted">Loading your textbooks…</p> : documents.length ? <div className="teacher-book-list">
         {documents.map(doc => <div className="teacher-book-row" key={doc.id}>
-          <BookOpen size={17}/><span><b>{doc.title || doc.fileName}</b><small>{doc.subjectName} · {doc.gradeLevel} · {formatSize(doc.fileSizeBytes)}</small>{doc.unitTopics && <small>Topics: {doc.unitTopics}</small>}<small>Added {new Date(doc.createdAt).toLocaleDateString()}</small></span>
-          <button type="button" className="text-button danger" disabled={busy} onClick={() => void remove(doc)} aria-label={'Delete ' + (doc.title || doc.fileName)}><Trash2 size={16}/></button>
+          <BookOpen size={17}/><span><b>{doc.title || doc.fileName}</b><small>{doc.subjectName} · {doc.gradeLevel} · {formatSize(doc.fileSizeBytes)}</small>{doc.unitTopics && <small>Topics: {doc.unitTopics}</small>}<small>Added {new Date(doc.createdAt).toLocaleDateString()}{doc.uploadedByMe ? ' · You uploaded this' : ' · Uploaded by another teacher'}</small></span>
+          {doc.uploadedByMe && <button type="button" className="text-button danger" disabled={busy} onClick={() => void remove(doc)} aria-label={'Delete ' + (doc.title || doc.fileName)}><Trash2 size={16}/></button>}
         </div>)}
       </div> : <p className="muted">Nta gitabo urashyiramo. Ongeramo PDF kugira ngo AI itangire kuyikoresha.</p>}
     </div>
