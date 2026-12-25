@@ -413,7 +413,7 @@ kioskRouter.post('/sessions/start', requireAuth, requireRoles('student'), async 
       if (!/^[a-f0-9]{64}$/.test(String(device.device_token_hash || ''))) {
         return { kind: 'device_proof_invalid' as const };
       }
-      const expected = createHmac('sha256', Buffer.from(device.device_token_hash, 'hex'))
+      const expected = createHmac('sha256', Buffer.from(device.device_token_hash, 'utf8'))
         .update(parsed.data.challenge)
         .digest('base64url');
       const expectedBytes = Buffer.from(expected);
@@ -531,7 +531,7 @@ kioskRouter.post('/sessions/acknowledge', requireAuth, requireRoles('student'), 
     const acknowledgement = parsed.data.acknowledgement as PrepareSessionAcknowledgement;
     const result = await withTenant(institutionId, async (client) => {
       const pendingResult = await client.query(
-        `SELECT p.*,d.ack_public_key_pem,d.ack_public_key_fingerprint,
+        `SELECT p.*,d.ack_public_key_pem,d.ack_public_key_fingerprint,d.device_status,
                 a.status AS attempt_status,a.started_at,e.duration_minutes
          FROM kiosk_prepare_requests p
          JOIN kiosk_devices d ON d.id=p.device_id AND d.institution_id=p.institution_id
@@ -571,7 +571,9 @@ kioskRouter.post('/sessions/acknowledge', requireAuth, requireRoles('student'), 
 
       let verified = false;
       try {
-        verified = verifyPrepareAcknowledgement(acknowledgement,pending.ack_public_key_pem);
+        const enrolledKey = normalizeAcknowledgementPublicKey(pending.ack_public_key_pem);
+        verified = enrolledKey.fingerprint === pending.ack_public_key_fingerprint &&
+          verifyPrepareAcknowledgement(acknowledgement,enrolledKey.publicKeyPem);
       } catch {
         verified = false;
       }
