@@ -134,7 +134,7 @@ function Read-DerElement([byte[]]$Data,[ref]$Offset) {
     throw 'Public key DER element exceeds its bounds.'
   }
   $Offset.Value = $cursor + $length
-  return [pscustomobject]@{ Tag=$tag; Offset=$cursor; Length=$length; End=($cursor + $length) }
+  return [pscustomobject]@{ Tag=$tag; Offset=$cursor; Length=$length; EndOffset=($cursor + $length) }
 }
 function Import-RsaPublicKeyPem([string]$Path) {
   $pem = [IO.File]::ReadAllText($Path)
@@ -145,9 +145,9 @@ function Import-RsaPublicKeyPem([string]$Path) {
   $der = [Convert]::FromBase64String($body)
   $offset = 0
   $outer = Read-DerElement $der ([ref]$offset)
-  if ($outer.Tag -ne 0x30 -or $outer.End -ne $der.Length) { throw 'Public key DER outer sequence is invalid.' }
+  if ($outer.Tag -ne 0x30 -or $outer.EndOffset -ne $der.Length) { throw 'Public key DER outer sequence is invalid.' }
   $algorithm = Read-DerElement $der ([ref]$offset)
-  if ($algorithm.Tag -ne 0x30 -or $algorithm.End -gt $outer.End) { throw 'Public key algorithm sequence is invalid.' }
+  if ($algorithm.Tag -ne 0x30 -or $algorithm.EndOffset -gt $outer.EndOffset) { throw 'Public key algorithm sequence is invalid.' }
   $algorithmOffset = $algorithm.Offset
   $oid = Read-DerElement $der ([ref]$algorithmOffset)
   $expectedOid = [byte[]](0x2a,0x86,0x48,0x86,0xf7,0x0d,0x01,0x01,0x01)
@@ -155,25 +155,25 @@ function Import-RsaPublicKeyPem([string]$Path) {
   for ($i=0; $i -lt $expectedOid.Length; $i++) {
     if ($der[$oid.Offset + $i] -ne $expectedOid[$i]) { throw 'Public key is not RSA.' }
   }
-  if ($algorithmOffset -lt $algorithm.End) {
+  if ($algorithmOffset -lt $algorithm.EndOffset) {
     $nullElement = Read-DerElement $der ([ref]$algorithmOffset)
     if ($nullElement.Tag -ne 0x05 -or $nullElement.Length -ne 0) { throw 'RSA public key algorithm parameters are invalid.' }
   }
-  if ($algorithmOffset -ne $algorithm.End) { throw 'RSA public key algorithm has unexpected data.' }
+  if ($algorithmOffset -ne $algorithm.EndOffset) { throw 'RSA public key algorithm has unexpected data.' }
   $bitString = Read-DerElement $der ([ref]$offset)
-  if ($bitString.Tag -ne 0x03 -or $bitString.Length -lt 2 -or $bitString.End -ne $outer.End -or $der[$bitString.Offset] -ne 0) {
+  if ($bitString.Tag -ne 0x03 -or $bitString.Length -lt 2 -or $bitString.EndOffset -ne $outer.EndOffset -or $der[$bitString.Offset] -ne 0) {
     throw 'RSA public key bit string is invalid.'
   }
   $rsaOffset = $bitString.Offset + 1
   $rsaSequence = Read-DerElement $der ([ref]$rsaOffset)
-  if ($rsaSequence.Tag -ne 0x30 -or $rsaSequence.End -ne $bitString.End) { throw 'RSA key sequence is invalid.' }
+  if ($rsaSequence.Tag -ne 0x30 -or $rsaSequence.EndOffset -ne $bitString.EndOffset) { throw 'RSA key sequence is invalid.' }
   $modulusElement = Read-DerElement $der ([ref]$rsaOffset)
   $exponentElement = Read-DerElement $der ([ref]$rsaOffset)
-  if ($modulusElement.Tag -ne 0x02 -or $exponentElement.Tag -ne 0x02 -or $rsaOffset -ne $rsaSequence.End) {
+  if ($modulusElement.Tag -ne 0x02 -or $exponentElement.Tag -ne 0x02 -or $rsaOffset -ne $rsaSequence.EndOffset) {
     throw 'RSA modulus or exponent is invalid.'
   }
-  [byte[]]$modulus = $der[$modulusElement.Offset..($modulusElement.End - 1)]
-  [byte[]]$exponent = $der[$exponentElement.Offset..($exponentElement.End - 1)]
+  [byte[]]$modulus = $der[$modulusElement.Offset..($modulusElement.EndOffset - 1)]
+  [byte[]]$exponent = $der[$exponentElement.Offset..($exponentElement.EndOffset - 1)]
   while ($modulus.Length -gt 1 -and $modulus[0] -eq 0) { $modulus = $modulus[1..($modulus.Length - 1)] }
   while ($exponent.Length -gt 1 -and $exponent[0] -eq 0) { $exponent = $exponent[1..($exponent.Length - 1)] }
   if ($modulus.Length -lt 256 -or $modulus.Length -gt 1024 -or $exponent.Length -lt 1 -or $exponent.Length -gt 8) {
