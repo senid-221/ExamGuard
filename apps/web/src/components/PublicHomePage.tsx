@@ -38,7 +38,7 @@ export function PublicHomePage() {
           <div className="eg-hero-proof"><span><CheckCircle2 size={16}/> Teacher-supervised AI</span><span><CheckCircle2 size={16}/> Secure exam workflows</span></div>
         </div>
         <div className="eg-hero-visual">
-          <img className="eg-hero-photo" src="https://primushybrid.org/prim49.JPG" alt="Students seated at desktop computers in a school computer laboratory" fetchPriority="high" />
+          <img className="eg-hero-photo" src="https://www.mabest-academy.com/slide/ict2.jpg" alt="Students seated at desktop computers in a school computer laboratory" fetchPriority="high" onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = "https://www.bluecrestschools.org/advert/edusolutions_161536706883a92d07613580b000667a0a5b09369b.jpg"; }} />
           <div className="eg-photo-label"><span className="eg-photo-label-icon"><ShieldCheck size={19}/></span><span><b>Confidence in every exam</b><small>Secure • Smart • Fair</small></span></div>
           <div className="eg-floating-stat"><span><Users size={17}/></span><div><b>Connected learning</b><small>Students and teachers</small></div></div>
         </div>
@@ -64,7 +64,7 @@ export function PublicHomePage() {
       </section>
 
       <section className="eg-how" id="how-it-works">
-        <div className="eg-how-photo"><img src="https://es.t-mobile.com/sdscene7/is/image/Tmusprod/TFB-E-Rate-Card-Promo-Teacher-Helping-Students-16-9%3A4x3?dpr=off&ts=1773836511311" alt="Teacher guiding learners as they use computers in a classroom" loading="lazy"/></div>
+        <div className="eg-how-photo"><img src="https://t-mobile.scene7.com/is/image/Tmusprod/TFB-E-Rate-Card-Promo-Teacher-Helping-Students-16-9%3A4x3?ts=1795406675477&dpr=off" alt="Teacher guiding learners as they use computers in a classroom" loading="lazy" onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = "https://png.pngtree.com/thumb_back/fh260/background/20220209/pngtree-teacher-assisting-schoolgirls-in-learning-computer-female-pupil-childhood-photo-image_29255900.jpg"; }}/></div>
         <div className="eg-how-copy"><span className="eg-eyebrow">A CLEARER WAY TO EXAMINE</span><h2>Technology that supports teachers and students.</h2><p>ExamGuard brings examination preparation, secure delivery, identity review, marking, and reporting into one connected workflow.</p><ul><li><CheckCircle2/> Teachers review important AI-assisted decisions.</li><li><CheckCircle2/> Students access exams through their assigned accounts.</li><li><CheckCircle2/> Institutions get clearer examination oversight.</li></ul><a className="eg-btn-primary" href="#portals">Enter your portal <ArrowRight size={17}/></a></div>
       </section>
 
