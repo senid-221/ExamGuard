@@ -94,11 +94,79 @@ function Start-ManagedEdge([string]$Url,[bool]$Kiosk) {
   } else {
     $arguments += '"' + $Url + '"'
   }
-  Start-Process -FilePath $script:EdgePath -ArgumentList ($arguments -join ' ') | Out-Null
+  $started = Start-Process -FilePath $script:EdgePath -ArgumentList ($arguments -join ' ') -PassThru
   Start-Sleep -Seconds 2
-  $process = Get-ManagedEdgeProcesses | Select-Object -First 1
-  if (-not $process) { throw 'Could not verify the ExamGuard-managed Microsoft Edge process.' }
+  # Bind the exact process returned by Start-Process, not an arbitrary Edge child.
+  $process = Get-CimInstance Win32_Process -Filter "ProcessId=$([int]$started.Id)" -ErrorAction SilentlyContinue
+  $expectedProfileArgument = '--user-data-dir="' + $script:ProfilePath + '"'
+  if (-not $process -or
+      $process.Name -cne 'msedge.exe' -or
+      -not [string]::Equals([string]$process.ExecutablePath, [string]$script:EdgePath, [StringComparison]::OrdinalIgnoreCase) -or
+      -not ([string]$process.CommandLine).Contains($expectedProfileArgument)) {
+    throw 'Could not verify the exact ExamGuard-managed Microsoft Edge browser process.'
+  }
   return [int]$process.ProcessId
+}
+function Assert-ManagedEdgeBindingAcknowledgement($Response, [int]$ProcessId, [string]$ExpectedSessionId) {
+  $transactionId = [Guid]::Empty
+  $sessionId = [Guid]::Empty
+  $expectedSession = [Guid]::Empty
+  if ($ProcessId -le 0 -or
+      [string]$Response.status -cne 'Accepted' -or
+      $Response.durable -ne $true -or
+      [int]$Response.processId -ne $ProcessId -or
+      -not [Guid]::TryParse([string]$Response.transactionId, [ref]$transactionId) -or
+      -not [Guid]::TryParse([string]$Response.sessionId, [ref]$sessionId) -or
+      -not [Guid]::TryParse($ExpectedSessionId, [ref]$expectedSession) -or
+      $sessionId -ne $expectedSession) {
+    throw 'SYSTEM did not return a valid durable acknowledgement for this Edge process.'
+  }
+  return $true
+}
+function Register-ManagedEdgeProcessBinding([int]$ProcessId, [string]$ExpectedSessionId) {
+  if ($ProcessId -le 0) { throw 'Managed Edge process ID must be positive.' }
+  $pipe = [IO.Pipes.NamedPipeClientStream]::new(
+    '.', 'ExamGuard.ManagedEdgeBinding.v1',
+    [IO.Pipes.PipeDirection]::InOut,
+    [IO.Pipes.PipeOptions]::None
+  )
+  try {
+    $pipe.Connect(5000)
+    $pipe.ReadTimeout = 10000
+    $pipe.WriteTimeout = 10000
+    $payload = [Text.Encoding]::UTF8.GetBytes((@{ processId=$ProcessId } | ConvertTo-Json -Compress))
+    if ($payload.Length -le 0 -or $payload.Length -gt 16384) {
+      throw 'Managed Edge registration request exceeds the pipe frame limit.'
+    }
+    $writer = [IO.BinaryWriter]::new($pipe, [Text.Encoding]::UTF8, $true)
+    $reader = [IO.BinaryReader]::new($pipe, [Text.Encoding]::UTF8, $true)
+    try {
+      # RecoveryPipeProtocol uses a 4-byte little-endian length prefix.
+      $writer.Write([int]$payload.Length)
+      $writer.Write($payload)
+      $writer.Flush()
+
+      $header = $reader.ReadBytes(4)
+      if ($header.Length -ne 4) { throw 'SYSTEM returned an incomplete binding response header.' }
+      $responseLength = [BitConverter]::ToInt32($header, 0)
+      if ($responseLength -le 0 -or $responseLength -gt 16384) {
+        throw 'SYSTEM returned an invalid binding response length.'
+      }
+      $responseBytes = $reader.ReadBytes($responseLength)
+      if ($responseBytes.Length -ne $responseLength) {
+        throw 'SYSTEM returned an incomplete binding response.'
+      }
+      $response = [Text.Encoding]::UTF8.GetString($responseBytes) | ConvertFrom-Json -ErrorAction Stop
+      Assert-ManagedEdgeBindingAcknowledgement $response $ProcessId $ExpectedSessionId | Out-Null
+      Write-AgentLog "SYSTEM durably accepted managed Edge binding. EdgePID=$ProcessId"
+      return $response
+    } finally {
+      $reader.Dispose()
+      $writer.Dispose()
+    }
+  } finally {
+    $pipe.Dispose()
+  }
 }
 function Get-DeviceHmacKey([string]$DeviceToken) {
   $sha = [Security.Cryptography.SHA256]::Create()
@@ -281,8 +349,11 @@ function Start-KioskSession($Reply) {
 
   try {
     $edgePid = Start-ManagedEdge $url $true
+    # The exam is not considered started until LocalSystem has independently
+    # verified the PID and durably stored its process identity binding.
+    Register-ManagedEdgeProcessBinding $edgePid $script:ActiveSessionId | Out-Null
   } catch {
-    Release-ActiveSession 'managed_edge_launch_failed'
+    Release-ActiveSession 'managed_edge_binding_or_launch_failed'
     throw
   }
 

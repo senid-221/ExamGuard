@@ -45,6 +45,9 @@ jobs:
       - name: Verify Agent RSA-PSS public-key parser and shared lease fixture
         shell: pwsh
         run: ./windows-kiosk/tests/Verify-SessionLeasePublicKey.ps1
+      - name: Test Agent SYSTEM managed Edge binding acknowledgement
+        shell: pwsh
+        run: ./windows-kiosk/tests/Test-ManagedEdgeBindingAgent.ps1
       - name: Restore
         run: dotnet restore windows-kiosk/recovery-service/ExamGuard.RecoveryService.csproj
       - name: Build
