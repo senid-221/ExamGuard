@@ -3313,3 +3313,16 @@ tr:hover td{background:#f8fbff}
 .teacher-book-spin { animation:teacherBookSpin 1s linear infinite; }
 @keyframes teacherBookSpin { to { transform:rotate(360deg); } }
 @media (max-width:640px) { .teacher-book-form-grid { grid-template-columns:1fr; } .teacher-book-form-wide { grid-column:auto; } .teacher-book-upload-panel { padding:13px; } }
+
+/* Desktop-only landing image repair. Mobile image markup and styling remain unchanged. */
+@media (min-width: 651px) {
+  .eg-hero-visual > picture,
+  .eg-how-photo > picture {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+  .eg-how-photo > picture > img {
+    display: block;
+  }
+}
