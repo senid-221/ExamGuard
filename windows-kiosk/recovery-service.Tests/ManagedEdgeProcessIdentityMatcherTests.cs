@@ -11,10 +11,11 @@ public sealed class ManagedEdgeProcessIdentityMatcherTests
     private const int SessionId = 3;
     private const string EdgePath = @"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe";
     private const string ProfilePath = @"C:\ProgramData\ExamGuard\EdgeProfile\Session-abc";
+    private const string StudentSid = "S-1-5-21-100-200-300-1001";
     private const string OtherProfilePath = @"C:\Users\Student\AppData\Local\Microsoft\Edge\User Data";
 
     private static ManagedEdgeProcessBinding Binding() =>
-        new(Pid, Created, SessionId, EdgePath, ProfilePath);
+        new(Pid, Created, SessionId, EdgePath, ProfilePath) { OwnerSid = StudentSid };
 
     private static ManagedEdgeProcessSnapshot Snapshot(
         int? pid = null,
