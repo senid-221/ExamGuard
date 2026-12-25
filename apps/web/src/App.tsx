@@ -14,7 +14,7 @@ import { InstitutionRegistrationPage, PlatformAdminDashboard, InstitutionAdminDa
 import { ITTeacherManagement } from './components/ITTeacherManagement';
 import { TeacherBookLibrary } from './components/TeacherBookLibrary';
 import { TeacherExamBuilder } from './components/TeacherExamBuilder';
-import { PublicHomePage } from './components/PublicHomePage';
+import { PublicHomePage, PortalLoginPage } from './components/PublicHomePage';
 
 type User = { id: string; email: string | null; fullName: string; role: string; institutionId: string | null; mustChangePassword?: boolean };
 type Session = { accessToken: string; user: User; mustChangePassword: boolean };
@@ -212,6 +212,7 @@ export default function App() {
   function logout() { localStorage.removeItem('examguard_session'); setSession(null); setTemporaryPassword(''); setError(''); }
 
   if (!session && pathname === '/') return <PublicHomePage />;
+  if (!session && pathname === '/portals') return <PortalLoginPage />;
   if (pathname === '/instution-registration' && !session) return <InstitutionRegistrationPage />;
   if (!session && !isKnownPublicRoute) return <div className="auth-shell"><div className="auth-card"><BrandLogo size="lg" tagline /><div className="auth-intro"><h1>Page not found</h1><p>The page you requested does not exist or its address has changed.</p></div><Button className="primary full" onClick={() => navigate('/')}>Go to Student Login</Button></div></div>;
   if (!session) {
