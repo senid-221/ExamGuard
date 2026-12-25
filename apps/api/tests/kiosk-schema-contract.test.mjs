@@ -75,6 +75,12 @@ test('kiosk session is created only after device-signed recovery preparation ver
     'student identity must be teacher-approved before recovery preparation');
   assert.ok(acknowledgeRoute.includes('verifyPrepareAcknowledgement'),
     'API must verify the per-device acknowledgement signature');
+  assert.ok(acknowledgeRoute.includes("pending.status === 'verified'"),
+    'an exact verified acknowledgement retry must be idempotent');
+  assert.ok(acknowledgeRoute.includes('pending.acknowledgement_sha256 === hash(acknowledgement.AcknowledgementSignature)'),
+    'idempotent acknowledgement retries must match the stored signature hash');
+  assert.ok(startRoute.includes("kind: 'active_session'"),
+    'a browser reload may resume only an already verified active session');
   const verifyAt = acknowledgeRoute.indexOf('verifyPrepareAcknowledgement');
   const insertAt = acknowledgeRoute.indexOf('INSERT INTO kiosk_sessions');
   assert.ok(insertAt > verifyAt, 'active kiosk session must be inserted only after acknowledgement verification');
