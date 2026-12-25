@@ -450,17 +450,17 @@ kioskRouter.post('/sessions/start', requireAuth, requireRoles('student'), async 
 
       const activeSession = await client.query(
         `SELECT id FROM kiosk_sessions
-         WHERE institution_id=$1 AND device_id=$2 AND status='active'
+         WHERE institution_id=$1 AND (device_id=$2 OR attempt_id=$3) AND status='active'
          LIMIT 1 FOR UPDATE`,
-        [institutionId, parsed.data.deviceId]
+        [institutionId, parsed.data.deviceId, parsed.data.attemptId]
       );
       if (activeSession.rowCount) return { kind: 'device_busy' as const };
 
       await client.query(
         `UPDATE kiosk_prepare_requests
          SET status='expired'
-         WHERE institution_id=$1 AND device_id=$2 AND status='pending' AND expires_at<=now()`,
-        [institutionId, parsed.data.deviceId]
+         WHERE institution_id=$1 AND status='pending' AND expires_at<=now()`,
+        [institutionId]
       );
 
       const pending = await client.query(
