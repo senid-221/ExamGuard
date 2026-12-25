@@ -89,7 +89,7 @@ teacherTextbooksRouter.delete('/my-documents/:documentId', ...teacherOnly, async
          VALUES ($1,$2,'teacher_textbook_deleted','teacher_reference_document',$3,$4::jsonb)`,
         [req.user!.institutionId, req.user!.id, result.rows[0].id, JSON.stringify({ title: result.rows[0].title })]
       );
-      return result.rowCount > 0;
+      return (result.rowCount ?? 0) > 0;
     });
     if (!deleted) return res.status(404).json({ error: 'DOCUMENT_NOT_FOUND_OR_NOT_OWNED' });
     res.json({ success: true });
