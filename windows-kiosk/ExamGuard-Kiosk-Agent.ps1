@@ -406,7 +406,7 @@ function Invoke-SessionLeaseVerifier([string]$Lease) {
       $responseRead += $count
     }
     $reply = [Text.Encoding]::UTF8.GetString($responseBytes) | ConvertFrom-Json -ErrorAction Stop
-    if ([string]$reply.status -cne 'Verified' -or -not $reply.claims) { throw 'LocalSystem rejected the signed session lease.' }
+    if ([string]$reply.status -cne 'Verified' -or $reply.durable -ne $true -or -not $reply.claims) { throw 'LocalSystem did not durably accept the signed session lease.' }
     return $reply.claims
   } finally { $pipe.Dispose() }
 }
