@@ -129,6 +129,16 @@ test('Windows agent verifies RSA-PSS session leases using only the trusted publi
     'only trusted public verification keys may be readable by the interactive student account');
 });
 
+test('Windows Agent requires LocalSystem manifest-bound lease verification before kiosk launch', async () => {
+  const agent = await read('../../../windows-kiosk/ExamGuard-Kiosk-Agent.ps1');
+  const service = await read('../../../windows-kiosk/recovery-service/RecoverySessionLeasePipeServer.cs');
+  assert.ok(agent.includes("'ExamGuard.SessionLease.v1'"));
+  assert.ok(agent.includes('Invoke-SessionLeaseVerifier $session.lease'));
+  assert.ok(service.includes('PipeRejectRemoteClientsFlag'));
+  assert.ok(service.includes('IsConfiguredStudentClient'));
+  assert.ok(service.includes('VerifyActiveLeaseAsync'));
+});
+
 test('Windows agent relays only bounded signed prepare envelopes to the restricted LocalSystem broker', async () => {
   const agent = await read('../../../windows-kiosk/ExamGuard-Kiosk-Agent.ps1');
   assert.ok(agent.includes("'ExamGuard.PrepareSession.v1'"), 'agent must target the dedicated prepare pipe');
