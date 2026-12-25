@@ -14,6 +14,7 @@ import { InstitutionRegistrationPage, PlatformAdminDashboard, InstitutionAdminDa
 import { ITTeacherManagement } from './components/ITTeacherManagement';
 import { TeacherBookLibrary } from './components/TeacherBookLibrary';
 import { TeacherExamBuilder } from './components/TeacherExamBuilder';
+import { PublicHomePage } from './components/PublicHomePage';
 
 type User = { id: string; email: string | null; fullName: string; role: string; institutionId: string | null; mustChangePassword?: boolean };
 type Session = { accessToken: string; user: User; mustChangePassword: boolean };
@@ -21,6 +22,7 @@ const API = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 const roleName: Record<string,string> = { platform_admin: 'Platform Admin', institution_admin: 'Institution Admin', it_teacher: 'IT Teacher', teacher: 'Teacher', student: 'Student' };
 
 const SHORT_TO_FULL: Record<string, string> = {
+  '/teacher': '/teacher-login', '/instutition': '/institution-login', '/student': '/student/login', '/it-teacher': '/it-teacher-login',
   '/a': '/admin', '/a/home': '/platform/dashboard',
   '/i': '/institution-login', '/i/home': '/institution/dashboard',
   '/it': '/it-teacher-login', '/it/home': '/it-teacher/dashboard',
@@ -209,7 +211,7 @@ export default function App() {
 
   function logout() { localStorage.removeItem('examguard_session'); setSession(null); setTemporaryPassword(''); setError(''); }
 
-  if (pathname === '/instution-registration' && !session) return <InstitutionRegistrationPage />;
+  if (!session && pathname === '/') return <PublicHomePage />;\n  if (pathname === '/instution-registration' && !session) return <InstitutionRegistrationPage />;
   if (!session && !isKnownPublicRoute) return <div className="auth-shell"><div className="auth-card"><BrandLogo size="lg" tagline /><div className="auth-intro"><h1>Page not found</h1><p>The page you requested does not exist or its address has changed.</p></div><Button className="primary full" onClick={() => navigate('/')}>Go to Student Login</Button></div></div>;
   if (!session) {
     const audienceTitle = loginAudience === 'student' ? 'Student Login' : loginAudience === 'teacher' ? 'Teacher Login' : loginAudience === 'it_teacher' ? 'IT Teacher Login' : loginAudience === 'institution' ? 'Institution Admin Login' : 'Platform Admin Login';
