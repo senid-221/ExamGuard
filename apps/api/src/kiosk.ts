@@ -545,7 +545,7 @@ kioskRouter.post('/sessions/acknowledge', requireAuth, requireRoles('student'), 
       if (!pending || pending.status !== 'pending' || new Date(pending.expires_at).getTime() <= Date.now()) {
         return { kind: 'pending_missing' as const };
       }
-      if (pending.attempt_status !== 'in_progress' || pending.device_status === 'revoked') {
+      if (pending.attempt_status !== 'in_progress' || pending.device_status !== 'active') {
         return { kind: 'attempt_unavailable' as const };
       }
 
