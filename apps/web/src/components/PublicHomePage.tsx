@@ -16,7 +16,7 @@ export function PublicHomePage() {
         <nav className="eg-home-nav" aria-label="Main navigation">
           <a href="#features">Features</a><a href="#how-it-works">How it works</a>
         </nav>
-        <a className="eg-home-header-cta" href="/instution-registration">Register your school <ArrowRight size={16}/></a>
+        <a className="eg-home-header-cta" href="/portals">Get started <ArrowRight size={16}/></a>
       </header>
 
       <section className="eg-hero">
