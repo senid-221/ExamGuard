@@ -224,6 +224,21 @@ function Initialize-Enrollment {
   Remove-Item -LiteralPath $EnrollmentPath -Force
   Write-AgentLog "Device enrolled. DeviceId=$($script:DeviceId)"
 }
+function Register-DeviceAcknowledgementKey {
+  $publicKeyPath = Join-Path $env:ProgramData 'ExamGuard\DeviceIdentity\ack-public.pem'
+  if (-not (Test-Path -LiteralPath $publicKeyPath -PathType Leaf)) {
+    throw 'Protected Recovery Service device public key is missing. Install the Recovery Service before activating protected exams.'
+  }
+  $publicKeyPem = Get-Content -LiteralPath $publicKeyPath -Raw
+  if ($publicKeyPem -notmatch '-----BEGIN PUBLIC KEY-----' -or $publicKeyPem -match 'PRIVATE KEY') {
+    throw 'The device acknowledgement key file must contain public PEM material only.'
+  }
+  $registration = Invoke-AgentApi '/agent/acknowledgement-key' $script:DeviceToken @{ publicKeyPem=$publicKeyPem }
+  if (-not $registration.registered -or -not $registration.fingerprint) {
+    throw 'The API did not confirm this device acknowledgement key registration.'
+  }
+  Write-AgentLog "Device acknowledgement public key registered. Fingerprint=$($registration.fingerprint)"
+}
 function Invoke-PrepareBroker([string]$EnvelopeJson) {
   $envelopeBytes = [Text.Encoding]::UTF8.GetBytes($EnvelopeJson)
   if ($envelopeBytes.Length -lt 2 -or $envelopeBytes.Length -gt 16384) {
@@ -338,6 +353,7 @@ New-Item -ItemType Directory -Path $StatePath -Force | Out-Null
 try {
   $script:Config = Get-Content -LiteralPath $ConfigPath -Raw | ConvertFrom-Json
   Initialize-Enrollment
+  try { Register-DeviceAcknowledgementKey } catch { Write-AgentLog "Protected acknowledgement key registration unavailable: $($_.Exception.Message)" }
   if ($ReleaseOnly) {
     if (Test-Path -LiteralPath $ActiveSessionPath) {
       $saved = Get-Content -LiteralPath $ActiveSessionPath -Raw | ConvertFrom-Json
