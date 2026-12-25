@@ -102,6 +102,10 @@ public sealed class RecoveryReleaseCommandPipeServerTests
 
         Assert.True(server.IsConnected);
         Assert.True(client.IsConnected);
+        Assert.True(RecoveryReleaseCommandPipeServer.IsConfiguredStudentClient(server, currentSid!));
+        Assert.False(RecoveryReleaseCommandPipeServer.IsConfiguredStudentClient(server, OtherSid));
+        Assert.True((RecoveryReleaseCommandPipeServer.BuildPipeMode() &
+            RecoveryReleaseCommandPipeServer.PipeRejectRemoteClientsFlag) != 0);
     }
 
     [Fact]
