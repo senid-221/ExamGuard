@@ -18,7 +18,8 @@ public sealed class ManagedEdgeProcessReleaseCoordinatorTests
 
     private static ManagedEdgeProcessSnapshot Snapshot() =>
         new(Pid, Created, SessionId, EdgePath,
-            $"\"{EdgePath}\" --user-data-dir=\"{ProfilePath}\" --kiosk https://examguard.example");
+            $"\"{EdgePath}\" --user-data-dir=\"{ProfilePath}\" --kiosk https://examguard.example")
+        { OwnerSid = StudentSid };
 
     [Fact]
     public async Task DeniesTerminationWhenReleaseIsNotAuthorized()
