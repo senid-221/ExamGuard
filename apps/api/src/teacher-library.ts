@@ -28,6 +28,8 @@ teacherLibraryRouter.get('/documents', ...teacherOnly, async (req, res, next) =>
       `SELECT b.id, s.id AS "subjectId", b.file_name AS "fileName",
               b.file_size_bytes AS "fileSizeBytes", b.created_at AS "createdAt",
               b.subject_name AS "subjectName", b.title, b.grade_level AS "gradeLevel",
+              coalesce(b.pathway, 'all') AS pathway,
+              coalesce(b.resource_type, 'student_book') AS "resourceType",
               b.publisher, b.edition, b.source_platform AS "sourcePlatform",
               b.source_url AS "sourceUrl", b.curriculum_version AS "curriculumVersion",
               b.unit_topics AS "unitTopics"
@@ -226,7 +228,7 @@ teacherLibraryRouter.post('/exam-chat', ...teacherOnly, async (req, res, next) =
     }
     const generationContent: any[] = [{
       type: 'input_text',
-      text: `Create an examination draft using ONLY the attached official textbooks. Teacher requirements: subject ${spec.data.subject}; grade ${spec.data.gradeLevel}; topic ${spec.data.topic}; unit ${spec.data.unit}; page range ${spec.data.pageRange || 'not specified — use only pages relevant to this topic and unit'}.
+      text: `Create an examination draft using ONLY the attached official textbooks. Teacher requirements: subject ${spec.data.subject}; grade ${spec.data.gradeLevel}; pathway ${spec.data.pathway}; topic ${spec.data.topic}; unit ${spec.data.unit}; page range ${spec.data.pageRange || 'not specified — use only pages relevant to this topic and unit'}.
 Exam settings: title "${spec.data.title || `${spec.data.subject} ${spec.data.gradeLevel} — ${spec.data.topic}`}", duration ${spec.data.durationMinutes} minutes, exactly ${spec.data.questionCount} questions, difficulty ${spec.data.difficulty}, allowed question types ${spec.data.questionTypes.join(', ')}.
 Use the unit/topic classification metadata and inspect the attached PDF content to locate relevant material. Do not use outside knowledge. If the requested unit/topic is not covered by these books, do not invent questions; explain the gap in sourceNotes. Follow the requested question count and allowed types, distributing types sensibly. Include four options and one correct answer for multiple choice; correct answer for true/false; model answer and marking points for short-answer/essay. Include sourceReference with the actual book title and PDF page number if identifiable; otherwise write "Page not identified". Never invent page numbers or quotes. Allocate marks appropriate to difficulty and question type. The result is a draft for teacher review and must never be published automatically.
 
