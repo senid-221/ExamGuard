@@ -21,18 +21,22 @@ function Assert([bool]$Condition, [string]$Message) {
 
 function Wait-ForPipe([string]$Name, [int]$TimeoutSeconds = 15) {
   $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
+  $lastError = 'No connection attempt was made.'
   do {
     $client = [System.IO.Pipes.NamedPipeClientStream]::new('.', $Name, [System.IO.Pipes.PipeDirection]::InOut)
     try {
       $client.Connect(500)
       return
     } catch {
+      $lastError = $_.Exception.GetType().FullName + ': ' + $_.Exception.Message
       Start-Sleep -Milliseconds 250
     } finally {
       $client.Dispose()
     }
   } while ([DateTime]::UtcNow -lt $deadline)
-  throw "Named pipe '$Name' did not accept a local client before timeout."
+  $visiblePipes = @()
+  try { $visiblePipes = @(Get-ChildItem -Path '\\.\pipe\' -ErrorAction Stop | ForEach-Object { $_.Name } | Where-Object { $_ -like '*ExamGuard*' }) } catch { $visiblePipes = @('Pipe enumeration failed: ' + $_.Exception.Message) }
+  throw "Named pipe '$Name' did not accept a local client before timeout. Last error: $lastError. Visible ExamGuard pipes: $($visiblePipes -join ', ') ."
 }
 
 $createdStudent = $false
