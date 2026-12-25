@@ -41,6 +41,20 @@ public sealed class RecoveryTransactionRestoreExecutorTests
     }
 
     [Fact]
+    public async Task RefusesRestoreBeforeAnyMutationWhenCurrentWindowsStateDiffersFromExamGuardLockdown()
+    {
+        var calls = new List<string>();
+        var executor = CreateExecutor(new IRecoveryPolicyRestoreAdapter[]
+        {
+            new FakeAdapter("AssignedAccess", calls),
+            new PreflightRejectingAdapter("KeyboardFilter", calls)
+        });
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            executor.RestoreAsync(Request(), CancellationToken.None));
+        Assert.Empty(calls);
+    }
+
+    [Fact]
     public async Task RecordsEachAdapterRestoreAndVerificationProgressBeforeContinuing()
     {
         var progress = new InMemoryProgressStore();
@@ -419,6 +433,8 @@ public sealed class RecoveryTransactionRestoreExecutorTests
     private sealed class ThrowingRestoreAdapter(string adapterId, List<string> calls) : IRecoveryPolicyRestoreAdapter
     {
         public string AdapterId => adapterId;
+        public Task<bool> IsCurrentLockdownStateAsync(JsonElement originalState, CancellationToken cancellationToken) =>
+            Task.FromResult(true);
         public Task RestoreBaselineAsync(JsonElement originalState, CancellationToken cancellationToken)
         {
             calls.Add("restore:" + adapterId);
@@ -432,6 +448,8 @@ public sealed class RecoveryTransactionRestoreExecutorTests
         : IRecoveryPolicyRestoreAdapter
     {
         public string AdapterId => adapterId;
+        public Task<bool> IsCurrentLockdownStateAsync(JsonElement originalState, CancellationToken cancellationToken) =>
+            Task.FromResult(true);
 
         public Task RestoreBaselineAsync(JsonElement originalState, CancellationToken cancellationToken)
         {
@@ -446,10 +464,27 @@ public sealed class RecoveryTransactionRestoreExecutorTests
         }
     }
 
+    private sealed class PreflightRejectingAdapter(string adapterId, List<string> calls)
+        : IRecoveryPolicyRestoreAdapter
+    {
+        public string AdapterId => adapterId;
+        public Task<bool> IsCurrentLockdownStateAsync(JsonElement originalState, CancellationToken cancellationToken) =>
+            Task.FromResult(false);
+        public Task RestoreBaselineAsync(JsonElement originalState, CancellationToken cancellationToken)
+        {
+            calls.Add("restore:" + adapterId);
+            return Task.CompletedTask;
+        }
+        public Task<bool> VerifyBaselineAsync(JsonElement originalState, CancellationToken cancellationToken) =>
+            Task.FromResult(true);
+    }
+
     private sealed class FakeAdapter(string adapterId, List<string> order, bool verify = true)
         : IRecoveryPolicyRestoreAdapter
     {
         public string AdapterId => adapterId;
+        public Task<bool> IsCurrentLockdownStateAsync(JsonElement originalState, CancellationToken cancellationToken) =>
+            Task.FromResult(true);
 
         public Task RestoreBaselineAsync(JsonElement originalState, CancellationToken cancellationToken)
         {
