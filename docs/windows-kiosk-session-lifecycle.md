@@ -19,7 +19,7 @@ The security boundary and required signed prepare/acknowledgement protocol are s
 
 ### Protected recovery baseline integration status
 
-The Protected Recovery Service currently has a registered, read-only baseline capture factory, but the student API route `POST /api/kiosk/sessions/start` and the interactive kiosk agent do not yet invoke it. Therefore a newly created `kiosk_sessions` row is **not proof** that a protected Windows recovery transaction exists. Do not describe the current exam-start flow as protected by Assigned Access / Keyboard Filter rollback, and do not enable full Windows lockdown on this basis.
+The API/Agent implementation now includes the prepare/acknowledgement sequence in the feature branch: a pending request is reserved, a signed PrepareSession envelope is relayed to the LocalSystem broker, and the API verifies the device-signed baseline acknowledgement before creating an active `kiosk_sessions` row. This flow is not production-ready until migration 042 and the server signing key/public key provisioning are completed and Windows acceptance tests pass. Baseline capture is read-only and does not apply Assigned Access or Keyboard Filter policies. Do not describe this as full Windows lockdown.
 
 Before a future exam session may be treated as recovery-protected, the implementation must complete this ordered handshake:
 
