@@ -125,7 +125,7 @@ export function TeacherBookLibrary({ accessToken }: { accessToken: string }) {
       <span className="module-icon"><BookOpen size={19}/></span>
       <div className="module-heading-copy">
         <h2>AI Textbook Library</h2>
-        <p>Shyiramo ibitabo by’amasomo wigisha. AI izabikoresha nk’amasoko yo gukora ibibazo, ibisubizo n’imyitozo ijyanye na Rwanda CBC.</p>
+        <p>Shyiramo PDF z’amasomo wigisha kugira ngo AI izifashishe mu gutegura ibizamini n’imyitozo.</p>
       </div>
       <button type="button" className="text-button" onClick={() => void refresh()} disabled={loading || busy} aria-label="Refresh textbook library"><RefreshCw size={16}/></button>
     </div>
@@ -136,7 +136,7 @@ export function TeacherBookLibrary({ accessToken }: { accessToken: string }) {
     <div className="teacher-book-upload-panel">
       <div className="teacher-book-upload-heading">
         <div><Sparkles size={18}/><b>Ongeramo igitabo gishya</b></div>
-        <span><ShieldCheck size={14}/> Teacher access</span>
+        <span><ShieldCheck size={14}/> Abarimu gusa</span>
       </div>
       <p>Hitamo isomo wigisha, icyiciro n’igitabo. PDF igomba kuba iri munsi ya 50 MB.</p>
       {subjects.length ? <div className="teacher-book-form-grid">
@@ -185,6 +185,6 @@ export function TeacherBookLibrary({ accessToken }: { accessToken: string }) {
         {officialDocuments.map(doc => <div className="teacher-book-row" key={doc.id}><BookOpen size={17}/><span><b>{doc.title || doc.fileName}</b><small>{doc.subjectName} · {doc.gradeLevel || 'All grades'} · {doc.sourcePlatform || 'Official resource'}</small>{doc.unitTopics && <small>Topics: {doc.unitTopics}</small>}</span></div>)}
       </div> : <p className="muted">Nta bitabo bya REB/NESA byemejwe muri central library biraboneka.</p>}
     </div>
-    <p className="muted">AI Exam Assistant izajya ihuza igitabo n’isomo, class, topic na unit. Ibibazo byose AI ikora biguma ari draft kugeza Teacher abyemeje.</p>
+    <p className="muted">AI ihuza igitabo n’isomo, icyiciro na topic. Ibibazo ikoze biguma muri Draft kugeza Teacher abyemeje.</p>
   </section>;
 }
