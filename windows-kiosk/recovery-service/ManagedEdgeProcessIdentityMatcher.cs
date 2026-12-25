@@ -11,7 +11,10 @@ public sealed record ManagedEdgeProcessBinding(
     DateTimeOffset ProcessCreatedAtUtc,
     int WindowsSessionId,
     string ExecutablePath,
-    string IsolatedProfilePath);
+    string IsolatedProfilePath)
+{
+    public string OwnerSid { get; init; } = "";
+}
 
 /// <summary>
 /// Fresh process metadata collected by the privileged recovery service.
@@ -48,7 +51,8 @@ public static class ManagedEdgeProcessIdentityMatcher
 
         if (binding!.ProcessId != process!.ProcessId ||
             binding.WindowsSessionId != process.WindowsSessionId ||
-            binding.ProcessCreatedAtUtc.ToUniversalTime() != process.ProcessCreatedAtUtc.ToUniversalTime())
+            binding.ProcessCreatedAtUtc.ToUniversalTime() != process.ProcessCreatedAtUtc.ToUniversalTime() ||
+            !string.Equals(binding.OwnerSid, process.OwnerSid, StringComparison.Ordinal))
             return false;
 
         if (!TryNormalizeAbsolutePath(binding.ExecutablePath, out var expectedExecutable) ||
@@ -70,6 +74,7 @@ public static class ManagedEdgeProcessIdentityMatcher
         binding.ProcessId > 0 &&
         binding.WindowsSessionId >= 0 &&
         binding.ProcessCreatedAtUtc.Offset == TimeSpan.Zero &&
+        IsValidSid(binding.OwnerSid) &&
         !string.IsNullOrWhiteSpace(binding.ExecutablePath) &&
         !string.IsNullOrWhiteSpace(binding.IsolatedProfilePath);
 
@@ -78,9 +83,15 @@ public static class ManagedEdgeProcessIdentityMatcher
         process.ProcessId > 0 &&
         process.WindowsSessionId >= 0 &&
         process.ProcessCreatedAtUtc.Offset == TimeSpan.Zero &&
+        IsValidSid(process.OwnerSid) &&
         !string.IsNullOrWhiteSpace(process.ExecutablePath) &&
         !string.IsNullOrWhiteSpace(process.CommandLine) &&
         process.CommandLine.Length <= 32 * 1024;
+
+    private static bool IsValidSid(string value) =>
+        !string.IsNullOrWhiteSpace(value) &&
+        Regex.IsMatch(value, @"^S-1-5-21-(?:[0-9]+-){3}[0-9]+$",
+            RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
 
     private static bool TryGetSingleUserDataDirectory(string commandLine, out string path)
     {
