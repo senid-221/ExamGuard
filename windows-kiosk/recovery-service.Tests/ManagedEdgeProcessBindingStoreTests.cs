@@ -86,6 +86,18 @@ public sealed class ManagedEdgeProcessBindingStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task RejectsBindingWithoutVerifiedOwnerSid()
+    {
+        var changed = Record() with
+        {
+            Binding = Record().Binding with { OwnerSid = "" }
+        };
+
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            NewStore().AcceptVerifiedAsync(changed, CancellationToken.None));
+    }
+
+    [Fact]
     public async Task RejectsNonEdgeExecutable()
     {
         var changed = Record() with
