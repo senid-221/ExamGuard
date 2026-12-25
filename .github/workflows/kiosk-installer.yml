@@ -30,9 +30,39 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Set up .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
       - name: Assemble self-contained kiosk package
         shell: pwsh
         run: node scripts/build-kiosk-installer.mjs
+      - name: Build and test Protected Recovery Service
+        shell: pwsh
+        run: |
+          dotnet restore .\windows-kiosk\recovery-service\ExamGuard.RecoveryService.csproj
+          dotnet build .\windows-kiosk\recovery-service\ExamGuard.RecoveryService.csproj --configuration Release --no-restore
+          dotnet test .\windows-kiosk\recovery-service.Tests\ExamGuard.RecoveryService.Tests.csproj --configuration Release
+      - name: Publish Protected Recovery Service pilot package
+        shell: pwsh
+        run: |
+          $publish = Join-Path $PWD "dist/recovery-service"
+          $installerOutput = Join-Path $PWD "dist/installer"
+          New-Item -ItemType Directory -Force $publish, $installerOutput | Out-Null
+          dotnet publish .\windows-kiosk\recovery-service\ExamGuard.RecoveryService.csproj --configuration Release --runtime win-x64 --self-contained false --output $publish
+          if ($LASTEXITCODE -ne 0) { throw "Recovery Service publish failed: $LASTEXITCODE" }
+          Copy-Item .\windows-kiosk\Install-ExamGuard-RecoveryService.ps1 $publish
+          Copy-Item .\windows-kiosk\recovery-service\INSTALLATION.md $publish
+          Copy-Item .\windows-kiosk\recovery-service\README.md $publish
+          @(
+            "PILOT PREPARATION PACKAGE - NOT FOR PRODUCTION LOCKDOWN",
+            "",
+            "This package installs the read-only baseline preparation service only.",
+            "It does not enable Windows kiosk lockdown and does not execute policy restoration.",
+            "Migration 042, server signing-key provisioning, and Windows 10/11 acceptance tests remain required.",
+            "Use only on a disposable Windows test VM and follow INSTALLATION.md."
+          ) | Set-Content -LiteralPath (Join-Path $publish "PILOT-STATUS.txt") -Encoding UTF8
+          Compress-Archive -Path (Join-Path $publish "*") -DestinationPath (Join-Path $installerOutput "ExamGuard-RecoveryService-Pilot.zip") -Force
       - name: Install Inno Setup
         shell: pwsh
         run: choco install innosetup --yes --no-progress
@@ -89,6 +119,13 @@ jobs:
         with:
           name: ExamGuard-Windows-Installer
           path: dist/installer/ExamGuard_Setup.exe
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload Recovery Service pilot package
+        uses: actions/upload-artifact@v4
+        with:
+          name: ExamGuard-RecoveryService-Pilot
+          path: dist/installer/ExamGuard-RecoveryService-Pilot.zip
           if-no-files-found: error
           retention-days: 30
       - name: Publish installer EXE for Platform Admin downloads
