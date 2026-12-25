@@ -102,6 +102,14 @@ public sealed class RecoveryReleaseCommandPipeServerTests
 
         Assert.True(server.IsConnected);
         Assert.True(client.IsConnected);
+
+        // RunAsClient requires the server to read at least one byte first.
+        await client.WriteAsync(new byte[] { 0x7B });
+        var probe = new byte[1];
+        var bytesRead = await server.ReadAsync(probe);
+        Assert.Equal(1, bytesRead);
+        Assert.Equal(0x7B, probe[0]);
+
         Assert.True(RecoveryReleaseCommandPipeServer.IsConfiguredStudentClient(server, currentSid!));
         Assert.False(RecoveryReleaseCommandPipeServer.IsConfiguredStudentClient(server, OtherSid));
         Assert.True((RecoveryReleaseCommandPipeServer.BuildPipeMode() &
