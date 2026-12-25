@@ -43,10 +43,25 @@ export function KioskExamActivation({ accessToken, attemptId, onActivated }: Pro
         throw new Error(acknowledgement.ErrorCode || acknowledgement.error || 'Windows Recovery Service did not capture the required baseline.');
       }
 
+      const acknowledgementForApi = {
+        Status: acknowledgement.Status,
+        CommandId: acknowledgement.CommandId,
+        Command: acknowledgement.Command,
+        ErrorCode: acknowledgement.ErrorCode,
+        CurrentState: acknowledgement.CurrentState,
+        BaselineSha256: acknowledgement.BaselineSha256,
+        TransactionId: acknowledgement.TransactionId,
+        DeviceId: acknowledgement.DeviceId,
+        SessionId: acknowledgement.SessionId,
+        AttemptId: acknowledgement.AttemptId,
+        JournalSequence: acknowledgement.JournalSequence,
+        JournalEntrySha256: acknowledgement.JournalEntrySha256,
+        AcknowledgementSignature: acknowledgement.AcknowledgementSignature
+      };
       const verifiedResponse = await fetch(`${API}/api/kiosk/sessions/acknowledge`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sessionId: preparation.sessionId, acknowledgement })
+        body: JSON.stringify({ sessionId: preparation.sessionId, acknowledgement: acknowledgementForApi })
       });
       const verified = await verifiedResponse.json().catch(() => ({}));
       if (!verifiedResponse.ok || !verified.verified) {
