@@ -10,7 +10,7 @@ const uploadSchema = z.object({
   subjectId: uuid,
   fileName: z.string().trim().min(1).max(180),
   mimeType: z.literal('application/pdf'),
-  base64: z.string().min(100).max(16_777_216)
+  base64: z.string().min(100).max(70_000_000)
 });
 const generateSchema = z.object({
   subjectId: uuid,
