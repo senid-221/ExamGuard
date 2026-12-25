@@ -33,7 +33,7 @@ The API includes email/password login, signed bearer access tokens, a `/api/auth
 
 Before running the API:
 1. Copy `apps/api/.env.example` to `apps/api/.env` and set `DATABASE_URL`, `JWT_SECRET` (32+ random characters), `WEB_ORIGIN`, and `IDENTITY_ENCRYPTION_KEY` (64 hex characters from `openssl rand -hex 32`). Keep all backend secrets in the API environment only.\n2. Copy `apps/web/.env.example` to `apps/web/.env` and set `VITE_API_URL` to the API base URL (locally `http://localhost:4000`; in production, use the deployed API's HTTPS URL). Never put backend secrets in `VITE_*` variables.
-3. Apply `database/schema.sql`, then migrations `002_tenant_row_level_security.sql` through `024_kiosk_audit_event_schema_alignment.sql` in numerical order using a database administrator. Migration 013 is required for Windows Kiosk device enrollment, one-time enrollment tokens, kiosk sessions, and audit events.
+3. Apply `database/schema.sql`, then migrations `002_tenant_row_level_security.sql` through `040_teacher_ai_textbook_library.sql` in numerical order using a database administrator. Migration 013 is required for Windows Kiosk device enrollment, one-time enrollment tokens, kiosk sessions, and audit events.
 4. Grant your database login role membership in `examguard_app`; use that role in `DATABASE_URL`. The migration's auth lookup function is owned by a dedicated BYPASSRLS role and exposes only a single email lookup to the app role.
 5. Create institution and user records through a trusted provisioning process, storing passwords with bcrypt. There is deliberately no public self-registration endpoint yet.
 

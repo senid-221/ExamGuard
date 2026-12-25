@@ -105,11 +105,17 @@ teacherLibraryRouter.post('/exam-chat', ...teacherOnly, async (req, res, next) =
               coalesce(pathway,'all') AS pathway, coalesce(resource_type,'student_book') AS "resourceType"
        FROM platform_textbooks WHERE is_published=true AND grade_level IS NOT NULL
          AND coalesce(resource_type,'student_book')='student_book'
-       ORDER BY subject_name, grade_level, pathway`
+       UNION
+       SELECT DISTINCT s.name AS "subjectName", d.grade_level AS "gradeLevel",
+              'all' AS pathway, 'student_book' AS "resourceType"
+       FROM teacher_reference_documents d
+       JOIN subjects s ON s.id=d.subject_id AND s.institution_id=d.institution_id
+       WHERE d.institution_id=$1 AND d.grade_level IS NOT NULL
+       ORDER BY "subjectName", "gradeLevel", pathway`
     ));
     if (!catalog.rowCount) {
       return res.json({
-        reply: 'The approved textbook catalog is not populated yet. Please contact the Platform Admin while the official REB e-Learning and NESA resources are being classified.',
+        reply: 'No textbooks are available yet for AI exam generation. Upload a PDF for one of your subjects in the AI Textbook Library, then try again.',
         ready: false, examSpec: null, draft: null, groundedIn: [], teacherApprovalRequired: true
       });
     }
@@ -200,35 +206,52 @@ teacherLibraryRouter.post('/exam-chat', ...teacherOnly, async (req, res, next) =
        LIMIT 3`,
       [spec.data.subject, spec.data.gradeLevel, spec.data.pathway, spec.data.unit, spec.data.topic]
     ));
-    if (!selected.rowCount) {
+    const teacherDocs = await withTenant(req.user!.institutionId!, client => client.query(
+      `SELECT d.id, d.title, d.file_name, d.file_data, s.name AS subject_name,
+              d.grade_level, 'Teacher upload'::text AS source_platform,
+              NULL::text AS source_url, d.unit_topics
+       FROM teacher_reference_documents d
+       JOIN subjects s ON s.id=d.subject_id AND s.institution_id=d.institution_id
+       WHERE d.institution_id=$1
+         AND lower(s.name)=lower($2)
+         AND (lower(d.grade_level)=lower($3) OR d.grade_level IS NULL OR d.grade_level='')
+       ORDER BY
+         CASE WHEN lower(d.grade_level)=lower($3) THEN 0 ELSE 1 END,
+         CASE WHEN coalesce(d.unit_topics,'') ILIKE '%' || $4 || '%' THEN 0 ELSE 1 END,
+         d.created_at DESC
+       LIMIT 3`,
+      [req.user!.institutionId, spec.data.subject, spec.data.gradeLevel, spec.data.topic]
+    ));
+    const selectedBooks = [...teacherDocs.rows, ...selected.rows].slice(0, 5);
+    if (!selectedBooks.length) {
       return res.json({
-        reply: `I could not find an approved textbook classified for ${spec.data.subject} — ${spec.data.gradeLevel}. I will not use an unrelated book. Please ask the Platform Admin to add or classify the official resource for this class and subject.`,
+        reply: `I could not find an approved textbook classified for ${spec.data.subject} — ${spec.data.gradeLevel}. I will not use an unrelated book. Please upload a textbook for this subject and class in your AI Textbook Library, or ask your school to provide an approved resource.`,
         ready: false, examSpec: spec.data, draft: null, groundedIn: [], teacherApprovalRequired: true
       });
     }
 
-    const sourceList = selected.rows.map((book: any) => ({
+    const sourceList = selectedBooks.map((book: any) => ({
       title: book.title, source: book.source_platform, url: book.source_url,
       grade: book.grade_level, subject: book.subject_name
     }));
 
     if (!parsed.data.approveBlueprint) {
       return res.json({
-        reply: 'I found matching official textbook resources. Please review and approve this exam blueprint before I generate the questions.',
+        reply: 'I found matching textbooks for this subject and class. Please review and approve this exam blueprint before I generate the questions.',
         ready: true, blueprintReady: true, examSpec: spec.data, draft: null,
-        groundedIn: selected.rows.map((book: any) => book.title + ' (' + book.source_platform + ')'),
+        groundedIn: selectedBooks.map((book: any) => book.title + ' (' + book.source_platform + ')'),
         sources: sourceList,
         teacherApprovalRequired: true
       });
     }
 
-    const textbookBytes = selected.rows.reduce((total: number, book: any) => total + Buffer.from(book.file_data).length, 0);
-    if (textbookBytes > 18 * 1024 * 1024) {
+    const textbookBytes = selectedBooks.reduce((total: number, book: any) => total + Buffer.from(book.file_data).length, 0);
+    if (textbookBytes > 50 * 1024 * 1024) {
       return res.status(413).json({ error: 'TEXTBOOK_CONTEXT_TOO_LARGE' });
     }
     const generationContent: any[] = [{
       type: 'input_text',
-      text: `Create an examination draft using ONLY the attached official textbooks. Teacher requirements: subject ${spec.data.subject}; grade ${spec.data.gradeLevel}; pathway ${spec.data.pathway}; topic ${spec.data.topic}; unit ${spec.data.unit}; page range ${spec.data.pageRange || 'not specified — use only pages relevant to this topic and unit'}.
+      text: `Create an examination draft using ONLY the attached teacher-uploaded or approved official textbooks. Teacher requirements: subject ${spec.data.subject}; grade ${spec.data.gradeLevel}; pathway ${spec.data.pathway}; topic ${spec.data.topic}; unit ${spec.data.unit}; page range ${spec.data.pageRange || 'not specified — use only pages relevant to this topic and unit'}.
 Exam settings: title "${spec.data.title || `${spec.data.subject} ${spec.data.gradeLevel} — ${spec.data.topic}`}", duration ${spec.data.durationMinutes} minutes, exactly ${spec.data.questionCount} questions, difficulty ${spec.data.difficulty}, allowed question types ${spec.data.questionTypes.join(', ')}.
 Use the unit/topic classification metadata and inspect the attached PDF content to locate relevant material. Do not use outside knowledge. If the requested unit/topic is not covered by these books, do not invent questions; explain the gap in sourceNotes. Follow the requested question count and allowed types, distributing types sensibly. Include four options and one correct answer for multiple choice; correct answer for true/false; model answer and marking points for short-answer/essay. Include sourceReference with the actual book title and PDF page number if identifiable; otherwise write "Page not identified". Never invent page numbers or quotes. Allocate marks appropriate to difficulty and question type. The result is a draft for teacher review and must never be published automatically.
 
@@ -241,7 +264,7 @@ ${JSON.stringify(sourceList)}
 Return JSON only:
 {"title":"...","instructions":"...","durationMinutes":${spec.data.durationMinutes},"questions":[{"type":"multiple_choice|true_false|short_answer|essay","question":"...","options":["..."],"correctAnswer":"...","modelAnswer":"...","markingPoints":["..."],"sourceReference":"book title and page","points":1}],"sourceNotes":["..."]}`
     }];
-    for (const book of selected.rows) generationContent.push({
+    for (const book of selectedBooks) generationContent.push({
       type: 'input_file',
       filename: book.file_name,
       file_data: `data:application/pdf;base64,${Buffer.from(book.file_data).toString('base64')}`
@@ -282,9 +305,9 @@ Return JSON only:
       }
     }
     res.json({
-      reply: `I found ${selected.rows.length} matching official textbook(s) for ${spec.data.subject} — ${spec.data.gradeLevel}, and prepared a draft from the requested unit. Please review every question and source reference before using it.`,
+      reply: `I found ${selectedBooks.length} matching textbook(s) for ${spec.data.subject} — ${spec.data.gradeLevel}, and prepared a draft from the requested unit. Please review every question and source reference before using it.`,
       ready: true, examSpec: spec.data, draft,
-      groundedIn: selected.rows.map((book: any) => book.title + ' (' + book.source_platform + ')'),
+      groundedIn: selectedBooks.map((book: any) => book.title + ' (' + book.source_platform + ')'),
       sources: sourceList,
       teacherApprovalRequired: true
     });
@@ -307,13 +330,20 @@ teacherLibraryRouter.post('/generate-questions', ...teacherOnly, async (req, res
          WHERE is_published=true AND lower(subject_name)=lower($1) AND id=ANY($2::uuid[])`,
         [subject.rows[0].name, input.documentIds]
       );
-      return { subjectName: subject.rows[0].name, rows: result.rows };
+      const teacherDocs = await client.query(
+        `SELECT id,file_name,file_data,$3::text AS subject_name
+         FROM teacher_reference_documents
+         WHERE institution_id=$1 AND subject_id=$2 AND id=ANY($4::uuid[])`,
+        [req.user!.institutionId, input.subjectId, subject.rows[0].name, input.documentIds]
+      );
+      const rows = [...result.rows, ...teacherDocs.rows];
+      return { subjectName: subject.rows[0].name, rows };
     });
     if (!docs) return res.status(404).json({ error: 'SUBJECT_NOT_FOUND' });
     if (docs.rows.length !== input.documentIds.length) return res.status(400).json({ error: 'REFERENCE_DOCUMENTS_NOT_FOUND' });
     const content: any[] = [{ type: 'input_text', text:
       `Create exactly ${input.questionCount} draft examination questions for subject "${docs.subjectName}", topic "${input.topic}", unit "${input.unit}". Difficulty: ${input.difficulty}. Allowed types: ${input.questionTypes.join(', ')}.
-Use ONLY the attached teacher-provided PDF textbooks as the factual source. Do not use outside knowledge or invent facts. If the books do not contain enough information for a question, do not create that question; explain the gap in sourceNotes. Keep wording age-appropriate. For multiple choice, provide four options and one correct answer. For true/false, provide the correct boolean. For short answer and essay, provide a model answer and marking points. Return JSON: {"questions":[{"type":"...","question":"...","options":["..."],"correctAnswer":"...","modelAnswer":"...","markingPoints":["..."],"sourceReference":"book name and page if visible","points":1}],"sourceNotes":["..."]}. Questions are drafts for teacher review, never publish them.` }];
+Use ONLY the attached teacher-uploaded or approved official PDF textbooks as the factual source. Do not use outside knowledge or invent facts. If the books do not contain enough information for a question, do not create that question; explain the gap in sourceNotes. Keep wording age-appropriate. For multiple choice, provide four options and one correct answer. For true/false, provide the correct boolean. For short answer and essay, provide a model answer and marking points. Return JSON: {"questions":[{"type":"...","question":"...","options":["..."],"correctAnswer":"...","modelAnswer":"...","markingPoints":["..."],"sourceReference":"book name and page if visible","points":1}],"sourceNotes":["..."]}. Questions are drafts for teacher review, never publish them.` }];
     for (const doc of docs.rows) content.push({
       type: 'input_file',
       filename: doc.file_name,
