@@ -21,8 +21,8 @@ export async function bootstrapPlatformAdmin(): Promise<void> {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     throw new Error('PLATFORM_ADMIN_EMAIL must be a valid email address.');
   }
-  if (password.length < 14 || password.length > 200) {
-    throw new Error('PLATFORM_ADMIN_PASSWORD must be between 14 and 200 characters.');
+  if (password.length < 8 || password.length > 200) {
+    throw new Error('PLATFORM_ADMIN_PASSWORD must be between 8 and 200 characters.');
   }
   if (!platformPool) {
     throw new Error('PLATFORM_DATABASE_URL is required when Platform Admin bootstrap environment variables are configured.');
