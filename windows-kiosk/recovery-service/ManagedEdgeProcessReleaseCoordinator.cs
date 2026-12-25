@@ -1,4 +1,3 @@
-using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
@@ -120,7 +119,6 @@ public sealed class WindowsManagedEdgeProcessController : IManagedEdgeProcessCon
     private const uint ProcessTerminate = 0x0001;
     private const uint ProcessQueryLimitedInformation = 0x1000;
     private const uint Synchronize = 0x00100000;
-    private const uint WaitObject0 = 0;
     private const uint WaitTimeout = 0x00000102;
     private readonly IReadOnlyCommandRunner _runner;
 
