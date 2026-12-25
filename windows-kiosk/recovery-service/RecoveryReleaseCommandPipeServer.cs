@@ -156,14 +156,17 @@ public sealed class RecoveryReleaseCommandPipeServer : BackgroundService
 
     private async Task HandleClientAsync(NamedPipeServerStream pipe, CancellationToken stoppingToken)
     {
-        if (!IsConfiguredStudentClient(pipe, _studentSid))
-            throw new UnauthorizedAccessException("Release command broker caller SID is not the configured interactive account.");
-
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
         timeout.CancelAfter(ClientIoTimeout);
         try
         {
+            // Windows named-pipe impersonation is available only after the server
+            // has read client data. Read one bounded protocol frame first, then
+            // authenticate the connected caller before parsing or dispatching it.
             var bytes = await RecoveryPipeProtocol.ReadFrameAsync(pipe, timeout.Token);
+            if (!IsConfiguredStudentClient(pipe, _studentSid))
+                throw new UnauthorizedAccessException("Release command broker caller SID is not the configured interactive account.");
+
             var json = new UTF8Encoding(false, true).GetString(bytes);
             var verified = await _verifier.VerifyAndReserveAsync(json, timeout.Token);
             if (!IsReleaseCommand(verified.Payload.Command))
