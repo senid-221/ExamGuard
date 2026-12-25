@@ -25,6 +25,7 @@ $script:DeviceId = $null
 $script:Config = $null
 $script:Listener = $null
 $script:EdgePath = $null
+$script:AckKeyRegistered = $false
 
 function Write-AgentLog([string]$Message) {
   Add-Content -LiteralPath $LogPath -Value "$(Get-Date -Format o) $Message" -Encoding UTF8
@@ -237,6 +238,7 @@ function Register-DeviceAcknowledgementKey {
   if (-not $registration.registered -or -not $registration.fingerprint) {
     throw 'The API did not confirm this device acknowledgement key registration.'
   }
+  $script:AckKeyRegistered = $true
   Write-AgentLog "Device acknowledgement public key registered. Fingerprint=$($registration.fingerprint)"
 }
 function Invoke-PrepareBroker([string]$EnvelopeJson) {
@@ -395,6 +397,9 @@ try {
     if (([DateTimeOffset]::UtcNow - $script:LastHeartbeat).TotalSeconds -ge 15) {
       try {
         Retry-PendingRelease
+        if (-not $script:AckKeyRegistered -and (Test-Path -LiteralPath (Join-Path $env:ProgramData 'ExamGuard\DeviceIdentity\ack-public.pem'))) {
+          try { Register-DeviceAcknowledgementKey } catch { Write-AgentLog "Acknowledgement key registration retry failed: $($_.Exception.Message)" }
+        }
         $agentState = if ($script:ActiveSessionId) { 'active' } else { 'idle' }
         $reply = Invoke-AgentApi '/agent/heartbeat' $script:DeviceToken @{ agentState=$agentState; sessionId=$script:ActiveSessionId }
         $script:LastHeartbeat = [DateTimeOffset]::UtcNow
