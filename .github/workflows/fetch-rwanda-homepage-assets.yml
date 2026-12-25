@@ -1,0 +1,48 @@
+name: Fetch Rwanda homepage photos
+
+on:
+  push:
+    branches: [assets/rwanda-homepage-photos]
+    paths:
+      - ".github/workflows/fetch-rwanda-homepage-assets.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  fetch-and-commit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout branch
+        uses: actions/checkout@v4
+        with:
+          ref: assets/rwanda-homepage-photos
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Download original Rwanda photos
+        run: |
+          set -euo pipefail
+          mkdir -p apps/web/public/eg-assets
+          curl --fail --location --retry 3 --retry-delay 2 \
+            'https://upload.wikimedia.org/wikipedia/commons/9/91/Kagugu_Classroom_%284844912130%29.jpg' \
+            --output apps/web/public/eg-assets/students-computer-exam.jpg
+          curl --fail --location --retry 3 --retry-delay 2 \
+            'https://upload.wikimedia.org/wikipedia/commons/f/f2/OLPC_Laptops_at_school_in_Rwanda2.jpg' \
+            --output apps/web/public/eg-assets/teacher-computer-class.jpg
+          file apps/web/public/eg-assets/*.jpg
+          test -s apps/web/public/eg-assets/students-computer-exam.jpg
+          test -s apps/web/public/eg-assets/teacher-computer-class.jpg
+          file apps/web/public/eg-assets/students-computer-exam.jpg | grep -E 'JPEG image data|JPEG image'
+          file apps/web/public/eg-assets/teacher-computer-class.jpg | grep -E 'JPEG image data|JPEG image'
+      - name: Add photo credits and commit assets
+        run: |
+          set -euo pipefail
+          cat > apps/web/public/eg-assets/PHOTO-CREDITS.md <<'EOF'
+          # Rwanda classroom photos
+
+          - `students-computer-exam.jpg` — Kagugu Classroom, Kigali, Rwanda. Photo by Brian Jordan / One Laptop per Child. Licensed under [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/). Source: https://commons.wikimedia.org/wiki/File:Kagugu_Classroom_(4844912130).jpg
+          - `teacher-computer-class.jpg` — OLPC Laptops at school in Rwanda. Photo by RudolfSimon. Licensed under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Source: https://commons.wikimedia.org/wiki/File:OLPC_Laptops_at_school_in_Rwanda2.jpg
+          EOF
+          rm .github/workflows/fetch-rwanda-homepage-assets.yml
+          git add apps/web/public/eg-assets .github/workflows/fetch-rwanda-homepage-assets.yml
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Add original Rwanda classroom photos to public assets'
+          git push origin HEAD:assets/rwanda-homepage-photos
