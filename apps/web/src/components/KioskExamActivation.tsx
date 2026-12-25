@@ -26,10 +26,34 @@ export function KioskExamActivation({ accessToken, attemptId, onActivated }: Pro
         headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ attemptId, deviceId: device.deviceId, challenge, challengeSignature: device.challengeSignature })
       });
-      const session = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(session.message || session.error || 'Could not start the Windows kiosk session.');
-      const sessionId = session.session?.id;
-      if (!sessionId) throw new Error('The server did not create a kiosk session.');
+      const preparation = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(preparation.message || preparation.error || 'Could not prepare protected Windows recovery.');
+      if (!preparation.sessionId || !preparation.prepareEnvelope) throw new Error('The server did not issue a protected preparation request.');
+
+      setStatus('Capturing and verifying the Windows recovery baseline…');
+      const localPrepare = await fetch('http://127.0.0.1:17831/prepare-session', {
+        method: 'POST',
+        mode: 'cors',
+        cache: 'no-store',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(preparation.prepareEnvelope)
+      });
+      const acknowledgement = await localPrepare.json().catch(() => ({}));
+      if (!localPrepare.ok || acknowledgement.Status !== 'BaselineCaptured') {
+        throw new Error(acknowledgement.ErrorCode || acknowledgement.error || 'Windows Recovery Service did not capture the required baseline.');
+      }
+
+      const verifiedResponse = await fetch(`${API}/api/kiosk/sessions/acknowledge`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sessionId: preparation.sessionId, acknowledgement })
+      });
+      const verified = await verifiedResponse.json().catch(() => ({}));
+      if (!verifiedResponse.ok || !verified.verified) {
+        throw new Error(verified.message || verified.error || 'The API could not verify the Windows recovery acknowledgement.');
+      }
+      const sessionId = verified.session?.id;
+      if (!sessionId) throw new Error('The API did not create a verified kiosk session.');
       setStatus('Waiting for Windows Kiosk to secure this device…');
       let ready = false;
       for (let i = 0; i < 60; i++) {
