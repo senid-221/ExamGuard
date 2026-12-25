@@ -139,6 +139,7 @@ function Import-RsaPublicKeyPem([string]$Path) {
   $offset = 0
   $outer = Read-DerElement $der ([ref]$offset)
   if ($outer.Tag -ne 0x30 -or $outer.EndOffset -ne $der.Length) { throw 'Public key DER outer sequence is invalid.' }
+  $offset = $outer.Offset
   $algorithm = Read-DerElement $der ([ref]$offset)
   if ($algorithm.Tag -ne 0x30 -or $algorithm.EndOffset -gt $outer.EndOffset) { throw 'Public key algorithm sequence is invalid.' }
   $algorithmOffset = $algorithm.Offset
