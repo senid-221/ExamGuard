@@ -5,7 +5,7 @@ param(
   [string]$ReleaseSessionId
 )
 $ErrorActionPreference = 'Stop'
-$AgentVersion = '0.3.0'
+$AgentVersion = '0.3.1'
 $ConfigPath = Join-Path $StatePath 'agent-config.json'
 $DevicePath = Join-Path $StatePath 'device.json'
 $TokenPath = Join-Path $StatePath 'device-token.dpapi'
