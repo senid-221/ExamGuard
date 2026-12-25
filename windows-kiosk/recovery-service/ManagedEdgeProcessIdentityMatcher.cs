@@ -22,7 +22,10 @@ public sealed record ManagedEdgeProcessSnapshot(
     DateTimeOffset ProcessCreatedAtUtc,
     int WindowsSessionId,
     string ExecutablePath,
-    string CommandLine);
+    string CommandLine)
+{
+    public string OwnerSid { get; init; } = "";
+}
 
 /// <summary>
 /// Fail-closed identity matcher. A match requires PID, process creation time,
