@@ -36,7 +36,15 @@ function Wait-ForPipe([string]$Name, [int]$TimeoutSeconds = 15) {
   } while ([DateTime]::UtcNow -lt $deadline)
   $visiblePipes = @()
   try { $visiblePipes = @(Get-ChildItem -Path '\\.\pipe\' -ErrorAction Stop | ForEach-Object { $_.Name } | Where-Object { $_ -like '*ExamGuard*' }) } catch { $visiblePipes = @('Pipe enumeration failed: ' + $_.Exception.Message) }
-  throw "Named pipe '$Name' did not accept a local client before timeout. Last error: $lastError. Visible ExamGuard pipes: $($visiblePipes -join ', ') ."
+  $serviceEvents = @()
+  try {
+    $serviceEvents = @(Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = (Get-Date).AddMinutes(-5) } -ErrorAction Stop |
+      Where-Object { $_.Message -match 'ExamGuard|Recovery|pipe' } |
+      Select-Object -First 8 |
+      ForEach-Object { $_.ProviderName + ': ' + $_.Message })
+  } catch { $serviceEvents = @('Application event lookup failed: ' + $_.Exception.Message) }
+  $serviceProcess = Get-CimInstance Win32_Service -Filter "Name='$serviceName'" -ErrorAction SilentlyContinue
+  throw "Named pipe '$Name' did not accept a local client before timeout. Last error: $lastError. Visible ExamGuard pipes: $($visiblePipes -join ', '). Service: $($serviceProcess.State), PID=$($serviceProcess.ProcessId). Recent events: $($serviceEvents -join ' || ') ."
 }
 
 $createdStudent = $false
