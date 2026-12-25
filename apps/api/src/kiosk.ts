@@ -620,7 +620,9 @@ kioskRouter.post('/sessions/acknowledge', requireAuth, requireRoles('student'), 
       }
 
       if (pending.status === 'verified') {
-        const sameAcknowledgement = pending.acknowledgement_sha256 === hash(acknowledgement.AcknowledgementSignature);
+        const sameAcknowledgement = pending.acknowledgement_sha256 === hash(acknowledgement.AcknowledgementSignature) &&
+          pending.baseline_sha256 === acknowledgement.BaselineSha256 &&
+          pending.journal_entry_sha256 === acknowledgement.JournalEntrySha256;
         const existing = await client.query(
           `SELECT id,expires_at FROM kiosk_sessions
            WHERE id=$1 AND institution_id=$2 AND device_id=$3
