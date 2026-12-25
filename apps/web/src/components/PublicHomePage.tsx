@@ -30,7 +30,7 @@ export function PublicHomePage() {
           <div className="eg-hero-proof"><span><CheckCircle2 size={16}/> Teacher-supervised AI</span><span><CheckCircle2 size={16}/> Secure exam workflows</span></div>
         </div>
         <div className="eg-hero-visual">
-          <img className="eg-hero-photo" src="https://images.unsplash.com/photo-1719159381981-1327b22aff9b?auto=format&fit=crop&w=1600&q=85" alt="Students seated at desktop computers in a school computer laboratory" fetchPriority="high" decoding="async" />
+          <img className="eg-hero-photo" src="https://primushybrid.org/prim49.JPG" alt="Students seated at desktop computers in a school computer laboratory" fetchPriority="high" decoding="async" onError={(event) => { const image = event.currentTarget; image.onerror = null; image.src = "/eg-assets/students-computer-exam-desktop.svg"; }} />
           <div className="eg-photo-label"><span className="eg-photo-label-icon"><ShieldCheck size={19}/></span><span><b>Confidence in every exam</b><small>Secure • Smart • Fair</small></span></div>
           <div className="eg-floating-stat"><span><Users size={17}/></span><div><b>Connected learning</b><small>Students and teachers</small></div></div>
         </div>
@@ -49,12 +49,12 @@ export function PublicHomePage() {
 
       <section className="eg-how" id="how-it-works">
         <div className="eg-how-photo">
-          <img src="https://images.unsplash.com/photo-1778489769184-45868633c527?auto=format&fit=crop&w=1400&q=85" alt="Teacher guiding learners as they use computers in a classroom" loading="lazy" decoding="async" />
+          <img src="https://www.dandc.eu/sites/default/files/article_images/sw-drake-web-digital-childhood-736425.jpg" alt="Teacher guiding learners as they use computers in a classroom" loading="lazy" decoding="async" onError={(event) => { const image = event.currentTarget; image.onerror = null; image.src = "/eg-assets/teacher-computer-class-desktop.svg"; }} />
         </div>
         <div className="eg-how-copy"><span className="eg-eyebrow">A CLEARER WAY TO EXAMINE</span><h2>Technology that supports teachers and students.</h2><p>ExamGuard brings examination preparation, secure delivery, identity review, marking, and reporting into one connected workflow.</p><ul><li><CheckCircle2/> Teachers review important AI-assisted decisions.</li><li><CheckCircle2/> Students access exams through their assigned accounts.</li><li><CheckCircle2/> Institutions get clearer examination oversight.</li></ul></div>
       </section>
 
-      <footer className="eg-home-footer"><div><BrandLogo size="sm"/><p>Secure. Smart. Fair. Examinations.</p></div><div className="eg-footer-links"><a href="#features">Features</a><a href="mailto:support@examguard.rw">Help &amp; Support</a></div><small>© {new Date().getFullYear()} ExamGuard. All rights reserved. Photography: Unsplash.</small></footer>
+      <footer className="eg-home-footer"><div><BrandLogo size="sm"/><p>Secure. Smart. Fair. Examinations.</p></div><div className="eg-footer-links"><a href="#features">Features</a><a href="mailto:support@examguard.rw">Help &amp; Support</a></div><small>© {new Date().getFullYear()} ExamGuard. All rights reserved. Photography: Primus Hybrid School and D+C.</small></footer>
     </main>
   );
 }
