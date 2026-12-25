@@ -37,7 +37,7 @@ public sealed class RecoveryReleaseCommandPipeServerTests
 
     [Theory]
     [InlineData("ReleaseExam", true)]
-    [InlineData("EmergencyRelease", true)]
+    [InlineData("EmergencyRelease", false)]
     [InlineData("PrepareSession", false)]
     [InlineData("GetStatus", false)]
     [InlineData("releaseexam", false)]
@@ -47,6 +47,20 @@ public sealed class RecoveryReleaseCommandPipeServerTests
     public void AllowsOnlySignedReleaseCommandTypes(string? command, bool expected)
     {
         Assert.Equal(expected, RecoveryReleaseCommandPipeServer.IsReleaseCommand(command));
+    }
+
+    [Theory]
+    [InlineData("{\"payload\":{\"command\":\"ReleaseExam\"}}", true)]
+    [InlineData("{\"payload\":{\"command\":\"EmergencyRelease\"}}", false)]
+    [InlineData("{\"payload\":{\"command\":\"GetStatus\"}}", false)]
+    [InlineData("{\"payload\":{\"command\":\"ReleaseExam\",\"command\":\"EmergencyRelease\"}}", false)]
+    [InlineData("{\"payload\":{\"command\":\"ReleaseExam\"},\"payload\":{\"command\":\"ReleaseExam\"}}", false)]
+    [InlineData("{\"payload\":{\"command\":7}}", false)]
+    [InlineData("not-json", false)]
+    [InlineData("", false)]
+    public void StudentEnvelopeAllowsOnlyUnambiguousReleaseExamCommand(string json, bool expected)
+    {
+        Assert.Equal(expected, RecoveryReleaseCommandPipeServer.IsStudentReleaseEnvelope(json));
     }
 
     [Fact]
