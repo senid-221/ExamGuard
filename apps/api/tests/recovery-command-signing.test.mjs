@@ -98,7 +98,7 @@ test('PrepareSession acknowledgement canonical bytes match the LocalSystem signe
   assert.equal(canonicalizePrepareAcknowledgement(acknowledgement).toString('utf8'),
     ['ExamGuard.PrepareSessionAck.v1','BaselineCaptured','PrepareSession','Captured',
       acknowledgement.CommandId,acknowledgement.TransactionId,acknowledgement.DeviceId,
-      acknowledgement.SessionId,acknowledgement.AttemptId,'a'.repeat(64),'1','b'.repeat(64)].join('\\n'));
+      acknowledgement.SessionId,acknowledgement.AttemptId,'a'.repeat(64),'1','b'.repeat(64)].join('\n'));
 });
 
 test('verifies device acknowledgement using RSA-PSS and rejects tampering', () => {
