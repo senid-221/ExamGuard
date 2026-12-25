@@ -10,10 +10,11 @@ public sealed class ManagedEdgeProcessReleaseCoordinatorTests
     private const int Pid = 4820;
     private const int SessionId = 3;
     private const string EdgePath = @"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe";
+    private const string StudentSid = "S-1-5-21-100-200-300-1001";
     private const string ProfilePath = @"C:\ProgramData\ExamGuard\EdgeProfile\Session-abc";
 
     private static ManagedEdgeProcessBinding Binding() =>
-        new(Pid, Created, SessionId, EdgePath, ProfilePath);
+        new(Pid, Created, SessionId, EdgePath, ProfilePath) { OwnerSid = StudentSid };
 
     private static ManagedEdgeProcessSnapshot Snapshot() =>
         new(Pid, Created, SessionId, EdgePath,
