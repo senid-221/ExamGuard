@@ -13,7 +13,7 @@
 - The API calculates the authoritative deadline from \`exam_attempts.started_at + examinations.duration_minutes\`, signs a device-bound lease, and sends it to the agent on heartbeat.
 - The agent verifies the HMAC lease before launching the managed Edge profile in fullscreen kiosk mode at the exact exam route.
 - The agent uses a .NET monotonic Stopwatch for the local lease and also registers a one-time Task Scheduler release watchdog. At expiry or a server release command it closes only Edge processes using its dedicated profile, clears that profile so the next student must sign in again, and acknowledges release.
-- Server heartbeat finalizes an expired in-progress attempt as \`auto_submitted\`, applies the configured one-hour account block, and queues release. A network outage does not prevent the local timer/watchdog from closing the managed Edge kiosk.
+- Server heartbeat finalizes an expired in-progress attempt as \`auto_submitted\` and queues kiosk release. Normal time expiry does **not** apply the one-hour account block; that block is reserved for the second integrity violation. A network outage does not prevent the local timer/watchdog from closing the managed Edge kiosk.
 
 ## Install on a school-owned Windows PC
 
