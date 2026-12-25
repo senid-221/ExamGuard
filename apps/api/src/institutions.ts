@@ -12,7 +12,12 @@ const registrationSchema = z.object({
   contactName: z.string().trim().min(2).max(160),
   contactEmail: z.string().trim().email().max(254),
   contactPhone: z.string().trim().min(7).max(30),
-  address: z.string().trim().min(3).max(240)
+  address: z.string().trim().max(240).optional().default(''),
+  provinceCode: z.string().trim().min(1).max(12),
+  districtCode: z.string().trim().min(1).max(12),
+  sectorCode: z.string().trim().min(1).max(12),
+  cellCode: z.string().trim().min(1).max(12),
+  villageCode: z.string().trim().min(1).max(12)
 });
 
 const institutionIdSchema = z.string().uuid();
@@ -35,6 +40,28 @@ function createSlug(name: string) {
   return `${base}-${randomBytes(3).toString('hex')}`;
 }
 
+// Rwanda-only cascading administrative location lookup, sourced from NISR 2022.
+institutionsRouter.get('/locations/rwanda/:level', async (req, res, next) => {
+  try {
+    const level = String(req.params.level);
+    const parent = typeof req.query.parent === 'string' ? req.query.parent : '';
+    const levels: Record<string, { table: string; parentColumn?: string }> = {
+      provinces: { table: 'rwanda_provinces' },
+      districts: { table: 'rwanda_districts', parentColumn: 'province_code' },
+      sectors: { table: 'rwanda_sectors', parentColumn: 'district_code' },
+      cells: { table: 'rwanda_cells', parentColumn: 'sector_code' },
+      villages: { table: 'rwanda_villages', parentColumn: 'cell_code' }
+    };
+    const selected = levels[level];
+    if (!selected) return res.status(400).json({ error: 'INVALID_LOCATION_LEVEL' });
+    if (selected.parentColumn && !parent) return res.status(400).json({ error: 'LOCATION_PARENT_REQUIRED' });
+    const result = selected.parentColumn
+      ? await pool.query('SELECT code, name FROM public.' + selected.table + ' WHERE ' + selected.parentColumn + ' = $1 ORDER BY name', [parent])
+      : await pool.query('SELECT code, name FROM public.' + selected.table + ' ORDER BY name');
+    return res.json({ locations: result.rows });
+  } catch (error) { next(error); }
+});
+
 // Public application: an institution is never activated by self-registration.
 institutionsRouter.post('/register', async (req, res, next) => {
   try {
@@ -42,8 +69,10 @@ institutionsRouter.post('/register', async (req, res, next) => {
     if (!parsed.success) return res.status(400).json({ error: 'INVALID_INPUT', details: parsed.error.flatten() });
     const data = parsed.data;
     const result = await pool.query(
-      'SELECT examguard_register_institution($1,$2,$3,$4,$5,$6) AS institution',
-      [data.institutionName, createSlug(data.institutionName), data.contactName, data.contactEmail, data.contactPhone, data.address]
+      'SELECT examguard_register_institution($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) AS institution',
+      [data.institutionName, createSlug(data.institutionName), data.contactName, data.contactEmail,
+       data.contactPhone, data.address, data.provinceCode, data.districtCode, data.sectorCode,
+       data.cellCode, data.villageCode]
     );
     return res.status(201).json({
       message: 'Registration received. Your institution will be reviewed by the ExamGuard administrator.',
