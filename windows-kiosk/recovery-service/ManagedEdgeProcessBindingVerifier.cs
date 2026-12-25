@@ -56,7 +56,7 @@ public static class ManagedEdgeProcessBindingVerifier
             process.ProcessCreatedAtUtc,
             process.WindowsSessionId,
             process.ExecutablePath,
-            expectedProfile);
+            expectedProfile) { OwnerSid = process.OwnerSid };
 
         if (!ManagedEdgeProcessIdentityMatcher.Matches(binding, process))
             throw new InvalidDataException("The live process does not match the exact session-isolated ExamGuard Edge profile.");
