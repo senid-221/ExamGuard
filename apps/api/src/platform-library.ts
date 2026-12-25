@@ -124,7 +124,7 @@ async function fetchOfficialPdfWithCurl(sourceUrl: string): Promise<{ status: nu
     child.on('error', reject);
     child.on('close', (code) => {
       const output = Buffer.concat(chunks);
-      const marker = Buffer.from('\\n__EXAMGUARD_HTTP_STATUS__');
+      const marker = Buffer.from('\n__EXAMGUARD_HTTP_STATUS__');
       const markerIndex = output.lastIndexOf(marker);
       if (code !== 0 || markerIndex < 0) {
         reject(new Error(stderr.slice(-500) || `curl exited with code ${code}`));
@@ -136,7 +136,7 @@ async function fetchOfficialPdfWithCurl(sourceUrl: string): Promise<{ status: nu
         reject(new Error('curl returned an invalid HTTP status.'));
         return;
       }
-      const location = stderr.match(/^location:\\s*(.+)$/im)?.[1]?.trim() || null;
+      const location = stderr.match(/^location:\s*(.+)$/im)?.[1]?.trim() || null;
       resolve({ status, location, bytes: output.subarray(0, markerIndex) });
     });
   });
