@@ -28,6 +28,7 @@ public sealed record RecoveryRestoreResult(
 /// Safe orchestration core for restoring a captured baseline.
 /// Concrete Windows adapters are registered in the host, but this executor is not
 /// wired into the signed release dispatcher and therefore does not execute releases.
+/// Every pending adapter must pass a read-only live-state preflight before any restore begins.
 /// </summary>
 public sealed class RecoveryTransactionRestoreExecutor
 {
