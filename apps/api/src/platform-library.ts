@@ -20,7 +20,7 @@ const uploadSchema = z.object({
   unitTopics: z.string().trim().max(4000).optional().default(''),
   fileName: z.string().trim().min(1).max(180),
   mimeType: z.literal('application/pdf'),
-  base64: z.string().min(100).max(16_777_216)
+  base64: z.string().min(100).max(70_000_000)
 });
 
 function getPlatformPool() {
@@ -38,7 +38,7 @@ platformLibraryRouter.get('/textbooks', ...adminOnly, async (_req, res, next) =>
 const classifySchema = z.object({
   fileName: z.string().trim().min(1).max(180),
   mimeType: z.literal('application/pdf'),
-  base64: z.string().min(100).max(16_777_216)
+  base64: z.string().min(100).max(70_000_000)
 });
 
 function responseOutputText(payload: any): string {
@@ -57,7 +57,7 @@ platformLibraryRouter.post('/textbooks/classify', ...adminOnly, async (req, res,
     const parsed = classifySchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: 'INVALID_TEXTBOOK_FILE', details: parsed.error.flatten() });
     const bytes = Buffer.from(parsed.data.base64, 'base64');
-    if (bytes.length < 100 || bytes.length > 12 * 1024 * 1024 || !bytes.subarray(0, 5).equals(Buffer.from('%PDF-'))) {
+    if (bytes.length < 100 || bytes.length > 50 * 1024 * 1024 || !bytes.subarray(0, 5).equals(Buffer.from('%PDF-'))) {
       return res.status(400).json({ error: 'PDF_INVALID_OR_TOO_LARGE' });
     }
     const response = await fetch('https://api.openai.com/v1/responses', {
@@ -132,9 +132,9 @@ async function fetchOfficialPdf(sourceUrl: string, sourcePlatform: string): Prom
       throw Object.assign(new Error('OFFICIAL_PDF_DOWNLOAD_FAILED'), { statusCode: 502 });
     }
     const declaredLength = Number(response.headers.get('content-length') || 0);
-    if (declaredLength > 12 * 1024 * 1024) throw Object.assign(new Error('PDF_INVALID_OR_TOO_LARGE'), { statusCode: 413 });
+    if (declaredLength > 50 * 1024 * 1024) throw Object.assign(new Error('PDF_INVALID_OR_TOO_LARGE'), { statusCode: 413 });
     const bytes = Buffer.from(await response.arrayBuffer());
-    if (bytes.length < 100 || bytes.length > 12 * 1024 * 1024 ||
+    if (bytes.length < 100 || bytes.length > 50 * 1024 * 1024 ||
         !bytes.subarray(0, 5).equals(Buffer.from('%PDF-'))) {
       throw Object.assign(new Error('OFFICIAL_SOURCE_NOT_PDF'), { statusCode: 400 });
     }
@@ -198,9 +198,9 @@ platformLibraryRouter.post('/textbooks', ...adminOnly, async (req, res, next) =>
       return res.status(400).json({ error: 'SOURCE_NOT_OFFICIAL', message: 'Use a verified official REB or NESA HTTPS resource URL.' });
     }
     const fileData = Buffer.from(input.base64, 'base64');
-    if (fileData.length < 100 || fileData.length > 12 * 1024 * 1024 ||
+    if (fileData.length < 100 || fileData.length > 50 * 1024 * 1024 ||
         !fileData.subarray(0, 5).equals(Buffer.from('%PDF-'))) {
-      return res.status(400).json({ error: 'PDF_INVALID_OR_TOO_LARGE', message: 'Upload a valid PDF no larger than 12 MB.' });
+      return res.status(400).json({ error: 'PDF_INVALID_OR_TOO_LARGE', message: 'Upload a valid PDF no larger than 50 MB.' });
     }
     const result = await getPlatformPool().query(
       'SELECT public.examguard_platform_add_textbook($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) AS id',
