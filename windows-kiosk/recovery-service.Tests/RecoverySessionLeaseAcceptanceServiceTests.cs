@@ -17,6 +17,7 @@ public sealed class RecoverySessionLeaseAcceptanceServiceTests : IDisposable
     private static readonly DateTimeOffset Now = new(2026, 12, 25, 20, 30, 0, TimeSpan.Zero);
     private readonly string _root = Path.Combine(Path.GetTempPath(), "ExamGuard-Lease-Acceptance-" + Guid.NewGuid().ToString("N"));
     private readonly string _keys = Path.Combine(Path.GetTempPath(), "ExamGuard-Lease-Keys-" + Guid.NewGuid().ToString("N"));
+    private readonly string _leaseRoot = Path.Combine(Path.GetTempPath(), "ExamGuard-Lease-Store-" + Guid.NewGuid().ToString("N"));
 
     [Fact]
     public async Task AcceptsOnlyServerSignedLeaseBoundToActiveV2Manifest()
@@ -27,15 +28,20 @@ public sealed class RecoverySessionLeaseAcceptanceServiceTests : IDisposable
         await store.CreateAsync(manifest, CancellationToken.None);
         var keyStore = NewKeyStore(fixture.PublicKeyPem);
         var verifier = new RecoveryBaselinePreLockdownVerifier(store);
-        var service = new RecoverySessionLeaseAcceptanceService(store, verifier, keyStore, DeviceId);
+        var service = new RecoverySessionLeaseAcceptanceService(
+            store, verifier, keyStore, NewAcceptanceStore(), DeviceId);
 
-        var verified = await service.VerifyActiveLeaseAsync(fixture.Lease, Now, CancellationToken.None);
+        var accepted = await service.AcceptActiveLeaseAsync(fixture.Lease, Now, CancellationToken.None);
 
-        Assert.Equal(DeviceId, verified.DeviceId);
-        Assert.Equal(SessionId, verified.SessionId);
-        Assert.Equal(AttemptId, verified.AttemptId);
-        Assert.Equal(InstitutionId, verified.InstitutionId);
-        Assert.Equal(ExamId, verified.ExamId);
+        Assert.Equal(DeviceId, accepted.Lease.DeviceId);
+        Assert.Equal(SessionId, accepted.Lease.SessionId);
+        Assert.Equal(AttemptId, accepted.Lease.AttemptId);
+        Assert.Equal(InstitutionId, accepted.Lease.InstitutionId);
+        Assert.Equal(ExamId, accepted.Lease.ExamId);
+        Assert.False(accepted.AlreadyAccepted);
+        Assert.Equal(manifest.TransactionId, accepted.Acceptance.TransactionId);
+        Assert.Equal(64, accepted.Acceptance.LeaseSha256.Length);
+        Assert.Null(await NewAcceptanceStore().ReadAsync(CancellationToken.None));
     }
 
     [Fact]
@@ -44,10 +50,10 @@ public sealed class RecoverySessionLeaseAcceptanceServiceTests : IDisposable
         var store = NewStore();
         await store.CreateAsync(CreateManifest(null), CancellationToken.None);
         var service = new RecoverySessionLeaseAcceptanceService(
-            store, new RecoveryBaselinePreLockdownVerifier(store), NewKeyStore(ReadFixture().PublicKeyPem), DeviceId);
+            store, new RecoveryBaselinePreLockdownVerifier(store), NewKeyStore(ReadFixture().PublicKeyPem), NewAcceptanceStore(), DeviceId);
 
         await Assert.ThrowsAsync<InvalidDataException>(() =>
-            service.VerifyActiveLeaseAsync(ReadFixture().Lease, Now, CancellationToken.None));
+            service.AcceptActiveLeaseAsync(ReadFixture().Lease, Now, CancellationToken.None));
     }
 
     [Fact]
@@ -70,7 +76,7 @@ public sealed class RecoverySessionLeaseAcceptanceServiceTests : IDisposable
         await store.CreateAsync(CreateManifest(AttemptId), CancellationToken.None);
         var emptyKeyStore = new TrustedLeasePublicKeyStore(_keys);
         var service = new RecoverySessionLeaseAcceptanceService(
-            store, new RecoveryBaselinePreLockdownVerifier(store), emptyKeyStore, DeviceId);
+            store, new RecoveryBaselinePreLockdownVerifier(store), emptyKeyStore, NewAcceptanceStore(), DeviceId);
 
         await Assert.ThrowsAsync<InvalidDataException>(() =>
             service.VerifyActiveLeaseAsync(ReadFixture().Lease, Now, CancellationToken.None));
@@ -83,6 +89,9 @@ public sealed class RecoverySessionLeaseAcceptanceServiceTests : IDisposable
         var keyStore = new TrustedLeasePublicKeyStore(_keys);
         Assert.Throws<InvalidDataException>(() => keyStore.ReadPublicKeyPem("../outside"));
     }
+
+    private RecoverySessionLeaseAcceptanceStore NewAcceptanceStore() =>
+        new(_leaseRoot, "ExamGuardLeaseAcceptanceTest-" + Path.GetRandomFileName());
 
     private ProtectedRecoveryTransactionStore NewStore() =>
         new(_root, "Local\\ExamGuardLeaseAcceptance-" + Guid.NewGuid().ToString("N"));
@@ -143,5 +152,6 @@ public sealed class RecoverySessionLeaseAcceptanceServiceTests : IDisposable
     {
         if (Directory.Exists(_root)) Directory.Delete(_root, recursive: true);
         if (Directory.Exists(_keys)) Directory.Delete(_keys, recursive: true);
+        if (Directory.Exists(_leaseRoot)) Directory.Delete(_leaseRoot, recursive: true);
     }
 }
