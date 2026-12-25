@@ -16,7 +16,7 @@ export function PublicHomePage() {
         <nav className="eg-home-nav" aria-label="Main navigation">
           <a href="#features">Features</a><a href="#how-it-works">How it works</a>
         </nav>
-        <a className="eg-home-header-cta" href="#features">Get started <ArrowRight size={16}/></a>
+        <a className="eg-home-header-cta" href="/portals">Get started <ArrowRight size={16}/></a>
       </header>
 
       <section className="eg-hero">
@@ -25,7 +25,7 @@ export function PublicHomePage() {
           <h1>Secure. Smart. <span>Fair.</span> Examinations.</h1>
           <p>One trusted platform to create, deliver, monitor, and manage examinations with confidence.</p>
           <div className="eg-hero-actions">
-            <a className="eg-btn-primary" href="#features">Explore ExamGuard <ArrowRight size={17}/></a>
+            <a className="eg-btn-primary" href="/portals">Get started <ArrowRight size={17}/></a>
           </div>
           <div className="eg-hero-proof"><span><CheckCircle2 size={16}/> Teacher-supervised AI</span><span><CheckCircle2 size={16}/> Secure exam workflows</span></div>
         </div>
@@ -55,4 +55,15 @@ export function PublicHomePage() {
       <footer className="eg-home-footer"><div><BrandLogo size="sm"/><p>Secure. Smart. Fair. Examinations.</p></div><div className="eg-footer-links"><a href="#features">Features</a><a href="mailto:support@examguard.rw">Help &amp; Support</a></div><small>© {new Date().getFullYear()} ExamGuard. All rights reserved. Photography: Timbu and Kialo Edu.</small></footer>
     </main>
   );
+}
+
+
+export function PortalLoginPage() {
+  const options = [
+    { title: 'Institution', description: 'Manage your school, staff, and examination activity.', href: '/instutition' },
+    { title: 'Teacher', description: 'Create exams, review identity checks, and manage marks.', href: '/teacher' },
+    { title: 'IT Teacher', description: 'Manage student accounts, staff, and school technology.', href: '/it-teacher' },
+    { title: 'Student', description: 'Access your examinations and view your learning activity.', href: '/student' },
+  ];
+  return <main className="eg-home"><header className="eg-home-header"><a className="eg-home-brand" href="/"><BrandLogo size="lg" /></a><a className="eg-home-header-cta" href="/">Home</a></header><section className="eg-section eg-portals" id="portals"><div className="eg-section-heading"><span className="eg-eyebrow">EXAMGUARD ACCESS</span><h2>Choose your ExamGuard portal</h2><p>Sign in through the workspace that matches your role.</p></div><div className="eg-portal-grid">{options.map(({title,description,href}) => <a className="eg-portal-card" href={href} key={title}><span className="eg-portal-text"><b>{title}</b><small>{description}</small></span><span className="eg-portal-arrow"><ArrowRight size={18}/></span></a>)}</div></section><footer className="eg-home-footer"><div><BrandLogo size="sm"/><p>Secure. Smart. Fair. Examinations.</p></div><small>© {new Date().getFullYear()} ExamGuard. All rights reserved.</small></footer></main>;
 }
