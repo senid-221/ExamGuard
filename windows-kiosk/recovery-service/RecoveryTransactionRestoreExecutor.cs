@@ -134,25 +134,29 @@ public sealed class RecoveryTransactionRestoreExecutor
             restorePlan.Add((adapter, snapshot.State));
         }
 
-        // Preflight every adapter before the first mutation. Adapters must confirm that
-        // the current OS state is still the exact ExamGuard-applied lockdown state;
-        // otherwise a later administrator change could be overwritten by stale baseline data.
-        foreach (var step in restorePlan)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var safeToRestore = await step.Adapter.IsCurrentLockdownStateAsync(
-                step.State, cancellationToken);
-            if (!safeToRestore)
-                throw new InvalidOperationException(
-                    $"Current Windows state for {step.Adapter.AdapterId} no longer matches the verified ExamGuard lockdown state. No restore was started; administrator review is required.");
-        }
-
         // Reconcile durable progress before touching Windows. A crash after RestoreStarted
         // is retried through the adapter's idempotent restore contract; a crash after
         // RestoreCompleted resumes at verification; a verified adapter is never replayed.
         var progress = await _transactionStore.ReadAdapterProgressAsync(
             request.TransactionId, cancellationToken);
         var latestStage = ValidateProgressChain(request.TransactionId, progress);
+
+        // Preflight every adapter that still needs work before the first new mutation.
+        // A durably verified adapter is already complete and must not be compared with
+        // the lockdown state on restart. For RestoreStarted, the adapter must recognize
+        // only the exact lockdown state or the exact captured baseline (crash mid-restore).
+        // Any third state is treated as an administrator change and blocks all mutations.
+        foreach (var step in restorePlan)
+        {
+            latestStage.TryGetValue(step.Adapter.AdapterId, out var stage);
+            if (stage == "VerificationPassed") continue;
+            cancellationToken.ThrowIfCancellationRequested();
+            var safeToContinue = await step.Adapter.IsSafeToContinueRestoreAsync(
+                step.State, stage == "RestoreStarted", cancellationToken);
+            if (!safeToContinue)
+                throw new InvalidOperationException(
+                    $"Current Windows state for {step.Adapter.AdapterId} is neither the verified ExamGuard lockdown state nor a safe interrupted-restore state. No restore was started; administrator review is required.");
+        }
 
         var restored = new List<string>();
         foreach (var step in restorePlan)
@@ -338,7 +342,8 @@ public interface IRecoveryPolicyRestoreAdapter
     /// lockdown values applied by ExamGuard for this transaction. A false/default result
     /// blocks the entire restore before any adapter is mutated.
     /// </summary>
-    Task<bool> IsCurrentLockdownStateAsync(JsonElement originalState, CancellationToken cancellationToken) =>
+    Task<bool> IsSafeToContinueRestoreAsync(
+        JsonElement originalState, bool resumingInterruptedRestore, CancellationToken cancellationToken) =>
         Task.FromResult(false);
 
     /// <summary>Must be idempotent and restore only the supplied captured baseline.</summary>
