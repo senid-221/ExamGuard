@@ -112,6 +112,80 @@ function Get-HmacBase64Url([string]$Key,[string]$Message) {
     return [Convert]::ToBase64String($hmac.ComputeHash([Text.Encoding]::UTF8.GetBytes($Message))).TrimEnd('=').Replace('+','-').Replace('/','_')
   } finally { $hmac.Dispose() }
 }
+function Read-DerElement([byte[]]$Data,[ref]$Offset) {
+  $cursor = [int]$Offset.Value
+  if ($cursor -ge $Data.Length) { throw 'Public key DER is truncated.' }
+  $tag = [int]$Data[$cursor]; $cursor++
+  if ($cursor -ge $Data.Length) { throw 'Public key DER length is missing.' }
+  $firstLength = [int]$Data[$cursor]; $cursor++
+  if (($firstLength -band 0x80) -eq 0) {
+    $length = $firstLength
+  } else {
+    $lengthBytes = $firstLength -band 0x7f
+    if ($lengthBytes -lt 1 -or $lengthBytes -gt 4 -or ($cursor + $lengthBytes) -gt $Data.Length) {
+      throw 'Public key DER length encoding is invalid.'
+    }
+    if ($Data[$cursor] -eq 0) { throw 'Public key DER length is not canonical.' }
+    $length = 0
+    for ($i=0; $i -lt $lengthBytes; $i++) { $length = ($length -shl 8) -bor [int]$Data[$cursor]; $cursor++ }
+    if ($length -lt 128) { throw 'Public key DER length is not canonical.' }
+  }
+  if ($length -lt 0 -or $length -gt 16384 -or ($cursor + $length) -gt $Data.Length) {
+    throw 'Public key DER element exceeds its bounds.'
+  }
+  $Offset.Value = $cursor + $length
+  return [pscustomobject]@{ Tag=$tag; Offset=$cursor; Length=$length; End=($cursor + $length) }
+}
+function Import-RsaPublicKeyPem([string]$Path) {
+  $pem = [IO.File]::ReadAllText($Path)
+  if ($pem -notmatch '^\s*-----BEGIN PUBLIC KEY-----' -or $pem -match 'PRIVATE KEY') {
+    throw 'Trusted lease key must be a public SubjectPublicKeyInfo PEM.'
+  }
+  $body = [regex]::Replace($pem,'-----BEGIN PUBLIC KEY-----|-----END PUBLIC KEY-----|\s','')
+  $der = [Convert]::FromBase64String($body)
+  $offset = 0
+  $outer = Read-DerElement $der ([ref]$offset)
+  if ($outer.Tag -ne 0x30 -or $outer.End -ne $der.Length) { throw 'Public key DER outer sequence is invalid.' }
+  $algorithm = Read-DerElement $der ([ref]$offset)
+  if ($algorithm.Tag -ne 0x30 -or $algorithm.End -gt $outer.End) { throw 'Public key algorithm sequence is invalid.' }
+  $algorithmOffset = $algorithm.Offset
+  $oid = Read-DerElement $der ([ref]$algorithmOffset)
+  $expectedOid = [byte[]](0x2a,0x86,0x48,0x86,0xf7,0x0d,0x01,0x01,0x01)
+  if ($oid.Tag -ne 0x06 -or $oid.Length -ne $expectedOid.Length) { throw 'Public key is not RSA.' }
+  for ($i=0; $i -lt $expectedOid.Length; $i++) {
+    if ($der[$oid.Offset + $i] -ne $expectedOid[$i]) { throw 'Public key is not RSA.' }
+  }
+  if ($algorithmOffset -lt $algorithm.End) {
+    $nullElement = Read-DerElement $der ([ref]$algorithmOffset)
+    if ($nullElement.Tag -ne 0x05 -or $nullElement.Length -ne 0) { throw 'RSA public key algorithm parameters are invalid.' }
+  }
+  if ($algorithmOffset -ne $algorithm.End) { throw 'RSA public key algorithm has unexpected data.' }
+  $bitString = Read-DerElement $der ([ref]$offset)
+  if ($bitString.Tag -ne 0x03 -or $bitString.Length -lt 2 -or $bitString.End -ne $outer.End -or $der[$bitString.Offset] -ne 0) {
+    throw 'RSA public key bit string is invalid.'
+  }
+  $rsaOffset = $bitString.Offset + 1
+  $rsaSequence = Read-DerElement $der ([ref]$rsaOffset)
+  if ($rsaSequence.Tag -ne 0x30 -or $rsaSequence.End -ne $bitString.End) { throw 'RSA key sequence is invalid.' }
+  $modulusElement = Read-DerElement $der ([ref]$rsaOffset)
+  $exponentElement = Read-DerElement $der ([ref]$rsaOffset)
+  if ($modulusElement.Tag -ne 0x02 -or $exponentElement.Tag -ne 0x02 -or $rsaOffset -ne $rsaSequence.End) {
+    throw 'RSA modulus or exponent is invalid.'
+  }
+  [byte[]]$modulus = $der[$modulusElement.Offset..($modulusElement.End - 1)]
+  [byte[]]$exponent = $der[$exponentElement.Offset..($exponentElement.End - 1)]
+  while ($modulus.Length -gt 1 -and $modulus[0] -eq 0) { $modulus = $modulus[1..($modulus.Length - 1)] }
+  while ($exponent.Length -gt 1 -and $exponent[0] -eq 0) { $exponent = $exponent[1..($exponent.Length - 1)] }
+  if ($modulus.Length -lt 256 -or $modulus.Length -gt 1024 -or $exponent.Length -lt 1 -or $exponent.Length -gt 8) {
+    throw 'RSA public key size is outside the supported range.'
+  }
+  $parameters = New-Object Security.Cryptography.RSAParameters
+  $parameters.Modulus = $modulus
+  $parameters.Exponent = $exponent
+  $rsa = [Security.Cryptography.RSACng]::new()
+  try { $rsa.ImportParameters($parameters); return $rsa }
+  catch { $rsa.Dispose(); throw }
+}
 function Test-SignedLease([string]$Lease) {
   if ([string]::IsNullOrWhiteSpace($Lease) -or $Lease.Length -gt 12288) { throw 'Lease size is invalid.' }
   $parts = $Lease.Split('.')
@@ -132,21 +206,12 @@ function Test-SignedLease([string]$Lease) {
     throw 'Lease base64url encoding is not canonical.'
   }
   $keyPath = Join-Path $env:ProgramData ('ExamGuard\Keys\' + $parts[0] + '.pem')
-  if (-not (Test-Path -LiteralPath $keyPath -PathType Leaf)) {
-    throw 'The trusted server lease verification public key is missing.'
-  }
-  $rsa = [Security.Cryptography.RSA]::Create()
+  if (-not (Test-Path -LiteralPath $keyPath -PathType Leaf)) { throw 'The trusted server lease verification public key is missing.' }
+  $rsa = Import-RsaPublicKeyPem $keyPath
   try {
-    $rsa.ImportFromPem([IO.File]::ReadAllText($keyPath))
-    if ($rsa.KeySize -lt 2048 -or $rsa.KeySize -gt 8192 -or $signature.Length -ne ($rsa.KeySize / 8)) {
-      throw 'Trusted lease verification key or signature size is invalid.'
-    }
-    $valid = $rsa.VerifyData(
-      [Text.Encoding]::ASCII.GetBytes($parts[1]),
-      $signature,
-      [Security.Cryptography.HashAlgorithmName]::SHA256,
-      [Security.Cryptography.RSASignaturePadding]::Pss
-    )
+    if ($signature.Length -ne ($rsa.KeySize / 8)) { throw 'Lease signature size is invalid.' }
+    $valid = $rsa.VerifyData([Text.Encoding]::ASCII.GetBytes($parts[1]),$signature,
+      [Security.Cryptography.HashAlgorithmName]::SHA256,[Security.Cryptography.RSASignaturePadding]::Pss)
     if (-not $valid) { throw 'Lease signature verification failed.' }
   } finally { $rsa.Dispose() }
   $claims = [Text.Encoding]::UTF8.GetString($payloadBytes) | ConvertFrom-Json -ErrorAction Stop
