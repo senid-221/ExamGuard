@@ -105,7 +105,13 @@ teacherLibraryRouter.post('/exam-chat', ...teacherOnly, async (req, res, next) =
               coalesce(pathway,'all') AS pathway, coalesce(resource_type,'student_book') AS "resourceType"
        FROM platform_textbooks WHERE is_published=true AND grade_level IS NOT NULL
          AND coalesce(resource_type,'student_book')='student_book'
-       ORDER BY subject_name, grade_level, pathway`
+       UNION
+       SELECT DISTINCT s.name AS "subjectName", d.grade_level AS "gradeLevel",
+              'all' AS pathway, 'student_book' AS "resourceType"
+       FROM teacher_reference_documents d
+       JOIN subjects s ON s.id=d.subject_id AND s.institution_id=d.institution_id
+       WHERE d.institution_id=$1 AND d.grade_level IS NOT NULL
+       ORDER BY "subjectName", "gradeLevel", pathway`
     ));
     if (!catalog.rowCount) {
       return res.json({
@@ -200,14 +206,31 @@ teacherLibraryRouter.post('/exam-chat', ...teacherOnly, async (req, res, next) =
        LIMIT 3`,
       [spec.data.subject, spec.data.gradeLevel, spec.data.pathway, spec.data.unit, spec.data.topic]
     ));
-    if (!selected.rowCount) {
+    const teacherDocs = await withTenant(req.user!.institutionId!, client => client.query(
+      `SELECT d.id, d.title, d.file_name, d.file_data, s.name AS subject_name,
+              d.grade_level, 'Teacher upload'::text AS source_platform,
+              NULL::text AS source_url, d.unit_topics
+       FROM teacher_reference_documents d
+       JOIN subjects s ON s.id=d.subject_id AND s.institution_id=d.institution_id
+       WHERE d.institution_id=$1
+         AND lower(s.name)=lower($2)
+         AND (lower(d.grade_level)=lower($3) OR d.grade_level IS NULL OR d.grade_level='')
+       ORDER BY
+         CASE WHEN lower(d.grade_level)=lower($3) THEN 0 ELSE 1 END,
+         CASE WHEN coalesce(d.unit_topics,'') ILIKE '%' || $4 || '%' THEN 0 ELSE 1 END,
+         d.created_at DESC
+       LIMIT 3`,
+      [req.user!.institutionId, spec.data.subject, spec.data.gradeLevel, spec.data.topic]
+    ));
+    const selectedBooks = [...selected.rows, ...teacherDocs.rows].slice(0, 5);
+    if (!selectedBooks.length) {
       return res.json({
         reply: `I could not find an approved textbook classified for ${spec.data.subject} — ${spec.data.gradeLevel}. I will not use an unrelated book. Please ask the Platform Admin to add or classify the official resource for this class and subject.`,
         ready: false, examSpec: spec.data, draft: null, groundedIn: [], teacherApprovalRequired: true
       });
     }
 
-    const sourceList = selected.rows.map((book: any) => ({
+    const sourceList = selectedBooks.map((book: any) => ({
       title: book.title, source: book.source_platform, url: book.source_url,
       grade: book.grade_level, subject: book.subject_name
     }));
@@ -216,13 +239,13 @@ teacherLibraryRouter.post('/exam-chat', ...teacherOnly, async (req, res, next) =
       return res.json({
         reply: 'I found matching official textbook resources. Please review and approve this exam blueprint before I generate the questions.',
         ready: true, blueprintReady: true, examSpec: spec.data, draft: null,
-        groundedIn: selected.rows.map((book: any) => book.title + ' (' + book.source_platform + ')'),
+        groundedIn: selectedBooks.map((book: any) => book.title + ' (' + book.source_platform + ')'),
         sources: sourceList,
         teacherApprovalRequired: true
       });
     }
 
-    const textbookBytes = selected.rows.reduce((total: number, book: any) => total + Buffer.from(book.file_data).length, 0);
+    const textbookBytes = selectedBooks.reduce((total: number, book: any) => total + Buffer.from(book.file_data).length, 0);
     if (textbookBytes > 18 * 1024 * 1024) {
       return res.status(413).json({ error: 'TEXTBOOK_CONTEXT_TOO_LARGE' });
     }
@@ -241,7 +264,7 @@ ${JSON.stringify(sourceList)}
 Return JSON only:
 {"title":"...","instructions":"...","durationMinutes":${spec.data.durationMinutes},"questions":[{"type":"multiple_choice|true_false|short_answer|essay","question":"...","options":["..."],"correctAnswer":"...","modelAnswer":"...","markingPoints":["..."],"sourceReference":"book title and page","points":1}],"sourceNotes":["..."]}`
     }];
-    for (const book of selected.rows) generationContent.push({
+    for (const book of selectedBooks) generationContent.push({
       type: 'input_file',
       filename: book.file_name,
       file_data: `data:application/pdf;base64,${Buffer.from(book.file_data).toString('base64')}`
@@ -307,7 +330,14 @@ teacherLibraryRouter.post('/generate-questions', ...teacherOnly, async (req, res
          WHERE is_published=true AND lower(subject_name)=lower($1) AND id=ANY($2::uuid[])`,
         [subject.rows[0].name, input.documentIds]
       );
-      return { subjectName: subject.rows[0].name, rows: result.rows };
+      const teacherDocs = await client.query(
+        `SELECT id,file_name,file_data,$3::text AS subject_name
+         FROM teacher_reference_documents
+         WHERE institution_id=$1 AND subject_id=$2 AND id=ANY($4::uuid[])`,
+        [req.user!.institutionId, input.subjectId, subject.rows[0].name, input.documentIds]
+      );
+      const rows = [...result.rows, ...teacherDocs.rows];
+      return { subjectName: subject.rows[0].name, rows };
     });
     if (!docs) return res.status(404).json({ error: 'SUBJECT_NOT_FOUND' });
     if (docs.rows.length !== input.documentIds.length) return res.status(400).json({ error: 'REFERENCE_DOCUMENTS_NOT_FOUND' });
