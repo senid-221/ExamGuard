@@ -25,7 +25,7 @@ const app = express();
 app.disable('x-powered-by');
 app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
 app.use(cors({ origin: process.env.WEB_ORIGIN ?? true, credentials: true }));
-app.use(express.json({ limit: '18mb' }));
+app.use(express.json({ limit: '72mb' }));
 
 app.get('/api/health', (_req, res) => res.json({ status: 'ok', service: 'examguard-api', version: '0.2.0' }));
 app.get('/api/platform', (_req, res) => res.json({
