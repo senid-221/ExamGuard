@@ -1,6 +1,5 @@
 using System.ComponentModel;
 using System.Runtime.InteropServices;
-using System.Security;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Win32.SafeHandles;
@@ -198,7 +197,7 @@ public sealed class WindowsManagedEdgeProcessController : IManagedEdgeProcessCon
         if (processHandle.IsInvalid)
             return false;
 
-        if (!TryReadHandleIdentity(processHandle, out var createdAt, out var sessionId, out var imagePath) ||
+        if (!TryReadHandleIdentity(processHandle, binding.ProcessId, out var createdAt, out var sessionId, out var imagePath) ||
             createdAt != binding.ProcessCreatedAtUtc.ToUniversalTime() ||
             sessionId != binding.WindowsSessionId ||
             !PathsEqual(imagePath, binding.ExecutablePath))
@@ -215,7 +214,7 @@ public sealed class WindowsManagedEdgeProcessController : IManagedEdgeProcessCon
 
         // Re-read immutable identity from the same native handle immediately before
         // termination. The handle cannot silently retarget a reused PID.
-        if (!TryReadHandleIdentity(processHandle, out var finalCreatedAt,
+        if (!TryReadHandleIdentity(processHandle, binding.ProcessId, out var finalCreatedAt,
                 out var finalSessionId, out var finalImagePath) ||
             finalCreatedAt != binding.ProcessCreatedAtUtc.ToUniversalTime() ||
             finalSessionId != binding.WindowsSessionId ||
@@ -227,6 +226,7 @@ public sealed class WindowsManagedEdgeProcessController : IManagedEdgeProcessCon
 
     private static bool TryReadHandleIdentity(
         SafeProcessHandle handle,
+        int processId,
         out DateTimeOffset createdAtUtc,
         out int sessionId,
         out string imagePath)
@@ -240,7 +240,7 @@ public sealed class WindowsManagedEdgeProcessController : IManagedEdgeProcessCon
         try { createdAtUtc = DateTimeOffset.FromFileTime(fileTime).ToUniversalTime(); }
         catch (ArgumentOutOfRangeException) { return false; }
 
-        if (!GetProcessIdSession(handle, out var actualSessionId))
+        if (!GetProcessIdSession(processId, out var actualSessionId))
             return false;
         sessionId = checked((int)actualSessionId);
 
@@ -285,13 +285,6 @@ public sealed class WindowsManagedEdgeProcessController : IManagedEdgeProcessCon
     [DllImport("kernel32.dll", EntryPoint = "ProcessIdToSessionId", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool GetProcessIdSession(int processId, out uint sessionId);
-
-    // The handle overload is implemented through NtQueryInformationProcess below;
-    // ProcessIdToSessionId itself accepts a PID, so the caller verifies the PID
-    // is still the one represented by the held process handle before use.
-    [DllImport("kernel32.dll", EntryPoint = "ProcessIdToSessionId", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool GetProcessIdSession(SafeProcessHandle process, out uint sessionId);
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true, EntryPoint = "QueryFullProcessImageNameW")]
     [return: MarshalAs(UnmanagedType.Bool)]
