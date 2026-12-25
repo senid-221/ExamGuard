@@ -80,6 +80,7 @@ institutionsRouter.post('/register', async (req, res, next) => {
     });
   } catch (error: any) {
     if (error?.code === '23505') return res.status(409).json({ error: 'INSTITUTION_ALREADY_REGISTERED' });
+    if (error?.code === '22023') return res.status(400).json({ error: 'INVALID_RWANDA_LOCATION', message: 'The selected province, district, sector, cell and village do not match.' });
     next(error);
   }
 });
