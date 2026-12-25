@@ -107,7 +107,7 @@ public sealed class RecoveryBaselinePreLockdownVerifierTests : IDisposable
         var sessionId = Guid.NewGuid().ToString();
         const string deviceId = "device-1";
         var snapshot = $$"""
-            {"schemaVersion":2,"transactionId":"{{{transactionId}}}","deviceId":"{{{deviceId}}}","sessionId":"{{{sessionId}}}","attemptId":"{{{otherAttemptId}}}","capturedAtUtc":"2026-12-21T00:00:00+00:00","adapters":[{"adapter":"AssignedAccess","originalState":{"wasConfigured":false,"profileXml":null}},{"adapter":"KeyboardFilter","originalState":{"featureEnabled":false,"rules":[]}}]}
+            {"schemaVersion":2,"transactionId":"{{transactionId}}","deviceId":"{{deviceId}}","sessionId":"{{sessionId}}","attemptId":"{{otherAttemptId}}","capturedAtUtc":"2026-12-21T00:00:00+00:00","adapters":[{"adapter":"AssignedAccess","originalState":{"wasConfigured":false,"profileXml":null}},{"adapter":"KeyboardFilter","originalState":{"featureEnabled":false,"rules":[]}}]}
             """;
         var manifest = new RecoveryTransactionManifest(
             2, transactionId, deviceId, sessionId, DateTimeOffset.UtcNow.ToString("O"),
