@@ -7,7 +7,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $serviceName = 'ExamGuardProtectedRecovery'
-$studentName = 'ExamGuardPilotStudent'
+$studentName = 'EGPilotStudent01'
 $programFilesRoot = Join-Path $env:ProgramFiles 'ExamGuard'
 $programDataRoot = Join-Path $env:ProgramData 'ExamGuard'
 $tempKey = Join-Path $env:RUNNER_TEMP 'examguard-recovery-smoke-public.pem'
