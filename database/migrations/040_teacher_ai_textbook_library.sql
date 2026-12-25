@@ -31,7 +31,8 @@ CREATE POLICY teacher_reference_documents_tenant_policy
     institution_id = NULLIF(current_setting('app.institution_id', true), '')::uuid
     AND EXISTS (
       SELECT 1 FROM public.subjects s
-      WHERE s.id = subject_id AND s.institution_id = institution_id
+      WHERE s.id = teacher_reference_documents.subject_id
+        AND s.institution_id = teacher_reference_documents.institution_id
     )
   );
 
