@@ -3,6 +3,7 @@ import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import { pool, platformPool, withTenant } from './db.js';
 import { requireAuth, requireRoles } from './auth.js';
+import { normalizeAcknowledgementPublicKey } from './kiosk-device-key.js';
 
 export const kioskRouter = Router();
 
@@ -280,6 +281,76 @@ async function authenticateAgent(req: any, res: any, next: any) {
     next(error);
   }
 }
+
+
+kioskRouter.post('/agent/acknowledgement-key', authenticateAgent, async (req: any, res, next) => {
+  try {
+    const parsed = z.object({
+      publicKeyPem: z.string().min(64).max(8192)
+    }).safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: 'INVALID_ACKNOWLEDGEMENT_PUBLIC_KEY' });
+
+    let enrolledKey: ReturnType<typeof normalizeAcknowledgementPublicKey>;
+    try {
+      enrolledKey = normalizeAcknowledgementPublicKey(parsed.data.publicKeyPem);
+    } catch {
+      return res.status(400).json({ error: 'INVALID_ACKNOWLEDGEMENT_PUBLIC_KEY' });
+    }
+
+    const device = req.kioskDevice as KioskDevice;
+    const registration = await withTenant(device.institution_id, async (client) => {
+      const current = await client.query(
+        `SELECT ack_public_key_fingerprint,ack_public_key_registered_at
+         FROM kiosk_devices
+         WHERE id=$1 AND institution_id=$2 AND device_status='active'
+         FOR UPDATE`,
+        [device.id, device.institution_id]
+      );
+      if (!current.rowCount) return { kind: 'missing' as const };
+      const existing = current.rows[0];
+      if (existing.ack_public_key_fingerprint) {
+        return existing.ack_public_key_fingerprint === enrolledKey.fingerprint
+          ? { kind: 'same' as const, registeredAt: existing.ack_public_key_registered_at }
+          : { kind: 'conflict' as const };
+      }
+      const saved = await client.query(
+        `UPDATE kiosk_devices
+         SET ack_public_key_pem=$3,ack_public_key_fingerprint=$4,
+             ack_public_key_registered_at=now(),updated_at=now()
+         WHERE id=$1 AND institution_id=$2
+           AND ack_public_key_fingerprint IS NULL
+         RETURNING ack_public_key_registered_at`,
+        [device.id, device.institution_id, enrolledKey.publicKeyPem, enrolledKey.fingerprint]
+      );
+      if (!saved.rowCount) return { kind: 'conflict' as const };
+      await client.query(
+        `INSERT INTO kiosk_audit_events(
+           institution_id,device_id,event_type,severity,description,metadata
+         ) VALUES($1,$2,'acknowledgement_key_registered','info',
+                  'Device acknowledgement public key registered',$3::jsonb)`,
+        [device.institution_id, device.id, JSON.stringify({
+          fingerprint: enrolledKey.fingerprint,
+          algorithm: 'RSA-PSS-SHA256',
+          modulusLength: enrolledKey.modulusLength
+        })]
+      );
+      return { kind: 'created' as const, registeredAt: saved.rows[0].ack_public_key_registered_at };
+    });
+
+    if (registration.kind === 'missing') return res.status(404).json({ error: 'KIOSK_DEVICE_NOT_FOUND' });
+    if (registration.kind === 'conflict') {
+      return res.status(409).json({ error: 'ACKNOWLEDGEMENT_KEY_ALREADY_REGISTERED', message: 'Key replacement requires an authorized administrator re-enrollment.' });
+    }
+    return res.status(registration.kind === 'created' ? 201 : 200).json({
+      registered: true,
+      alreadyRegistered: registration.kind === 'same',
+      fingerprint: enrolledKey.fingerprint,
+      registeredAt: registration.registeredAt
+    });
+  } catch (error) {
+    next(error);
+  }
+});
 
 kioskRouter.post('/sessions/start', requireAuth, requireRoles('student'), async (req, res) => {
   const parsed = z.object({
