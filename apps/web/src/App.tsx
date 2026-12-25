@@ -20,6 +20,32 @@ type Session = { accessToken: string; user: User; mustChangePassword: boolean };
 const API = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 const roleName: Record<string,string> = { platform_admin: 'Platform Admin', institution_admin: 'Institution Admin', it_teacher: 'IT Teacher', teacher: 'Teacher', student: 'Student' };
 
+const SHORT_TO_FULL: Record<string, string> = {
+  '/a': '/admin', '/a/home': '/platform/dashboard',
+  '/i': '/institution-login', '/i/home': '/institution/dashboard',
+  '/it': '/it-teacher-login', '/it/home': '/it-teacher/dashboard',
+  '/it/students': '/it-teacher/students', '/it/staff': '/it-teacher/staff', '/it/subjects': '/it-teacher/subjects',
+  '/t': '/teacher-login', '/t/home': '/teacher/dashboard', '/t/exams': '/teacher/exams',
+  '/t/identity': '/teacher/identity-review', '/t/marking': '/teacher/ai-marking',
+  '/t/proctor': '/teacher/proctor-signals', '/t/marks': '/teacher/marks-export',
+  '/s': '/student/login', '/s/home': '/student/dashboard', '/s/exams': '/student/exams',
+  '/register': '/instution-registration'
+};
+const FULL_TO_SHORT = Object.fromEntries(Object.entries(SHORT_TO_FULL).map(([shortPath, fullPath]) => [fullPath, shortPath])) as Record<string, string>;
+
+function toCanonicalRoute(path: string) {
+  const direct = SHORT_TO_FULL[path];
+  if (direct) return direct;
+  const shortExam = path.match(/^\\/s\\/exams\\/([^/]+)\\/(instructions|take)$/);
+  return shortExam ? `/student/exams/${shortExam[1]}/${shortExam[2]}` : path;
+}
+function toShortRoute(path: string) {
+  const direct = FULL_TO_SHORT[path];
+  if (direct) return direct;
+  const fullExam = path.match(/^\\/student\\/exams\\/([^/]+)\\/(instructions|take)$/);
+  return fullExam ? `/s/exams/${fullExam[1]}/${fullExam[2]}` : path;
+}
+
 async function request(path: string, token?: string, body?: unknown) {
   const response = await fetch(`${API}/api${path}`, {
     method: body ? 'POST' : 'GET',
@@ -33,7 +59,7 @@ async function request(path: string, token?: string, body?: unknown) {
 
 export default function App() {
   const [session,setSession] = useState<Session | null>(null);
-  const [pathname,setPathname] = useState(window.location.pathname);
+  const [pathname,setPathname] = useState(() => toCanonicalRoute(window.location.pathname));
   // The Windows Agent opens the exam with a signed-session query marker. Persist kiosk mode
   // for this isolated Edge profile so client-side navigation cannot escape student routes.
   const [kioskMode] = useState(() => {
@@ -48,13 +74,15 @@ export default function App() {
   const isAllowedKioskStudentRoute = pathname === '/student/login' || pathname === '/student/dashboard' || pathname === '/student/exams' || /^\/student\/exams\/[^/]+\/(instructions|take)$/.test(pathname);
 
   function navigate(path: string) {
-    if (window.location.pathname !== path) window.history.pushState({}, '', path);
-    setPathname(path);
+    const canonicalPath = toCanonicalRoute(path);
+    const shortPath = toShortRoute(canonicalPath);
+    if (window.location.pathname !== shortPath) window.history.pushState({}, '', shortPath);
+    setPathname(canonicalPath);
     setMenu(false);
   }
 
   useEffect(() => {
-    const onPopState = () => setPathname(window.location.pathname);
+    const onPopState = () => setPathname(toCanonicalRoute(window.location.pathname));
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
