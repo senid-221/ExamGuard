@@ -11,7 +11,8 @@ public sealed record VerifiedRecoveryBaseline(
     DateTimeOffset CapturedAtUtc,
     JsonElement AssignedAccessState,
     JsonElement KeyboardFilterState,
-    string BaselineSha256);
+    string BaselineSha256,
+    string? AttemptId = null);
 
 /// <summary>
 /// Read-only gate for checking that the active transaction contains a complete,
@@ -63,15 +64,28 @@ public sealed class RecoveryBaselinePreLockdownVerifier
         var root = document.RootElement;
         RequireObject(root, "baseline snapshot");
         RejectDuplicateProperties(root);
-        EnsureOnly(root, "schemaVersion", "transactionId", "deviceId", "sessionId", "capturedAtUtc", "adapters");
+        if (manifest.SchemaVersion == 1)
+            EnsureOnly(root, "schemaVersion", "transactionId", "deviceId", "sessionId", "capturedAtUtc", "adapters");
+        else if (manifest.SchemaVersion == 2)
+            EnsureOnly(root, "schemaVersion", "transactionId", "deviceId", "sessionId", "attemptId", "capturedAtUtc", "adapters");
+        else
+            throw new InvalidDataException("Baseline manifest schema version is not supported.");
 
         if (!root.TryGetProperty("schemaVersion", out var version) ||
             version.ValueKind != JsonValueKind.Number || !version.TryGetInt32(out var schemaVersion) ||
-            schemaVersion != 1 ||
+            schemaVersion != manifest.SchemaVersion ||
             !Matches(root, "transactionId", manifest.TransactionId) ||
             !Matches(root, "deviceId", manifest.DeviceId) ||
             !Matches(root, "sessionId", manifest.SessionId))
             throw new InvalidDataException("Baseline snapshot schema or identity does not match its protected manifest.");
+
+        if (manifest.SchemaVersion == 1 && manifest.AttemptId is not null)
+            throw new InvalidDataException("Legacy v1 manifests cannot contain an attempt binding.");
+        if (manifest.SchemaVersion == 2 &&
+            (string.IsNullOrWhiteSpace(manifest.AttemptId) ||
+             !Guid.TryParse(manifest.AttemptId, out _) ||
+             !Matches(root, "attemptId", manifest.AttemptId)))
+            throw new InvalidDataException("Baseline attempt identity does not match its protected v2 manifest.");
 
         if (!root.TryGetProperty("capturedAtUtc", out var capturedElement) ||
             capturedElement.ValueKind != JsonValueKind.String ||
@@ -117,7 +131,7 @@ public sealed class RecoveryBaselinePreLockdownVerifier
 
         return new VerifiedRecoveryBaseline(
             manifest.TransactionId, manifest.DeviceId, manifest.SessionId, capturedAtUtc,
-            assigned.Value, keyboard.Value, manifest.BaselineSha256);
+            assigned.Value, keyboard.Value, manifest.BaselineSha256, manifest.AttemptId);
     }
 
     private static bool Matches(JsonElement root, string property, string expected) =>
