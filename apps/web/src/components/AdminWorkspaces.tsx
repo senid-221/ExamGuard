@@ -5,7 +5,6 @@ import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { BrandLogo } from './BrandLogo';
 import { KioskManagementPanel } from './KioskManagementPanel';
-import { PlatformTextbookLibrary } from './PlatformTextbookLibrary';
 
 const API = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 async function api(path: string, token?: string, body?: unknown) {
@@ -53,7 +52,7 @@ export function InstitutionRegistrationPage() {
 <label>Additional directions (optional)<Input value={form.address} onChange={e=>update('address',e.target.value)} placeholder="Street, building, nearby landmark"/></label><Button type="submit" disabled={busy} className="admin-submit">{busy?<LoaderCircle size={17} className="spin"/>:<Plus size={17}/>} Submit application</Button></form></div></div>;
 }
 export function PlatformAdminDashboard({accessToken,onLogout}:{accessToken:string;onLogout:()=>void}) {
-  const [workspace,setWorkspace]=useState<'institutions'|'books'|'security'>('institutions');
+  const [workspace,setWorkspace]=useState<'institutions'|'security'>('institutions');
   const [items,setItems]=useState<Institution[]>([]); const [filter,setFilter]=useState('pending'); const [locationSearch,setLocationSearch]=useState(''); const [busy,setBusy]=useState(false); const [error,setError]=useState(''); const [notice,setNotice]=useState(''); const [admin,setAdmin]=useState<Record<string,{name:string;email:string}>>({}); const [credentials,setCredentials]=useState('');
   async function load(){setBusy(true);setError('');try{const data=await api('/institutions/admin'+(filter?'?status='+filter:''),accessToken);setItems(data.institutions||[]);}catch(e){setError(e instanceof Error?e.message:'Could not load institutions.');}finally{setBusy(false);}}
   useEffect(()=>{void load();},[filter,accessToken]);
@@ -62,7 +61,6 @@ export function PlatformAdminDashboard({accessToken,onLogout}:{accessToken:strin
   return <Shell title="Platform Admin" subtitle="Manage institutions, official learning resources, and exam device security." onLogout={onLogout}>
     <nav className="admin-toolbar-controls" aria-label="Platform administration sections" style={{display:'flex',gap:10,flexWrap:'wrap',marginBottom:22}}>
       <Button variant={workspace==='institutions'?'default':'outline'} onClick={()=>setWorkspace('institutions')}><Building2 size={16}/> Institution Management</Button>
-      <Button variant={workspace==='books'?'default':'outline'} onClick={()=>setWorkspace('books')}><GraduationCap size={16}/> Official REB/NESA Books</Button>
       <Button variant={workspace==='security'?'default':'outline'} onClick={()=>setWorkspace('security')}><ShieldCheck size={16}/> Kiosk &amp; Device Security</Button>
     </nav>
     {workspace==='institutions'&&<>
@@ -70,7 +68,6 @@ export function PlatformAdminDashboard({accessToken,onLogout}:{accessToken:strin
       {error&&<div className="admin-alert error">{error}</div>}{notice&&<div className="admin-alert success">{notice}{credentials&&<pre className="admin-credentials">{credentials}</pre>}</div>}
       {busy?<div className="admin-loading"><LoaderCircle className="spin"/> Loading institutions…</div>:items.filter(item=>!locationSearch.trim()||[item.name,item.address,item.contactEmail,item.contactName,item.provinceName,item.districtName,item.sectorName,item.cellName,item.villageName].some(value=>(value||'').toLowerCase().includes(locationSearch.trim().toLowerCase()))).length===0?<div className="admin-empty"><Landmark size={30}/><b>No institutions in this view</b><span>New applications will appear here after submission.</span></div>:<div className="institution-list">{items.filter(item=>!locationSearch.trim()||[item.name,item.address,item.contactEmail,item.contactName,item.provinceName,item.districtName,item.sectorName,item.cellName,item.villageName].some(value=>(value||'').toLowerCase().includes(locationSearch.trim().toLowerCase()))).map(item=><article className="institution-card" key={item.id}><div className="institution-card-top"><div className="institution-avatar"><Building2/></div><div className="institution-card-title"><h3>{item.name}</h3><span>{item.contactEmail} · {item.contactPhone}</span></div><span className={'status-pill '+item.status}>{item.status}</span></div><div className="institution-meta"><span>{item.contactName}</span><span>{[item.villageName,item.cellName,item.sectorName,item.districtName,item.provinceName].filter(Boolean).join(' · ') || item.address || 'Location not recorded'}</span><span>Applied {new Date(item.createdAt).toLocaleDateString()}</span></div>{item.status==='pending'?<><div className="admin-approval-fields"><label>Institution Admin name<Input value={admin[item.id]?.name??item.contactName??''} onChange={e=>setAdmin(old=>({...old,[item.id]:{name:e.target.value,email:old[item.id]?.email??item.contactEmail??''}}))} placeholder="Full name"/></label><label>Institution Admin email<Input type="email" value={admin[item.id]?.email??item.contactEmail??''} onChange={e=>setAdmin(old=>({...old,[item.id]:{name:old[item.id]?.name??item.contactName??'',email:e.target.value}}))} placeholder="admin@school.rw"/></label></div><div className="institution-actions"><Button onClick={()=>void approve(item)}><CheckCircle2 size={16}/> Approve institution</Button><Button variant="destructive" onClick={()=>void reject(item)}><XCircle size={16}/> Reject</Button></div></>:<div className="institution-counts"><span><Users size={14}/> {item.itTeacherCount||0} IT Teachers</span><span>{item.teacherCount||0} Teachers</span><span>{item.studentCount||0} Students</span></div>}</article>)}</div>}
     </>}
-    {workspace==='books'&&<PlatformTextbookLibrary accessToken={accessToken}/>}
     {workspace==='security'&&<KioskManagementPanel accessToken={accessToken}/>}
   </Shell>;
 }
