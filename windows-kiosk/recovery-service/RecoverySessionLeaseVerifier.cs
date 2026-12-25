@@ -13,6 +13,7 @@ public sealed record RecoverySessionLeaseIdentity(
 
 public sealed record VerifiedRecoverySessionLease(
     int Version,
+    string KeyId,
     string DeviceId,
     string SessionId,
     string AttemptId,
@@ -22,50 +23,66 @@ public sealed record VerifiedRecoverySessionLease(
     DateTimeOffset DeadlineUtc);
 
 /// <summary>
-/// Pure verifier for the API-issued kiosk lease. It does not access DPAPI,
-/// persist state, communicate over IPC, or execute any Windows action.
-/// The HMAC key derivation intentionally matches the API and PowerShell agent:
-/// lowercase hex SHA-256(device token), then UTF-8 bytes of that hex string.
+/// Pure verifier for API-issued RSA-PSS kiosk leases. It uses only a trusted
+/// public key and never needs the student-readable device bearer credential.
+/// It performs no DPAPI access, persistence, IPC, or Windows policy action.
 /// </summary>
 public static class RecoverySessionLeaseVerifier
 {
     private const int MaximumLeaseCharacters = 12 * 1024;
     private const int MaximumPayloadBytes = 8 * 1024;
+    private const int MaximumSignatureBytes = 1024;
     private static readonly TimeSpan ClockSkew = TimeSpan.FromSeconds(30);
     private static readonly HashSet<string> ClaimNames = new(StringComparer.Ordinal)
     {
         "v", "sessionId", "deviceId", "attemptId", "institutionId", "examId", "issuedAt", "deadline"
     };
-    private static readonly UTF8Encoding StrictUtf8 = new(false, true);
 
     public static VerifiedRecoverySessionLease Verify(
         string lease,
-        string deviceToken,
+        string expectedKeyId,
+        string publicKeyPem,
         RecoverySessionLeaseIdentity expected,
         DateTimeOffset nowUtc)
     {
         ArgumentNullException.ThrowIfNull(expected);
         if (string.IsNullOrWhiteSpace(lease) || lease.Length > MaximumLeaseCharacters)
             throw new InvalidDataException("Session lease size is invalid.");
-        if (string.IsNullOrWhiteSpace(deviceToken) || deviceToken.Length is < 32 or > 256)
-            throw new InvalidDataException("Enrolled device token is invalid.");
+        if (string.IsNullOrWhiteSpace(expectedKeyId) || expectedKeyId.Length > 128 ||
+            !expectedKeyId.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '-'))
+            throw new InvalidDataException("Trusted session lease key ID is invalid.");
+        if (string.IsNullOrWhiteSpace(publicKeyPem) || publicKeyPem.Length > 16 * 1024 ||
+            publicKeyPem.Contains("PRIVATE KEY", StringComparison.Ordinal))
+            throw new InvalidDataException("Trusted session lease key must contain public PEM material only.");
         ValidateExpectedIdentity(expected);
 
         var parts = lease.Split('.');
-        if (parts.Length != 2)
+        if (parts.Length != 3)
             throw new InvalidDataException("Session lease format is invalid.");
+        if (!string.Equals(parts[0], expectedKeyId, StringComparison.Ordinal))
+            throw new InvalidDataException("Session lease signing key ID is not trusted.");
 
-        var payloadBytes = DecodeBase64Url(parts[0], MaximumPayloadBytes, "payload");
-        var suppliedSignature = DecodeBase64Url(parts[1], 32, "signature");
-        if (suppliedSignature.Length != 32)
-            throw new InvalidDataException("Session lease signature must be a 32-byte HMAC-SHA256 value.");
+        var payloadBytes = DecodeBase64Url(parts[1], MaximumPayloadBytes, "payload");
+        var suppliedSignature = DecodeBase64Url(parts[2], MaximumSignatureBytes, "signature");
 
-        var tokenBytes = Encoding.UTF8.GetBytes(deviceToken);
-        var tokenDigest = SHA256.HashData(tokenBytes);
-        var hmacKey = Encoding.UTF8.GetBytes(Convert.ToHexString(tokenDigest).ToLowerInvariant());
-        var expectedSignature = HMACSHA256.HashData(hmacKey, Encoding.ASCII.GetBytes(parts[0]));
-        if (!CryptographicOperations.FixedTimeEquals(expectedSignature, suppliedSignature))
-            throw new CryptographicException("Session lease signature is invalid.");
+        using var rsa = RSA.Create();
+        try
+        {
+            rsa.ImportFromPem(publicKeyPem);
+        }
+        catch (ArgumentException ex)
+        {
+            throw new InvalidDataException("Trusted session lease public key is malformed.", ex);
+        }
+        if (rsa.KeySize is < 2048 or > 8192 || suppliedSignature.Length != rsa.KeySize / 8)
+            throw new InvalidDataException("Trusted session lease key or signature size is invalid.");
+
+        if (!rsa.VerifyData(
+                Encoding.ASCII.GetBytes(parts[1]),
+                suppliedSignature,
+                HashAlgorithmName.SHA256,
+                RSASignaturePadding.Pss))
+            throw new CryptographicException("Session lease RSA-PSS signature is invalid.");
 
         JsonDocument document;
         try
@@ -139,7 +156,7 @@ public static class RecoverySessionLeaseVerifier
                 throw new InvalidDataException("Session lease is expired or has an invalid deadline.");
 
             return new VerifiedRecoverySessionLease(
-                version, deviceId, sessionId, attemptId, institutionId, examId,
+                version, parts[0], deviceId, sessionId, attemptId, institutionId, examId,
                 issuedAt, deadline);
         }
     }
