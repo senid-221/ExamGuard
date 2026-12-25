@@ -134,6 +134,19 @@ public sealed class RecoveryTransactionRestoreExecutor
             restorePlan.Add((adapter, snapshot.State));
         }
 
+        // Preflight every adapter before the first mutation. Adapters must confirm that
+        // the current OS state is still the exact ExamGuard-applied lockdown state;
+        // otherwise a later administrator change could be overwritten by stale baseline data.
+        foreach (var step in restorePlan)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var safeToRestore = await step.Adapter.IsCurrentLockdownStateAsync(
+                step.State, cancellationToken);
+            if (!safeToRestore)
+                throw new InvalidOperationException(
+                    $"Current Windows state for {step.Adapter.AdapterId} no longer matches the verified ExamGuard lockdown state. No restore was started; administrator review is required.");
+        }
+
         // Reconcile durable progress before touching Windows. A crash after RestoreStarted
         // is retried through the adapter's idempotent restore contract; a crash after
         // RestoreCompleted resumes at verification; a verified adapter is never replayed.
@@ -320,6 +333,14 @@ public sealed class RecoveryTransactionRestoreExecutor
 public interface IRecoveryPolicyRestoreAdapter
 {
     string AdapterId { get; }
+    /// <summary>
+    /// Must return true only when the live OS configuration still matches the exact
+    /// lockdown values applied by ExamGuard for this transaction. A false/default result
+    /// blocks the entire restore before any adapter is mutated.
+    /// </summary>
+    Task<bool> IsCurrentLockdownStateAsync(JsonElement originalState, CancellationToken cancellationToken) =>
+        Task.FromResult(false);
+
     /// <summary>Must be idempotent and restore only the supplied captured baseline.</summary>
     Task RestoreBaselineAsync(JsonElement originalState, CancellationToken cancellationToken);
 
