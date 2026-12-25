@@ -144,6 +144,7 @@ public sealed class WindowsManagedEdgeProcessController : IManagedEdgeProcessCon
               windowsSessionId = [int]$item.SessionId
               executablePath = [string]$item.ExecutablePath
               commandLine = [string]$item.CommandLine
+              ownerSid = [string](Invoke-CimMethod -InputObject $item -MethodName GetOwnerSid -ErrorAction Stop).Sid
             } | ConvertTo-Json -Compress
             """;
         var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
@@ -174,12 +175,14 @@ public sealed class WindowsManagedEdgeProcessController : IManagedEdgeProcessCon
         var sessionId = root.GetProperty("windowsSessionId").GetInt32();
         var executablePath = root.GetProperty("executablePath").GetString() ?? "";
         var commandLine = root.GetProperty("commandLine").GetString() ?? "";
+        var ownerSid = root.GetProperty("ownerSid").GetString() ?? "";
         if (pid != processId || sessionId < 0 || executablePath.Length == 0 ||
-            commandLine.Length == 0 || commandLine.Length > 32 * 1024)
+            commandLine.Length == 0 || commandLine.Length > 32 * 1024 ||
+            !System.Text.RegularExpressions.Regex.IsMatch(ownerSid, @"^S-1-5-21-(?:[0-9]+-){3}[0-9]+$"))
             throw new InvalidDataException("Windows process metadata is incomplete.");
 
         return new ManagedEdgeProcessSnapshot(
-            pid, createdAtUtc, sessionId, executablePath, commandLine);
+            pid, createdAtUtc, sessionId, executablePath, commandLine) { OwnerSid = ownerSid };
     }
 
     public async Task<bool> TryTerminateExactProcessAsync(
