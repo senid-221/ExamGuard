@@ -60,14 +60,41 @@ test('kiosk API and management panel use the normalized device schema', async ()
 });
 
 
-test('kiosk session start fails closed until protected recovery preparation is verified', async () => {
+test('kiosk session is created only after device-signed recovery preparation verifies', async () => {
   const api = await read('../../../apps/api/src/kiosk.ts');
-  const startRoute = api.slice(api.indexOf("kioskRouter.post('/sessions/start'"));
-  const gate = startRoute.indexOf("PROTECTED_RECOVERY_PREPARATION_REQUIRED");
-  const sessionInsert = startRoute.indexOf("INSERT INTO kiosk_sessions");
-  assert.ok(gate >= 0, 'session start must expose the protected recovery preparation gate');
-  assert.ok(sessionInsert === -1 || sessionInsert > gate, 'no kiosk session may be created before protected recovery preparation');
-  assert.ok(startRoute.includes('signed PrepareSession'), 'the gate must document the required signed preparation handshake');
+  const start = api.indexOf("kioskRouter.post('/sessions/start'");
+  const acknowledge = api.indexOf("kioskRouter.post('/sessions/acknowledge'");
+  const heartbeat = api.indexOf("kioskRouter.post('/agent/heartbeat'");
+  const startRoute = api.slice(start, acknowledge);
+  const acknowledgeRoute = api.slice(acknowledge, heartbeat);
+  assert.ok(startRoute.includes('PROTECTED_RECOVERY_SIGNING_NOT_CONFIGURED'),
+    'start route must fail closed if the server signing secret is absent');
+  assert.ok(startRoute.includes('signRecoveryCommand') && startRoute.includes("'PrepareSession'"),
+    'start route must issue a server-signed PrepareSession envelope');
+  assert.ok(startRoute.includes("identityReview.rows[0]?.status !== 'approved'"),
+    'student identity must be teacher-approved before recovery preparation');
+  assert.ok(acknowledgeRoute.includes('verifyPrepareAcknowledgement'),
+    'API must verify the per-device acknowledgement signature');
+  const verifyAt = acknowledgeRoute.indexOf('verifyPrepareAcknowledgement');
+  const insertAt = acknowledgeRoute.indexOf('INSERT INTO kiosk_sessions');
+  assert.ok(insertAt > verifyAt, 'active kiosk session must be inserted only after acknowledgement verification');
+});
+
+test('kiosk protected preparation migration is tenant-scoped and replay resistant', async () => {
+  const sql = await read('../../../database/migrations/042_kiosk_protected_prepare_requests.sql');
+  for (const contract of [
+    'CREATE TABLE IF NOT EXISTS public.kiosk_prepare_requests',
+    'transaction_id uuid NOT NULL UNIQUE',
+    'command_id uuid NOT NULL UNIQUE',
+    'nonce_hash text NOT NULL UNIQUE',
+    'kiosk_prepare_one_pending_per_device',
+    'kiosk_prepare_one_pending_per_attempt',
+    'ENABLE ROW LEVEL SECURITY',
+    'app_current_institution_id()',
+    'TO examguard_app, examguard_runtime'
+  ]) {
+    assert.ok(sql.includes(contract), `protected preparation migration is missing: ${contract}`);
+  }
 });
 
 test('Windows agent relays only bounded signed prepare envelopes to the restricted LocalSystem broker', async () => {
