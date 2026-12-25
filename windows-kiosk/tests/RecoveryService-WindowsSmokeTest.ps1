@@ -110,7 +110,7 @@ try { $pipe.Connect(10000); exit 0 } catch { Write-Error $_; exit 31 } finally {
 '@
   $encodedClientCode = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($clientCode))
   $credential = [pscredential]::new($studentName, $securePassword)
-  $studentProcess = Start-Process -FilePath (Join-Path $PSHOME 'powershell.exe') -Credential $credential -ArgumentList @('-NoProfile', '-NonInteractive', '-EncodedCommand', $encodedClientCode) -Wait -PassThru
+  $studentProcess = Start-Process -FilePath (Join-Path $PSHOME 'pwsh.exe') -Credential $credential -ArgumentList @('-NoProfile', '-NonInteractive', '-EncodedCommand', $encodedClientCode) -Wait -PassThru
   Assert ($studentProcess.ExitCode -eq 0) "Configured student account could not connect to the PrepareSession pipe (exit $($studentProcess.ExitCode))."
 
   Write-Host 'PASS: Recovery Service installed and running as LocalSystem.'
