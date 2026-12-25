@@ -46,6 +46,21 @@ public sealed class RecoverySessionLeaseVerifierTests
     }
 
     [Fact]
+    public void VerifiesWithOnlyTheTransactionBoundDeviceSessionAndAttemptClaims()
+    {
+        var fixture = Fixture();
+        var transactionIdentity = new RecoverySessionLeaseIdentity(
+            Expected.DeviceId, Expected.SessionId, Expected.AttemptId);
+
+        var verified = RecoverySessionLeaseVerifier.Verify(
+            fixture.Lease, fixture.KeyId, fixture.PublicKeyPem, transactionIdentity, Now);
+
+        Assert.Equal(Expected.DeviceId, verified.DeviceId);
+        Assert.Equal(Expected.SessionId, verified.SessionId);
+        Assert.Equal(Expected.AttemptId, verified.AttemptId);
+    }
+
+    [Fact]
     public void RejectsUntrustedKeyIdAndWrongPublicKey()
     {
         var fixture = Fixture();

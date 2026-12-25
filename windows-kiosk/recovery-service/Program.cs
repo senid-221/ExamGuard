@@ -9,6 +9,16 @@ builder.Services.AddSingleton<IWindowsRecoveryExecutionContext, WindowsRecoveryE
 builder.Services.AddHostedService<LocalSystemServiceStartupGuard>();
 builder.Services.AddSingleton<IReplayProtectionStore, ReplayProtectionStore>();
 builder.Services.AddSingleton<IProtectedRecoveryTransactionStore, ProtectedRecoveryTransactionStore>();
+builder.Services.AddSingleton<RecoveryBaselinePreLockdownVerifier>();
+builder.Services.AddSingleton<ITrustedLeasePublicKeyStore>(_ =>
+    new TrustedLeasePublicKeyStore(Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "ExamGuard", "Keys")));
+builder.Services.AddSingleton<RecoverySessionLeaseAcceptanceService>(services =>
+    new RecoverySessionLeaseAcceptanceService(
+        services.GetRequiredService<IProtectedRecoveryTransactionStore>(),
+        services.GetRequiredService<RecoveryBaselinePreLockdownVerifier>(),
+        services.GetRequiredService<ITrustedLeasePublicKeyStore>(),
+        Environment.GetEnvironmentVariable("EXAMGUARD_DEVICE_ID")?.Trim() ?? ""));
 builder.Services.AddSingleton<IWindowsReadOnlyRecoveryBaselineCapture, WindowsReadOnlyRecoveryBaselineCapture>();
 builder.Services.AddSingleton<RecoveryBaselineTransactionFactory>();
 builder.Services.AddSingleton<IRecoveryCommandVerifier, RecoveryCommandVerifier>();
