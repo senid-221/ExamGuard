@@ -30,9 +30,48 @@ $account="$env:COMPUTERNAME\$KioskUserName"
 $os=Get-CimInstance Win32_OperatingSystem
 $edition=(Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion').EditionID
 if($edition -match '^(Core|CoreN|CoreSingleLanguage)$'){throw 'Windows Home has limited managed kiosk support. Use Windows Pro, Education, or Enterprise for this school deployment.'}
-if(-not (Get-LocalUser -Name $KioskUserName -ErrorAction SilentlyContinue)){throw "Local account $KioskUserName does not exist. Create and verify the dedicated standard kiosk account first."}
-$member=Get-LocalGroupMember -Group 'Administrators' -ErrorAction Stop | Where-Object {$_.Name -match "\\$([regex]::Escape($KioskUserName))$"}
-if($member){throw "$KioskUserName is an administrator. Kiosk account must remain a standard user."}
+if ($KioskUserName -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]{0,19}$') {
+  throw 'Kiosk account name must be 1-20 characters and use only letters, numbers, dot, underscore, or hyphen.'
+}
+$student = Get-LocalUser -Name $KioskUserName -ErrorAction SilentlyContinue
+if (-not $student) {
+  Write-Host "The dedicated Windows account '$KioskUserName' is missing. The installer will create it as a standard local user."
+  $studentPassword = Read-Host "Create a strong password for $KioskUserName (minimum 14 characters)" -AsSecureString
+  $confirmPassword = Read-Host 'Confirm the Windows kiosk account password' -AsSecureString
+  try {
+    $passwordPointer = [IntPtr]::Zero
+    $confirmPointer = [IntPtr]::Zero
+    try {
+      $passwordPointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($studentPassword)
+      $confirmPointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($confirmPassword)
+      $passwordLength = [Runtime.InteropServices.Marshal]::ReadInt32($passwordPointer, -4) / 2
+      $confirmLength = [Runtime.InteropServices.Marshal]::ReadInt32($confirmPointer, -4) / 2
+      if ($passwordLength -lt 14) { throw 'The Windows kiosk account password must contain at least 14 characters.' }
+      if ($passwordLength -ne $confirmLength) { throw 'The passwords do not match. Run the installer again and retry.' }
+      for ($index = 0; $index -lt $passwordLength; $index++) {
+        if ([Runtime.InteropServices.Marshal]::ReadInt16($passwordPointer, $index * 2) -ne
+            [Runtime.InteropServices.Marshal]::ReadInt16($confirmPointer, $index * 2)) {
+          throw 'The passwords do not match. Run the installer again and retry.'
+        }
+      }
+    } finally {
+      if ($passwordPointer -ne [IntPtr]::Zero) { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($passwordPointer) }
+      if ($confirmPointer -ne [IntPtr]::Zero) { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($confirmPointer) }
+    }
+    New-LocalUser -Name $KioskUserName -Password $studentPassword -Description 'Standard Windows account used only for ExamGuard student kiosk sessions.' -ErrorAction Stop | Out-Null
+  } finally {
+    if ($studentPassword) { $studentPassword.Dispose() }
+    if ($confirmPassword) { $confirmPassword.Dispose() }
+  }
+  $student = Get-LocalUser -Name $KioskUserName -ErrorAction Stop
+  Write-Host "Created standard Windows account '$env:COMPUTERNAME\\$KioskUserName'. Store its password securely; Windows sign-in will use this account."
+}
+if (-not $student.Enabled) { throw "The Windows kiosk account '$KioskUserName' exists but is disabled. Enable it through Windows account administration before continuing." }
+$studentSid = $student.SID.Value
+$adminMembers = @(Get-LocalGroupMember -Group 'Administrators' -ErrorAction Stop)
+if ($adminMembers | Where-Object { $_.SID.Value -eq $studentSid }) {
+  throw "$KioskUserName is an administrator. Kiosk account must remain a standard user."
+}
 $edgeCandidates=@((Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Microsoft\Edge\Application\msedge.exe'),(Join-Path $env:ProgramFiles 'Microsoft\Edge\Application\msedge.exe'))
 if(-not ($edgeCandidates|Where-Object {Test-Path -LiteralPath $_})){throw 'Microsoft Edge is not installed. Install Edge before continuing.'}
 $agentSource=Join-Path $PSScriptRoot 'ExamGuard-Kiosk-Agent.ps1'
