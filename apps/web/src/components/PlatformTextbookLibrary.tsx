@@ -22,6 +22,7 @@ const verifiedRebBooks = [
   { title: 'Core Mathematics S5 Student Book 2026–2027', subjectName: 'Core Mathematics', gradeLevel: 'S5', pathway: 'core', publisher: 'Rwanda Basic Education Board (REB)', edition: '2026–2027 Student Book', sourcePlatform: 'REB e-Learning', sourceUrl: 'https://elearning.reb.rw/pluginfile.php/275855/mod_folder/content/0/SB/S5%20Core%20Mathematics%20SB%202026-2027.pdf?forcedownload=1', curriculumVersion: 'Rwanda CBC 2026–2027' },
   { title: 'Biology S6 Student Book 2026–2027', subjectName: 'Biology', gradeLevel: 'S6', publisher: 'Rwanda Basic Education Board (REB)', edition: '2026–2027 Student Book', sourcePlatform: 'REB e-Learning', sourceUrl: 'https://elearning.reb.rw/pluginfile.php/275856/mod_folder/content/0/SB/S6%20Biology%20SB%202026-2027.pdf?forcedownload=1', curriculumVersion: 'Rwanda CBC 2026–2027' },
   { title: 'Core Mathematics S6 Student Book 2026–2027', subjectName: 'Core Mathematics', gradeLevel: 'S6', pathway: 'core', publisher: 'Rwanda Basic Education Board (REB)', edition: '2026–2027 Student Book', sourcePlatform: 'REB e-Learning', sourceUrl: 'https://elearning.reb.rw/pluginfile.php/275856/mod_folder/content/0/SB/S6%20Core%20MATHEMATICS%20SB%202026-2027...pdf?forcedownload=1', curriculumVersion: 'Rwanda CBC 2026–2027' }
+];
 
 export function PlatformTextbookLibrary({ accessToken }: { accessToken: string }) {
   const [books, setBooks] = useState<Textbook[]>([]);
