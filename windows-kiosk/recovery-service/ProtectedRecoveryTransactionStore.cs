@@ -442,12 +442,12 @@ public sealed class ProtectedRecoveryTransactionStore : IProtectedRecoveryTransa
     private static void ValidateManifest(RecoveryTransactionManifest m)
     {
         var supportedSchema = m is not null && m.SchemaVersion is 1 or 2;
-        var attemptBindingValid = m is not null && m.SchemaVersion switch
+        var attemptBindingValid = m is not null && (m.SchemaVersion switch
         {
             1 => m.AttemptId is null,
             2 => Guid.TryParse(m.AttemptId, out _),
             _ => false
-        };
+        });
         if (m is null || m.BaselineSha256 is null || m.CreatedAtUtc is null || m.BaselineSnapshotJson is null ||
             !supportedSchema || !attemptBindingValid || !Guid.TryParse(m.TransactionId, out _) ||
             string.IsNullOrWhiteSpace(m.DeviceId) || m.DeviceId.Length > 256 ||
