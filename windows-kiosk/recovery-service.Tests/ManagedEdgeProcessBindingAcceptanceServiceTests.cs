@@ -57,7 +57,7 @@ public sealed class ManagedEdgeProcessBindingAcceptanceServiceTests
 
         Assert.False(result.AlreadyAccepted);
         Assert.Equal(4820, result.Record.Binding.ProcessId);
-        Assert.Equal(StudentSid, (await bindings.ReadAsync(CancellationToken.None)) is null ? "" : StudentSid);
+        Assert.NotNull(await bindings.ReadAsync(CancellationToken.None));
     }
 
     [Fact]
