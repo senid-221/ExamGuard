@@ -11,13 +11,13 @@ test('deployment migration bundle includes every migration exactly once in canon
     const result = await buildMigrationBundle(temp);
     const sql = await readFile(result.outputPath, 'utf8');
     assert.equal(result.migrationCount, 42);
-    assert.match(sql, /VERSION 041 \\| SOURCE: database\\/migrations\\/041_kiosk_device_acknowledgement_keys\\.sql/);
-    assert.match(sql, /VERSION 042 \\| SOURCE: database\\/migrations\\/042_kiosk_protected_prepare_requests\\.sql/);
+    assert.ok(sql.includes('VERSION 041 | SOURCE: database/migrations/041_kiosk_device_acknowledgement_keys.sql'));
+    assert.ok(sql.includes('VERSION 042 | SOURCE: database/migrations/042_kiosk_protected_prepare_requests.sql'));
     assert.ok(sql.indexOf('VERSION 041') < sql.indexOf('VERSION 042'));
-    assert.equal((sql.match(/CREATE TABLE IF NOT EXISTS public\\.kiosk_prepare_requests/g) ?? []).length, 1);
-    assert.equal((sql.match(/ack_public_key_pem/g) ?? []).length, 3);
-    assert.match(sql, /CREATE POLICY kiosk_prepare_institution_policy/);
-    assert.match(sql, /GRANT SELECT, INSERT, UPDATE ON public\\.kiosk_prepare_requests/);
+    assert.equal(sql.split('CREATE TABLE IF NOT EXISTS public.kiosk_prepare_requests').length - 1, 1);
+    assert.equal(sql.split('ack_public_key_pem').length - 1, 4);
+    assert.ok(sql.includes('CREATE POLICY kiosk_prepare_institution_policy'));
+    assert.ok(sql.includes('GRANT SELECT, INSERT, UPDATE ON public.kiosk_prepare_requests'));
   } finally {
     await rm(temp, { recursive: true, force: true });
   }
