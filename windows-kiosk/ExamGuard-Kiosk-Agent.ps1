@@ -113,8 +113,56 @@ function Get-HmacBase64Url([string]$Key,[string]$Message) {
   } finally { $hmac.Dispose() }
 }
 function Test-SignedLease([string]$Lease) {
+  if ([string]::IsNullOrWhiteSpace($Lease) -or $Lease.Length -gt 12288) { throw 'Lease size is invalid.' }
   $parts = $Lease.Split('.')
-  if ($parts.Count -ne 3 -or $parts[0] -notmatch '^[A-Za-z0-9._-]{1,128}
+  if ($parts.Count -ne 3 -or $parts[0] -notmatch '^[A-Za-z0-9._-]{1,128}$') {
+    throw 'Lease format or signing key ID is invalid.'
+  }
+  foreach ($segment in @($parts[1],$parts[2])) {
+    if ($segment -notmatch '^[A-Za-z0-9_-]+$') { throw 'Lease contains non-canonical base64url data.' }
+  }
+  $payloadText = $parts[1].Replace('-','+').Replace('_','/')
+  while ($payloadText.Length % 4) { $payloadText += '=' }
+  $signatureText = $parts[2].Replace('-','+').Replace('_','/')
+  while ($signatureText.Length % 4) { $signatureText += '=' }
+  $payloadBytes = [Convert]::FromBase64String($payloadText)
+  $signature = [Convert]::FromBase64String($signatureText)
+  if ([Convert]::ToBase64String($payloadBytes).TrimEnd('=').Replace('+','-').Replace('/','_') -cne $parts[1] -or
+      [Convert]::ToBase64String($signature).TrimEnd('=').Replace('+','-').Replace('/','_') -cne $parts[2]) {
+    throw 'Lease base64url encoding is not canonical.'
+  }
+  $keyPath = Join-Path $env:ProgramData ('ExamGuard\Keys\' + $parts[0] + '.pem')
+  if (-not (Test-Path -LiteralPath $keyPath -PathType Leaf)) {
+    throw 'The trusted server lease verification public key is missing.'
+  }
+  $rsa = [Security.Cryptography.RSA]::Create()
+  try {
+    $rsa.ImportFromPem([IO.File]::ReadAllText($keyPath))
+    if ($rsa.KeySize -lt 2048 -or $rsa.KeySize -gt 8192 -or $signature.Length -ne ($rsa.KeySize / 8)) {
+      throw 'Trusted lease verification key or signature size is invalid.'
+    }
+    $valid = $rsa.VerifyData(
+      [Text.Encoding]::ASCII.GetBytes($parts[1]),
+      $signature,
+      [Security.Cryptography.HashAlgorithmName]::SHA256,
+      [Security.Cryptography.RSASignaturePadding]::Pss
+    )
+    if (-not $valid) { throw 'Lease signature verification failed.' }
+  } finally { $rsa.Dispose() }
+  $claims = [Text.Encoding]::UTF8.GetString($payloadBytes) | ConvertFrom-Json -ErrorAction Stop
+  $uuid = '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
+  if ([int]$claims.v -ne 1 -or [string]$claims.deviceId -ne $script:DeviceId -or
+      [string]$claims.sessionId -notmatch $uuid -or [string]$claims.attemptId -notmatch $uuid -or
+      [string]$claims.institutionId -notmatch $uuid -or [string]$claims.examId -notmatch $uuid) {
+    throw 'Lease identity or version is invalid for this enrolled device.'
+  }
+  $now = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+  if ([int64]$claims.issuedAt -gt ($now + 30000)) { throw 'Lease issue time is too far in the future.' }
+  if ([int64]$claims.deadline -le $now -or [int64]$claims.deadline -le [int64]$claims.issuedAt) {
+    throw 'Lease has expired or its deadline is invalid.'
+  }
+  return $claims
+}
 function Schedule-LocalRelease([string]$SessionId,[int64]$RemainingMs) {
   try {
     $taskName = "ExamGuard-Kiosk-Release-$SessionId"
