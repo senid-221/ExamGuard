@@ -16,7 +16,7 @@ export function PublicHomePage() {
         <nav className="eg-home-nav" aria-label="Main navigation">
           <a href="#features">Features</a><a href="#how-it-works">How it works</a>
         </nav>
-        <a className="eg-home-header-cta" href="/portals">Get started <ArrowRight size={16}/></a>
+        <a className="eg-home-header-cta" href="/instution-registration">Register your school <ArrowRight size={16}/></a>
       </header>
 
       <section className="eg-hero">
@@ -25,7 +25,7 @@ export function PublicHomePage() {
           <h1>Secure. Smart. <span>Fair.</span> Examinations.</h1>
           <p>One trusted platform to create, deliver, monitor, and manage examinations with confidence.</p>
           <div className="eg-hero-actions">
-            <a className="eg-btn-primary" href="/portals">Get started <ArrowRight size={17}/></a>
+            <a className="eg-btn-primary" href="/instution-registration">Register your school <ArrowRight size={17}/></a>
           </div>
           <div className="eg-hero-proof"><span><CheckCircle2 size={16}/> Teacher-supervised AI</span><span><CheckCircle2 size={16}/> Secure exam workflows</span></div>
         </div>
