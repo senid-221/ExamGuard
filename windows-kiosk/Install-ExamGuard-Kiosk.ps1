@@ -43,15 +43,19 @@ if (-not $student) {
   try {
     $passwordPointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($studentPassword)
     $confirmPointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($confirmPassword)
-    $passwordText = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($passwordPointer)
-    $confirmText = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($confirmPointer)
-    if ($passwordText.Length -lt 14) { throw 'The Windows kiosk account password must contain at least 14 characters.' }
-    if ($passwordText -cne $confirmText) { throw 'The passwords do not match. Run the installer again and retry.' }
+    $passwordLength = [Runtime.InteropServices.Marshal]::ReadInt32($passwordPointer, -4) / 2
+    $confirmLength = [Runtime.InteropServices.Marshal]::ReadInt32($confirmPointer, -4) / 2
+    if ($passwordLength -lt 14) { throw 'The Windows kiosk account password must contain at least 14 characters.' }
+    if ($passwordLength -ne $confirmLength) { throw 'The passwords do not match. Run the installer again and retry.' }
+    for ($index = 0; $index -lt $passwordLength; $index++) {
+      if ([Runtime.InteropServices.Marshal]::ReadInt16($passwordPointer, $index * 2) -ne
+          [Runtime.InteropServices.Marshal]::ReadInt16($confirmPointer, $index * 2)) {
+        throw 'The passwords do not match. Run the installer again and retry.'
+      }
+    }
   } finally {
     if ($passwordPointer -ne [IntPtr]::Zero) { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($passwordPointer) }
     if ($confirmPointer -ne [IntPtr]::Zero) { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($confirmPointer) }
-    $passwordText = $null
-    $confirmText = $null
   }
   try {
     New-LocalUser -Name $KioskUserName -Password $studentPassword -Description 'Standard Windows account used only for ExamGuard student kiosk sessions.' -ErrorAction Stop | Out-Null
