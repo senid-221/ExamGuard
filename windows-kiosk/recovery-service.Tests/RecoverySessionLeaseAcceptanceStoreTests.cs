@@ -27,8 +27,8 @@ public sealed class RecoverySessionLeaseAcceptanceStoreTests : IDisposable
         Assert.False(result.AlreadyAccepted);
         Assert.Equal(record, await NewStore().ReadAsync(CancellationToken.None));
         var json = File.ReadAllText(Path.Combine(_root, "active-session-lease.json"));
-        Assert.DoesNotContain("bearer-secret", json, StringComparison.Ordinal);
-        Assert.Contains(record.LeaseSha256, json, StringComparison.Ordinal);
+        Assert.DoesNotContain("bearer-secret", json);
+        Assert.Contains(record.LeaseSha256, json);
     }
 
     [Fact]
