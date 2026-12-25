@@ -15,7 +15,7 @@ test('deployment migration bundle includes every migration exactly once in canon
     assert.ok(sql.includes('VERSION 042 | SOURCE: database/migrations/042_kiosk_protected_prepare_requests.sql'));
     assert.ok(sql.indexOf('VERSION 041') < sql.indexOf('VERSION 042'));
     assert.equal(sql.split('CREATE TABLE IF NOT EXISTS public.kiosk_prepare_requests').length - 1, 1);
-    assert.equal(sql.split('ack_public_key_pem').length - 1, 4);
+    assert.equal(sql.split('ack_public_key_pem').length - 1, 5);
     assert.ok(sql.includes('CREATE POLICY kiosk_prepare_institution_policy'));
     assert.ok(sql.includes('GRANT SELECT, INSERT, UPDATE ON public.kiosk_prepare_requests'));
   } finally {
