@@ -5,7 +5,7 @@ param(
   [string]$ReleaseSessionId
 )
 $ErrorActionPreference = 'Stop'
-$AgentVersion = '0.2.0'
+$AgentVersion = '0.3.0'
 $ConfigPath = Join-Path $StatePath 'agent-config.json'
 $DevicePath = Join-Path $StatePath 'device.json'
 $TokenPath = Join-Path $StatePath 'device-token.dpapi'
@@ -224,6 +224,57 @@ function Initialize-Enrollment {
   Remove-Item -LiteralPath $EnrollmentPath -Force
   Write-AgentLog "Device enrolled. DeviceId=$($script:DeviceId)"
 }
+function Invoke-PrepareBroker([string]$EnvelopeJson) {
+  $envelopeBytes = [Text.Encoding]::UTF8.GetBytes($EnvelopeJson)
+  if ($envelopeBytes.Length -lt 2 -or $envelopeBytes.Length -gt 16384) {
+    throw 'Prepare envelope size is outside the allowed limit.'
+  }
+  # Parse for shape only; forward the original signed bytes unchanged so the
+  # service verifies the exact canonical payload and rejects duplicate fields.
+  $envelope = $EnvelopeJson | ConvertFrom-Json
+  if (-not $envelope.payload -or -not $envelope.signature -or -not $envelope.keyId) {
+    throw 'Prepare envelope is incomplete.'
+  }
+
+  $pipe = [IO.Pipes.NamedPipeClientStream]::new('.', 'ExamGuard.PrepareSession.v1', [IO.Pipes.PipeDirection]::InOut)
+  try {
+    $pipe.Connect(5000)
+    $header = [BitConverter]::GetBytes([int]$envelopeBytes.Length)
+    $pipe.Write($header,0,$header.Length)
+    $pipe.Write($envelopeBytes,0,$envelopeBytes.Length)
+    $pipe.Flush()
+
+    $responseHeader = New-Object byte[] 4
+    $headerRead = 0
+    while ($headerRead -lt 4) {
+      $count = $pipe.Read($responseHeader,$headerRead,4-$headerRead)
+      if ($count -le 0) { throw 'Prepare broker closed before returning a response header.' }
+      $headerRead += $count
+    }
+    $responseLength = [BitConverter]::ToInt32($responseHeader,0)
+    if ($responseLength -lt 2 -or $responseLength -gt 16384) {
+      throw 'Prepare broker response size is invalid.'
+    }
+    $responseBytes = New-Object byte[] $responseLength
+    $responseRead = 0
+    while ($responseRead -lt $responseLength) {
+      $count = $pipe.Read($responseBytes,$responseRead,$responseLength-$responseRead)
+      if ($count -le 0) { throw 'Prepare broker returned an incomplete response.' }
+      $responseRead += $count
+    }
+    return [Text.Encoding]::UTF8.GetString($responseBytes)
+  } finally {
+    $pipe.Dispose()
+  }
+}
+function Write-LocalJsonResponse($Response,[int]$StatusCode,[string]$Json) {
+  $bytes = [Text.Encoding]::UTF8.GetBytes($Json)
+  $Response.StatusCode = $StatusCode
+  $Response.ContentType = 'application/json; charset=utf-8'
+  $Response.ContentLength64 = $bytes.Length
+  $Response.OutputStream.Write($bytes,0,$bytes.Length)
+  $Response.Close()
+}
 function Handle-LocalRequest($Context) {
   $request = $Context.Request
   $response = $Context.Response
@@ -231,7 +282,7 @@ function Handle-LocalRequest($Context) {
   if ($origin -eq $script:Config.WebOrigin) {
     $response.Headers.Add('Access-Control-Allow-Origin',$origin)
     $response.Headers.Add('Vary','Origin')
-    $response.Headers.Add('Access-Control-Allow-Methods','GET, OPTIONS')
+    $response.Headers.Add('Access-Control-Allow-Methods','GET, POST, OPTIONS')
     $response.Headers.Add('Access-Control-Allow-Headers','Content-Type')
     if ($request.Headers['Access-Control-Request-Private-Network'] -eq 'true') {
       $response.Headers.Add('Access-Control-Allow-Private-Network','true')
@@ -242,14 +293,30 @@ function Handle-LocalRequest($Context) {
     $response.Close()
     return
   }
-  if ($request.HttpMethod -ne 'GET' -or $request.Url.AbsolutePath -ne '/status') {
-    $response.StatusCode=404
-    $response.Close()
+  if ($origin -ne $script:Config.WebOrigin) {
+    Write-LocalJsonResponse $response 403 '{"error":"ORIGIN_NOT_ALLOWED"}'
     return
   }
-  if ($origin -ne $script:Config.WebOrigin) {
-    $response.StatusCode=403
-    $response.Close()
+  if ($request.HttpMethod -eq 'POST' -and $request.Url.AbsolutePath -eq '/prepare-session') {
+    try {
+      if ($request.ContentLength64 -lt 2 -or $request.ContentLength64 -gt 16384) {
+        Write-LocalJsonResponse $response 413 '{"error":"PREPARE_ENVELOPE_SIZE_INVALID"}'
+        return
+      }
+      $reader = [IO.StreamReader]::new($request.InputStream,[Text.Encoding]::UTF8,$false,4096,$true)
+      try { $envelopeJson = $reader.ReadToEnd() } finally { $reader.Dispose() }
+      $brokerResponse = Invoke-PrepareBroker $envelopeJson
+      $parsedResponse = $brokerResponse | ConvertFrom-Json
+      $status = if ($parsedResponse.status -eq 'BaselineCaptured') { 200 } else { 409 }
+      Write-LocalJsonResponse $response $status $brokerResponse
+    } catch {
+      Write-AgentLog "Prepare broker relay failed: $($_.Exception.Message)"
+      Write-LocalJsonResponse $response 503 '{"error":"PROTECTED_PREPARATION_UNAVAILABLE"}'
+    }
+    return
+  }
+  if ($request.HttpMethod -ne 'GET' -or $request.Url.AbsolutePath -ne '/status') {
+    Write-LocalJsonResponse $response 404 '{"error":"NOT_FOUND"}'
     return
   }
   $challenge = [string]$request.QueryString['challenge']
@@ -265,13 +332,8 @@ function Handle-LocalRequest($Context) {
     challengeSignature=$signature
     state=$(if($script:ActiveSessionId){'kiosk_active'}else{'idle'})
   } | ConvertTo-Json -Compress
-  $bytes = [Text.Encoding]::UTF8.GetBytes($body)
-  $response.ContentType='application/json'
-  $response.ContentLength64=$bytes.Length
-  $response.OutputStream.Write($bytes,0,$bytes.Length)
-  $response.Close()
+  Write-LocalJsonResponse $response 200 $body
 }
-
 New-Item -ItemType Directory -Path $StatePath -Force | Out-Null
 try {
   $script:Config = Get-Content -LiteralPath $ConfigPath -Raw | ConvertFrom-Json

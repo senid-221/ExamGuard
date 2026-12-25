@@ -6,6 +6,7 @@
 - The Windows installer registers the agent to run in the dedicated, standard \`ExamGuardStudent\` interactive account.
 - The agent enrolls the device and stores its device credential using Windows DPAPI LocalMachine protection; the ProgramData folder ACL is limited to SYSTEM, local Administrators, and the kiosk account.
 - The agent exposes a loopback-only status endpoint on \`127.0.0.1:17831\`. The student browser obtains a fresh HMAC proof from this endpoint; the API verifies that proof against the enrolled device credential before binding an attempt.
+- The agent now exposes a same-origin `POST /prepare-session` relay on that loopback listener. It accepts a bounded signed envelope (maximum 16 KiB), forwards the original UTF-8 bytes to the dedicated `ExamGuard.PrepareSession.v1` named pipe, and returns the broker response. The pipe itself restricts the caller to the configured `ExamGuardStudent` SID; the agent does not hold the recovery service's private acknowledgement key.
 - After identity approval, the student workspace asks the API to bind the attempt to that institution's online device.
 - The API calculates the authoritative deadline from \`exam_attempts.started_at + examinations.duration_minutes\`, signs a device-bound lease, and sends it to the agent on heartbeat.
 - The agent verifies the HMAC lease before launching the managed Edge profile in fullscreen kiosk mode at the exact exam route.
@@ -72,7 +73,7 @@ References:
 
 ## Policy transaction and recovery design
 
-Before adding Windows Assigned Access or Keyboard Filter changes, follow [`KIOSK-RECOVERY-TRANSACTION.md`](./KIOSK-RECOVERY-TRANSACTION.md) and validate every manifest against [`kiosk-recovery-transaction.schema.json`](./kiosk-recovery-transaction.schema.json). These files define a reversible, journaled transaction and protected recovery requirements. The Recovery Service contains baseline capture, restore adapters, and post-reboot verification, but signed release commands are still `VerifiedNotExecuted`; no Windows policy is applied by the current Edge agent.
+Before adding Windows Assigned Access or Keyboard Filter changes, follow [`KIOSK-RECOVERY-TRANSACTION.md`](./KIOSK-RECOVERY-TRANSACTION.md) and validate every manifest against [`kiosk-recovery-transaction.schema.json`](./kiosk-recovery-transaction.schema.json). These files define a reversible, journaled transaction and protected recovery requirements. The Recovery Service contains baseline capture, restore adapters, and post-reboot verification. The interactive agent now relays signed prepare envelopes to the protected service broker, but the API does not yet issue the envelope or verify the signed acknowledgement. Signed release commands are still `VerifiedNotExecuted`; no Windows policy is applied by the current Edge agent.
 
 ## Manual recovery
 
