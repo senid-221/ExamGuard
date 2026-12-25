@@ -321,8 +321,19 @@ function Handle-LocalRequest($Context) {
   }
   $challenge = [string]$request.QueryString['challenge']
   $signature = $null
-  if ($challenge -match '^[a-f0-9]{64}
-
+  if ($challenge -match '^[a-f0-9]{64}$') {
+    $key = Get-DeviceHmacKey $script:DeviceToken
+    $signature = Get-HmacBase64Url $key $challenge
+  }
+  $body = @{
+    deviceId=$script:DeviceId
+    agentVersion=$AgentVersion
+    activeSessionId=$script:ActiveSessionId
+    challengeSignature=$signature
+    state=$(if($script:ActiveSessionId){'kiosk_active'}else{'idle'})
+  } | ConvertTo-Json -Compress
+  Write-LocalJsonResponse $response 200 $body
+}
 New-Item -ItemType Directory -Path $StatePath -Force | Out-Null
 try {
   $script:Config = Get-Content -LiteralPath $ConfigPath -Raw | ConvertFrom-Json
