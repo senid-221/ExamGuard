@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, createPublicKey } from 'node:crypto';
-import { normalizeAcknowledgementPublicKey } from '../src/kiosk-device-key.ts';
+import { normalizeAcknowledgementPublicKey } from '../dist/kiosk-device-key.js';
 
 test('normalizes an RSA SPKI key and creates a stable DER fingerprint', () => {
   const { publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
