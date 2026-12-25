@@ -28,8 +28,17 @@ public sealed class RecoveryBaselineTransactionFactoryTests : IDisposable
         Assert.NotNull(active);
         using var document = JsonDocument.Parse(active!.BaselineSnapshotJson);
         Assert.Equal(1, document.RootElement.GetProperty("schemaVersion").GetInt32());
-        Assert.Equal(request.AttemptId, document.RootElement.GetProperty("attemptId").GetString());
+        Assert.False(document.RootElement.TryGetProperty("attemptId", out _));
+        Assert.Equal(request.DeviceId, document.RootElement.GetProperty("deviceId").GetString());
+        Assert.Equal(request.SessionId, document.RootElement.GetProperty("sessionId").GetString());
         Assert.Equal(2, document.RootElement.GetProperty("adapters").GetArrayLength());
+
+        // The factory output must be accepted by the same strict pre-lockdown verifier
+        // that gates future policy application; this catches schema drift early.
+        var verifier = new RecoveryBaselinePreLockdownVerifier(store);
+        var verified = await verifier.VerifyActiveBaselineAsync(
+            request.DeviceId, request.SessionId, CancellationToken.None);
+        Assert.Equal(request.TransactionId, verified.TransactionId);
         var history = await store.ReadJournalAsync(request.TransactionId, CancellationToken.None);
         Assert.Single(history);
         Assert.Equal("Captured", history[0].State);
