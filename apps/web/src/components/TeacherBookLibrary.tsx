@@ -18,6 +18,16 @@ type Document = {
 };
 
 const API = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
+const REB_S1_FOLDER_URL = 'https://elearning.reb.rw/mod/folder/view.php?id=17480';
+
+function getOfficialSourceUrl(doc: Document): string {
+  const sourceUrl = (doc.sourceUrl || '').trim();
+  if (sourceUrl && !sourceUrl.includes('...')) return sourceUrl;
+  if ((doc.gradeLevel || '').toUpperCase() === 'S1' && doc.sourcePlatform === 'REB e-Learning') {
+    return REB_S1_FOLDER_URL;
+  }
+  return '';
+}
 
 export function TeacherBookLibrary({ accessToken }: { accessToken: string }) {
   const [documents, setDocuments] = useState<Document[]>([]);
@@ -93,9 +103,9 @@ export function TeacherBookLibrary({ accessToken }: { accessToken: string }) {
                   {' · ' + (doc.fileSizeBytes / 1024 / 1024).toFixed(1) + ' MB'}
                 </small>
                 {doc.unitTopics && <small>Units/topics: {doc.unitTopics}</small>}
-                {doc.sourceUrl && (
+                {getOfficialSourceUrl(doc) && (
                   <small>
-                    <a href={doc.sourceUrl} target="_blank" rel="noreferrer">
+                    <a href={getOfficialSourceUrl(doc)} target="_blank" rel="noopener noreferrer">
                       View official source
                     </a>
                   </small>
