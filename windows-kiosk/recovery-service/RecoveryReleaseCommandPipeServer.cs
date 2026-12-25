@@ -168,9 +168,15 @@ public sealed class RecoveryReleaseCommandPipeServer : BackgroundService
                 throw new UnauthorizedAccessException("Release command broker caller SID is not the configured interactive account.");
 
             var json = new UTF8Encoding(false, true).GetString(bytes);
+            // Reject non-student commands before signature verification reserves
+            // their command ID/nonce. Otherwise a student could consume a signed
+            // administrator EmergencyRelease envelope and prevent its later use.
+            if (!IsStudentReleaseEnvelope(json))
+                throw new UnauthorizedAccessException("The student release broker accepts only ReleaseExam.");
+
             var verified = await _verifier.VerifyAndReserveAsync(json, timeout.Token);
             if (!IsReleaseCommand(verified.Payload.Command))
-                throw new UnauthorizedAccessException("The student release broker accepts only ReleaseExam or EmergencyRelease.");
+                throw new UnauthorizedAccessException("The student release broker accepts only ReleaseExam.");
 
             // The dispatcher validates the signed transaction binding and records
             // durable intent. It does not close Edge or mutate Windows policy.
@@ -211,8 +217,49 @@ public sealed class RecoveryReleaseCommandPipeServer : BackgroundService
         string.Equals(actualSid, expectedSid, StringComparison.Ordinal);
 
     public static bool IsReleaseCommand(string? command) =>
-        string.Equals(command, "ReleaseExam", StringComparison.Ordinal) ||
-        string.Equals(command, "EmergencyRelease", StringComparison.Ordinal);
+        string.Equals(command, "ReleaseExam", StringComparison.Ordinal);
+
+    internal static bool IsStudentReleaseEnvelope(string json)
+    {
+        if (string.IsNullOrWhiteSpace(json) ||
+            Encoding.UTF8.GetByteCount(json) is 0 or > 16 * 1024)
+            return false;
+
+        try
+        {
+            using var document = JsonDocument.Parse(json, new JsonDocumentOptions
+            {
+                AllowTrailingCommas = false,
+                CommentHandling = JsonCommentHandling.Disallow,
+                MaxDepth = 8
+            });
+            var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+                return false;
+
+            var rootNames = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var property in root.EnumerateObject())
+                if (!rootNames.Add(property.Name))
+                    return false;
+
+            if (!root.TryGetProperty("payload", out var payload) ||
+                payload.ValueKind != JsonValueKind.Object)
+                return false;
+
+            var commandNames = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var property in payload.EnumerateObject())
+                if (!commandNames.Add(property.Name))
+                    return false;
+
+            return payload.TryGetProperty("command", out var command) &&
+                   command.ValueKind == JsonValueKind.String &&
+                   string.Equals(command.GetString(), "ReleaseExam", StringComparison.Ordinal);
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
 
     internal static bool IsValidSid(string? sid) =>
         !string.IsNullOrWhiteSpace(sid) &&
