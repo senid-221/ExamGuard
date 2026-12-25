@@ -10,18 +10,19 @@ type Textbook = {
   fileName: string; fileSizeBytes: number; createdAt: string;
 };
 const API = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
+const REB_S1_FOLDER_URL = 'https://elearning.reb.rw/mod/folder/view.php?id=17480';
 
 const verifiedRebBooks = [
-  { title: 'Mathematics S1 Student Book 2026–2027', subjectName: 'Mathematics', gradeLevel: 'S1', publisher: 'Rwanda Basic Education Board (REB)', edition: '2026–2027 Student Book', sourcePlatform: 'REB e-Learning', sourceUrl: 'https://elearning.reb.rw/pluginfile.php/275110/mod_folder/content/0/SB/S1%20Math%20SB%20F%202026-2027....pdf?forcedownload=1', curriculumVersion: 'Rwanda CBC 2026–2027' },
-  { title: 'Mathematics S2 Student Book 2026–2027', subjectName: 'Mathematics', gradeLevel: 'S2', publisher: 'Rwanda Basic Education Board (REB)', edition: '2026–2027 Student Book', sourcePlatform: 'REB e-Learning', sourceUrl: 'https://elearning.reb.rw/pluginfile.php/275111/mod_folder/content/0/SB/S2%20Math%20SB%20F%202026-2027....pdf?forcedownload=1', curriculumVersion: 'Rwanda CBC 2026–2027' },
+  { title: 'Mathematics S1 Student Book 2026–2027', subjectName: 'Mathematics', gradeLevel: 'S1', publisher: 'Rwanda Basic Education Board (REB)', edition: '2026–2027 Student Book', sourcePlatform: 'REB e-Learning', sourceUrl: '', curriculumVersion: 'Rwanda CBC 2026–2027' },
+  { title: 'Mathematics S2 Student Book 2026–2027', subjectName: 'Mathematics', gradeLevel: 'S2', publisher: 'Rwanda Basic Education Board (REB)', edition: '2026–2027 Student Book', sourcePlatform: 'REB e-Learning', sourceUrl: '', curriculumVersion: 'Rwanda CBC 2026–2027' },
   { title: 'Mathematics S3 Student Book 2026–2027', subjectName: 'Mathematics', gradeLevel: 'S3', publisher: 'Rwanda Basic Education Board (REB)', edition: '2026–2027 Student Book', sourcePlatform: 'REB e-Learning', sourceUrl: 'https://elearning.reb.rw/pluginfile.php/275112/mod_folder/content/0/SB/S3%20Mathematics%20SB%202026-2027.pdf?forcedownload=1', curriculumVersion: 'Rwanda CBC 2026–2027' },
-  { title: 'Biology S3 Student Book 2026–2027', subjectName: 'Biology', gradeLevel: 'S3', publisher: 'Rwanda Basic Education Board (REB)', edition: '2026–2027 Student Book', sourcePlatform: 'REB e-Learning', sourceUrl: 'https://elearning.reb.rw/pluginfile.php/275112/mod_folder/content/0/SB/S3%20Biology%20SB%202026-2027...pdf?forcedownload=1', curriculumVersion: 'Rwanda CBC 2026–2027' },
-  { title: 'Chemistry S3 Student Book 2026–2027', subjectName: 'Chemistry', gradeLevel: 'S3', publisher: 'Rwanda Basic Education Board (REB)', edition: '2026–2027 Student Book', sourcePlatform: 'REB e-Learning', sourceUrl: 'https://elearning.reb.rw/pluginfile.php/275112/mod_folder/content/0/SB/S3%20Chemistry%20SB%202026-2027...pdf?forcedownload=1', curriculumVersion: 'Rwanda CBC 2026–2027' },
+  { title: 'Biology S3 Student Book 2026–2027', subjectName: 'Biology', gradeLevel: 'S3', publisher: 'Rwanda Basic Education Board (REB)', edition: '2026–2027 Student Book', sourcePlatform: 'REB e-Learning', sourceUrl: '', curriculumVersion: 'Rwanda CBC 2026–2027' },
+  { title: 'Chemistry S3 Student Book 2026–2027', subjectName: 'Chemistry', gradeLevel: 'S3', publisher: 'Rwanda Basic Education Board (REB)', edition: '2026–2027 Student Book', sourcePlatform: 'REB e-Learning', sourceUrl: '', curriculumVersion: 'Rwanda CBC 2026–2027' },
   { title: 'Biology S4 Student Book 2026–2027', subjectName: 'Biology', gradeLevel: 'S4', publisher: 'Rwanda Basic Education Board (REB)', edition: '2026–2027 Student Book', sourcePlatform: 'REB e-Learning', sourceUrl: 'https://elearning.reb.rw/pluginfile.php/275114/mod_folder/content/0/SB/S4%20Biology%20SB%202026-2027.pdf?forcedownload=1', curriculumVersion: 'Rwanda CBC 2026–2027' },
   { title: 'Chemistry S5 Student Book 2026–2027', subjectName: 'Chemistry', gradeLevel: 'S5', publisher: 'Rwanda Basic Education Board (REB)', edition: '2026–2027 Student Book', sourcePlatform: 'REB e-Learning', sourceUrl: 'https://elearning.reb.rw/pluginfile.php/275855/mod_folder/content/0/SB/S5%20Chemistry%20SB%202026-2027.pdf?forcedownload=1', curriculumVersion: 'Rwanda CBC 2026–2027' },
   { title: 'Core Mathematics S5 Student Book 2026–2027', subjectName: 'Core Mathematics', gradeLevel: 'S5', pathway: 'core', publisher: 'Rwanda Basic Education Board (REB)', edition: '2026–2027 Student Book', sourcePlatform: 'REB e-Learning', sourceUrl: 'https://elearning.reb.rw/pluginfile.php/275855/mod_folder/content/0/SB/S5%20Core%20Mathematics%20SB%202026-2027.pdf?forcedownload=1', curriculumVersion: 'Rwanda CBC 2026–2027' },
   { title: 'Biology S6 Student Book 2026–2027', subjectName: 'Biology', gradeLevel: 'S6', publisher: 'Rwanda Basic Education Board (REB)', edition: '2026–2027 Student Book', sourcePlatform: 'REB e-Learning', sourceUrl: 'https://elearning.reb.rw/pluginfile.php/275856/mod_folder/content/0/SB/S6%20Biology%20SB%202026-2027.pdf?forcedownload=1', curriculumVersion: 'Rwanda CBC 2026–2027' },
-  { title: 'Core Mathematics S6 Student Book 2026–2027', subjectName: 'Core Mathematics', gradeLevel: 'S6', pathway: 'core', publisher: 'Rwanda Basic Education Board (REB)', edition: '2026–2027 Student Book', sourcePlatform: 'REB e-Learning', sourceUrl: 'https://elearning.reb.rw/pluginfile.php/275856/mod_folder/content/0/SB/S6%20Core%20MATHEMATICS%20SB%202026-2027...pdf?forcedownload=1', curriculumVersion: 'Rwanda CBC 2026–2027' }
+  { title: 'Core Mathematics S6 Student Book 2026–2027', subjectName: 'Core Mathematics', gradeLevel: 'S6', pathway: 'core', publisher: 'Rwanda Basic Education Board (REB)', edition: '2026–2027 Student Book', sourcePlatform: 'REB e-Learning', sourceUrl: '', curriculumVersion: 'Rwanda CBC 2026–2027' }
 ];
 
 export function PlatformTextbookLibrary({ accessToken }: { accessToken: string }) {
@@ -95,8 +96,8 @@ export function PlatformTextbookLibrary({ accessToken }: { accessToken: string }
   }
 
   async function importOfficial() {
-    if (!form.title.trim() || !form.subjectName.trim() || !form.gradeLevel.trim() || !form.sourceUrl.trim()) {
-      setError('Enter the textbook title, subject, grade and direct official REB/NESA PDF URL.'); return;
+    if (!form.title.trim() || !form.subjectName.trim() || !form.gradeLevel.trim() || !form.sourceUrl.trim() || form.sourceUrl.includes('...')) {
+      setError('Enter the textbook title, subject, grade and the complete direct official REB/NESA PDF URL (not a folder link or shortened filename).'); return;
     }
     if (form.sourcePlatform === 'Other approved source') {
       setError('Automatic import is currently limited to official REB e-Learning and NESA resources.'); return;
@@ -157,8 +158,8 @@ export function PlatformTextbookLibrary({ accessToken }: { accessToken: string }
     <div className="register-card-heading"><BookOpen size={22}/><div><h2>Central Textbook Library</h2><p>Add official curriculum books once and classify them by subject, grade, curriculum and units. AI will automatically find the right book for each teacher request.</p></div></div>
     {error && <div className="admin-alert error">{error}</div>}
     {notice && <div className="admin-alert success">{notice}</div>}
-    <div className="admin-toolbar"><div><h2>Verified REB book sources</h2><p>Choose a verified official PDF source to prefill its class, subject and link. Then review and import it.</p></div></div>
-    <div className="admin-staff-list">{verifiedRebBooks.map(book=><div key={book.gradeLevel + '-' + book.subjectName}><span className="staff-avatar"><BookOpen size={17}/></span><span><b>{book.title}</b><small>{book.gradeLevel} · {book.subjectName} · REB e-Learning</small></span><Button type="button" variant="outline" disabled={busy || classifying} onClick={()=>chooseOfficialBook(book)}>Select</Button></div>)}</div>
+    <div className="admin-toolbar"><div><h2>Verified REB book sources</h2><p>Choose a REB resource, open its official folder, and use the exact PDF download link. Incomplete or unverified file URLs are not prefilled.</p></div></div>
+    <div className="admin-staff-list"><div className="admin-muted"><a href={REB_S1_FOLDER_URL} target="_blank" rel="noopener noreferrer">Open official REB S1 Students’ Books & Teachers’ Guides 2026 folder</a></div>{verifiedRebBooks.map(book=><div key={book.gradeLevel + '-' + book.subjectName}><span className="staff-avatar"><BookOpen size={17}/></span><span><b>{book.title}</b><small>{book.gradeLevel} · {book.subjectName} · REB e-Learning</small></span><Button type="button" variant="outline" disabled={busy || classifying} onClick={()=>chooseOfficialBook(book)}>Select</Button></div>)}</div>
     <div className="admin-approval-fields">
       <label>Textbook title<Input value={form.title} onChange={e=>setForm(v=>({...v,title:e.target.value}))} placeholder="e.g. Senior 2 Mathematics"/></label>
       <label>Subject<Input value={form.subjectName} onChange={e=>setForm(v=>({...v,subjectName:e.target.value}))} placeholder="Use the same subject name shown to teachers"/></label>
