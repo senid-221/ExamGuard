@@ -18,12 +18,23 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: npm install
+      - name: Validate and test ordered database migration bundle
+        run: node --test apps/api/tests/migration-bundle.test.mjs
       - name: Build web and API
         run: npm run build
       - name: Run tenant and kiosk RLS regression tests
         run: npm run test:tenant-isolation -w @examguard/api
-      - name: Run API recovery signing tests
+      - name: Run API recovery signing and regression tests
         run: node --test apps/api/tests/*.test.mjs
+      - name: Verify deployment database migration artifacts
+        run: |
+          test -s dist/database/schema.sql
+          test -s dist/database/migrations/migration-order.json
+          test -s dist/database/migrations/041_kiosk_device_acknowledgement_keys.sql
+          test -s dist/database/migrations/042_kiosk_protected_prepare_requests.sql
+          test -s dist/database/migrations_all.sql
+          grep -q 'VERSION 041' dist/database/migrations_all.sql
+          grep -q 'VERSION 042' dist/database/migrations_all.sql
       - name: Verify kiosk pilot package outputs
         run: |
           test -s dist/public/downloads/examguard-kiosk/Install-ExamGuard-Kiosk.ps1
