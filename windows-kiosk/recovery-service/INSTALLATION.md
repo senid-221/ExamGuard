@@ -40,7 +40,8 @@ The installer:
 - copies the published service files under Program Files with SYSTEM/Administrators-only ACLs;
 - protects private key and transaction directories for SYSTEM/Administrators; trusted API public keys under `%ProgramData%\ExamGuard\Keys` are readable by the dedicated student account so the Agent can verify RSA-PSS session leases;
 - configures the service to run as LocalSystem and writes `EXAMGUARD_DEVICE_ID`, `EXAMGUARD_STUDENT_SID`, and `EXAMGUARD_DEVICE_ACK_PRIVATE_KEY_PATH` as service-specific environment variables;
-- configures service restart recovery and starts the service.
+- configures service restart recovery and starts the service;
+- exposes a local-only `ExamGuard.SessionLease.v1` pipe to the configured student SID. The pipe verifies server RSA-PSS leases against the active schema-v2 baseline and returns claims only; it does not persist a lease, change Windows policy, close Edge, or execute restoration.
 
 Re-running with the same key ID is allowed only when the public key is identical. Key rotation must use a new key ID; do not overwrite trusted key material in place.
 
