@@ -115,7 +115,7 @@ teacherLibraryRouter.post('/exam-chat', ...teacherOnly, async (req, res, next) =
     ));
     if (!catalog.rowCount) {
       return res.json({
-        reply: 'The approved textbook catalog is not populated yet. Please contact the Platform Admin while the official REB e-Learning and NESA resources are being classified.',
+        reply: 'No textbooks are available yet for AI exam generation. Upload a PDF for one of your subjects in the AI Textbook Library, then try again.',
         ready: false, examSpec: null, draft: null, groundedIn: [], teacherApprovalRequired: true
       });
     }
