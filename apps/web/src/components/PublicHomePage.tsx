@@ -1,5 +1,5 @@
-import { useEffect } from 'react';
-import { ArrowRight, BrainCircuit, ClipboardCheck, GraduationCap, ScanFace, ShieldCheck, Users, BookOpenCheck, Laptop, FileSpreadsheet, School, Sparkles } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { ArrowRight, BrainCircuit, ClipboardCheck, GraduationCap, ScanFace, ShieldCheck, Users, BookOpenCheck, Laptop, FileSpreadsheet, School, Sparkles, Menu, X } from 'lucide-react';
 import { BrandLogo } from './BrandLogo';
 
 const platformFeatures = [
@@ -24,6 +24,8 @@ const accessAreas = [
 ];
 
 export function PublicHomePage() {
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
   useEffect(() => {
     const elements = Array.from(document.querySelectorAll<HTMLElement>('[data-purdue-reveal]'));
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) {
@@ -46,13 +48,24 @@ export function PublicHomePage() {
         <div id="navigation" className="site-navigation">
           <div className="container nav-inner">
             <a className="site-logo" href="/" aria-label="ExamGuard home"><BrandLogo size="lg" /></a>
-            <nav id="main-menu" aria-label="Main navigation">
+            <button
+              type="button"
+              className="mobile-menu-toggle"
+              aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              aria-expanded={mobileMenuOpen}
+              aria-controls="main-menu"
+              onClick={() => setMobileMenuOpen(open => !open)}
+            >
+              {mobileMenuOpen ? <X size={23} /> : <Menu size={23} />}
+            </button>
+            <nav id="main-menu" className={mobileMenuOpen ? 'is-open' : ''} aria-label="Main navigation">
               <ul>
-                <li><a href="#home">Home</a></li>
-                <li><a href="#about">About</a></li>
-                <li><a href="#features">Features</a></li>
-                <li><a href="#workflows">How it works</a></li>
-                <li><a href="#access">Portals</a></li>
+                <li><a href="#home" onClick={() => setMobileMenuOpen(false)}>Home</a></li>
+                <li><a href="#about" onClick={() => setMobileMenuOpen(false)}>About</a></li>
+                <li><a href="#features" onClick={() => setMobileMenuOpen(false)}>Features</a></li>
+                <li><a href="#workflows" onClick={() => setMobileMenuOpen(false)}>How it works</a></li>
+                <li><a href="#access" onClick={() => setMobileMenuOpen(false)}>Portals</a></li>
+                <li className="mobile-menu-cta"><a href="/portals" onClick={() => setMobileMenuOpen(false)}>Get started <ArrowRight size={16} /></a></li>
               </ul>
             </nav>
             <a className="header-btn" href="/portals">Get started <ArrowRight size={16} /></a>
@@ -112,6 +125,20 @@ export function PublicHomePage() {
             <div className="abmv"><span className="ab-icon"><ClipboardCheck size={25}/></span><div><h4>Clear school oversight</h4><p>Organized examination activity, marks, and reporting.</p></div></div>
           </div>
         </div></div>
+      </section>
+
+      <section className="classroom-photo-strip" aria-label="ExamGuard in Rwanda classrooms">
+        <div className="container">
+          <div className="classroom-photo-copy">
+            <span className="eyebrow">MADE FOR REAL CLASSROOMS</span>
+            <h2>Digital examinations that fit the school environment.</h2>
+            <p>ExamGuard supports teachers and students in familiar classroom settings, with people guiding every important decision.</p>
+          </div>
+          <div className="classroom-photo-grid">
+            <figure><img src="/eg-assets/students-computer-exam.jpg" alt="Students using laptops during a classroom activity at Kagugu in Kigali" loading="lazy" decoding="async" /><figcaption>Students learning with classroom technology</figcaption></figure>
+            <figure><img src="/eg-assets/teacher-computer-class.jpg" alt="Teacher and students using One Laptop per Child computers in a Rwandan school" loading="lazy" decoding="async" /><figcaption>Teachers supporting digital learning</figcaption></figure>
+          </div>
+        </div>
       </section>
 
       <section id="features" className="tp_feature section-padding">
