@@ -20,6 +20,8 @@ jobs:
         run: npm install
       - name: Validate and test ordered database migration bundle
         run: node --test apps/api/tests/migration-bundle.test.mjs
+      - name: Test Rwanda location name normalization
+        run: npm run test:rwanda-locations -w @examguard/api
       - name: Build web and API
         run: npm run build
       - name: Run tenant and kiosk RLS regression tests
