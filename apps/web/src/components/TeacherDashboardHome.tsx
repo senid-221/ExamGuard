@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { BookOpen, CalendarDays, CheckCircle2, ClipboardList, GraduationCap, Users, CircleHelp } from 'lucide-react';
+import { GentelellaAnalytics } from './GentelellaAnalytics';
 
 type SchoolClass = { id: string; name: string; grade: number; section: string | null; parentId: string | null; studentCount: number };
 type Exam = { id: string; title: string; status: string; durationMinutes: number; totalPoints: number; assignedStudents: number; questionCount: number };
@@ -85,6 +86,8 @@ export function TeacherDashboardHome({ accessToken, fullName }: {
           </article>
         ))}
       </section>
+
+      <GentelellaAnalytics classes={classRows.map(item => ({ name: item.name, students: item.students }))} published={published} drafts={drafts} loading={loading} />
 
       <div className="teacher-dashboard-content-grid eg-dashboard-reveal">
         <section className="teacher-dashboard-panel teacher-dashboard-classes-panel card">

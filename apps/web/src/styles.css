@@ -3586,3 +3586,66 @@ tr:hover td{background:#f8fbff}
     transition-duration: 0.01ms !important;
   }
 }
+
+
+/*
+ * ExamGuard dashboard theme bridge for the upstream Gentelella v4 design system.
+ * Keep Gentelella's component/layout implementation; map its design tokens to
+ * ExamGuard's established navy + cyan brand without changing its chart palette.
+ */
+:root {
+  --primary: #102b63;
+  --primary-dk: #0b214d;
+  --primary-lt: rgba(16, 43, 99, 0.08);
+  --sidebar-bg: #102b63;
+  --sidebar-hover: rgba(255, 255, 255, 0.07);
+  --sidebar-active: rgba(7, 159, 210, 0.18);
+  --sidebar-text: #b9c9e2;
+  --sidebar-text-hover: #ffffff;
+  --sidebar-text-active: #ffffff;
+  --azure: #079fd2;
+  --blue: #2866dc;
+  --body-bg: #f5f7fb;
+  --bg-surface: #ffffff;
+  --bg-surface-secondary: #f8faff;
+  --border-color: #e4eaf3;
+  --border-color-light: #edf1f7;
+  --text: #192640;
+  --text-secondary: #596a83;
+  --text-muted: #8492a8;
+}
+.eg-gentelella-dashboard {
+  color: var(--text);
+  background: var(--body-bg);
+}
+.eg-gentelella-dashboard :where(.btn-primary, .nav-link.active, .sidebar .nav-link.active) {
+  --primary: #102b63;
+}
+.eg-gentelella-dashboard :where(a, button) {
+  -webkit-tap-highlight-color: transparent;
+}
+@media (max-width: 767px) {
+  .eg-gentelella-dashboard {
+    min-width: 0;
+    overflow-x: clip;
+  }
+}
+
+/* Gentelella v4 analytics cards — responsive and driven by live API values. */
+.eg-gentelella-analytics {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(260px, 1fr);
+  gap: 16px;
+  margin: 18px 0;
+}
+.eg-gentelella-chart-card { min-width: 0; padding: 18px; }
+.eg-gentelella-chart-heading { display: flex; align-items: flex-start; justify-content: space-between; }
+.eg-gentelella-chart-heading h2 { margin: 0; color: var(--text); font-size: 13px; font-weight: 650; }
+.eg-gentelella-chart-heading p { margin: 5px 0 0; color: var(--text-muted); font-size: 10px; }
+.eg-gentelella-chart { width: 100%; height: 250px; min-width: 0; }
+.eg-gentelella-chart-loading,
+.eg-gentelella-chart-empty { min-height: 250px; display: grid; place-items: center; color: var(--text-muted); font-size: 11px; text-align: center; }
+@media (max-width: 760px) {
+  .eg-gentelella-analytics { grid-template-columns: minmax(0, 1fr); }
+  .eg-gentelella-chart { height: 230px; }
+}
