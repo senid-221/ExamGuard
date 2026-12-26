@@ -3464,3 +3464,67 @@ tr:hover td{background:#f8fbff}
     max-width: 100%;
   }
 }
+
+
+/* Combined template layer: Start Bootstrap landing-page rhythm + Tabler dashboard polish
+   + GSAP-inspired, scroll-triggered reveals. Kept framework-free for the existing React/Vite app. */
+.eg-home .eg-reveal{opacity:0;transform:translate3d(0,22px,0);transition:opacity .68s cubic-bezier(.2,.7,.2,1),transform .68s cubic-bezier(.2,.7,.2,1);will-change:opacity,transform}
+.eg-home .eg-reveal[data-eg-reveal="left"]{transform:translate3d(-26px,0,0)}
+.eg-home .eg-reveal[data-eg-reveal="right"]{transform:translate3d(26px,0,0)}
+.eg-home .eg-reveal[data-eg-reveal="down"]{transform:translate3d(0,-14px,0)}
+.eg-home .eg-reveal.eg-is-visible{opacity:1;transform:translate3d(0,0,0);will-change:auto}
+.eg-home .eg-feature-card.eg-reveal:nth-child(2){transition-delay:80ms}
+.eg-home .eg-feature-card.eg-reveal:nth-child(3){transition-delay:160ms}
+.eg-home .eg-feature-card.eg-reveal:nth-child(4){transition-delay:240ms}
+.eg-home-header-cta,.eg-btn-primary,.eg-btn-secondary{position:relative;overflow:hidden;isolation:isolate;transition:transform .22s ease,box-shadow .22s ease,background-color .22s ease,border-color .22s ease}
+.eg-home-header-cta:focus-visible,.eg-btn-primary:focus-visible,.eg-btn-secondary:focus-visible,.eg-home-nav a:focus-visible{outline:3px solid #079fd2;outline-offset:4px}
+.eg-btn-primary:hover,.eg-home-header-cta:hover{transform:translateY(-3px);box-shadow:0 15px 30px #102b6333}
+.eg-btn-secondary:hover{transform:translateY(-2px);border-color:#079fd2;background:#f2fbfe;box-shadow:0 10px 22px #079fd21c}
+.eg-feature-card{position:relative;overflow:hidden;transition:transform .28s ease,border-color .28s ease,box-shadow .28s ease}
+.eg-feature-card:after{content:"";position:absolute;inset:auto 18px 0;height:3px;border-radius:3px 3px 0 0;background:linear-gradient(90deg,#102b63,#079fd2);transform:scaleX(0);transform-origin:left;transition:transform .28s ease}
+.eg-feature-card:hover{transform:translateY(-7px);border-color:#c9eaf4;box-shadow:0 18px 38px #102b6314}
+.eg-feature-card:hover:after{transform:scaleX(1)}
+.eg-feature-icon{transition:transform .3s ease,background-color .3s ease}
+.eg-feature-card:hover .eg-feature-icon{transform:translateY(-2px) rotate(-5deg);background:#dff5fb}
+.eg-portal-card:focus-visible{outline:3px solid #079fd2;outline-offset:3px}
+.eg-hero-visual{perspective:1000px}
+.eg-hero-photo{transition:transform .65s cubic-bezier(.2,.7,.2,1),box-shadow .4s ease}
+.eg-hero-visual:hover .eg-hero-photo{transform:scale(1.012) rotateY(-1deg);box-shadow:0 30px 70px #102b6329}
+.eg-floating-stat{animation:eg-float 5s ease-in-out infinite}
+.eg-photo-label{transition:transform .3s ease,box-shadow .3s ease}
+.eg-hero-visual:hover .eg-photo-label{transform:translateY(-4px);box-shadow:0 17px 42px #102b6329}
+@keyframes eg-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+
+/* Tabler-inspired teacher overview cards with ExamGuard's navy/cyan palette. */
+.teacher-dashboard-animated .teacher-dashboard-metric-card,
+.teacher-dashboard-animated .teacher-dashboard-panel{border-color:#e3eaf3;border-radius:13px;box-shadow:0 2px 8px #102b6308;transition:transform .24s ease,border-color .24s ease,box-shadow .24s ease}
+.teacher-dashboard-animated .teacher-dashboard-metric-card{animation:eg-dashboard-enter .52s both}
+.teacher-dashboard-animated .teacher-dashboard-metric-card:nth-child(2){animation-delay:70ms}
+.teacher-dashboard-animated .teacher-dashboard-metric-card:nth-child(3){animation-delay:140ms}
+.teacher-dashboard-animated .teacher-dashboard-metric-card:nth-child(4){animation-delay:210ms}
+.teacher-dashboard-animated .teacher-dashboard-metric-top svg{color:#079fd2}
+.teacher-dashboard-animated .teacher-dashboard-metric-card>strong{color:#102b63}
+.teacher-dashboard-animated .teacher-dashboard-metric-card:hover,.teacher-dashboard-animated .teacher-dashboard-panel:hover{transform:translateY(-3px);border-color:#b9e3ef;box-shadow:0 12px 28px #102b6312}
+.teacher-dashboard-animated .teacher-dashboard-panel{padding:20px;background:linear-gradient(180deg,#fff 0%,#fcfdff 100%)}
+.teacher-dashboard-animated .teacher-dashboard-panel-head h2{color:#102b63}
+.teacher-dashboard-animated .teacher-dashboard-table th{color:#71809a}
+.teacher-dashboard-animated .teacher-dashboard-table tbody tr{transition:background-color .18s ease}
+.teacher-dashboard-animated .teacher-dashboard-table tbody tr:hover{background:#f2f9fc}
+.teacher-dashboard-animated .teacher-dashboard-recent-item{transition:background-color .18s ease,transform .18s ease;border-radius:9px;padding-left:7px;padding-right:7px}
+.teacher-dashboard-animated .teacher-dashboard-recent-item:hover{background:#f3f9fc;transform:translateX(2px)}
+.eg-dashboard-reveal{animation:eg-dashboard-enter .6s both}
+@keyframes eg-dashboard-enter{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+
+@media(max-width:650px){
+  .eg-home .eg-reveal{transform:translate3d(0,16px,0)}
+  .eg-home .eg-reveal[data-eg-reveal="left"],.eg-home .eg-reveal[data-eg-reveal="right"]{transform:translate3d(0,16px,0)}
+  .eg-home .eg-reveal.eg-is-visible{transform:translate3d(0,0,0)}
+  .eg-floating-stat{animation:none}
+  .teacher-dashboard-animated .teacher-dashboard-panel{padding:15px}
+}
+@media(prefers-reduced-motion:reduce){
+  .eg-home .eg-reveal,.eg-home .eg-reveal[data-eg-reveal="left"],.eg-home .eg-reveal[data-eg-reveal="right"],.eg-home .eg-reveal[data-eg-reveal="down"]{opacity:1;transform:none;transition:none;will-change:auto}
+  .eg-home *, .teacher-dashboard-animated *{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+  .eg-floating-stat{animation:none}
+  .teacher-dashboard-animated .teacher-dashboard-metric-card,.eg-dashboard-reveal{animation:none}
+}
