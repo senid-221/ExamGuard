@@ -129,6 +129,20 @@ export function TeacherExamBuilder({ accessToken }: { accessToken: string }) {
       setQuestions(imported); setNotice('AI questions imported. Review them before saving.');
     } catch(e) { setError(e instanceof Error ? e.message : 'AI draft format is invalid.'); }
   }
+  async function publishExisting(exam: any) {
+    if (!window.confirm('Do you want to publish "' + exam.title + '" now? It will become available to its assigned students when the exam schedule allows.')) return;
+    setBusy(true); setError(''); setNotice('');
+    try {
+      const r = await fetch(API + '/api/teacher-exams/' + exam.id + '/publish', { method: 'POST', headers });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.message || d.error || 'Could not publish this examination.');
+      setNotice('"' + exam.title + '" was published for ' + d.assignedStudents + ' assigned student(s).');
+      await loadExams();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not publish this examination.');
+    } finally { setBusy(false); }
+  }
+
   async function save(publish: boolean) {
     if (publish && !window.confirm('Do you want to publish this examination now? It will become visible to the selected students when its schedule allows.')) return;
     setBusy(true); setError(''); setNotice('');
@@ -194,6 +208,6 @@ export function TeacherExamBuilder({ accessToken }: { accessToken: string }) {
       <div className="gform-bottom-actions"><button type="button" className="primary" disabled={busy} onClick={()=>void save(false)}><Save size={16}/> Save as draft</button><button type="button" className="primary gform-publish" disabled={busy} onClick={()=>void save(true)}><Send size={16}/> Publish exam</button></div>
     </div>}
     {activeTab === 'chat' && <TeacherAIExamChat accessToken={accessToken} onUseDraft={useChatDraft} />}
-    {activeTab !== 'create' && activeTab !== 'chat' && <div className="teacher-class-picker"><h3>{activeTab === 'published' ? 'Published Exams' : 'My Exams'}</h3>{exams.filter(ex => activeTab === 'published' ? ex.status === 'published' : true).map(ex=><div className="teacher-book-row" key={ex.id}><div><b>{ex.title}</b><small>{ex.status === 'published' ? 'Published' : 'Draft'} · {ex.questionCount} questions · {ex.assignedStudents} students</small></div><span>{ex.durationMinutes} min</span></div>)}{!exams.filter(ex => activeTab === 'published' ? ex.status === 'published' : true).length&&<p className="muted">{activeTab === 'published' ? 'No published exams yet.' : 'No exams created yet.'}</p>}</div>}
+    {activeTab !== 'create' && activeTab !== 'chat' && <div className="teacher-class-picker"><h3>{activeTab === 'published' ? 'Published Exams' : 'My Exams'}</h3>{exams.filter(ex => activeTab === 'published' ? ex.status === 'published' : true).map(ex=><div className="teacher-book-row" key={ex.id}><div><b>{ex.title}</b><small>{ex.status === 'published' ? 'Published' : 'Draft'} · {ex.questionCount} questions · {ex.assignedStudents} assigned · {ex.attemptedStudents || 0} started · {ex.submittedStudents || 0} submitted</small></div><span>{ex.durationMinutes} min</span>{ex.status === 'draft' && <button type="button" className="primary" disabled={busy} onClick={() => void publishExisting(ex)}><Send size={14}/> Publish</button>}</div>)}{!exams.filter(ex => activeTab === 'published' ? ex.status === 'published' : true).length&&<p className="muted">{activeTab === 'published' ? 'No published exams yet.' : 'No exams created yet.'}</p>}</div>}
   </section>;
 }
