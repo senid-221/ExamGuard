@@ -17,10 +17,10 @@ const examWorkflows = [
 ];
 
 const accessAreas = [
-  { icon: School, title: 'Institution', description: 'Manage your school, staff, and examination activity.', href: '/instutition' },
-  { icon: GraduationCap, title: 'Teacher', description: 'Create exams, review identity checks, and manage marks.', href: '/teacher' },
-  { icon: Laptop, title: 'IT Teacher', description: 'Manage student accounts, staff, and school technology.', href: '/it-teacher' },
-  { icon: Users, title: 'Student', description: 'Access assigned examinations and view your activity.', href: '/student' },
+  { icon: School, title: 'Institution', description: 'Manage your school, staff, and examination activity.', href: '/institution-login' },
+  { icon: GraduationCap, title: 'Teacher', description: 'Create exams, review identity checks, and manage marks.', href: '/teacher-login' },
+  { icon: Laptop, title: 'IT Teacher', description: 'Manage student accounts, staff, and school technology.', href: '/it-teacher-login' },
+  { icon: Users, title: 'Student', description: 'Access assigned examinations and view your activity.', href: '/student/login' },
 ];
 
 export function PublicHomePage() {
