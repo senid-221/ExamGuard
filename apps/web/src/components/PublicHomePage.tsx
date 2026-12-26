@@ -168,7 +168,7 @@ export function PortalLoginPage() {
       <section className="portal-home">
         <div className="container">
           <div className="section-title"><h4>EXAMGUARD ACCESS</h4><h1>Choose your ExamGuard portal.</h1><p>Sign in through the workspace that matches your role.</p></div>
-          <div className="row">{accessAreas.map(({icon:Icon,title,description,href}) => <div className="col-lg-6 col-12" key={title}><a className="portal-card" href={href}><span><strong><Icon size={20} style={{display:'inline',verticalAlign:'middle',marginRight:9}}/>{title}</strong><small>{description}</small></span><ArrowRight size={20}/></a></div>)}</div>
+          <div className="row">{accessAreas.map(({icon:Icon,title,description,href}) => <div className="col-lg-3 col-sm-6 col-12" key={title}><a className="portal-card" href={href}><span><strong><Icon size={20} style={{display:'inline',verticalAlign:'middle',marginRight:9}}/>{title}</strong><small>{description}</small></span><ArrowRight size={20}/></a></div>)}</div>
         </div>
       </section>
       <footer className="home-footer"><div className="container"><BrandLogo size="sm"/><div className="footer-bottom">© {new Date().getFullYear()} ExamGuard. All rights reserved.</div></div></footer>
