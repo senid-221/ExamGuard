@@ -6,7 +6,7 @@ import { ExamGuardMonitor } from './ExamGuardMonitor';
 import { KioskExamActivation } from './KioskExamActivation';
 import { LocalProctorMonitor } from './LocalProctorMonitor';
 
-type Exam = { id: string; title: string; instructions: string | null; duration_minutes: number; attempt_id: string | null; attempt_status: string | null; started_at: string | null };
+type Exam = { id: string; title: string; instructions: string | null; duration_minutes: number; attempt_id: string | null; attempt_status: string | null; started_at: string | null; starts_at?: string | null; ends_at?: string | null; can_start?: boolean };
 type Question = { id: string; question_type: string; prompt: string; options: unknown; points: number; position: number; answer?: unknown };
 type Attempt = { id: string; started_at: string; status: string };
 type HistoryItem = { attempt_id: string; exam_id: string; title: string; subject_name: string | null; status: string; started_at: string; submitted_at: string | null; score: number | string | null; total_points: number | string; percentage: number | string | null; ended_reason: string | null };
@@ -241,11 +241,13 @@ export function StudentExamWorkspace({ accessToken, fullName, pathname, onNaviga
 
   const selectedExam = routeExamId ? exams.find(exam => exam.id === routeExamId) : undefined;
   const showInstructions = routeStep === 'instructions';
-  const availableCount = exams.filter(exam => !exam.attempt_status).length;
+  const availableCount = exams.filter(exam => !exam.attempt_status && exam.can_start !== false).length;
+  const scheduledCount = exams.filter(exam => !exam.attempt_status && exam.can_start === false).length;
   const inProgressCount = exams.filter(exam => exam.attempt_status === 'in_progress').length;
   const completedCount = history.filter(item => ['submitted', 'auto_submitted', 'voided'].includes(item.status)).length;
   const studentSummary = [
     { label: 'Available exams', value: availableCount, detail: 'Ready when your teacher opens them', icon: <BookOpenCheck size={18}/> },
+    { label: 'Scheduled', value: scheduledCount, detail: 'Published exams awaiting their start time', icon: <Clock3 size={18}/> },
     { label: 'In progress', value: inProgressCount, detail: 'Exams you can resume', icon: <Clock3 size={18}/> },
     { label: 'Completed', value: completedCount, detail: 'Submitted or closed attempts', icon: <LogOut size={18}/> }
   ];
@@ -269,7 +271,7 @@ export function StudentExamWorkspace({ accessToken, fullName, pathname, onNaviga
           <div className="student-instructions-row"><Clock3/><div><b>Duration</b><span>{selectedExam.duration_minutes} minutes</span></div></div>
           <div className="student-instructions-copy"><b>Instructions from your teacher</b><p>{selectedExam.instructions || 'Read each question carefully. Your answers are saved as you work. Submit your examination before the timer ends.'}</p></div>
           <div className="student-instructions-copy"><b>Before you begin</b><ul><li>Use a stable internet connection and keep this page open.</li><li>Allow camera access for AI exam monitoring.</li><li>Complete the examination independently.</li><li>Your answers will be submitted when the timer expires.</li></ul></div>
-          <div className="secure-preflight-notice"><b>Secure Exam Mode is required</b><p>Before continuing, ExamGuard checks camera access and enters fullscreen. Keep this page open throughout the examination. Your browser cannot block every other app or device.</p></div><button className="primary" onClick={() => void prepareSecureExam(selectedExam)} disabled={busy || Boolean(selectedExam.attempt_status && selectedExam.attempt_status !== 'in_progress')}>{busy ? 'Checking device…' : selectedExam.attempt_status === 'in_progress' ? 'Resume in Secure Exam Mode' : selectedExam.attempt_status ? 'Already completed' : 'Run device check and begin'}</button>
+          <div className="secure-preflight-notice"><b>Secure Exam Mode is required</b><p>Before continuing, ExamGuard checks camera access and enters fullscreen. Keep this page open throughout the examination. Your browser cannot block every other app or device.</p></div><button className="primary" onClick={() => void prepareSecureExam(selectedExam)} disabled={busy || selectedExam.can_start === false || Boolean(selectedExam.attempt_status && selectedExam.attempt_status !== 'in_progress')}>{busy ? 'Checking device…' : selectedExam.attempt_status === 'in_progress' ? 'Resume in Secure Exam Mode' : selectedExam.attempt_status ? 'Already completed' : selectedExam.can_start === false ? 'Not yet available' : 'Run device check and begin'}</button>
         </section> : <div className="student-empty">This examination is not available.</div>}
       </> : <>
         <span className="eyebrow">{pathname === '/student/exams' ? 'YOUR EXAMINATIONS' : 'STUDENT OVERVIEW'}</span>
@@ -277,7 +279,7 @@ export function StudentExamWorkspace({ accessToken, fullName, pathname, onNaviga
         <p>{pathname === '/student/exams' ? 'Review available examinations and their instructions.' : 'Your examination workspace. Select an exam when your teacher makes it available.'}</p>
         {!showInstructions && <GentelellaStatGrid items={studentSummary} loading={loading} />}
         {error && <div className="error">{error}</div>}{finished && <div className="notice">{finished}</div>}
-        {loading ? <p>Loading examinations…</p> : exams.length === 0 ? <div className="student-empty"><BookOpenCheck size={28}/><b>No examinations available</b><span>Your school has not published an exam for you yet.</span></div> : <div className="student-exam-list">{exams.map(exam => <article className="student-exam-card card" key={exam.id}><div className="student-exam-card-icon"><BookOpenCheck/></div><div className="student-exam-card-body"><h2>{exam.title}</h2><p>{exam.instructions || 'Online examination'}</p><span><Clock3 size={14}/> {exam.duration_minutes} minutes</span></div><button className="primary" onClick={() => onNavigate('/student/exams/' + exam.id + '/instructions')} disabled={busy || Boolean(exam.attempt_status && exam.attempt_status !== 'in_progress')}>{exam.attempt_status === 'in_progress' ? 'Resume exam' : exam.attempt_status ? 'Completed' : 'View instructions'}</button></article>)}</div>}
+        {loading ? <p>Loading examinations…</p> : exams.length === 0 ? <div className="student-empty"><BookOpenCheck size={28}/><b>No examinations available</b><span>Your school has not published an exam for you yet.</span></div> : <div className="student-exam-list">{exams.map(exam => <article className="student-exam-card card" key={exam.id}><div className="student-exam-card-icon"><BookOpenCheck/></div><div className="student-exam-card-body"><h2>{exam.title}</h2><p>{exam.instructions || 'Online examination'}</p><span><Clock3 size={14}/> {exam.duration_minutes} minutes</span></div><button className="primary" onClick={() => onNavigate('/student/exams/' + exam.id + '/instructions')} disabled={busy || exam.can_start === false || Boolean(exam.attempt_status && exam.attempt_status !== 'in_progress')}>{exam.attempt_status === 'in_progress' ? 'Resume exam' : exam.attempt_status ? 'Completed' : exam.can_start === false ? 'Scheduled' : 'View instructions'}</button></article>)}</div>}
       </>}
     </main>
   </div>;
