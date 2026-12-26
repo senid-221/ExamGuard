@@ -70,14 +70,14 @@ export function TeacherDashboardHome({ accessToken, fullName }: {
   ];
 
   return (
-    <div className="teacher-dashboard-overview">
+    <div className="teacher-dashboard-overview teacher-dashboard-animated">
       <div className="teacher-dashboard-page-head">
         <h1>{fullName ? 'Welcome back, ' + fullName.split(' ')[0] : 'Teacher dashboard'}</h1>
       </div>
 
       {error && <div className="teacher-dashboard-error" role="alert"><span>{error}</span><button type="button" onClick={() => void load()}>Try again</button></div>}
 
-      <section className="teacher-dashboard-metrics" aria-label="Teaching overview">
+      <section className="teacher-dashboard-metrics eg-dashboard-reveal" aria-label="Teaching overview">
         {metrics.map(metric => (
           <article className="teacher-dashboard-metric-card" key={metric.label}>
             <div className="teacher-dashboard-metric-top"><span>{metric.label}</span><metric.Icon size={17} /></div>
@@ -86,7 +86,7 @@ export function TeacherDashboardHome({ accessToken, fullName }: {
         ))}
       </section>
 
-      <div className="teacher-dashboard-content-grid">
+      <div className="teacher-dashboard-content-grid eg-dashboard-reveal">
         <section className="teacher-dashboard-panel teacher-dashboard-classes-panel">
           <div className="teacher-dashboard-panel-head">
             <div><h2>Classes overview</h2></div>
