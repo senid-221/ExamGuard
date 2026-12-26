@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import pg from 'pg';
+import { normalizeRwandaProvinceName } from '../src/rwanda-locations.js';
 
 const { Pool } = pg;
 const connectionString = process.env.DATABASE_URL;
@@ -54,7 +55,7 @@ async function main() {
         const a = feature.attributes || {};
         if (!a.province_id || !a.district_id || !a.sector_id || !a.cell_id || !a.village_id ||
             !a.province || !a.district || !a.sector || !a.cell || !a.village) continue;
-        provinces.set(String(a.province_id), [String(a.province_id), String(a.province)]);
+        provinces.set(String(a.province_id), [String(a.province_id), normalizeRwandaProvinceName(String(a.province))]);
         districts.set(String(a.district_id), [String(a.district_id), String(a.province_id), String(a.district)]);
         sectors.set(String(a.sector_id), [String(a.sector_id), String(a.district_id), String(a.sector)]);
         cells.set(String(a.cell_id), [String(a.cell_id), String(a.sector_id), String(a.cell)]);
