@@ -3630,3 +3630,22 @@ tr:hover td{background:#f8fbff}
     overflow-x: clip;
   }
 }
+
+/* Gentelella v4 analytics cards — responsive and driven by live API values. */
+.eg-gentelella-analytics {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(260px, 1fr);
+  gap: 16px;
+  margin: 18px 0;
+}
+.eg-gentelella-chart-card { min-width: 0; padding: 18px; }
+.eg-gentelella-chart-heading { display: flex; align-items: flex-start; justify-content: space-between; }
+.eg-gentelella-chart-heading h2 { margin: 0; color: var(--text); font-size: 13px; font-weight: 650; }
+.eg-gentelella-chart-heading p { margin: 5px 0 0; color: var(--text-muted); font-size: 10px; }
+.eg-gentelella-chart { width: 100%; height: 250px; min-width: 0; }
+.eg-gentelella-chart-loading,
+.eg-gentelella-chart-empty { min-height: 250px; display: grid; place-items: center; color: var(--text-muted); font-size: 11px; text-align: center; }
+@media (max-width: 760px) {
+  .eg-gentelella-analytics { grid-template-columns: minmax(0, 1fr); }
+  .eg-gentelella-chart { height: 230px; }
+}
