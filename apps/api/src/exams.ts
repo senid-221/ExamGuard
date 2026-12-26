@@ -25,6 +25,30 @@ examsRouter.get('/available', requireAuth, requireRoles('student'), async (req, 
   } catch (error) { next(error); }
 });
 
+
+examsRouter.get('/history', requireAuth, requireRoles('student'), async (req, res, next) => {
+  try {
+    const result = await withTenant(req.user!.institutionId!, client => client.query(
+      `SELECT a.id AS attempt_id, e.id AS exam_id, e.title, s.name AS subject_name,
+              a.status, a.started_at, a.submitted_at, a.score,
+              e.total_points,
+              CASE WHEN a.score IS NOT NULL AND e.total_points > 0
+                   THEN ROUND((a.score / e.total_points) * 100, 2)
+                   ELSE NULL END AS percentage,
+              a.ended_reason
+       FROM exam_attempts a
+       JOIN examinations e ON e.id = a.exam_id AND e.institution_id = a.institution_id
+       LEFT JOIN subjects s ON s.id = e.subject_id AND s.institution_id = e.institution_id
+       WHERE a.institution_id = $1 AND a.student_id = $2
+       ORDER BY COALESCE(a.submitted_at, a.started_at) DESC, e.title
+       LIMIT 200`,
+      [req.user!.institutionId, req.user!.id]
+    ));
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ history: result.rows });
+  } catch (error) { next(error); }
+});
+
 examsRouter.post('/:examId/start', requireAuth, requireRoles('student'), async (req, res, next) => {
   try {
     const parsed = uuid.safeParse(req.params.examId);
