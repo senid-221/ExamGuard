@@ -56,14 +56,6 @@ export function PublicHomePage() {
             <a className="eg-reference-button eg-reference-button-start" href="/student/login">START EXAM</a>
             <a className="eg-reference-button eg-reference-button-login" href="/portals">LOGIN</a>
           </div>
-          <div className="eg-reference-inset">
-            <img
-              src="/eg-assets/teacher-computer-class.jpg"
-              alt="A student working on a laptop in a classroom"
-              loading="lazy"
-              onError={event => { const image = event.currentTarget; image.onerror = null; image.src = '/eg-assets/teacher-computer-class-desktop.svg'; }}
-            />
-          </div>
         </div>
         <div className="eg-reference-students">
           <img
@@ -72,6 +64,14 @@ export function PublicHomePage() {
             fetchPriority="high"
             decoding="async"
             onError={event => { const image = event.currentTarget; image.onerror = null; image.src = '/eg-assets/students-computer-exam-desktop.svg'; }}
+          />
+        </div>
+        <div className="eg-reference-inset">
+          <img
+            src="/eg-assets/teacher-computer-class.jpg"
+            alt="A student working on a laptop in a classroom"
+            loading="lazy"
+            onError={event => { const image = event.currentTarget; image.onerror = null; image.src = '/eg-assets/teacher-computer-class-desktop.svg'; }}
           />
         </div>
       </section>
