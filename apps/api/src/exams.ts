@@ -34,7 +34,7 @@ examsRouter.get('/history', requireAuth, requireRoles('student'), async (req, re
               a.status, a.started_at, a.submitted_at, a.score,
               e.total_points,
               CASE WHEN a.score IS NOT NULL AND e.total_points > 0
-                   THEN ROUND((a.score / e.total_points) * 100, 2)
+                   THEN ROUND((a.score::numeric / NULLIF(e.total_points, 0)::numeric) * 100, 2)
                    ELSE NULL END AS percentage,
               a.ended_reason
        FROM exam_attempts a
