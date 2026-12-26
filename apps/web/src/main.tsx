@@ -4,4 +4,6 @@ import App from './App';
 import 'gentelella/scss/v4/main.scss';
 import './styles.css';
 import './purdue-home.css';
+import './home.css';
+import './ai-workspace.css';
 createRoot(document.getElementById('root')!).render(<React.StrictMode><App /></React.StrictMode>);

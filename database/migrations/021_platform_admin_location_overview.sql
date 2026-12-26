@@ -1,8 +1,16 @@
 -- Enrich the Platform Admin institution list with the official Rwanda location hierarchy.
 -- Keep the existing Platform Admin authorization check and counts.
-GRANT SELECT ON public.rwanda_provinces, public.rwanda_districts,
-  public.rwanda_sectors, public.rwanda_cells, public.rwanda_villages
-TO examguard_platform_owner;
+-- The Rwanda location tables are created by a later migration (035_rwanda_locations),
+-- so only grant when they already exist; that migration grants the same access.
+DO $grant$
+BEGIN
+  IF to_regclass('public.rwanda_provinces') IS NOT NULL THEN
+    EXECUTE 'GRANT SELECT ON public.rwanda_provinces, public.rwanda_districts,
+      public.rwanda_sectors, public.rwanda_cells, public.rwanda_villages
+      TO examguard_platform_owner';
+  END IF;
+END
+$grant$;
 
 CREATE OR REPLACE FUNCTION public.examguard_platform_list_institutions(
   p_actor_id uuid,
