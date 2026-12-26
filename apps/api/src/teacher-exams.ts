@@ -101,9 +101,12 @@ teacherExamsRouter.get('/', requireAuth, requireRoles('teacher'), async (req, re
       `SELECT e.id, e.title, e.status, e.duration_minutes AS "durationMinutes",
               e.total_points AS "totalPoints",
               count(DISTINCT ea.student_id)::int AS "assignedStudents",
+              count(DISTINCT a.student_id)::int AS "attemptedStudents",
+              count(DISTINCT a.student_id) FILTER (WHERE a.status IN ('submitted','auto_submitted'))::int AS "submittedStudents",
               count(DISTINCT eq.question_id)::int AS "questionCount"
        FROM examinations e
        LEFT JOIN exam_assignments ea ON ea.exam_id=e.id AND ea.institution_id=e.institution_id
+       LEFT JOIN exam_attempts a ON a.exam_id=e.id AND a.student_id=ea.student_id AND a.institution_id=e.institution_id
        LEFT JOIN exam_questions eq ON eq.exam_id=e.id
        WHERE e.institution_id=$1 AND e.created_by=$2
        GROUP BY e.id ORDER BY e.title LIMIT 100`,
@@ -173,5 +176,45 @@ teacherExamsRouter.post('/', requireAuth, requireRoles('teacher'), async (req, r
     });
     if ('error' in result) return res.status(result.error === 'SUBJECT_NOT_FOUND' ? 404 : 400).json({ error: result.error });
     res.status(201).json(result);
+  } catch (error) { next(error); }
+});
+
+
+teacherExamsRouter.post('/:examId/publish', requireAuth, requireRoles('teacher'), async (req, res, next) => {
+  try {
+    const parsedId = uuid.safeParse(req.params.examId);
+    if (!parsedId.success) return res.status(400).json({ error: 'INVALID_EXAM_ID' });
+    const result = await withTenant(req.user!.institutionId!, async client => {
+      const exam = await client.query(
+        `SELECT id, status FROM examinations
+         WHERE id=$1 AND institution_id=$2 AND created_by=$3
+         FOR UPDATE`,
+        [parsedId.data, req.user!.institutionId, req.user!.id]
+      );
+      if (!exam.rowCount) return { error: 'EXAM_NOT_FOUND' as const };
+      if (exam.rows[0].status !== 'draft') return { error: 'EXAM_NOT_DRAFT' as const };
+      const counts = await client.query(
+        `SELECT COUNT(DISTINCT ea.student_id)::int AS assigned_students,
+                COUNT(DISTINCT eq.question_id)::int AS question_count
+         FROM examinations e
+         LEFT JOIN exam_assignments ea ON ea.exam_id=e.id AND ea.institution_id=e.institution_id
+         LEFT JOIN exam_questions eq ON eq.exam_id=e.id
+         WHERE e.id=$1 AND e.institution_id=$2`,
+        [parsedId.data, req.user!.institutionId]
+      );
+      const assignedStudents = Number(counts.rows[0].assigned_students);
+      const questionCount = Number(counts.rows[0].question_count);
+      if (!assignedStudents || !questionCount) return { error: 'EXAM_NOT_READY_TO_PUBLISH' as const, assignedStudents, questionCount };
+      await client.query(
+        `UPDATE examinations SET status='published' WHERE id=$1 AND institution_id=$2`,
+        [parsedId.data, req.user!.institutionId]
+      );
+      return { published: true, examId: parsedId.data, assignedStudents, questionCount };
+    });
+    if ('error' in result) {
+      const status = result.error === 'EXAM_NOT_FOUND' ? 404 : result.error === 'EXAM_NOT_DRAFT' ? 409 : 422;
+      return res.status(status).json(result);
+    }
+    res.json(result);
   } catch (error) { next(error); }
 });
