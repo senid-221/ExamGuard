@@ -37,6 +37,8 @@ export function IdentityReviewPanel({ accessToken }: Props) {
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not load SDMS reference photo.'); }
   }
   async function decide(reviewId: string, decision: 'approved' | 'rejected' | 'needs_rescan') {
+    if (decision === 'rejected' && !window.confirm('Do you want to mark this student identity as not verified? The student will not be allowed to continue this exam attempt.')) return;
+    if (decision === 'approved' && !window.confirm('Do you want to confirm that this student matches the registered SDMS photo?')) return;
     setBusyId(reviewId); setError('');
     try {
       const response = await fetch(`${API}/api/identity/match-reviews/${reviewId}`, { method: 'PATCH', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ decision, note: notes[reviewId]?.trim() || undefined }) });

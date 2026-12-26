@@ -30,7 +30,10 @@ export function AIAutoMarkingPanel({ accessToken }: { accessToken: string }) {
     catch (e) { setError(e instanceof Error ? e.message : 'AI marking could not be completed.'); } finally { setBusy(false); }
   }
   async function decide(decision: 'approved' | 'rejected') {
-    if (!selected) return; setBusy(true); setError(''); setNotice('');
+    if (!selected) return;
+    if (decision === 'rejected' && !window.confirm('Do you want to reject this AI marking suggestion? No marks will be changed.')) return;
+    if (decision === 'approved' && !window.confirm('Do you want to approve these marks and save them as the student result?')) return;
+    setBusy(true); setError(''); setNotice('');
     try { await request(`/grading/attempts/${selected.attempt_id}/decision`, 'PATCH', { decision }); setNotice(decision === 'approved' ? 'Marks approved and saved to the examination result.' : 'AI suggestion rejected. No marks were changed.'); setReview(null); setSelected(null); await load(); }
     catch (e) { setError(e instanceof Error ? e.message : 'Could not save teacher decision.'); } finally { setBusy(false); }
   }

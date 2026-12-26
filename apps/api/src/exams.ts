@@ -11,17 +11,42 @@ examsRouter.get('/available', requireAuth, requireRoles('student'), async (req, 
   try {
     const result = await withTenant(req.user!.institutionId!, client => client.query(
       `SELECT e.id, e.title, e.instructions, e.duration_minutes, e.starts_at, e.ends_at,
-              a.id AS attempt_id, a.status AS attempt_status, a.started_at
+              a.id AS attempt_id, a.status AS attempt_status, a.started_at,
+              CASE WHEN (e.starts_at IS NULL OR e.starts_at <= now())
+                     AND (e.ends_at IS NULL OR e.ends_at > now()) THEN true ELSE false END AS can_start
        FROM examinations e
        LEFT JOIN exam_attempts a ON a.exam_id=e.id AND a.student_id=$1
        WHERE e.institution_id=$2 AND e.status='published'
-         AND (e.starts_at IS NULL OR e.starts_at <= now())
          AND (e.ends_at IS NULL OR e.ends_at > now())
          AND EXISTS (SELECT 1 FROM exam_assignments ea WHERE ea.exam_id=e.id AND ea.student_id=$1 AND ea.institution_id=$2)
        ORDER BY e.starts_at NULLS FIRST, e.title`,
       [req.user!.id, req.user!.institutionId]
     ));
     res.json({ exams: result.rows });
+  } catch (error) { next(error); }
+});
+
+
+examsRouter.get('/history', requireAuth, requireRoles('student'), async (req, res, next) => {
+  try {
+    const result = await withTenant(req.user!.institutionId!, client => client.query(
+      `SELECT a.id AS attempt_id, e.id AS exam_id, e.title, s.name AS subject_name,
+              a.status, a.started_at, a.submitted_at, a.score,
+              e.total_points,
+              CASE WHEN a.score IS NOT NULL AND e.total_points > 0
+                   THEN ROUND((a.score::numeric / NULLIF(e.total_points, 0)::numeric) * 100, 2)
+                   ELSE NULL END AS percentage,
+              a.ended_reason
+       FROM exam_attempts a
+       JOIN examinations e ON e.id = a.exam_id AND e.institution_id = a.institution_id
+       LEFT JOIN subjects s ON s.id = e.subject_id AND s.institution_id = e.institution_id
+       WHERE a.institution_id = $1 AND a.student_id = $2
+       ORDER BY COALESCE(a.submitted_at, a.started_at) DESC, e.title
+       LIMIT 200`,
+      [req.user!.institutionId, req.user!.id]
+    ));
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ history: result.rows });
   } catch (error) { next(error); }
 });
 

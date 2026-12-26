@@ -169,6 +169,10 @@
     {
       "version": 42,
       "file": "042_kiosk_protected_prepare_requests.sql"
+    },
+    {
+      "version": 43,
+      "file": "043_teacher_exam_publish_permission.sql"
     }
   ]
 }
