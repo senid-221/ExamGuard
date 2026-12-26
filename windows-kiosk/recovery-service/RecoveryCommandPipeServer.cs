@@ -87,8 +87,7 @@ public sealed class RecoveryCommandPipeServer : BackgroundService
             RecoveryPipeProtocol.MaximumFrameBytes,
             RecoveryPipeProtocol.MaximumFrameBytes,
             security,
-            HandleInheritability.None,
-            PipeAccessRights.ReadWrite);
+            HandleInheritability.None);
     }
 
     private async Task HandleClientAsync(NamedPipeServerStream pipe, CancellationToken stoppingToken)
