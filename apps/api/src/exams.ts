@@ -11,11 +11,12 @@ examsRouter.get('/available', requireAuth, requireRoles('student'), async (req, 
   try {
     const result = await withTenant(req.user!.institutionId!, client => client.query(
       `SELECT e.id, e.title, e.instructions, e.duration_minutes, e.starts_at, e.ends_at,
-              a.id AS attempt_id, a.status AS attempt_status, a.started_at
+              a.id AS attempt_id, a.status AS attempt_status, a.started_at,
+              CASE WHEN (e.starts_at IS NULL OR e.starts_at <= now())
+                     AND (e.ends_at IS NULL OR e.ends_at > now()) THEN true ELSE false END AS can_start
        FROM examinations e
        LEFT JOIN exam_attempts a ON a.exam_id=e.id AND a.student_id=$1
        WHERE e.institution_id=$2 AND e.status='published'
-         AND (e.starts_at IS NULL OR e.starts_at <= now())
          AND (e.ends_at IS NULL OR e.ends_at > now())
          AND EXISTS (SELECT 1 FROM exam_assignments ea WHERE ea.exam_id=e.id AND ea.student_id=$1 AND ea.institution_id=$2)
        ORDER BY e.starts_at NULLS FIRST, e.title`,
