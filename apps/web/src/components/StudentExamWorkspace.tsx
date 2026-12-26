@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BookOpenCheck, Clock3, LogOut } from 'lucide-react';
 import { BrandLogo } from './BrandLogo';
+import { GentelellaStatGrid } from './GentelellaStatGrid';
 import { ExamGuardMonitor } from './ExamGuardMonitor';
 import { KioskExamActivation } from './KioskExamActivation';
 import { LocalProctorMonitor } from './LocalProctorMonitor';
@@ -236,6 +237,14 @@ export function StudentExamWorkspace({ accessToken, fullName, pathname, onNaviga
 
   const selectedExam = routeExamId ? exams.find(exam => exam.id === routeExamId) : undefined;
   const showInstructions = routeStep === 'instructions';
+  const availableCount = exams.filter(exam => !exam.attempt_status).length;
+  const inProgressCount = exams.filter(exam => exam.attempt_status === 'in_progress').length;
+  const completedCount = exams.filter(exam => Boolean(exam.attempt_status) && exam.attempt_status !== 'in_progress').length;
+  const studentSummary = [
+    { label: 'Available exams', value: availableCount, detail: 'Ready when your teacher opens them', icon: <BookOpenCheck size={18}/> },
+    { label: 'In progress', value: inProgressCount, detail: 'Exams you can resume', icon: <Clock3 size={18}/> },
+    { label: 'Completed', value: completedCount, detail: 'Submitted or closed attempts', icon: <LogOut size={18}/> }
+  ];
 
   return <div className="student-workspace eg-gentelella-dashboard">
     <header className="student-workspace-header">
@@ -261,6 +270,7 @@ export function StudentExamWorkspace({ accessToken, fullName, pathname, onNaviga
         <span className="eyebrow">{pathname === '/student/exams' ? 'YOUR EXAMINATIONS' : 'STUDENT OVERVIEW'}</span>
         <h1>{pathname === '/student/exams' ? 'My examinations' : 'Welcome, ' + fullName}</h1>
         <p>{pathname === '/student/exams' ? 'Review available examinations and their instructions.' : 'Your examination workspace. Select an exam when your teacher makes it available.'}</p>
+        {!showInstructions && <GentelellaStatGrid items={studentSummary} loading={loading} />}
         {error && <div className="error">{error}</div>}{finished && <div className="notice">{finished}</div>}
         {loading ? <p>Loading examinations…</p> : exams.length === 0 ? <div className="student-empty"><BookOpenCheck size={28}/><b>No examinations available</b><span>Your school has not published an exam for you yet.</span></div> : <div className="student-exam-list">{exams.map(exam => <article className="student-exam-card card" key={exam.id}><div className="student-exam-card-icon"><BookOpenCheck/></div><div className="student-exam-card-body"><h2>{exam.title}</h2><p>{exam.instructions || 'Online examination'}</p><span><Clock3 size={14}/> {exam.duration_minutes} minutes</span></div><button className="primary" onClick={() => onNavigate('/student/exams/' + exam.id + '/instructions')} disabled={busy || Boolean(exam.attempt_status && exam.attempt_status !== 'in_progress')}>{exam.attempt_status === 'in_progress' ? 'Resume exam' : exam.attempt_status ? 'Completed' : 'View instructions'}</button></article>)}</div>}
       </>}
