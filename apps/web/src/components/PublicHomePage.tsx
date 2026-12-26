@@ -63,7 +63,7 @@ export function PublicHomePage() {
       <section id="home" className="home_bg">
         <div className="container">
           <div className="row">
-            <div className="col-6">
+            <div className="col-lg-6 col-12">
               <div className="home_content" data-purdue-reveal>
                 <span className="eyebrow"><Sparkles size={15} style={{display:'inline',verticalAlign:'middle'}} /> SMART EXAMINATION MANAGEMENT</span>
                 <h1>Secure. Smart. <span>Fair.</span> Examinations.</h1>
@@ -74,7 +74,7 @@ export function PublicHomePage() {
                 </div>
               </div>
             </div>
-            <div className="col-6">
+            <div className="col-lg-6 col-12">
               <div className="home_me_img" data-purdue-reveal>
                 <img src="/eg-assets/students-computer-exam.jpg" alt="Students at Kagugu Primary School in Kigali using classroom laptops" fetchPriority="high" decoding="async" onError={event => { const image = event.currentTarget; image.onerror = null; image.src = '/eg-assets/students-computer-exam-desktop.svg'; }} />
                 <div className="home_ps"><b>Teacher-supervised AI</b><span>People remain in control</span></div>
@@ -87,22 +87,22 @@ export function PublicHomePage() {
 
       <section className="count_area">
         <div className="container"><div className="row">
-          <div className="col-3"><div className="single-counter"><strong><ShieldCheck size={18} /> Secure by design</strong><p>Exam-focused access controls</p></div></div>
-          <div className="col-3"><div className="single-counter"><strong><BrainCircuit size={18} /> AI-assisted</strong><p>Teacher-reviewed decisions</p></div></div>
-          <div className="col-3"><div className="single-counter"><strong><GraduationCap size={18} /> School-focused</strong><p>Workflows for education teams</p></div></div>
-          <div className="col-3"><div className="single-counter"><strong><FileSpreadsheet size={18} /> Clear reporting</strong><p>Organized student results</p></div></div>
+          <div className="col-lg-3 col-sm-6 col-12"><div className="single-counter"><strong><ShieldCheck size={18} /> Secure by design</strong><p>Exam-focused access controls</p></div></div>
+          <div className="col-lg-3 col-sm-6 col-12"><div className="single-counter"><strong><BrainCircuit size={18} /> AI-assisted</strong><p>Teacher-reviewed decisions</p></div></div>
+          <div className="col-lg-3 col-sm-6 col-12"><div className="single-counter"><strong><GraduationCap size={18} /> School-focused</strong><p>Workflows for education teams</p></div></div>
+          <div className="col-lg-3 col-sm-6 col-12"><div className="single-counter"><strong><FileSpreadsheet size={18} /> Clear reporting</strong><p>Organized student results</p></div></div>
         </div></div>
       </section>
 
       <section id="about" className="ab_one section-padding">
         <div className="container"><div className="row">
-          <div className="col-6" data-purdue-reveal>
+          <div className="col-lg-6 col-12" data-purdue-reveal>
             <div className="ab_img">
               <img src="/eg-assets/teacher-computer-class.jpg" alt="Teacher supporting students using laptops in a classroom" loading="lazy" decoding="async" onError={event => { const image = event.currentTarget; image.onerror = null; image.src = '/eg-assets/teacher-computer-class-desktop.svg'; }} />
               <div className="wc_year"><b>One platform</b><span>For the exam journey</span></div>
             </div>
           </div>
-          <div className="col-6" data-purdue-reveal>
+          <div className="col-lg-6 col-12" data-purdue-reveal>
             <div className="ab_content">
               <h2>Examination management built around teachers and students.</h2>
               <p>ExamGuard brings examination preparation, secure delivery, identity review, marking, and reporting into one connected workflow.</p>
@@ -117,14 +117,14 @@ export function PublicHomePage() {
       <section id="features" className="tp_feature section-padding">
         <div className="container">
           <div className="section-title"><h4>EXAMGUARD FEATURES</h4><h1>Tools for a better examination experience.</h1><p>Support the complete examination process while keeping teachers in charge of important decisions.</p></div>
-          <div className="row">{platformFeatures.map(({icon:Icon,title,text},index) => <div className="col-3" key={title} data-purdue-reveal><article className={`single_tp ${index===1?'st_one':index===2?'st_two':index===3?'st_three':''}`}><h3>{title}</h3><Icon className="feature-icon" size={34}/><p>{text}</p></article></div>)}</div>
+          <div className="row">{platformFeatures.map(({icon:Icon,title,text},index) => <div className="col-lg-3 col-sm-6 col-12" key={title} data-purdue-reveal><article className={`single_tp ${index===1?'st_one':index===2?'st_two':index===3?'st_three':''}`}><h3>{title}</h3><Icon className="feature-icon" size={34}/><p>{text}</p></article></div>)}</div>
         </div>
       </section>
 
       <section id="workflows" className="topic_content_p2 section-padding">
         <div className="container">
           <div className="section-title"><h4>ONE CONNECTED WORKFLOW</h4><h1>From exam preparation to results.</h1><p>Purpose-built tools for each stage of school examinations.</p></div>
-          <div className="row">{examWorkflows.map(({icon:Icon,title,text,tone}) => <div className="col-3" key={title} data-purdue-reveal><article className={`single_tca ${tone}`}><span className="category-icon"><Icon size={28}/></span><h2>{title}</h2><span>{text}</span></article></div>)}</div>
+          <div className="row">{examWorkflows.map(({icon:Icon,title,text,tone}) => <div className="col-lg-3 col-sm-6 col-12" key={title} data-purdue-reveal><article className={`single_tca ${tone}`}><span className="category-icon"><Icon size={28}/></span><h2>{title}</h2><span>{text}</span></article></div>)}</div>
         </div>
       </section>
 
@@ -132,9 +132,9 @@ export function PublicHomePage() {
         <div className="container">
           <div className="section-title"><h4>WHY EXAMGUARD</h4><h1>Designed for trusted digital examinations.</h1><p>Connected tools help institutions organize exams without replacing human judgment.</p></div>
           <div className="row">
-            <div className="col-4" data-purdue-reveal><article className="single_feature_one"><ShieldCheck className="sf_icon" size={42}/><h2>Responsible exam controls</h2><p>Structured sessions, timing, and exam security workflows.</p></article></div>
-            <div className="col-4" data-purdue-reveal><article className="single_feature_one"><ScanFace className="sf_icon" size={42}/><h2>Teacher-reviewed AI</h2><p>Identity and proctoring signals support teacher review.</p></article></div>
-            <div className="col-4" data-purdue-reveal><article className="single_feature_one"><FileSpreadsheet className="sf_icon" size={42}/><h2>Useful reporting</h2><p>Keep student marks organized and ready for export.</p></article></div>
+            <div className="col-lg-4 col-sm-6 col-12" data-purdue-reveal><article className="single_feature_one"><ShieldCheck className="sf_icon" size={42}/><h2>Responsible exam controls</h2><p>Structured sessions, timing, and exam security workflows.</p></article></div>
+            <div className="col-lg-4 col-sm-6 col-12" data-purdue-reveal><article className="single_feature_one"><ScanFace className="sf_icon" size={42}/><h2>Teacher-reviewed AI</h2><p>Identity and proctoring signals support teacher review.</p></article></div>
+            <div className="col-lg-4 col-sm-6 col-12" data-purdue-reveal><article className="single_feature_one"><FileSpreadsheet className="sf_icon" size={42}/><h2>Useful reporting</h2><p>Keep student marks organized and ready for export.</p></article></div>
           </div>
         </div>
       </section>
@@ -151,8 +151,8 @@ export function PublicHomePage() {
       <footer className="home-footer">
         <div className="container">
           <div className="row">
-            <div className="col-6"><BrandLogo size="sm"/><p>Secure. Smart. Fair. Examinations.</p></div>
-            <div className="col-6" style={{textAlign:'right'}}><a href="#features">Features</a>　<a href="#workflows">How it works</a>　<a href="mailto:support@examguard.rw">Help &amp; Support</a></div>
+            <div className="col-lg-6 col-12"><BrandLogo size="sm"/><p>Secure. Smart. Fair. Examinations.</p></div>
+            <div className="col-lg-6 col-12" style={{textAlign:'right'}}><a href="#features">Features</a>　<a href="#workflows">How it works</a>　<a href="mailto:support@examguard.rw">Help &amp; Support</a></div>
           </div>
           <div className="footer-bottom">© {new Date().getFullYear()} ExamGuard. All rights reserved. Photos: Brian Jordan / One Laptop per Child (CC BY 2.0); RudolfSimon (CC BY-SA 3.0). <a href="https://commons.wikimedia.org/wiki/File:Kagugu_Classroom_(4844912130).jpg" target="_blank" rel="noreferrer">Photo 1 source</a> · <a href="https://commons.wikimedia.org/wiki/File:OLPC_Laptops_at_school_in_Rwanda2.jpg" target="_blank" rel="noreferrer">Photo 2 source</a>.</div>
         </div>
@@ -168,7 +168,7 @@ export function PortalLoginPage() {
       <section className="portal-home">
         <div className="container">
           <div className="section-title"><h4>EXAMGUARD ACCESS</h4><h1>Choose your ExamGuard portal.</h1><p>Sign in through the workspace that matches your role.</p></div>
-          <div className="row">{accessAreas.map(({icon:Icon,title,description,href}) => <div className="col-6" key={title}><a className="portal-card" href={href}><span><strong><Icon size={20} style={{display:'inline',verticalAlign:'middle',marginRight:9}}/>{title}</strong><small>{description}</small></span><ArrowRight size={20}/></a></div>)}</div>
+          <div className="row">{accessAreas.map(({icon:Icon,title,description,href}) => <div className="col-lg-6 col-12" key={title}><a className="portal-card" href={href}><span><strong><Icon size={20} style={{display:'inline',verticalAlign:'middle',marginRight:9}}/>{title}</strong><small>{description}</small></span><ArrowRight size={20}/></a></div>)}</div>
         </div>
       </section>
       <footer className="home-footer"><div className="container"><BrandLogo size="sm"/><div className="footer-bottom">© {new Date().getFullYear()} ExamGuard. All rights reserved.</div></div></footer>
