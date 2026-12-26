@@ -1,91 +1,177 @@
 import { useEffect } from 'react';
-import { ArrowRight, BrainCircuit, CheckCircle2, ClipboardCheck, GraduationCap, ScanFace, ShieldCheck, Sparkles, Users } from 'lucide-react';
+import { ArrowRight, BrainCircuit, CheckCircle2, ClipboardCheck, GraduationCap, ScanFace, ShieldCheck, Users, BookOpenCheck, Laptop, FileSpreadsheet, LockKeyhole, School, Sparkles } from 'lucide-react';
 import { BrandLogo } from './BrandLogo';
 
-const features = [
-  { icon: BrainCircuit, title: 'AI-assisted exam creation', text: 'Build structured examinations with teacher review and control.' },
-  { icon: ShieldCheck, title: 'Secure online examinations', text: 'Timed exams, controlled sessions, and automatic submission.' },
-  { icon: ScanFace, title: 'Identity verification', text: 'Compare student identity photos and send uncertain matches for teacher review.' },
-  { icon: ClipboardCheck, title: 'Smart marking and results', text: 'Support marking workflows and export student results to Excel.' },
+const platformFeatures = [
+  { icon: BrainCircuit, title: 'AI-assisted exam creation', text: 'Prepare structured examinations with teacher review and control.' },
+  { icon: ShieldCheck, title: 'Secure online examinations', text: 'Timed exam sessions, controlled access, and automatic submission.' },
+  { icon: ScanFace, title: 'Identity verification', text: 'Compare student identity photos and send uncertain matches to teachers.' },
+  { icon: ClipboardCheck, title: 'Marking and results', text: 'Support marking workflows and export student results to Excel.' },
+];
+
+const examWorkflows = [
+  { icon: BookOpenCheck, title: 'Exam preparation', text: 'Teachers create, review, and organize assessments in one workspace.', tone: 'sc_one' },
+  { icon: Laptop, title: 'Digital exam delivery', text: 'Students take assigned examinations through their own accounts.', tone: 'st_one' },
+  { icon: ScanFace, title: 'AI-assisted supervision', text: 'Proctoring signals help teachers review unusual exam activity.', tone: 'st_two' },
+  { icon: FileSpreadsheet, title: 'Results and reporting', text: 'Keep results organized and export marks for school records.', tone: 'st_three' },
+];
+
+const accessAreas = [
+  { icon: School, title: 'Institution', description: 'Manage your school, staff, and examination activity.', href: '/instutition' },
+  { icon: GraduationCap, title: 'Teacher', description: 'Create exams, review identity checks, and manage marks.', href: '/teacher' },
+  { icon: Laptop, title: 'IT Teacher', description: 'Manage student accounts, staff, and school technology.', href: '/it-teacher' },
+  { icon: Users, title: 'Student', description: 'Access assigned examinations and view your activity.', href: '/student' },
 ];
 
 export function PublicHomePage() {
   useEffect(() => {
-    const elements = Array.from(document.querySelectorAll<HTMLElement>('[data-eg-reveal]'));
+    const elements = Array.from(document.querySelectorAll<HTMLElement>('[data-purdue-reveal]'));
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) {
-      elements.forEach(element => element.classList.add('eg-is-visible'));
+      elements.forEach(element => element.classList.add('purdue-visible'));
       return;
     }
-    const observer = new IntersectionObserver(entries => {
-      entries.forEach(entry => {
-        if (entry.isIntersecting) {
-          entry.target.classList.add('eg-is-visible');
-          observer.unobserve(entry.target);
-        }
-      });
-    }, { threshold: 0.12, rootMargin: '0px 0px -28px 0px' });
+    const observer = new IntersectionObserver(entries => entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        entry.target.classList.add('purdue-visible');
+        observer.unobserve(entry.target);
+      }
+    }), { threshold: 0.12 });
     elements.forEach(element => observer.observe(element));
     return () => observer.disconnect();
   }, []);
 
   return (
-    <main className="eg-home">
-      <header className="eg-home-header eg-reveal" data-eg-reveal="down">
-        <a className="eg-home-brand" href="/" aria-label="ExamGuard home"><BrandLogo size="lg" /></a>
-        <nav className="eg-home-nav" aria-label="Main navigation">
-          <a href="#features">Features</a><a href="#how-it-works">How it works</a>
-        </nav>
-        <a className="eg-home-header-cta" href="/portals">Get started <ArrowRight size={16}/></a>
-      </header>
-
-      <section className="eg-hero">
-        <div className="eg-hero-copy eg-reveal" data-eg-reveal="left">
-          <span className="eg-eyebrow"><Sparkles size={15}/> SMART EXAMINATION MANAGEMENT</span>
-          <h1>Secure. Smart. <span>Fair.</span> Examinations.</h1>
-          <p>One trusted platform to create, deliver, monitor, and manage examinations with confidence.</p>
-          <div className="eg-hero-actions">
-            <a className="eg-btn-primary" href="/instution-registration">Register your school <ArrowRight size={17}/></a>
-            <a className="eg-btn-secondary" href="#features">Explore features</a>
+    <main className="eg-purdue-home">
+      <div className="top_header_banner">
+        <div id="navigation" className="site-navigation">
+          <div className="container nav-inner">
+            <a className="site-logo" href="/" aria-label="ExamGuard home"><BrandLogo size="lg" /></a>
+            <nav id="main-menu" aria-label="Main navigation">
+              <ul>
+                <li><a href="#home">Home</a></li>
+                <li><a href="#about">About</a></li>
+                <li><a href="#features">Features</a></li>
+                <li><a href="#workflows">How it works</a></li>
+                <li><a href="#access">Portals</a></li>
+              </ul>
+            </nav>
+            <a className="header-btn" href="/portals">Get started <ArrowRight size={16} /></a>
           </div>
-          <div className="eg-hero-proof"><span><CheckCircle2 size={16}/> Teacher-supervised AI</span><span><CheckCircle2 size={16}/> Secure exam workflows</span></div>
         </div>
-        <div className="eg-hero-visual eg-reveal" data-eg-reveal="right">
-          <img className="eg-hero-photo" src="/eg-assets/students-computer-exam.jpg" alt="Students at Kagugu Primary School in Kigali using classroom laptops" fetchPriority="high" decoding="async" onError={(event) => { const image = event.currentTarget; image.onerror = null; image.src = "/eg-assets/students-computer-exam-desktop.svg"; }} />
-          <div className="eg-photo-label"><span className="eg-photo-label-icon"><ShieldCheck size={19}/></span><span><b>Confidence in every exam</b><small>Secure • Smart • Fair</small></span></div>
-          <div className="eg-floating-stat"><span><Users size={17}/></span><div><b>Connected learning</b><small>Students and teachers</small></div></div>
+      </div>
+
+      <section id="home" className="home_bg">
+        <div className="container">
+          <div className="row">
+            <div className="col-6">
+              <div className="home_content" data-purdue-reveal>
+                <span className="eyebrow"><Sparkles size={15} style={{display:'inline',verticalAlign:'middle'}} /> SMART EXAMINATION MANAGEMENT</span>
+                <h1>Secure. Smart. <span>Fair.</span> Examinations.</h1>
+                <p>One trusted platform to create, deliver, monitor, and manage examinations with confidence.</p>
+                <div className="home_btn">
+                  <a className="cta" href="/instution-registration"><span>Register your school</span><ArrowRight size={17} /></a>
+                  <a className="cta cta-outline" href="#features"><span>Explore features</span></a>
+                </div>
+              </div>
+            </div>
+            <div className="col-6">
+              <div className="home_me_img" data-purdue-reveal>
+                <img src="/eg-assets/students-computer-exam.jpg" alt="Students at Kagugu Primary School in Kigali using classroom laptops" fetchPriority="high" decoding="async" onError={event => { const image = event.currentTarget; image.onerror = null; image.src = '/eg-assets/students-computer-exam-desktop.svg'; }} />
+                <div className="home_ps"><b>Teacher-supervised AI</b><span>People remain in control</span></div>
+                <div className="home_ps2"><b>Secure exam sessions</b><span>Structured digital assessments</span></div>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
-      <section className="eg-trust-strip eg-reveal" data-eg-reveal="up" aria-label="Platform capabilities">
-        <div><ShieldCheck/><span><b>Secure by design</b><small>Responsible exam controls</small></span></div>
-        <div><BrainCircuit/><span><b>AI-assisted</b><small>People remain in control</small></span></div>
-        <div><GraduationCap/><span><b>Built for education</b><small>School-focused workflows</small></span></div>
+      <section className="count_area">
+        <div className="container"><div className="row">
+          <div className="col-3"><div className="single-counter"><strong><ShieldCheck size={18} /> Secure by design</strong><p>Exam-focused access controls</p></div></div>
+          <div className="col-3"><div className="single-counter"><strong><BrainCircuit size={18} /> AI-assisted</strong><p>Teacher-reviewed decisions</p></div></div>
+          <div className="col-3"><div className="single-counter"><strong><GraduationCap size={18} /> School-focused</strong><p>Workflows for education teams</p></div></div>
+          <div className="col-3"><div className="single-counter"><strong><FileSpreadsheet size={18} /> Clear reporting</strong><p>Organized student results</p></div></div>
+        </div></div>
       </section>
 
-      <section className="eg-section eg-features" id="features">
-        <div className="eg-section-heading eg-reveal" data-eg-reveal="up"><span className="eg-eyebrow">ONE CONNECTED PLATFORM</span><h2>Everything needed for a better examination experience</h2><p>Tools that help institutions run organized exams while keeping teachers in charge of important decisions.</p></div>
-        <div className="eg-feature-grid">{features.map(({icon:Icon,title,text}) => <article className="eg-feature-card eg-reveal" data-eg-reveal="up" key={title}><span className="eg-feature-icon"><Icon size={22}/></span><h3>{title}</h3><p>{text}</p></article>)}</div>
+      <section id="about" className="ab_one section-padding">
+        <div className="container"><div className="row">
+          <div className="col-6" data-purdue-reveal>
+            <div className="ab_img">
+              <img src="/eg-assets/teacher-computer-class.jpg" alt="Teacher supporting students using laptops in a classroom" loading="lazy" decoding="async" onError={event => { const image = event.currentTarget; image.onerror = null; image.src = '/eg-assets/teacher-computer-class-desktop.svg'; }} />
+              <div className="wc_year"><b>One platform</b><span>For the exam journey</span></div>
+            </div>
+          </div>
+          <div className="col-6" data-purdue-reveal>
+            <div className="ab_content">
+              <h2>Examination management built around teachers and students.</h2>
+              <p>ExamGuard brings examination preparation, secure delivery, identity review, marking, and reporting into one connected workflow.</p>
+            </div>
+            <div className="abmv"><span className="ab-icon"><ShieldCheck size={25}/></span><div><h4>Secure exam delivery</h4><p>Timed assessments and controlled student exam sessions.</p></div></div>
+            <div className="abmv"><span className="ab-icon"><Users size={25}/></span><div><h4>People remain in control</h4><p>AI helps flag events while teachers review uncertain decisions.</p></div></div>
+            <div className="abmv"><span className="ab-icon"><ClipboardCheck size={25}/></span><div><h4>Clear school oversight</h4><p>Organized examination activity, marks, and reporting.</p></div></div>
+          </div>
+        </div></div>
       </section>
 
-      <section className="eg-how" id="how-it-works">
-        <div className="eg-how-photo eg-reveal" data-eg-reveal="left">
-          <img src="/eg-assets/teacher-computer-class.jpg" alt="Rwandan teacher leading a classroom of students using laptops" loading="lazy" decoding="async" onError={(event) => { const image = event.currentTarget; image.onerror = null; image.src = "/eg-assets/teacher-computer-class-desktop.svg"; }} />
+      <section id="features" className="tp_feature section-padding">
+        <div className="container">
+          <div className="section-title"><h4>EXAMGUARD FEATURES</h4><h1>Tools for a better examination experience.</h1><p>Support the complete examination process while keeping teachers in charge of important decisions.</p></div>
+          <div className="row">{platformFeatures.map(({icon:Icon,title,text},index) => <div className="col-3" key={title} data-purdue-reveal><article className={`single_tp ${index===1?'st_one':index===2?'st_two':index===3?'st_three':''}`}><h3>{title}</h3><Icon className="feature-icon" size={34}/><p>{text}</p></article></div>)}</div>
         </div>
-        <div className="eg-how-copy eg-reveal" data-eg-reveal="right"><span className="eg-eyebrow">A CLEARER WAY TO EXAMINE</span><h2>Technology that supports teachers and students.</h2><p>ExamGuard brings examination preparation, secure delivery, identity review, marking, and reporting into one connected workflow.</p><ul><li><CheckCircle2/> Teachers review important AI-assisted decisions.</li><li><CheckCircle2/> Students access exams through their assigned accounts.</li><li><CheckCircle2/> Institutions get clearer examination oversight.</li></ul></div>
       </section>
 
-      <footer className="eg-home-footer eg-reveal" data-eg-reveal="up"><div><BrandLogo size="sm"/><p>Secure. Smart. Fair. Examinations.</p></div><div className="eg-footer-links"><a href="#features">Features</a><a href="mailto:support@examguard.rw">Help &amp; Support</a></div><small>© {new Date().getFullYear()} ExamGuard. All rights reserved. Photos: Brian Jordan / One Laptop per Child (CC BY 2.0); RudolfSimon (CC BY-SA 3.0). <a href="https://commons.wikimedia.org/wiki/File:Kagugu_Classroom_(4844912130).jpg" target="_blank" rel="noreferrer">Photo 1 source</a> · <a href="https://commons.wikimedia.org/wiki/File:OLPC_Laptops_at_school_in_Rwanda2.jpg" target="_blank" rel="noreferrer">Photo 2 source</a>.</small></footer>
+      <section id="workflows" className="topic_content_p2 section-padding">
+        <div className="container">
+          <div className="section-title"><h4>ONE CONNECTED WORKFLOW</h4><h1>From exam preparation to results.</h1><p>Purpose-built tools for each stage of school examinations.</p></div>
+          <div className="row">{examWorkflows.map(({icon:Icon,title,text,tone}) => <div className="col-3" key={title} data-purdue-reveal><article className={`single_tca ${tone}`}><span className="category-icon"><Icon size={28}/></span><h2>{title}</h2><span>{text}</span></article></div>)}</div>
+        </div>
+      </section>
+
+      <section className="marketing_content_area section-padding">
+        <div className="container">
+          <div className="section-title"><h4>WHY EXAMGUARD</h4><h1>Designed for trusted digital examinations.</h1><p>Connected tools help institutions organize exams without replacing human judgment.</p></div>
+          <div className="row">
+            <div className="col-4" data-purdue-reveal><article className="single_feature_one"><ShieldCheck className="sf_icon" size={42}/><h2>Responsible exam controls</h2><p>Structured sessions, timing, and exam security workflows.</p></article></div>
+            <div className="col-4" data-purdue-reveal><article className="single_feature_one"><ScanFace className="sf_icon" size={42}/><h2>Teacher-reviewed AI</h2><p>Identity and proctoring signals support teacher review.</p></article></div>
+            <div className="col-4" data-purdue-reveal><article className="single_feature_one"><FileSpreadsheet className="sf_icon" size={42}/><h2>Useful reporting</h2><p>Keep student marks organized and ready for export.</p></article></div>
+          </div>
+        </div>
+      </section>
+
+      <section id="access" className="insfreecourse section-padding">
+        <div className="container">
+          <div className="single_ins">
+            <div><h4>EXAMGUARD ACCESS</h4><h1>One platform. The right workspace for every role.</h1><p>Sign in through the workspace that matches your role and access the tools assigned to you.</p><a className="cta" href="/portals">Choose your portal <ArrowRight size={17}/></a></div>
+            <div className="single_ins_img"><img src="/eg-assets/teacher-computer-class.jpg" alt="Teacher and students working together in a digital classroom" loading="lazy" decoding="async" onError={event => { const image = event.currentTarget; image.onerror = null; image.src = '/eg-assets/teacher-computer-class-desktop.svg'; }} /></div>
+          </div>
+        </div>
+      </section>
+
+      <footer className="home-footer">
+        <div className="container">
+          <div className="row">
+            <div className="col-6"><BrandLogo size="sm"/><p>Secure. Smart. Fair. Examinations.</p></div>
+            <div className="col-6" style={{textAlign:'right'}}><a href="#features">Features</a>　<a href="#workflows">How it works</a>　<a href="mailto:support@examguard.rw">Help &amp; Support</a></div>
+          </div>
+          <div className="footer-bottom">© {new Date().getFullYear()} ExamGuard. All rights reserved. Photos: Brian Jordan / One Laptop per Child (CC BY 2.0); RudolfSimon (CC BY-SA 3.0). <a href="https://commons.wikimedia.org/wiki/File:Kagugu_Classroom_(4844912130).jpg" target="_blank" rel="noreferrer">Photo 1 source</a> · <a href="https://commons.wikimedia.org/wiki/File:OLPC_Laptops_at_school_in_Rwanda2.jpg" target="_blank" rel="noreferrer">Photo 2 source</a>.</div>
+        </div>
+      </footer>
     </main>
   );
 }
 
-
 export function PortalLoginPage() {
-  const options = [
-    { title: 'Institution', description: 'Manage your school, staff, and examination activity.', href: '/instutition' },
-    { title: 'Teacher', description: 'Create exams, review identity checks, and manage marks.', href: '/teacher' },
-    { title: 'IT Teacher', description: 'Manage student accounts, staff, and school technology.', href: '/it-teacher' },
-    { title: 'Student', description: 'Access your examinations and view your learning activity.', href: '/student' },
-  ];
-  return <main className="eg-home"><header className="eg-home-header"><a className="eg-home-brand" href="/"><BrandLogo size="lg" /></a><a className="eg-home-header-cta" href="/">Home</a></header><section className="eg-section eg-portals" id="portals"><div className="eg-section-heading"><span className="eg-eyebrow">EXAMGUARD ACCESS</span><h2>Choose your ExamGuard portal</h2><p>Sign in through the workspace that matches your role.</p></div><div className="eg-portal-grid">{options.map(({title,description,href}) => <a className="eg-portal-card" href={href} key={title}><span className="eg-portal-text"><b>{title}</b><small>{description}</small></span><span className="eg-portal-arrow"><ArrowRight size={18}/></span></a>)}</div></section><footer className="eg-home-footer"><div><BrandLogo size="sm"/><p>Secure. Smart. Fair. Examinations.</p></div><small>© {new Date().getFullYear()} ExamGuard. All rights reserved.</small></footer></main>;
+  return (
+    <main className="eg-purdue-home">
+      <div className="site-navigation"><div className="container nav-inner"><a className="site-logo" href="/"><BrandLogo size="lg"/></a><a className="header-btn" href="/">Home</a></div></div>
+      <section className="portal-home">
+        <div className="container">
+          <div className="section-title"><h4>EXAMGUARD ACCESS</h4><h1>Choose your ExamGuard portal.</h1><p>Sign in through the workspace that matches your role.</p></div>
+          <div className="row">{accessAreas.map(({icon:Icon,title,description,href}) => <div className="col-6" key={title}><a className="portal-card" href={href}><span><strong><Icon size={20} style={{display:'inline',verticalAlign:'middle',marginRight:9}}/>{title}</strong><small>{description}</small></span><ArrowRight size={20}/></a></div>)}</div>
+        </div>
+      </section>
+      <footer className="home-footer"><div className="container"><BrandLogo size="sm"/><div className="footer-bottom">© {new Date().getFullYear()} ExamGuard. All rights reserved.</div></div></footer>
+    </main>
+  );
 }
