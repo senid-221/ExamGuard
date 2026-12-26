@@ -19,6 +19,7 @@
     "@types/react": "^18.3.18",
     "@types/react-dom": "^18.3.5",
     "gentelella": "^4.2.2",
-    "sass": "^1.108.2"
+    "sass": "^1.108.2",
+    "echarts": "^6.1.0"
   }
 }
