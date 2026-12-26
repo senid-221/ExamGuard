@@ -33,11 +33,19 @@ The API includes email/password login, signed bearer access tokens, a `/api/auth
 
 Before running the API:
 1. Copy `apps/api/.env.example` to `apps/api/.env` and set `DATABASE_URL`, `JWT_SECRET` (32+ random characters), `WEB_ORIGIN`, and `IDENTITY_ENCRYPTION_KEY` (64 hex characters from `openssl rand -hex 32`). Keep all backend secrets in the API environment only.\n2. Copy `apps/web/.env.example` to `apps/web/.env` and set `VITE_API_URL` to the API base URL (locally `http://localhost:4000`; in production, use the deployed API's HTTPS URL). Never put backend secrets in `VITE_*` variables.
-3. Apply `database/schema.sql`, then migrations `002_tenant_row_level_security.sql` through `040_teacher_ai_textbook_library.sql` in numerical order using a database administrator. Migration 013 is required for Windows Kiosk device enrollment, one-time enrollment tokens, kiosk sessions, and audit events.
+3. Apply `database/schema.sql`, then use the canonical ordered migration bundle generated at `dist/database/migrations_all.sql` (42 migrations, canonical execution versions 001–042). Its source-of-truth order is `database/migrations/migration-order.json`. The historical SQL filenames are preserved for compatibility; duplicate prefixes such as 013, 015, 016, 017, and 021 are disambiguated by the manifest execution version. Migrations 041 and 042 are included in order: 041 registers the kiosk device acknowledgement public key; 042 creates the protected prepare-request reservation table, indexes, tenant RLS policy, and grants. The build copies the schema, manifest, all original SQL files, and the generated bundle into `dist/database` for Hostinger deployment. Do not apply the full bundle to an existing database that has already received any of these migrations.
 4. Grant your database login role membership in `examguard_app`; use that role in `DATABASE_URL`. The migration's auth lookup function is owned by a dedicated BYPASSRLS role and exposes only a single email lookup to the app role.
 5. Create institution and user records through a trusted provisioning process, storing passwords with bcrypt. There is deliberately no public self-registration endpoint yet.
 
 Tenant-scoped data access must run inside `withTenant(institutionId, ...)`. Obtain the institution ID only from the verified token, never from client-supplied query/body values. Platform-wide administration requires a separately audited privileged workflow and is not exposed by this initial auth slice.
+
+### Database migration deployment
+
+- `database/migrations/migration-order.json` is the canonical immutable execution order. Do not infer execution order from the numeric filename prefix because the historical migration directory contains repeated prefixes and gaps.
+- `scripts/build-migrations.mjs` validates that the manifest contains every SQL migration exactly once, assigns contiguous execution versions, and generates `dist/database/migrations_all.sql`.
+- `npm run build` copies `database/schema.sql`, the manifest, every source migration, and the generated SQL bundle into `dist/database`.
+- Apply the generated full bundle only to a new database after `schema.sql`. Existing databases must be upgraded using their recorded migration history; do not rerun the full bundle or manually reapply 041/042 if they are already applied.
+- Migration 041 adds immutable per-device acknowledgement public-key metadata and its validation constraints. Migration 042 adds the durable short-lived kiosk prepare handshake table, unique pending reservations, expiry index, institution RLS policy, and least-privilege grants.
 
 ## Student account workflow
 - IT Teachers with the `it_teacher` role can create student accounts through `POST /api/students` using `sdmsCode` and `fullName`.

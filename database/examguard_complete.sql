@@ -1,4 +1,5 @@
 -- ExamGuard consolidated PostgreSQL database setup
+-- DEPRECATED LEGACY SNAPSHOT: this file contains only the initial schema and migrations 002-009. Do not use it for current deployments. Use `database/schema.sql` plus the generated `dist/database/migrations_all.sql` for a NEW database.
 -- Generated from database/schema.sql and migrations 002-009 in order.
 -- Intended for a NEW/EMPTY database only. Do not rerun over an existing migrated database.
 
