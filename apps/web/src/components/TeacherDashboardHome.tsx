@@ -79,7 +79,7 @@ export function TeacherDashboardHome({ accessToken, fullName }: {
 
       <section className="teacher-dashboard-metrics eg-dashboard-reveal" aria-label="Teaching overview">
         {metrics.map(metric => (
-          <article className="teacher-dashboard-metric-card" key={metric.label}>
+          <article className="teacher-dashboard-metric-card card" key={metric.label}>
             <div className="teacher-dashboard-metric-top"><span>{metric.label}</span><metric.Icon size={17} /></div>
             <strong>{loading ? '—' : metric.value.toLocaleString()}</strong>
           </article>
@@ -87,7 +87,7 @@ export function TeacherDashboardHome({ accessToken, fullName }: {
       </section>
 
       <div className="teacher-dashboard-content-grid eg-dashboard-reveal">
-        <section className="teacher-dashboard-panel teacher-dashboard-classes-panel">
+        <section className="teacher-dashboard-panel teacher-dashboard-classes-panel card">
           <div className="teacher-dashboard-panel-head">
             <div><h2>Classes overview</h2></div>
             <span className="teacher-dashboard-count">{loading ? '—' : classRows.length}</span>
@@ -109,7 +109,7 @@ export function TeacherDashboardHome({ accessToken, fullName }: {
             ) : <div className="teacher-dashboard-empty"><CircleHelp size={22}/><b>No classes assigned</b><span>Ask your IT Teacher to set up your classes and student records.</span></div>}
         </section>
 
-        <section className="teacher-dashboard-panel teacher-dashboard-exams-panel">
+        <section className="teacher-dashboard-panel teacher-dashboard-exams-panel card">
           <div className="teacher-dashboard-panel-head">
             <div><h2>Recent examinations</h2></div>
           </div>

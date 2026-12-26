@@ -3528,3 +3528,61 @@ tr:hover td{background:#f8fbff}
   .eg-floating-stat{animation:none}
   .teacher-dashboard-animated .teacher-dashboard-metric-card,.eg-dashboard-reveal{animation:none}
 }
+
+
+/* Gentelella v4 design-token bridge for every authenticated role dashboard.
+   Component structure and palette are imported from the upstream MIT package. */
+.eg-gentelella-dashboard {
+  color: var(--text);
+  background: var(--body-bg);
+}
+.eg-gentelella-dashboard :is(.admin-stat, .institution-card, .admin-form-card, .admin-staff-list,
+  .it-panel, .it-class-card, .it-results, .it-staff-list, .student-exam-card,
+  .student-instructions-card, .student-question, .teacher-dashboard-metric-card,
+  .teacher-dashboard-panel) {
+  background: var(--bg-surface);
+  border-color: var(--border-color);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+}
+.eg-gentelella-dashboard :is(.admin-side, .portal-side) {
+  background: var(--sidebar-bg);
+  color: var(--sidebar-text);
+}
+.eg-gentelella-dashboard :is(.admin-top, .portal-header, .it-management-header, .student-workspace-header) {
+  background: var(--bg-surface);
+  border-color: var(--border-color);
+}
+.eg-gentelella-dashboard :is(.admin-stat > span, .institution-avatar, .staff-avatar,
+  .student-exam-card-icon, .teacher-dashboard-table-icon, .teacher-dashboard-recent-icon) {
+  background: var(--primary-lt);
+  color: var(--primary);
+}
+.eg-gentelella-dashboard :is(.admin-submit, .it-primary, .primary) {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}
+.eg-gentelella-dashboard :is(.it-tabs button.active, .student-route-nav button.active) {
+  color: var(--primary);
+  border-color: var(--primary);
+}
+.eg-gentelella-dashboard :is(.portal-nav.active, .admin-side-active) {
+  color: var(--sidebar-text-active);
+  background: var(--primary-lt);
+  border-color: var(--sidebar-border);
+}
+.eg-gentelella-dashboard :is(.teacher-dashboard-metric-top svg, .student-instructions-row) {
+  color: var(--primary);
+}
+.eg-gentelella-dashboard :is(.teacher-dashboard-table th, .teacher-dashboard-table td) {
+  border-color: var(--border-color-light);
+}
+@media (prefers-reduced-motion: reduce) {
+  .eg-gentelella-dashboard *,
+  .eg-gentelella-dashboard *::before,
+  .eg-gentelella-dashboard *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

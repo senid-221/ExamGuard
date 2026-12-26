@@ -227,7 +227,7 @@ export function StudentExamWorkspace({ accessToken, fullName, pathname, onNaviga
     <main className="student-exam-content"><div className="student-exam-heading"><div><span className="eyebrow">SECURE EXAMINATION</span><h1>{active.exam.title}</h1><p>{active.exam.instructions || 'Read each question carefully and submit before the timer ends.'}</p></div><button className="primary" onClick={submit} disabled={busy || !identityApproved || !cameraHealthy}>Submit exam</button></div>
       {error && <div className="error">{error}</div>}
       {teacherWarning && <div className="notice" role="alert"><b>Teacher warning</b><p>{teacherWarning}</p></div>}
-      {!identityApproved ? <div className="notice">Starting your secure Windows kiosk session. Keep this page open.</div> : !cameraHealthy ? <div className="notice">Camera connection lost. Reconnect your camera to continue. The exam timer continues.</div> : <>{active.questions.map((q, index) => <section className="student-question" key={q.id}><div className="student-question-meta"><b>Question {index + 1}</b><span>{q.points} points</span></div><h2>{q.prompt}</h2>
+      {!identityApproved ? <div className="notice">Starting your secure Windows kiosk session. Keep this page open.</div> : !cameraHealthy ? <div className="notice">Camera connection lost. Reconnect your camera to continue. The exam timer continues.</div> : <>{active.questions.map((q, index) => <section className="student-question card" key={q.id}><div className="student-question-meta"><b>Question {index + 1}</b><span>{q.points} points</span></div><h2>{q.prompt}</h2>
         {Array.isArray(q.options) && q.options.length > 0 ? <div className="student-options">{q.options.map((option: any, i) => { const value = typeof option === 'string' ? option : String(option.value ?? option.id ?? option.label ?? i); const label = typeof option === 'string' ? option : String(option.label ?? option.text ?? value); return <label key={value}><input type={q.question_type === 'multiple_choice' ? 'checkbox' : 'radio'} name={q.id} checked={q.question_type === 'multiple_choice' ? Array.isArray(answers[q.id]) && (answers[q.id] as unknown[]).includes(value) : answers[q.id] === value} onChange={e => { if (q.question_type === 'multiple_choice') { const prev = Array.isArray(answers[q.id]) ? answers[q.id] as string[] : []; void saveAnswer(q.id, e.target.checked ? [...prev, value] : prev.filter(x => x !== value)); } else void saveAnswer(q.id, value); }} /><span>{label}</span></label>; })}</div> : <textarea value={String(answers[q.id] ?? '')} onChange={e => { setAnswers(current => ({ ...current, [q.id]: e.target.value })); }}  placeholder="Type your answer here…" rows={4} />}
       </section>)}
       <button className="primary full" onClick={submit} disabled={busy || !identityApproved || !cameraHealthy}>Submit examination</button></>}
@@ -237,7 +237,7 @@ export function StudentExamWorkspace({ accessToken, fullName, pathname, onNaviga
   const selectedExam = routeExamId ? exams.find(exam => exam.id === routeExamId) : undefined;
   const showInstructions = routeStep === 'instructions';
 
-  return <div className="student-workspace">
+  return <div className="student-workspace eg-gentelella-dashboard">
     <header className="student-workspace-header">
       <BrandLogo size="sm" />
       <nav className="student-route-nav">
@@ -251,7 +251,7 @@ export function StudentExamWorkspace({ accessToken, fullName, pathname, onNaviga
         <span className="eyebrow">EXAMINATION INSTRUCTIONS</span><h1>{selectedExam?.title || 'Examination details'}</h1>
         <p>Review these details before entering the secure examination.</p>
         {error && <div className="error">{error}</div>}
-        {loading ? <p>Loading examination…</p> : selectedExam ? <section className="student-instructions-card">
+        {loading ? <p>Loading examination…</p> : selectedExam ? <section className="student-instructions-card card">
           <div className="student-instructions-row"><Clock3/><div><b>Duration</b><span>{selectedExam.duration_minutes} minutes</span></div></div>
           <div className="student-instructions-copy"><b>Instructions from your teacher</b><p>{selectedExam.instructions || 'Read each question carefully. Your answers are saved as you work. Submit your examination before the timer ends.'}</p></div>
           <div className="student-instructions-copy"><b>Before you begin</b><ul><li>Use a stable internet connection and keep this page open.</li><li>Allow camera access for AI exam monitoring.</li><li>Complete the examination independently.</li><li>Your answers will be submitted when the timer expires.</li></ul></div>
@@ -262,7 +262,7 @@ export function StudentExamWorkspace({ accessToken, fullName, pathname, onNaviga
         <h1>{pathname === '/student/exams' ? 'My examinations' : 'Welcome, ' + fullName}</h1>
         <p>{pathname === '/student/exams' ? 'Review available examinations and their instructions.' : 'Your examination workspace. Select an exam when your teacher makes it available.'}</p>
         {error && <div className="error">{error}</div>}{finished && <div className="notice">{finished}</div>}
-        {loading ? <p>Loading examinations…</p> : exams.length === 0 ? <div className="student-empty"><BookOpenCheck size={28}/><b>No examinations available</b><span>Your school has not published an exam for you yet.</span></div> : <div className="student-exam-list">{exams.map(exam => <article className="student-exam-card" key={exam.id}><div className="student-exam-card-icon"><BookOpenCheck/></div><div className="student-exam-card-body"><h2>{exam.title}</h2><p>{exam.instructions || 'Online examination'}</p><span><Clock3 size={14}/> {exam.duration_minutes} minutes</span></div><button className="primary" onClick={() => onNavigate('/student/exams/' + exam.id + '/instructions')} disabled={busy || Boolean(exam.attempt_status && exam.attempt_status !== 'in_progress')}>{exam.attempt_status === 'in_progress' ? 'Resume exam' : exam.attempt_status ? 'Completed' : 'View instructions'}</button></article>)}</div>}
+        {loading ? <p>Loading examinations…</p> : exams.length === 0 ? <div className="student-empty"><BookOpenCheck size={28}/><b>No examinations available</b><span>Your school has not published an exam for you yet.</span></div> : <div className="student-exam-list">{exams.map(exam => <article className="student-exam-card card" key={exam.id}><div className="student-exam-card-icon"><BookOpenCheck/></div><div className="student-exam-card-body"><h2>{exam.title}</h2><p>{exam.instructions || 'Online examination'}</p><span><Clock3 size={14}/> {exam.duration_minutes} minutes</span></div><button className="primary" onClick={() => onNavigate('/student/exams/' + exam.id + '/instructions')} disabled={busy || Boolean(exam.attempt_status && exam.attempt_status !== 'in_progress')}>{exam.attempt_status === 'in_progress' ? 'Resume exam' : exam.attempt_status ? 'Completed' : 'View instructions'}</button></article>)}</div>}
       </>}
     </main>
   </div>;
