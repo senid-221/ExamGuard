@@ -306,3 +306,45 @@ main.eg-purdue-home {
   .eg-purdue-home .single_ins { padding:25px; }
   .eg-purdue-home .home-footer > .container { width:calc(100% - 32px); }
 }
+
+
+/* The original Purdue stylesheet fixes .home_bg at 900px.
+   Override that fixed canvas so the React content determines its height
+   at desktop and smaller breakpoints; otherwise the hero leaves a large
+   empty area and pushes the following sections down. */
+.eg-purdue-home .home_bg {
+  height: auto;
+  min-height: 620px;
+}
+.eg-purdue-home .home_bg > .container {
+  flex: 1 1 auto;
+}
+.eg-purdue-home .home_bg > .container > .row {
+  min-height: 450px;
+}
+.eg-purdue-home .home_me_img {
+  position: relative;
+  inset: auto;
+  width: 100%;
+  max-width: 100%;
+}
+.eg-purdue-home .home_me_img > img {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+}
+@media (max-width: 900px) {
+  .eg-purdue-home .home_bg {
+    height: auto;
+    min-height: 0;
+  }
+  .eg-purdue-home .home_bg > .container > .row {
+    min-height: 0;
+  }
+}
+@media (max-width: 680px) {
+  .eg-purdue-home .home_bg {
+    height: auto;
+    min-height: 0;
+  }
+}
