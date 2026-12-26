@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { ArrowRight, BrainCircuit, CheckCircle2, ClipboardCheck, GraduationCap, ScanFace, ShieldCheck, Users, BookOpenCheck, Laptop, FileSpreadsheet, LockKeyhole, School, Sparkles } from 'lucide-react';
+import { ArrowRight, BrainCircuit, ClipboardCheck, GraduationCap, ScanFace, ShieldCheck, Users, BookOpenCheck, Laptop, FileSpreadsheet, School, Sparkles } from 'lucide-react';
 import { BrandLogo } from './BrandLogo';
 
 const platformFeatures = [
