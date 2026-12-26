@@ -8,9 +8,11 @@ const archive = path.join(repoRoot, 'template-source', 'purdue-v1.0.0.zip');
 const output = path.join(repoRoot, 'apps', 'web', 'public', 'purdue-template');
 
 if (!existsSync(archive)) {
-  throw new Error(
-    'Purdue template archive is missing. Expected template-source/purdue-v1.0.0.zip in the repository.'
+  console.warn(
+    'Purdue source ZIP is not present; skipping optional asset extraction. ' +
+    'The ExamGuard homepage uses its bundled adaptation in apps/web/src/purdue-home.css.'
   );
+  process.exit(0);
 }
 
 mkdirSync(path.dirname(output), { recursive: true });
