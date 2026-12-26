@@ -97,3 +97,79 @@
 @media(prefers-reduced-motion:reduce) { .eg-purdue-home [data-purdue-reveal] { opacity:1; transform:none; transition:none; } }
 .eg-purdue-home .single-counter strong svg { vertical-align:middle; color:var(--purdue-blue); margin-right:7px; }
 .eg-purdue-home .home_ps b,.eg-purdue-home .home_ps2 b { line-height:1.5; }
+
+/* Isolate public home pages from global dashboard main/footer styles. */
+.eg-purdue-home {
+  display:block;
+  width:100%;
+  min-height:100vh;
+  margin:0 !important;
+  padding:0;
+  position:relative;
+  left:auto;
+  right:auto;
+}
+.eg-purdue-home > .home-footer,
+.eg-purdue-home footer.home-footer {
+  display:block;
+  width:100%;
+  min-height:0;
+  margin:0;
+  padding:48px 0 24px;
+  clear:both;
+}
+.eg-purdue-home .home-footer .row { align-items:flex-start; }
+.eg-purdue-home .portal-home {
+  width:100%;
+  min-height:calc(100vh - 160px);
+  margin:0;
+  padding:clamp(56px,7vw,92px) 0;
+}
+.eg-purdue-home .portal-home .section-title {
+  width:100%;
+  margin:0 auto 46px;
+}
+.eg-purdue-home .portal-home .row {
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:22px;
+  margin:0;
+  align-items:stretch;
+}
+.eg-purdue-home .portal-home .row > .col-6 {
+  width:auto;
+  min-width:0;
+  max-width:none;
+  padding:0;
+}
+.eg-purdue-home .portal-card {
+  width:100%;
+  min-height:174px;
+  height:100%;
+  padding:26px 22px;
+  border:1px solid #e1e8f2;
+  background:#fff;
+  box-shadow:0 10px 30px rgba(26,45,98,.07);
+}
+.eg-purdue-home .portal-card strong { font-size:18px; line-height:1.4; }
+.eg-purdue-home .portal-card small {
+  display:block;
+  margin-top:9px;
+  font-size:13px;
+  line-height:1.65;
+}
+.eg-purdue-home .portal-card > svg { flex:0 0 auto; color:var(--purdue-blue); }
+.eg-purdue-home .home-footer { position:relative; }
+@media(max-width:1100px) {
+  .eg-purdue-home .portal-home .row {
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:18px;
+  }
+}
+@media(max-width:680px) {
+  .eg-purdue-home > .home-footer,
+  .eg-purdue-home footer.home-footer { padding:36px 0 22px; }
+  .eg-purdue-home .portal-home { padding:48px 0; }
+  .eg-purdue-home .portal-home .row { grid-template-columns:1fr; gap:14px; }
+  .eg-purdue-home .portal-card { min-height:124px; padding:21px 18px; }
+}
