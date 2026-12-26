@@ -75,7 +75,7 @@ async function main() {
         throw error;
       }
       imported += features.length;
-      process.stdout.write('Imported NISR village records: ' + imported + '\\n');
+      process.stdout.write('Imported NISR village records: ' + imported + '\n');
       if (features.length < 2000) break;
     }
     const counts = await client.query(`SELECT
@@ -84,7 +84,7 @@ async function main() {
       (SELECT count(*)::int FROM rwanda_sectors) AS sectors,
       (SELECT count(*)::int FROM rwanda_cells) AS cells,
       (SELECT count(*)::int FROM rwanda_villages) AS villages`);
-    process.stdout.write('Rwanda location import complete: ' + JSON.stringify(counts.rows[0]) + '\\n');
+    process.stdout.write('Rwanda location import complete: ' + JSON.stringify(counts.rows[0]) + '\n');
   } finally {
     client.release();
     await pool.end();
