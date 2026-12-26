@@ -3326,3 +3326,141 @@ tr:hover td{background:#f8fbff}
     display: block;
   }
 }
+
+
+/* Desktop horizontal-overflow guard: keep each application shell inside the viewport. */
+@media (min-width: 761px) {
+  html,
+  body,
+  #root {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    overflow-x: clip;
+  }
+
+  body > #root,
+  #root > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  main {
+    width: calc(100% - 250px);
+    min-width: 0;
+  }
+
+  .portal-main {
+    width: calc(100% - 256px);
+    min-width: 0;
+  }
+
+  .admin-workspace,
+  .portal,
+  .student-workspace,
+  .student-exam-shell {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .admin-main,
+  .admin-content,
+  .portal-content,
+  .content,
+  .student-workspace-content,
+  .student-exam-content {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .admin-content,
+  .portal-content,
+  .content {
+    width: 100%;
+  }
+
+  .heading,
+  .admin-page-heading,
+  .admin-toolbar,
+  .student-exam-heading,
+  .student-workspace-header,
+  .portal-header,
+  .admin-top,
+  header {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .stats,
+  .columns,
+  .registration-grid,
+  .admin-stat-grid,
+  .admin-two-column,
+  .dashboard-modules {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+    min-width: 0;
+  }
+
+  .panel,
+  .stat,
+  .dashboard-module,
+  .institution-card,
+  .admin-form-card,
+  .form-panel,
+  .info-panel,
+  .welcome-panel,
+  .student-exam-card,
+  .student-question {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .panel-head,
+  .institution-card-top,
+  .institution-meta,
+  .institution-counts,
+  .institution-actions,
+  .admin-approval-fields,
+  .admin-staff-list > div,
+  .export-summary,
+  .review-result-head {
+    min-width: 0;
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .table-scroll {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+  }
+
+  img,
+  video,
+  canvas,
+  iframe,
+  svg {
+    max-width: 100%;
+  }
+
+  pre,
+  code,
+  .admin-alert,
+  .admin-credentials,
+  .institution-card-title,
+  .module-item-copy,
+  .student-question,
+  .student-exam-card-body {
+    overflow-wrap: anywhere;
+  }
+
+  input,
+  select,
+  textarea,
+  button {
+    max-width: 100%;
+  }
+}
