@@ -918,3 +918,202 @@
   .eg-reference-language select { min-width: 66px; height: 34px; font-size: 11px; }
   .eg-reference-language:after { top: 12px; }
 }
+
+
+/* ExamGuard UI polish: consistent action buttons, portal cards and unclipped desktop layout. */
+.eg-reference-home {
+  min-height: 100svh;
+  height: auto;
+  overflow: visible;
+}
+.eg-reference-button,
+.eg-reference-register-school {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 50px;
+  padding: 0 24px;
+  border: 2px solid transparent;
+  border-radius: 10px;
+  font: 750 14px/1 Lexend, Inter, system-ui, sans-serif;
+  letter-spacing: .045em;
+  text-align: center;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform .18s ease, box-shadow .18s ease, background .18s ease, border-color .18s ease, color .18s ease;
+}
+.eg-reference-button-start {
+  color: #fff;
+  background: linear-gradient(120deg, #079FD2 0%, #087EBB 100%);
+  box-shadow: 0 9px 22px rgba(7,159,210,.24);
+}
+.eg-reference-button-start:hover {
+  color: #fff;
+  background: linear-gradient(120deg, #078DBD 0%, #086DA7 100%);
+  box-shadow: 0 13px 28px rgba(7,159,210,.3);
+  transform: translateY(-2px);
+}
+.eg-reference-button-login {
+  color: #102B63;
+  background: #fff;
+  border-color: #cbd8ea;
+  box-shadow: 0 5px 15px rgba(16,43,99,.07);
+}
+.eg-reference-button-login:hover {
+  color: #079FD2;
+  background: #f5fbff;
+  border-color: #079FD2;
+  transform: translateY(-2px);
+}
+.eg-reference-button:focus-visible,
+.eg-reference-register-school:focus-visible,
+.eg-purdue-home .portal-card:focus-visible {
+  outline: 3px solid #f0b429;
+  outline-offset: 4px;
+}
+.eg-reference-actions {
+  align-items: center;
+  gap: 14px;
+}
+.eg-reference-students > img,
+.eg-reference-inset img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.eg-reference-students > img {
+  border-radius: 22px 22px 22px 58px;
+  box-shadow: 0 22px 55px rgba(16,43,99,.17);
+}
+.eg-reference-inset {
+  overflow: hidden;
+  border: 6px solid #fff;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 16px 38px rgba(16,43,99,.2);
+}
+.eg-reference-footer {
+  width: 100%;
+}
+.eg-reference-footer-inner {
+  width: min(1440px, calc(100% - 48px));
+  margin-inline: auto;
+}
+.eg-purdue-home .portal-home {
+  background:
+    radial-gradient(760px 340px at 50% -8%, rgba(7,159,210,.09), transparent 70%),
+    #f5f8fd;
+}
+.eg-purdue-home .portal-home .row {
+  gap: 20px;
+}
+.eg-purdue-home .portal-card {
+  min-height: 188px;
+  height: 100%;
+  padding: 26px 24px;
+  border: 1px solid #e2eaf4;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(16,43,99,.06);
+  color: #102B63;
+  transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease;
+}
+.eg-purdue-home .portal-card:hover {
+  transform: translateY(-5px);
+  border-color: rgba(7,159,210,.65);
+  box-shadow: 0 18px 38px rgba(16,43,99,.12);
+}
+.eg-purdue-home .portal-card > span {
+  display: block;
+  min-width: 0;
+}
+.eg-purdue-home .portal-card strong {
+  color: #102B63;
+  font-size: 19px;
+  line-height: 1.35;
+  font-weight: 750;
+}
+.eg-purdue-home .portal-card small {
+  color: #61718a;
+  font-size: 13px;
+  line-height: 1.65;
+}
+.eg-purdue-home .portal-card > svg {
+  width: 38px;
+  height: 38px;
+  padding: 10px;
+  border-radius: 11px;
+  background: #eaf7fc;
+  color: #078fbe;
+  transition: transform .2s ease, background .2s ease;
+}
+.eg-purdue-home .portal-card:hover > svg {
+  transform: translateX(3px);
+  background: #d9f1fa;
+}
+.eg-purdue-home .header-btn {
+  min-height: 46px;
+  padding: 0 23px;
+  border: 1px solid rgba(7,159,210,.22);
+  border-radius: 9px;
+  background: linear-gradient(120deg,#102B63,#071B3D);
+  box-shadow: 0 8px 18px rgba(16,43,99,.16);
+  font-weight: 700;
+  transition: transform .18s ease, box-shadow .18s ease, background .18s ease;
+}
+.eg-purdue-home .header-btn:hover {
+  color: #fff;
+  transform: translateY(-2px);
+  box-shadow: 0 12px 24px rgba(16,43,99,.22);
+}
+@media (min-width: 901px) {
+  .eg-reference-home {
+    display: grid;
+    grid-template-rows: 88px minmax(560px, 1fr) auto;
+    min-height: 100svh;
+    height: auto;
+    overflow: visible;
+  }
+  .eg-reference-header { height: 88px; }
+  .eg-reference-hero {
+    min-height: clamp(560px, calc(100svh - 150px), 760px);
+    max-height: none;
+    overflow: visible;
+  }
+  .eg-reference-copy {
+    padding-top: clamp(24px, 4vh, 52px);
+    padding-bottom: clamp(34px, 5vh, 70px);
+  }
+  .eg-reference-actions { margin-top: 24px; }
+  .eg-reference-button { min-height: 52px; padding-inline: 26px; }
+  .eg-reference-students { min-height: 420px; }
+  .eg-reference-inset { min-height: 180px; }
+}
+@media (max-width: 900px) {
+  .eg-reference-button {
+    min-height: 48px;
+    padding-inline: 18px;
+    border-radius: 9px;
+    font-size: 13px;
+  }
+  .eg-reference-actions { justify-content: center; }
+  .eg-purdue-home .portal-card { min-height: 136px; }
+}
+@media (max-width: 480px) {
+  .eg-reference-button {
+    min-height: 44px;
+    padding-inline: 13px;
+    font-size: 12px;
+    letter-spacing: .025em;
+  }
+  .eg-reference-actions { gap: 9px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .eg-reference-button,
+  .eg-purdue-home .portal-card,
+  .eg-purdue-home .portal-card > svg,
+  .eg-purdue-home .header-btn { transition: none; }
+}
