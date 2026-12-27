@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { BookOpen, CalendarDays, CheckCircle2, ClipboardList, GraduationCap, Users, CircleHelp } from 'lucide-react';
-import { GentelellaAnalytics } from './GentelellaAnalytics';
 
 type SchoolClass = { id: string; name: string; grade: number; section: string | null; parentId: string | null; studentCount: number };
 type Exam = { id: string; title: string; status: string; durationMinutes: number; totalPoints: number; assignedStudents: number; questionCount: number };
@@ -64,16 +63,17 @@ export function TeacherDashboardHome({ accessToken, fullName }: {
   const published = exams.filter(exam => exam.status === 'published').length;
   const drafts = exams.filter(exam => exam.status === 'draft').length;
   const metrics = [
-    { label: 'Total students', value: totalStudents, note: '', Icon: Users },
-    { label: 'Class groups', value: classRows.length, note: classes.length + ' ', Icon: GraduationCap },
-    { label: 'Examinations', value: exams.length, note: drafts + ' ', Icon: ClipboardList },
-    { label: 'Published exams', value: published, note: '', Icon: CheckCircle2 }
+    { label: 'Students', value: totalStudents, Icon: Users },
+    { label: 'Classes', value: classRows.length, Icon: GraduationCap },
+    { label: 'Examinations', value: exams.length, Icon: ClipboardList },
+    { label: 'Published', value: published, Icon: CheckCircle2 }
   ];
 
   return (
     <div className="teacher-dashboard-overview teacher-dashboard-animated">
       <div className="teacher-dashboard-page-head">
         <h1>{fullName ? 'Welcome back, ' + fullName.split(' ')[0] : 'Teacher dashboard'}</h1>
+        <p>Your classes and examinations at a glance.</p>
       </div>
 
       {error && <div className="teacher-dashboard-error" role="alert"><span>{error}</span><button type="button" onClick={() => void load()}>Try again</button></div>}
@@ -86,8 +86,6 @@ export function TeacherDashboardHome({ accessToken, fullName }: {
           </article>
         ))}
       </section>
-
-      <GentelellaAnalytics classes={classRows.map(item => ({ name: item.name, students: item.students }))} published={published} drafts={drafts} loading={loading} />
 
       <div className="teacher-dashboard-content-grid eg-dashboard-reveal">
         <section className="teacher-dashboard-panel teacher-dashboard-classes-panel card">
