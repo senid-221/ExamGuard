@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { BrandLogo } from './BrandLogo.js';
 import { TeacherAIExamChat } from './TeacherAIExamChat.js';
+import { TeacherAIGeneralChat } from './TeacherAIGeneralChat.js';
 
 type Tool = 'exam_multiple_choice' | 'exam_short_answer' | 'exam_mixed' | 'lesson_plan_5e' | 'quiz_builder' | 'research_assistant';
 type Subject = { id: string; name: string };
@@ -84,7 +85,7 @@ export function TeacherAIWorkspace({ accessToken, onUseDraft }: {
   const [notice, setNotice] = useState('');
   const [result, setResult] = useState<Result | null>(null);
   const [saved, setSaved] = useState<SavedDraft[]>(() => loadSaved());
-  const [view, setView] = useState<'chat' | 'builder'>('chat');
+  const [view, setView] = useState<'chat' | 'exam-chat' | 'builder'>('chat');
 
   const activeTool = useMemo(() => TOOLS.find(t => t.id === tool)!, [tool]);
   const isExam = tool !== 'lesson_plan_5e' && tool !== 'research_assistant';
@@ -213,12 +214,12 @@ export function TeacherAIWorkspace({ accessToken, onUseDraft }: {
         </div>
       </section>
       <div className="aiws-view-switch" role="tablist" aria-label="AI Studio workspace">
-        <button type="button" role="tab" aria-selected={view === 'chat'} className={view === 'chat' ? 'active' : ''} onClick={() => setView('chat')}><Bot size={16}/> AI Exam Chat</button>
+        <button type="button" role="tab" aria-selected={view === 'chat'} className={view === 'chat' ? 'active' : ''} onClick={() => setView('chat')}><Bot size={16}/> AI Chat</button>
+        <button type="button" role="tab" aria-selected={view === 'exam-chat'} className={view === 'exam-chat' ? 'active' : ''} onClick={() => setView('exam-chat')}><FileText size={16}/> Exam Assistant</button>
         <button type="button" role="tab" aria-selected={view === 'builder'} className={view === 'builder' ? 'active' : ''} onClick={() => setView('builder')}><Sparkles size={16}/> Resource Builder</button>
       </div>
-      <div className="aiws-chat-view" hidden={view !== 'chat'}>
-        <TeacherAIExamChat accessToken={accessToken} onUseDraft={onUseDraft} />
-      </div>
+      <div className="aiws-chat-view" hidden={view !== 'chat'}><TeacherAIGeneralChat accessToken={accessToken}/></div>
+      <div className="aiws-chat-view" hidden={view !== 'exam-chat'}><TeacherAIExamChat accessToken={accessToken} onUseDraft={onUseDraft}/></div>
       <div className="aiws-builder-view" hidden={view !== 'builder'}>
       <div className="aiws-breadcrumb">
         <span className="aiws-crumb"><span className="aiws-crumb-mark"/>{activeTool.group} <i>›</i> <b>{activeTool.label}</b></span>
