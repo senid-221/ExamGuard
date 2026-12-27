@@ -260,7 +260,7 @@ export function TeacherAIWorkspace({ accessToken, onUseDraft }: {
       </div>
 
       <div className="aiws-form-card aiws-settings-card">
-        {isExam && <div className="aiws-grid-2">
+        <div className="aiws-grid-2">
           <label className="aiws-field"><span className="aiws-label">Subject</span>
             <select value={subject} onChange={e => setSubject(e.target.value)}>
               <option value="">Choose a subject</option>
