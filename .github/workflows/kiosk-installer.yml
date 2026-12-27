@@ -6,14 +6,14 @@ on:
     branches: [main]
     paths:
       - "windows-kiosk/**"
-      - "apps/web/public/logo.png"
+      - "apps/web/public/logo .png"
       - "scripts/build-kiosk-installer.mjs"
       - ".github/workflows/kiosk-installer.yml"
   push:
     branches: [main]
     paths:
       - "windows-kiosk/**"
-      - "apps/web/public/logo.png"
+      - "apps/web/public/logo .png"
       - "scripts/build-kiosk-installer.mjs"
       - ".github/workflows/kiosk-installer.yml"
 
@@ -75,7 +75,7 @@ jobs:
           Add-Type -AssemblyName System.Drawing
           $out = Join-Path $PWD "dist/installer"
           New-Item -ItemType Directory -Force $out | Out-Null
-          $source = [System.Drawing.Image]::FromFile((Join-Path $PWD "apps/web/public/logo.png"))
+          $source = [System.Drawing.Image]::FromFile((Join-Path $PWD "apps/web/public/logo .png"))
           try {
             $canvas = [System.Drawing.Bitmap]::new(164, 314)
             $g = [System.Drawing.Graphics]::FromImage($canvas)
@@ -97,7 +97,7 @@ jobs:
               $canvas.Save((Join-Path $out "ExamGuard-Wizard.bmp"), [System.Drawing.Imaging.ImageFormat]::Bmp)
             } finally { $g.Dispose(); $canvas.Dispose() }
           } finally { $source.Dispose() }
-          $iconSource = [System.Drawing.Image]::FromFile((Join-Path $PWD "apps/web/public/logo.png"))
+          $iconSource = [System.Drawing.Image]::FromFile((Join-Path $PWD "apps/web/public/logo .png"))
           $iconBitmap = [System.Drawing.Bitmap]::new($iconSource, 64, 64)
           try {
             $iconHandle = $iconBitmap.GetHicon()

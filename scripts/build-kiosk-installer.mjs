@@ -23,6 +23,6 @@ await Promise.all([
   copyFile(path.join(sourceDir, 'ExamGuard-Kiosk-Preflight.ps1'), path.join(outputDir, 'ExamGuard-Kiosk-Preflight.ps1')),
   copyFile(path.join(sourceDir, 'README.md'), path.join(outputDir, 'README.md')),
   copyFile(path.join(sourceDir, 'INSTALLATION-GUIDE.txt'), path.join(outputDir, 'INSTALLATION-GUIDE.txt')),
-  copyFile(path.join(root, 'apps', 'web', 'public', 'logo.png'), path.join(outputDir, 'logo.png'))
+  copyFile(path.join(root, 'apps', 'web', 'public', 'logo .png'), path.join(outputDir, 'logo.png'))
 ]);
 console.log('Generated the branded, self-contained ExamGuard Windows kiosk package.');

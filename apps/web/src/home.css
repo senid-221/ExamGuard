@@ -256,7 +256,7 @@
   margin:0 auto;
   display:flex;
   align-items:center;
-  justify-content:flex-start;
+  justify-content:center;
   position:relative;
 }
 .eg-reference-brand {
@@ -271,7 +271,7 @@
   width:clamp(132px, 13vw, 176px);
   height:70px;
   object-fit:contain;
-  object-position:left center;
+  object-position:center;
 }
 .eg-reference-menu-toggle {
   display:none;
