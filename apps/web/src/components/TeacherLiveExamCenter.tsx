@@ -43,6 +43,7 @@ export function TeacherLiveExamCenter({ accessToken }: { accessToken: string }) 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [examFilter, setExamFilter] = useState('all');
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState('');
@@ -90,7 +91,7 @@ export function TeacherLiveExamCenter({ accessToken }: { accessToken: string }) 
     }
     if (action === 'end_exam' && !window.confirm('End this student’s examination now? The attempt will be marked voided and the action will be recorded.')) return;
     setBusyId(attempt.attempt_id);
-    setError('');
+    setError(''); setNotice('');
     try {
       const response = await fetch(API + '/api/ai/proctoring/attempts/' + attempt.attempt_id + '/actions', {
         method: 'POST',
@@ -100,6 +101,7 @@ export function TeacherLiveExamCenter({ accessToken }: { accessToken: string }) 
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || 'The teacher action could not be completed.');
       setNotes(current => ({ ...current, [attempt.attempt_id]: '' }));
+      setNotice(action === 'warning' ? 'Warning sent to the student.' : 'The examination was ended and recorded.');
       await load(true);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'The teacher action could not be completed.');
@@ -108,7 +110,7 @@ export function TeacherLiveExamCenter({ accessToken }: { accessToken: string }) 
 
   async function requestReconnect(attempt: LiveAttempt) {
     setBusyId(attempt.attempt_id);
-    setError('');
+    setError(''); setNotice('');
     try {
       const response = await fetch(API + '/api/ai/proctoring/attempts/' + attempt.attempt_id + '/reconnect-request', {
         method: 'POST',
@@ -117,6 +119,7 @@ export function TeacherLiveExamCenter({ accessToken }: { accessToken: string }) 
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || 'Could not request camera reconnect.');
+      setNotice('Camera reconnect request sent.');
       await load(true);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not request camera reconnect.');
@@ -125,7 +128,7 @@ export function TeacherLiveExamCenter({ accessToken }: { accessToken: string }) 
 
   async function exportReport() {
     setBusyId('report');
-    setError('');
+    setError(''); setNotice('');
     try {
       const query = examFilter === 'all' ? '' : '?examId=' + encodeURIComponent(examFilter);
       const response = await fetch(API + '/api/ai/proctoring/report.xlsx' + query, {
@@ -144,12 +147,15 @@ export function TeacherLiveExamCenter({ accessToken }: { accessToken: string }) 
       anchor.click();
       anchor.remove();
       URL.revokeObjectURL(url);
+      setNotice('Live examination report downloaded.');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not export examination report.');
     } finally { setBusyId(''); }
   }
 
   return <Card className="dashboard-module teacher-live-center">
+    {notice && <div className="teacher-action-notice" role="status" aria-live="polite">{notice}</div>}
+    {error && <div className="teacher-action-error" role="alert">{error}</div>}
     <CardHeader>
       <div className="module-heading">
         <span className="module-icon module-icon-amber"><Activity size={19}/></span>
