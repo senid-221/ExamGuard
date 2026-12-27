@@ -293,3 +293,14 @@
 .aiws-general-chat .teacher-ai-error{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .aiws-general-chat .teacher-ai-error>span{display:flex;align-items:center;gap:6px}
 @media(max-width:640px){.aiws-general-starters{grid-template-columns:1fr}.aiws-general-starters button{justify-content:flex-start}}
+
+/* Clearer AI Studio controls and action feedback */
+.aiws-tool,.aiws-launch-card{border-width:1.5px!important;border-radius:17px!important}
+.aiws-tool{min-height:78px!important;padding:15px!important;font-size:13px!important}
+.aiws-launch-card{min-height:142px!important;padding:20px!important}
+.aiws-launch-card b{font-size:15px!important}
+.aiws-launch-card small{font-size:12px!important;line-height:1.5!important}
+.aiws-generate,.aiws-cta{min-height:48px!important;padding:0 19px!important;font-size:13px!important;border-width:1.5px!important}
+.aiws-text-btn,.aiws-attach{min-height:40px!important;padding:8px 12px!important;font-size:12px!important}
+.aiws-tool:disabled,.aiws-generate:disabled,.aiws-cta:disabled{opacity:.65;cursor:wait}
+@media(max-width:600px){.aiws-launch-card{min-height:125px!important;padding:15px!important}.aiws-launch-card b{font-size:14px!important}}
