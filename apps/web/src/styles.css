@@ -4187,3 +4187,17 @@ tr:hover td{background:#f8fbff}
 .teacher-portal .teacher-action-error{border-color:#efc0bc;background:#fff1ef;color:#a23831}
 .teacher-portal .edu-search{min-height:42px;border:1.5px solid #dfe2ec!important}
 @media(max-width:600px){.teacher-portal .edu-metric{min-height:116px;padding:15px!important}.teacher-portal .edu-metric strong{font-size:28px!important}.teacher-portal .edu-panel{padding:15px!important}.teacher-portal .edu-panel-heading h2{font-size:15px!important}.teacher-portal .edu-welcome h1{font-size:27px!important}}
+
+/* Shared teacher action progress indicator */
+.teacher-action-spin{animation:teacher-action-rotate .85s linear infinite}
+@keyframes teacher-action-rotate{to{transform:rotate(360deg)}}
+.teacher-portal .gform-card,.teacher-portal .gform-question-card,.teacher-portal .teacher-class-picker{border-width:1.5px!important;border-radius:17px!important}
+.teacher-portal .gform-card{padding:20px!important}
+.teacher-portal .gform-section-label b,.teacher-portal .gform-card>div>b{font-size:15px!important}
+.teacher-portal .gform-card p,.teacher-portal .gform-section-label small{font-size:12px!important;line-height:1.55}
+.teacher-portal .gform-card input,.teacher-portal .gform-card textarea,.teacher-portal .gform-card select{min-height:42px;font-size:14px!important;border-width:1.5px!important;border-radius:10px!important}
+.teacher-portal .gform-card button.primary,.teacher-portal .gform-bottom-actions button.primary,.teacher-portal .gform-top-actions button.primary{min-height:44px;padding:0 16px;font-size:13px!important;border-radius:10px!important}
+.teacher-portal .teacher-book-row{border-bottom:1px solid #e4e7ef!important;padding:14px 10px!important}
+.teacher-portal .teacher-book-row b{font-size:13px!important}
+.teacher-portal .teacher-book-row small{font-size:11px!important}
+@media(max-width:640px){.teacher-portal .gform-card{padding:14px!important}.teacher-portal .gform-top-actions{flex-wrap:wrap}}
