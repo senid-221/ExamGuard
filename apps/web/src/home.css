@@ -619,3 +619,28 @@
 @media (prefers-reduced-motion:reduce) {
   .eg-reference-button { transition:none; }
 }
+
+
+/* Desktop viewport fit: keep the header and footer visible together. */
+@media (min-width: 901px) {
+  .eg-reference-home {
+    display: grid;
+    grid-template-rows: 80px minmax(0, 1fr) auto;
+    height: 100svh;
+    min-height: 600px;
+  }
+  .eg-reference-header { height: 80px; }
+  .eg-reference-hero {
+    height: auto;
+    min-height: 0;
+    max-height: none;
+  }
+  .eg-reference-copy {
+    padding-top: clamp(18px, 2.5vh, 34px);
+    padding-bottom: 130px;
+  }
+  .eg-reference-inset {
+    bottom: clamp(12px, 2vh, 22px);
+    height: 32%;
+  }
+}
