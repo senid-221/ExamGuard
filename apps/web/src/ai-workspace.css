@@ -260,3 +260,25 @@
 .aiws-generate{background:linear-gradient(120deg,#102b63 0%,#079fd2 100%);box-shadow:0 5px 14px rgba(16,43,99,.16)}
 .aiws-generate:hover:not(:disabled){background:linear-gradient(120deg,#173b7c 0%,#087eaa 100%);box-shadow:0 7px 18px rgba(16,43,99,.2)}
 .aiws-builder-view[hidden],.aiws-chat-view[hidden]{display:none!important}
+
+
+/* Teacher toolkit cards */
+.aiws-launcher{display:grid;gap:14px;padding:18px;border:1px solid #dce6f2;border-radius:16px;background:linear-gradient(135deg,#f6f9ff 0%,#fff 72%)}
+.aiws-launcher-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.aiws-launcher-heading span:first-child{font-size:10px;font-weight:800;letter-spacing:1.1px;color:#079fd2}
+.aiws-launcher-heading h2{margin:4px 0;font-size:20px;line-height:1.25;color:#102b63}
+.aiws-launcher-heading p{margin:0;font-size:12.5px;color:#68758a}
+.aiws-launcher-mark{display:grid;place-items:center;width:42px;height:42px;flex:none;border-radius:13px;background:#e7f5fb;color:#079fd2}
+.aiws-launcher-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.aiws-launch-card{position:relative;display:grid;align-content:start;gap:8px;min-height:142px;padding:14px 12px;text-align:left;border:1px solid #e2e9f2;border-radius:13px;background:#fff;color:#102b63;cursor:pointer;transition:transform .16s ease,border-color .16s ease,box-shadow .16s ease}
+.aiws-launch-card:hover{transform:translateY(-2px);border-color:#9bd9eb;box-shadow:0 8px 22px rgba(16,43,99,.08)}
+.aiws-launch-card>span{display:grid;place-items:center;width:36px;height:36px;border-radius:11px;background:#eaf6fb;color:#079fd2}
+.aiws-launch-card b{font-size:12.5px}
+.aiws-launch-card small{font-size:11px;line-height:1.45;color:#68758a}
+.aiws-launch-card i{position:absolute;right:12px;top:15px;display:grid;place-items:center;width:25px;height:25px;border-radius:50%;background:#f4f7fb;color:#079fd2;font-style:normal}
+.aiws-launch-chat{border-color:#c9dff0;background:linear-gradient(160deg,#f1f7ff,#fff)}
+.aiws-research-note{margin:0;padding:10px 12px;border-radius:9px;background:#fff8e9;color:#785a1b;font-size:11.5px;line-height:1.5}
+.aiws-research .aiws-stage h4{margin:0 0 7px}
+.aiws-research .aiws-stage p{margin:0;color:#42506b;font-size:12.5px;line-height:1.55}
+@media(max-width:1100px){.aiws-launcher-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:640px){.aiws-launcher{padding:14px}.aiws-launcher-heading h2{font-size:18px}.aiws-launcher-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.aiws-launch-card{min-height:132px}.aiws-launch-card:last-child{grid-column:span 2}}
