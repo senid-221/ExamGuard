@@ -175,7 +175,7 @@ export function TeacherAIWorkspace({ accessToken, onUseDraft }: {
     (acc[item.group] ??= []).push(item); return acc;
   }, {});
 
-  return <section className={'aiws-shell' + (chatOpen ? '' : ' aiws-chat-closed')}>
+  return <section className="aiws-shell">
     <aside className="aiws-rail">
       <div className="aiws-rail-head"><BrandLogo size="sm"/><div><b>AI Studio</b><small>Create exams &amp; lesson plans</small></div></div>
       <nav className="aiws-tools" aria-label="AI tools">
@@ -350,6 +350,6 @@ export function TeacherAIWorkspace({ accessToken, onUseDraft }: {
         <b>Your generated resource will appear here.</b>
         <p>Pick a tool, describe the topic, then press Generate. Exams become editable questions; lesson plans open as a ready-to-use document.</p>
       </div>}
-    </m
+    </main>
   </section>;
 }
