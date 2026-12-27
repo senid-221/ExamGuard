@@ -73,7 +73,7 @@ export function TeacherAIWorkspace({ accessToken, onUseDraft }: {
   const [unit, setUnit] = useState('');
   const [readingLevel, setReadingLevel] = useState('Lower secondary');
   const [language, setLanguage] = useState<'English' | 'Kinyarwanda'>('English');
-    const [questionCount, setQuestionCount] = useState(10);
+  const [questionCount, setQuestionCount] = useState(10);
   const [difficulty, setDifficulty] = useState<'easy' | 'medium' | 'hard'>('medium');
   const [durationMinutes, setDurationMinutes] = useState(60);
   const [referenceUrl, setReferenceUrl] = useState('');
