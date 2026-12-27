@@ -375,7 +375,7 @@ Use ONLY the attached teacher-uploaded or approved official PDF textbooks as the
 });
 
 // --- AI Studio workspace: tool-based generation ---------------------------
-const workspaceToolSchema = z.enum(['exam_multiple_choice', 'exam_short_answer', 'exam_mixed', 'lesson_plan_5e']);
+const workspaceToolSchema = z.enum(['exam_multiple_choice', 'exam_short_answer', 'exam_mixed', 'lesson_plan_5e', 'quiz_builder', 'research_assistant']);
 const workspaceGenerateSchema = z.object({
   tool: workspaceToolSchema,
   subject: z.string().trim().max(160).optional().default(''),
@@ -405,7 +405,9 @@ teacherLibraryRouter.post('/workspace/generate', ...teacherOnly, async (req, res
     if (!apiKey) return res.status(503).json({ error: 'AI_NOT_CONFIGURED' });
     const model = process.env.OPENAI_MODEL || 'gpt-6.2-sol';
     const input = parsed.data;
-    const isExam = input.tool in examToolTypes;
+    const isResearch = input.tool === 'research_assistant';
+    const isExam = input.tool in examToolTypes || input.tool === 'quiz_builder';
+    if (input.tool === 'quiz_builder') examToolTypes.quiz_builder = ['multiple_choice', 'true_false', 'short_answer'];
 
     // Locate approved textbooks for grounding. Exams require a matched book.
     let books: any[] = [];
@@ -433,7 +435,10 @@ teacherLibraryRouter.post('/workspace/generate', ...teacherOnly, async (req, res
     const contextText = `Write in ${input.language}.${input.learningObjective ? ` Learning objective: ${input.learningObjective}.` : ''} Topic or main idea: ${input.topic}.${input.unit ? ` Unit: ${input.unit}.` : ''}${input.readingLevel ? ` Reading level: ${input.readingLevel}.` : ''}${input.referenceUrl ? ` External reference link (unverified): ${input.referenceUrl}.` : ''}`;
     const content: any[] = [];
 
-    if (isExam) {
+    if (isResearch) {
+      content.push({ type: 'input_text', text:
+        `${contextText} Prepare a rigorous teacher-facing research brief about this topic for ${input.subject || 'the selected subject'} at ${input.gradeLevel || 'the selected class'} level. Do not invent citations, URLs, authors, publication dates, statistics or quotations. If an external reference URL is supplied, treat it only as a lead because its contents have not been fetched. Clearly separate established background knowledge from questions that require source verification. Return a useful report with an executive summary, research questions, key themes, a structured outline, suggested search queries, evidence to collect, limitations and a short classroom application. Write in ${input.language}. Return JSON only: {"overview":"...","sections":[{"heading":"...","content":"..."}],"researchQuestions":["..."],"searchQueries":["..."],"evidenceChecklist":["..."],"classroomApplication":"...","verificationNote":"..."}` });
+    } else if (isExam) {
       const types = examToolTypes[input.tool];
       content.push({ type: 'input_text', text:
         `${contextText} Create a draft examination for subject ${input.subject}, grade ${input.gradeLevel}, on the topic above.
@@ -489,6 +494,13 @@ Return JSON only:
       output.durationMinutes = input.durationMinutes;
       output.subject = input.subject;
       return res.json({ kind: 'exam', tool: input.tool, title: output.title, draft: output, groundedIn, sources: sourceList, teacherApprovalRequired: true });
+    }
+    if (isResearch) {
+      if (!output || typeof output.overview !== 'string' || !Array.isArray(output.sections) || !output.sections.length || !Array.isArray(output.searchQueries)) {
+        return res.status(502).json({ error: 'AI_INVALID_RESPONSE' });
+      }
+      const title = typeof output.title === 'string' && output.title.trim() ? output.title.trim().slice(0, 180) : `Research Brief — ${input.topic}`;
+      return res.json({ kind: 'research', tool: input.tool, title, document: output, groundedIn, sources: sourceList, teacherApprovalRequired: true, citationsVerified: false });
     }
     if (!output || !Array.isArray(output.stages) || !output.stages.length) {
       return res.status(502).json({ error: 'AI_INVALID_RESPONSE' });
