@@ -715,3 +715,31 @@
     flex: 0 0 auto;
   }
 }
+
+
+/* Register School CTA between the two student photo cards on mobile. */
+.eg-reference-register-school { display:none; }
+@media (max-width:900px) {
+  .eg-reference-students { margin-top:20px; }
+  .eg-reference-register-school {
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    align-self:center;
+    width:min(82%, 300px);
+    min-height:46px;
+    margin:14px auto 2px;
+    padding:11px 22px;
+    border:2px solid #071B3D;
+    border-radius:999px;
+    background:#071B3D;
+    color:#fff;
+    font-size:15px;
+    font-weight:800;
+    letter-spacing:.02em;
+    text-transform:uppercase;
+    box-shadow:0 7px 18px rgba(7,27,61,.2);
+  }
+  .eg-reference-register-school:hover { color:#fff; filter:brightness(1.12); }
+}
+@media (min-width:901px) { .eg-reference-register-school { display:none; } }
