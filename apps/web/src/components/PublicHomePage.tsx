@@ -59,7 +59,7 @@ export function PublicHomePage() {
         </div>
         <div className="eg-reference-students">
           <img
-            src="/eg-assets/file_0000000022e09211b07a266a4905c921.png"
+            src="/eg-assets/file_000000000fb4921198d820754f9409d2.png"
             alt="Students taking an online examination on individual laptops"
             fetchPriority="high"
             decoding="async"
@@ -67,7 +67,7 @@ export function PublicHomePage() {
         </div>
         <div className="eg-reference-inset">
           <img
-            src="/eg-assets/file_000000000fb4921198d820754f9409d2.png"
+            src="/eg-assets/file_0000000022e09211b07a266a4905c921.png"
             alt="A student working on a laptop in a classroom"
             loading="lazy"
           />
