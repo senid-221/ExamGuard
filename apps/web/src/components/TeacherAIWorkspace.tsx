@@ -202,6 +202,16 @@ export function TeacherAIWorkspace({ accessToken, onUseDraft }: {
     </aside>
 
     <main className="aiws-canvas">
+      <section className="aiws-launcher">
+        <div className="aiws-launcher-heading"><div><span>TEACHER TOOLKIT</span><h2>What would you like to create?</h2><p>Choose a workspace or ask ExamGuard AI to help you plan, teach and assess.</p></div><span className="aiws-launcher-mark"><Sparkles size={20}/></span></div>
+        <div className="aiws-launcher-grid">
+          <button type="button" className="aiws-launch-card aiws-launch-chat" onClick={() => setView('chat')}><span><Bot size={20}/></span><b>Chat with AI</b><small>Ask questions and get help preparing exams.</small><i><ArrowRight size={15}/></i></button>
+          <button type="button" className="aiws-launch-card" onClick={() => {setTool('lesson_plan_5e');setView('builder')}}><span><BookOpen size={20}/></span><b>Lesson Plans</b><small>Build structured 5E lesson plans.</small><i><ArrowRight size={15}/></i></button>
+          <button type="button" className="aiws-launch-card" onClick={() => {setTool('quiz_builder');setView('builder')}}><span><CheckCircle2 size={20}/></span><b>Quiz Maker</b><small>Create short quizzes and answer keys.</small><i><ArrowRight size={15}/></i></button>
+          <button type="button" className="aiws-launch-card" onClick={() => {setTool('research_assistant');setView('builder')}}><span><Globe size={20}/></span><b>Research</b><small>Prepare research briefs and evidence plans.</small><i><ArrowRight size={15}/></i></button>
+          <button type="button" className="aiws-launch-card" onClick={() => {setTool('exam_mixed');setView('builder')}}><span><FileText size={20}/></span><b>Exam Creator</b><small>Generate editable, curriculum-based exams.</small><i><ArrowRight size={15}/></i></button>
+        </div>
+      </section>
       <div className="aiws-view-switch" role="tablist" aria-label="AI Studio workspace">
         <button type="button" role="tab" aria-selected={view === 'chat'} className={view === 'chat' ? 'active' : ''} onClick={() => setView('chat')}><Bot size={16}/> AI Exam Chat</button>
         <button type="button" role="tab" aria-selected={view === 'builder'} className={view === 'builder' ? 'active' : ''} onClick={() => setView('builder')}><Sparkles size={16}/> Resource Builder</button>
