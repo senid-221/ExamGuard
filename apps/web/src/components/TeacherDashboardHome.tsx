@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ArrowUpRight, BookOpen, CalendarDays, CheckCircle2, ClipboardList, GraduationCap, Users, Sparkles, Plus, RefreshCw } from 'lucide-react';
+import { ArrowUpRight, CalendarDays, ClipboardList, GraduationCap, Users, Sparkles, Plus, RefreshCw } from 'lucide-react';
 
 type SchoolClass = { id: string; name: string; grade: number; section: string | null; parentId: string | null; studentCount: number };
 type Exam = { id: string; title: string; status: string; durationMinutes: number; totalPoints: number; assignedStudents: number; questionCount: number };
@@ -44,21 +44,21 @@ export function TeacherDashboardHome({ accessToken, fullName, onNavigate }: {
     <div className="edu-dashboard-main">
       <header className="edu-welcome">
         <div><span className="edu-kicker">TEACHER WORKSPACE</span>
-          <h1>Good morning{fullName ? ', ' + fullName.split(' ')[0] : ''}</h1>
+          <h1>Welcome back{fullName ? ', ' + fullName.split(' ')[0] : ''}</h1>
           <p>Your teaching workspace, classes and examinations at a glance.</p></div>
         <div className="edu-actions">
           <button className="edu-button edu-button-light" onClick={() => void load()} disabled={loading}><RefreshCw size={15}/>{loading ? 'Refreshing' : 'Refresh'}</button>
-          <button className="edu-button edu-button-dark" onClick={() => onNavigate('/teacher/exams')}><Plus size={16}/>New lesson</button>
+          <button className="edu-button edu-button-dark" onClick={() => onNavigate('/teacher/ai-studio')}><Plus size={16}/>Create with AI</button>
         </div>
       </header>
 
       {error && <div className="edu-error" role="alert">{error}<button onClick={() => void load()}>Try again</button></div>}
 
       <section className="edu-metrics">
-        <article className="edu-metric edu-metric-lime"><span>Students</span><strong>{loading ? '—' : totalStudents.toLocaleString()}</strong><small>Across your classes</small><i>● ● ● ● ●</i></article>
-        <article className="edu-metric"><span>Lessons / exams</span><strong>{loading ? '—' : exams.length}</strong><small>{drafts} drafts to review</small><i className="purple-dots">● ● ● ● ●</i></article>
-        <article className="edu-metric"><span>Classes</span><strong>{loading ? '—' : classRows.length}</strong><small>Assigned to you</small><i className="purple-dots">● ● ●</i></article>
-        <article className="edu-metric"><span>Published</span><strong>{loading ? '—' : published}</strong><small>Available to students</small><i className="green-dots">● ● ● ●</i></article>
+        <article className="edu-metric edu-metric-lime"><span>Students</span><strong>{loading ? '—' : totalStudents.toLocaleString()}</strong><small>Across your classes</small></article>
+        <article className="edu-metric"><span>Examinations</span><strong>{loading ? '—' : exams.length}</strong><small>Saved in your workspace</small></article>
+        <article className="edu-metric"><span>Classes</span><strong>{loading ? '—' : classRows.length}</strong><small>Assigned to you</small></article>
+        <article className="edu-metric"><span>Published</span><strong>{loading ? '—' : published}</strong><small>Available to students</small></article>
       </section>
 
       <section className="edu-panel edu-lessons-panel">
@@ -80,14 +80,12 @@ export function TeacherDashboardHome({ accessToken, fullName, onNavigate }: {
 
     <aside className="edu-dashboard-aside">
       <section className="edu-ai-card"><span className="edu-ai-pill"><Sparkles size={13}/> AI SUGGESTION</span><h2>Make lesson preparation easier with AI</h2><p>Create lesson plans, quizzes, research briefs and exam drafts in one workspace.</p><button onClick={() => onNavigate('/teacher/ai-studio')}>Open AI Studio <ArrowUpRight size={15}/></button></section>
-      <section className="edu-panel edu-queue"><div className="edu-panel-heading"><div><h2>Review queue</h2><p>Items that may need your attention.</p></div><span className="edu-count">{drafts}</span></div>
+      <section className="edu-panel edu-queue"><div className="edu-panel-heading"><div><h2>Drafts to review</h2><p>Examinations not yet published.</p></div><span className="edu-count">{drafts}</span></div>
         {loading ? <div className="edu-loading"><span className="edu-spinner"/>Checking drafts…</div> : <>
           <div className="edu-queue-stat"><span>Draft examinations</span><b>{drafts}</b><small>Not yet published</small></div>
-          <div className="edu-queue-stat"><span>Published examinations</span><b>{published}</b><small>Currently published</small></div>
           <button className="edu-review-button" onClick={() => onNavigate('/teacher/my-exams')}>Review examinations <ArrowUpRight size={15}/></button>
         </>}
       </section>
-      <section className="edu-side-note"><span><CalendarDays size={18}/></span><div><b>Teaching resources</b><small>Find and use your school learning materials.</small><button onClick={() => onNavigate('/teacher/resources')}>Open library <ArrowUpRight size={13}/></button></div></section>
     </aside>
   </div>;
 }
