@@ -39,6 +39,7 @@ export function PublicHomePage() {
           <a className="eg-reference-brand" href="/" aria-label="ExamGuard home">
             <BrandLogo size="lg" />
           </a>
+          <a className="eg-reference-header-register" href="/institution/register">Register School</a>
           <label className="eg-reference-language">
             <span className="eg-reference-sr-only">Select language</span>
             <select aria-label="Select language" defaultValue="en">
