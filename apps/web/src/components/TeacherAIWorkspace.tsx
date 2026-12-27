@@ -271,7 +271,7 @@ export function TeacherAIWorkspace({ accessToken, onUseDraft }: {
           <label className="aiws-field"><span className="aiws-label">Class</span>
             <select value={gradeLevel} onChange={e => setGradeLevel(e.target.value)}>{GRADE_LEVELS.map(g => <option key={g} value={g}>{g}</option>)}</select>
           </label>
-        </div>}
+        </div>
         <div className="aiws-grid-2">
           <label className="aiws-field"><span className="aiws-label">Reading Level</span>
             <select value={readingLevel} onChange={e => setReadingLevel(e.target.value)}>{READING_LEVELS.map(l => <option key={l} value={l}>{l}</option>)}</select>
