@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ClipboardList, Plus, Trash2, Save, Send, RefreshCw, Sparkles } from 'lucide-react';
+import { ClipboardList, Plus, Trash2, Save, Send, RefreshCw } from 'lucide-react';
 import { TeacherAIWorkspace } from './TeacherAIWorkspace.js';
 import { BrandLogo } from './BrandLogo.js';
 
@@ -10,7 +10,7 @@ type Question = { type: 'single_choice'|'multiple_choice'|'true_false'|'short_an
 const API = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 const blankQuestion = (): Question => ({ type: 'single_choice', prompt: '', options: ['', '', '', ''], answerKey: '', points: 1 });
 
-export function TeacherExamBuilder({ accessToken }: { accessToken: string }) {
+export function TeacherExamBuilder({ accessToken, initialTab = 'create' }: { accessToken: string; initialTab?: 'create' | 'mine' | 'published' | 'workspace' }) {
   const headers = { Authorization: 'Bearer ' + accessToken, 'Content-Type': 'application/json' };
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [classes, setClasses] = useState<SchoolClass[]>([]);
@@ -29,7 +29,7 @@ export function TeacherExamBuilder({ accessToken }: { accessToken: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [activeTab, setActiveTab] = useState<'create' | 'mine' | 'published' | 'workspace'>('workspace');
+  const [activeTab, setActiveTab] = useState<'create' | 'mine' | 'published' | 'workspace'>(initialTab);
   const [draftId, setDraftId] = useState(() => {
     const key = 'examguard-current-builder-draft';
     const existing = window.localStorage.getItem(key);
@@ -195,7 +195,7 @@ export function TeacherExamBuilder({ accessToken }: { accessToken: string }) {
     <div className="module-heading gform-intro"><div className="module-heading-copy"><h2>Build an examination</h2><p>Start with the AI assistant to create a curriculum-aligned exam, approve its blueprint, then review and edit every question before publishing.</p></div></div>
     {error && <div className="error">{error}</div>}{notice && <div className="notice">{notice}</div>}
     {showVersions && <div className="gform-card gform-version-history"><div className="gform-section-label"><div><b>Version history</b><small>Restore an earlier autosaved version.</small></div><button type="button" className="text-button" onClick={() => setShowVersions(false)}>Close</button></div>{versions.length ? versions.map(v => <div className="teacher-book-row" key={v.version}><span><b>Version {v.version}</b><small>{new Date(v.createdAt).toLocaleString()}</small></span><button type="button" className="text-button" onClick={() => restoreVersion(v.payload)}>Restore</button></div>) : <p className="muted">No saved versions yet.</p>}</div>}
-    <div className="exam-builder-tabs" role="tablist" aria-label="Exam Builder sections"><button type="button" role="tab" aria-selected={activeTab === 'workspace'} className={activeTab === 'workspace' ? 'active' : ''} onClick={() => setActiveTab('workspace')}><Sparkles size={16}/> AI Studio</button><button type="button" role="tab" aria-selected={activeTab === 'create'} className={activeTab === 'create' ? 'active' : ''} onClick={() => setActiveTab('create')}><Plus size={16}/> Edit Exam</button><button type="button" role="tab" aria-selected={activeTab === 'mine'} className={activeTab === 'mine' ? 'active' : ''} onClick={() => setActiveTab('mine')}>My Exams <span>{exams.length}</span></button><button type="button" role="tab" aria-selected={activeTab === 'published'} className={activeTab === 'published' ? 'active' : ''} onClick={() => setActiveTab('published')}>Published Exams <span>{exams.filter(ex => ex.status === 'published').length}</span></button></div>
+    
     {activeTab === 'create' && <div className="exam-builder-panel gform-editor">
       <div className="gform-card gform-title-card"><div className="gform-accent"></div><label className="gform-title-field"><span>Exam title</span><input value={title} onChange={e=>setTitle(e.target.value)} placeholder="Enter your exam title"/></label><label className="gform-description-field"><span>Instructions and description</span><textarea rows={2} value={instructions} onChange={e=>setInstructions(e.target.value)} placeholder="Add instructions for students…"/></label><div className="gform-meta-grid"><label><span>Subject</span><select value={subjectId} onChange={e=>setSubjectId(e.target.value)}><option value="">Choose a subject</option>{subjects.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label><label><span>Duration (minutes)</span><input type="number" min={1} max={600} value={durationMinutes} onChange={e=>setDurationMinutes(Math.max(1,Math.min(600,Number(e.target.value))))}/></label><label><span>Start date and time (optional)</span><input type="datetime-local" value={startsAt} onChange={e=>setStartsAt(e.target.value)}/></label><label><span>End date and time (optional)</span><input type="datetime-local" value={endsAt} onChange={e=>setEndsAt(e.target.value)}/></label></div></div>
       <div className="gform-section-label"><div><b>Questions</b><small>Add and organize the questions students will answer.</small></div><button type="button" className="primary" onClick={()=>setQuestions(old=>[...old,blankQuestion()])}><Plus size={16}/> Add question</button></div>
