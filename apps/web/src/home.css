@@ -1147,3 +1147,42 @@
     transform: translateY(-2px);
   }
 }
+
+
+/* Put the desktop school-registration action directly in the header.
+   Keep the existing in-hero CTA exclusively for the mobile layout. */
+.eg-reference-header-inner { position: relative; }
+.eg-reference-header-register { display: none; }
+@media (min-width: 901px) {
+  .eg-reference-header-register {
+    display: inline-flex;
+    position: absolute;
+    z-index: 10;
+    top: 50%;
+    right: 112px;
+    transform: translateY(-50%);
+    align-items: center;
+    justify-content: center;
+    min-width: 148px;
+    min-height: 42px;
+    padding: 0 15px;
+    border: 1px solid rgba(7,159,210,.45);
+    border-radius: 9px;
+    background: linear-gradient(120deg,#079FD2 0%,#087EBB 100%);
+    color: #fff;
+    box-shadow: 0 6px 16px rgba(0,0,0,.18);
+    font: 750 12px/1 Lexend,Inter,system-ui,sans-serif;
+    letter-spacing: .025em;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .eg-reference-header-register:hover {
+    color: #fff;
+    background: linear-gradient(120deg,#08afe3 0%,#0789c4 100%);
+    transform: translateY(calc(-50% - 1px));
+  }
+  .eg-reference-register-school { display: none !important; }
+}
+@media (max-width: 900px) {
+  .eg-reference-header-register { display: none !important; }
+}
