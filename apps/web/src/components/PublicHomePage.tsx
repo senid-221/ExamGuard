@@ -38,7 +38,6 @@ export function PublicHomePage() {
           </button>
           <a className="eg-reference-brand" href="/" aria-label="ExamGuard home">
             <BrandLogo size="lg" />
-            <span>ExamGuard</span>
           </a>
           <nav id="eg-reference-mobile-menu" className={mobileMenuOpen ? 'eg-reference-mobile-menu is-open' : 'eg-reference-mobile-menu'} aria-label="Mobile navigation">
             {footerLinks.map(link => (
