@@ -213,25 +213,16 @@ export function TeacherAIWorkspace({ accessToken, onUseDraft }: {
         </div>
       </section>
       <div className="aiws-view-switch" role="tablist" aria-label="AI Studio workspace">
-        <button type="button" role="tab" aria-selected={view === 'chat'} className={view === 'chat' ? 'active' : ''} onClick={() => setView('chat')}><Bot size={16}/> AI Chat</button>
-        <button type="button" role="tab" aria-selected={view === 'exam-chat'} className={view === 'exam-chat' ? 'active' : ''} onClick={() => setView('exam-chat')}><FileText size={16}/> Exam Assistant</button>
-        <button type="button" role="tab" aria-selected={view === 'builder'} className={view === 'builder' ? 'active' : ''} onClick={() => setView('builder')}><Sparkles size={16}/> Resource Builder</button>
+        <button type="button" role="tab" aria-selected={view === 'chat'} className={view === 'chat' ? 'active' : ''} onClick={() => setView('chat')}><Bot size={16}/> Chat</button>
+        <button type="button" role="tab" aria-selected={view === 'exam-chat'} className={view === 'exam-chat' ? 'active' : ''} onClick={() => setView('exam-chat')}><FileText size={16}/> Exam Help</button>
+        <button type="button" role="tab" aria-selected={view === 'builder'} className={view === 'builder' ? 'active' : ''} onClick={() => setView('builder')}><Sparkles size={16}/> Resources</button>
       </div>
       <div className="aiws-chat-view" hidden={view !== 'chat'}><TeacherAIGeneralChat accessToken={accessToken}/></div>
       <div className="aiws-chat-view" hidden={view !== 'exam-chat'}><TeacherAIExamChat accessToken={accessToken} onUseDraft={onUseDraft}/></div>
       <div className="aiws-builder-view" hidden={view !== 'builder'}>
-      <div className="aiws-breadcrumb">
-        <span className="aiws-crumb"><span className="aiws-crumb-mark"/>{activeTool.group} <i>›</i> <b>{activeTool.label}</b></span>
-      </div>
-
       <div className="aiws-hero">
-        <h2>Let&rsquo;s create your <span className="aiws-hero-accent">{activeTool.label}</span>.</h2>
-        <p>Add a learning objective, a topic, or both, plus any extra context to tailor your resource.</p>
-        <small>{activeTool.id === 'lesson_plan_5e' ? 'A lesson plan in five stages: Engage, Explore, Explain, Elaborate, Evaluate.' : 'A curriculum-aligned exam that ExamGuard will anchor in the approved textbook for the subject and class you choose.'}</small>
-        <div className="aiws-chips"><span>Try a topic:</span>
-          <button type="button" onClick={() => setTopic('Finding the main idea')}>Finding the main idea</button>
-          <button type="button" onClick={() => setTopic('Adding and subtracting fractions')}>Fractions</button>
-        </div>
+        <h2>Create <span className="aiws-hero-accent">{activeTool.label}</span></h2>
+        <p>Enter a topic or learning objective, then choose the subject and class.</p>
       </div>
 
       <div className="aiws-form-card">
