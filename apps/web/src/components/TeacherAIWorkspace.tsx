@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   Sparkles, FileText, Globe, Youtube, GraduationCap, Eraser, Wand2, ArrowRight,
   LayoutGrid, BookOpen, ListChecks, Clock3, ShieldCheck, CheckCircle2, Trash2,
-  LoaderCircle, Printer, Copy, RefreshCw, PanelRightClose, PanelRightOpen, Bot, AlertCircle
+  LoaderCircle, Printer, Copy, RefreshCw, Bot, AlertCircle
 } from 'lucide-react';
 import { BrandLogo } from './BrandLogo.js';
 import { TeacherAIExamChat } from './TeacherAIExamChat.js';
@@ -82,7 +82,7 @@ export function TeacherAIWorkspace({ accessToken, onUseDraft }: {
   const [notice, setNotice] = useState('');
   const [result, setResult] = useState<Result | null>(null);
   const [saved, setSaved] = useState<SavedDraft[]>(() => loadSaved());
-  const [chatOpen, setChatOpen] = useState(true);
+  const [view, setView] = useState<'chat' | 'builder'>('chat');
 
   const activeTool = useMemo(() => TOOLS.find(t => t.id === tool)!, [tool]);
   const isExam = tool !== 'lesson_plan_5e';
@@ -151,6 +151,7 @@ export function TeacherAIWorkspace({ accessToken, onUseDraft }: {
 
   function openSaved(entry: SavedDraft) {
     setTool(entry.tool);
+    setView('builder');
     setResult(entry.result);
     setNotice('Loaded a saved draft from this device.');
     setError('');
@@ -180,7 +181,7 @@ export function TeacherAIWorkspace({ accessToken, onUseDraft }: {
       <nav className="aiws-tools" aria-label="AI tools">
         {Object.entries(groupedTools).map(([group, items]) => <div className="aiws-tool-group" key={group}>
           <span className="aiws-tool-group-title">{group}</span>
-          {items.map(item => <button type="button" key={item.id} className={'aiws-tool' + (item.id === tool ? ' active' : '')} onClick={() => setTool(item.id)}>
+          {items.map(item => <button type="button" key={item.id} className={'aiws-tool' + (item.id === tool ? ' active' : '')} onClick={() => { setTool(item.id); setView('builder'); }}>
             <item.icon size={16}/><span><b>{item.label}</b><small>{item.blurb}</small></span>
           </button>)}
         </div>)}
@@ -199,6 +200,14 @@ export function TeacherAIWorkspace({ accessToken, onUseDraft }: {
     </aside>
 
     <main className="aiws-canvas">
+      <div className="aiws-view-switch" role="tablist" aria-label="AI Studio workspace">
+        <button type="button" role="tab" aria-selected={view === 'chat'} className={view === 'chat' ? 'active' : ''} onClick={() => setView('chat')}><Bot size={16}/> AI Exam Chat</button>
+        <button type="button" role="tab" aria-selected={view === 'builder'} className={view === 'builder' ? 'active' : ''} onClick={() => setView('builder')}><Sparkles size={16}/> Resource Builder</button>
+      </div>
+      <div className="aiws-chat-view" hidden={view !== 'chat'}>
+        <TeacherAIExamChat accessToken={accessToken} onUseDraft={onUseDraft} />
+      </div>
+      <div className="aiws-builder-view" hidden={view !== 'builder'}>
       <div className="aiws-breadcrumb">
         <span className="aiws-crumb"><span className="aiws-crumb-mark"/>{activeTool.group} <i>›</i> <b>{activeTool.label}</b></span>
         <button type="button" className="aiws-browse">Browse all tools <ArrowRight size={14}/></button>
@@ -341,17 +350,6 @@ export function TeacherAIWorkspace({ accessToken, onUseDraft }: {
         <b>Your generated resource will appear here.</b>
         <p>Pick a tool, describe the topic, then press Generate. Exams become editable questions; lesson plans open as a ready-to-use document.</p>
       </div>}
-    </main>
-
-    <aside className={'aiws-chat' + (chatOpen ? '' : ' collapsed')} aria-hidden={!chatOpen}>
-      <div className="aiws-chat-inner">
-        <div className="aiws-chat-head"><span><Bot size={15}/> AI Assistant</span><button type="button" className="aiws-chat-toggle" aria-label="Collapse assistant" onClick={() => setChatOpen(false)}><PanelRightClose size={16}/></button></div>
-        {/* Chat assistant pane: describe an exam in conversation, approve the blueprint, then review questions. */}
-        <form className="aiws-chat-body" onSubmit={e => e.preventDefault()}>
-          <TeacherAIExamChat accessToken={accessToken} onUseDraft={onUseDraft} />
-        </form>
-      </div>
-      {!chatOpen && <button type="button" className="aiws-chat-reopen" aria-label="Open assistant" onClick={() => setChatOpen(true)}><PanelRightOpen size={16}/> Assistant</button>}
-    </aside>
+    </m
   </section>;
 }
