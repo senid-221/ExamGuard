@@ -1,6 +1,26 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Menu, X, Phone, ArrowRight, Home, Star, Mail, ShieldCheck, FileText } from 'lucide-react';
 import { BrandLogo } from './BrandLogo';
+
+
+const homepageSlides = [
+  {
+    src: '/eg-assets/file_0000000086c4921187b9eb83d243d451.png',
+    alt: 'Students taking an online examination on individual laptops',
+  },
+  {
+    src: '/eg-assets/slider-students-classroom.jpg',
+    alt: 'Students working together on a laptop with classroom support',
+  },
+  {
+    src: '/eg-assets/slider-students-library.jpg',
+    alt: 'Students using a laptop for focused digital learning in a library',
+  },
+  {
+    src: '/eg-assets/slider-students-study.jpg',
+    alt: 'Students collaborating around a laptop during study and exam preparation',
+  },
+];
 
 const footerLinks = [
   { label: 'About Us', href: '#about', icon: Home },
@@ -19,7 +39,21 @@ const accessAreas = [
 
 export function PublicHomePage() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [activeSlide, setActiveSlide] = useState(0);
+  const [sliderPaused, setSliderPaused] = useState(false);
+  const [sliderHovered, setSliderHovered] = useState(false);
   const closeMenu = () => setMobileMenuOpen(false);
+
+  useEffect(() => {
+    if (sliderPaused || sliderHovered || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const timer = window.setInterval(() => {
+      setActiveSlide(current => (current + 1) % homepageSlides.length);
+    }, 5600);
+    return () => window.clearInterval(timer);
+  }, [sliderPaused, sliderHovered]);
+
+  const showPreviousSlide = () => setActiveSlide(current => (current - 1 + homepageSlides.length) % homepageSlides.length);
+  const showNextSlide = () => setActiveSlide(current => (current + 1) % homepageSlides.length);
 
   return (
     <main className="eg-reference-home">
@@ -57,13 +91,59 @@ export function PublicHomePage() {
             <a className="eg-reference-button eg-reference-button-login" href="/portals">LOGIN</a>
           </div>
         </div>
-        <div className="eg-reference-students">
-          <img
-            src="/eg-assets/file_0000000086c4921187b9eb83d243d451.png"
-            alt="Students taking an online examination on laptops"
-            fetchPriority="high"
-            decoding="async"
-          />
+        <div
+          className="eg-reference-students eg-reference-slider"
+          role="region"
+          aria-roledescription="carousel"
+          aria-label="ExamGuard students and digital examination photos"
+          onMouseEnter={() => setSliderHovered(true)}
+          onMouseLeave={() => setSliderHovered(false)}
+        >
+          <div
+            className="eg-reference-slider-track"
+            style={{ transform: `translateX(-${activeSlide * (100 / homepageSlides.length)}%)` }}
+          >
+            {homepageSlides.map((slide, index) => (
+              <div className="eg-reference-slide" key={slide.src} aria-hidden={activeSlide !== index}>
+                <img
+                  src={slide.src}
+                  alt={slide.alt}
+                  fetchPriority={index === 0 ? 'high' : 'auto'}
+                  loading={index === 0 ? 'eager' : 'lazy'}
+                  decoding="async"
+                />
+              </div>
+            ))}
+          </div>
+          <div className="eg-reference-slider-controls">
+            <button type="button" className="eg-reference-slider-control" onClick={showPreviousSlide} aria-label="Previous photo">
+              <ArrowRight className="eg-reference-slider-previous" size={18} />
+            </button>
+            <div className="eg-reference-slider-dots" aria-label="Choose a photo">
+              {homepageSlides.map((slide, index) => (
+                <button
+                  key={slide.src}
+                  type="button"
+                  className={activeSlide === index ? 'eg-reference-slider-dot is-active' : 'eg-reference-slider-dot'}
+                  onClick={() => setActiveSlide(index)}
+                  aria-label={`Show photo ${index + 1}`}
+                  aria-current={activeSlide === index ? 'true' : undefined}
+                />
+              ))}
+            </div>
+            <button type="button" className="eg-reference-slider-control" onClick={showNextSlide} aria-label="Next photo">
+              <ArrowRight size={18} />
+            </button>
+            <button
+              type="button"
+              className="eg-reference-slider-control"
+              onClick={() => setSliderPaused(paused => !paused)}
+              aria-label={sliderPaused ? 'Resume photo slideshow' : 'Pause photo slideshow'}
+              aria-pressed={sliderPaused}
+            >
+              {sliderPaused ? <span className="eg-reference-slider-play" /> : <span className="eg-reference-slider-pause" />}
+            </button>
+          </div>
         </div>
         <div className="eg-reference-inset">
           <img
