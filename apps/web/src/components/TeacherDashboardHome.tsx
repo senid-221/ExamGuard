@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ArrowUpRight, CalendarDays, ClipboardList, GraduationCap, Users, Sparkles, Plus, RefreshCw } from 'lucide-react';
+import { ArrowUpRight, ClipboardList, GraduationCap, Users, Sparkles, Plus, RefreshCw } from 'lucide-react';
 
 type SchoolClass = { id: string; name: string; grade: number; section: string | null; parentId: string | null; studentCount: number };
 type Exam = { id: string; title: string; status: string; durationMinutes: number; totalPoints: number; assignedStudents: number; questionCount: number };
