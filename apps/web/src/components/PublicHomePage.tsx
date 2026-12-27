@@ -39,7 +39,14 @@ export function PublicHomePage() {
           <a className="eg-reference-brand" href="/" aria-label="ExamGuard home">
             <BrandLogo size="lg" />
           </a>
-          <nav id="eg-reference-mobile-menu" className={mobileMenuOpen ? 'eg-reference-mobile-menu is-open' : 'eg-reference-mobile-menu'} aria-label="Mobile navigation">
+          <label className="eg-reference-language">
+            <span className="eg-reference-sr-only">Select language</span>
+            <select aria-label="Select language" defaultValue="en">
+              <option value="en">🇬🇧 EN</option>
+              <option value="rw">🇷🇼 RW</option>
+            </select>
+          </label>
+          <nav id="eg-reference-mobile-menu" className={mobileMenuOpen ? 'eg-reference-mobile-menu is-open' : 'eg-reference-mobile-menu'} aria-label="Main navigation">
             {footerLinks.map(link => (
               <a key={link.label} href={link.href} onClick={closeMenu}>{link.label}</a>
             ))}
