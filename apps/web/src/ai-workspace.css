@@ -319,3 +319,18 @@
 .aiws-hero h2{font-size:22px}
 .aiws-hero p{font-size:13.5px;line-height:1.45}
 @media(max-width:640px){.aiws-view-switch button{gap:5px;padding:0 6px;font-size:11.5px}.aiws-view-switch button svg{width:14px;height:14px}}
+
+/* AI Studio: six tools grouped into three clear teacher categories */
+.aiws-category-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.aiws-category-card{min-width:0;padding:14px;border:1px solid #e2e9f2;border-radius:14px;background:#fff}
+.aiws-category-card h3{margin:0 0 10px;color:#102b63;font-size:13px;font-weight:750}
+.aiws-category-list{display:grid;gap:7px}
+.aiws-category-tool{display:flex;align-items:center;gap:9px;width:100%;min-width:0;padding:9px 8px;border:1px solid transparent;border-radius:10px;background:#f8fafd;color:#334764;text-align:left;cursor:pointer}
+.aiws-category-tool:hover{border-color:#b9e3ef;background:#eff9fc}
+.aiws-category-icon{display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:9px;background:#e7f5fb;color:#079fd2}
+.aiws-category-copy{display:grid;gap:2px;flex:1;min-width:0}
+.aiws-category-copy b{font-size:12px;line-height:1.35;color:#102b63}
+.aiws-category-copy small{font-size:10.5px;line-height:1.35;color:#68758a}
+.aiws-category-tool>svg:last-child{flex:none;color:#079fd2}
+@media(max-width:900px){.aiws-category-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.aiws-category-grid{grid-template-columns:1fr}.aiws-category-card{padding:12px}.aiws-category-tool{padding:10px}}
