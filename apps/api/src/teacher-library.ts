@@ -510,6 +510,40 @@ Return JSON only:
   } catch (error) { next(error); }
 });
 
+const workspaceChatSchema = z.object({
+  messages: z.array(z.object({ role: z.enum(['user','assistant']), content: z.string().trim().min(1).max(5000) })).min(1).max(30),
+  subject: z.string().trim().max(160).optional().default(''),
+  gradeLevel: z.string().trim().max(40).optional().default(''),
+  language: z.enum(['English','Kinyarwanda']).optional().default('English')
+});
+teacherLibraryRouter.post('/workspace/chat', ...teacherOnly, async (req, res, next) => {
+  try {
+    if (process.env.AI_ENABLED !== 'true') return res.status(503).json({ error: 'AI_DISABLED' });
+    const parsed = workspaceChatSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: 'INVALID_CHAT_REQUEST' });
+    const apiKey = process.env.OPENAI_API_KEY;
+    if (!apiKey) return res.status(503).json({ error: 'AI_NOT_CONFIGURED' });
+    const model = process.env.OPENAI_MODEL || 'gpt-6.2-sol';
+    const { messages, subject, gradeLevel, language } = parsed.data;
+    const response = await fetch('https://api.openai.com/v1/responses', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model, store: false,
+        instructions: `You are ExamGuard AI, a helpful teaching and research assistant for teachers. Respond in ${language}. Help with lesson planning, classroom activities, explaining concepts, quizzes, assessment design, research planning, academic writing and teaching questions. Be clear, practical and age-appropriate. Do not invent citations, URLs, publication details, statistics or quotations. If asked for current facts or sources you cannot verify, say so and suggest search terms or authoritative source types. Never claim a generated resource has been saved, published or sent to Exam Editor. For formal exams or quizzes, explain that the Exam Creator or Quiz Maker can generate an editable draft. Context: subject ${subject || 'not specified'}, class ${gradeLevel || 'not specified'}.`,
+        input: messages.map(m => ({ role: m.role, content: m.content })),
+        max_output_tokens: 1800
+      })
+    });
+    if (!response.ok) {
+      const detail = await response.text();
+      console.error('AI Studio chat error:', response.status, detail.slice(0, 600));
+      return res.status(response.status === 429 ? 429 : 502).json({ error: aiProviderErrorCode(response.status) });
+    }
+    res.json({ reply: outputText(await response.json()) });
+  } catch (error) { next(error); }
+});
+
 const enhanceSchema = z.object({
   text: z.string().trim().min(1).max(2000),
   kind: z.enum(['topic', 'objective']).optional().default('topic'),
