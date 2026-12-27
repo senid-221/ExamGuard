@@ -621,6 +621,13 @@
 }
 
 
+/* The public homepage is a <main>; reset the global dashboard main offset. */
+.eg-reference-home {
+  margin-left: 0 !important;
+  width: 100%;
+  max-width: none;
+}
+
 /* Desktop fit: keep the full photo cards, header and footer in view. */
 @media (min-width: 901px) {
   .eg-reference-home {
@@ -651,10 +658,10 @@
     object-position: right bottom;
   }
   .eg-reference-inset {
-    left: auto;
-    right: 4.5%;
+    left: 4.5%;
+    right: auto;
     bottom: 12px;
-    width: 34%;
+    width: 39%;
     height: 40%;
     border-width: 5px;
   }
