@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  Sparkles, FileText, Globe, Youtube, GraduationCap, Eraser, Wand2, ArrowRight,
+  Sparkles, FileText, Globe, Eraser, Wand2, ArrowRight,
   LayoutGrid, BookOpen, ListChecks, Clock3, ShieldCheck, CheckCircle2, Trash2,
   LoaderCircle, Printer, Copy, RefreshCw, Bot, AlertCircle
 } from 'lucide-react';
