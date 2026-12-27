@@ -745,8 +745,8 @@
 @media (min-width:901px) { .eg-reference-register-school { display:none; } }
 
 
-/* Compact phone layout: keep header, both photo cards, CTA and footer in view. */
-@media (max-width:480px) {
+/* Compact phone layout: apply to wider phones too, not only narrow 480px screens. */
+@media (max-width:600px) {
   .eg-reference-header { height:58px; }
   .eg-reference-brand .brand-logo-image { height:52px; }
   .eg-reference-copy { padding:12px 14px 0; }
