@@ -25,8 +25,8 @@ const TOOLS: Array<{ id: Tool; group: string; label: string; blurb: string; icon
   { id: 'exam_multiple_choice', group: 'Exam Builder', label: 'Multiple Choice Exam', blurb: 'Auto-marked objective questions', icon: ListChecks },
   { id: 'exam_short_answer', group: 'Exam Builder', label: 'Short Answer Exam', blurb: 'Model answers and marking points', icon: FileText },
   { id: 'exam_mixed', group: 'Exam Builder', label: 'Mixed Exam', blurb: 'MCQ, true/false and short answer', icon: LayoutGrid },
-  { id: 'lesson_plan_5e', group: 'Lesson Planning', label: "5 E's Lesson Plan", blurb: 'Engage, Explore, Explain, Elaborate, Evaluate', icon: BookOpen },
-  { id: 'quiz_builder', group: 'Assessment Tools', label: 'Quiz Maker', blurb: 'Quick formative quizzes with answer keys', icon: CheckCircle2 },
+  { id: 'lesson_plan_5e', group: 'Teaching Resources', label: "5 E's Lesson Plan", blurb: 'Engage, Explore, Explain, Elaborate, Evaluate', icon: BookOpen },
+  { id: 'quiz_builder', group: 'Teaching Resources', label: 'Quiz Maker', blurb: 'Quick formative quizzes with answer keys', icon: CheckCircle2 },
   { id: 'research_assistant', group: 'Research', label: 'Research Assistant', blurb: 'Research briefs, questions and evidence plans', icon: Globe }
 ];
 
@@ -203,13 +203,18 @@ export function TeacherAIWorkspace({ accessToken, onUseDraft }: {
 
     <main className="aiws-canvas">
       <section className="aiws-launcher">
-        <div className="aiws-launcher-heading"><div><span>TEACHER TOOLKIT</span><h2>What would you like to create?</h2><p>Choose a workspace or ask ExamGuard AI to help you plan, teach and assess.</p></div><span className="aiws-launcher-mark"><Sparkles size={20}/></span></div>
-        <div className="aiws-launcher-grid">
-          <button type="button" className="aiws-launch-card aiws-launch-chat" onClick={() => setView('chat')}><span><Bot size={20}/></span><b>Chat with AI</b><small>Ask questions and get help preparing exams.</small><i><ArrowRight size={15}/></i></button>
-          <button type="button" className="aiws-launch-card" onClick={() => {setTool('lesson_plan_5e');setView('builder')}}><span><BookOpen size={20}/></span><b>Lesson Plans</b><small>Build structured 5E lesson plans.</small><i><ArrowRight size={15}/></i></button>
-          <button type="button" className="aiws-launch-card" onClick={() => {setTool('quiz_builder');setView('builder')}}><span><CheckCircle2 size={20}/></span><b>Quiz Maker</b><small>Create short quizzes and answer keys.</small><i><ArrowRight size={15}/></i></button>
-          <button type="button" className="aiws-launch-card" onClick={() => {setTool('research_assistant');setView('builder')}}><span><Globe size={20}/></span><b>Research</b><small>Prepare research briefs and evidence plans.</small><i><ArrowRight size={15}/></i></button>
-          <button type="button" className="aiws-launch-card" onClick={() => {setTool('exam_mixed');setView('builder')}}><span><FileText size={20}/></span><b>Exam Creator</b><small>Generate editable, curriculum-based exams.</small><i><ArrowRight size={15}/></i></button>
+        <div className="aiws-launcher-heading"><div><span>TEACHER TOOLKIT</span><h2>Choose what you need</h2><p>Six teaching tools, organized into three simple groups.</p></div><span className="aiws-launcher-mark"><Sparkles size={20}/></span></div>
+        <div className="aiws-category-grid">
+          {Object.entries(groupedTools).map(([group, items]) => <section className="aiws-category-card" key={group}>
+            <h3>{group}</h3>
+            <div className="aiws-category-list">
+              {items.map(item => <button type="button" className="aiws-category-tool" key={item.id} onClick={() => {setTool(item.id);setView('builder');}}>
+                <span className="aiws-category-icon"><item.icon size={17}/></span>
+                <span className="aiws-category-copy"><b>{item.label}</b><small>{item.blurb}</small></span>
+                <ArrowRight size={15}/>
+              </button>)}
+            </div>
+          </section>)}
         </div>
       </section>
       <div className="aiws-view-switch" role="tablist" aria-label="AI Studio workspace">
