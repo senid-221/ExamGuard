@@ -688,3 +688,19 @@
   .eg-reference-footer-brand .brand-logo-image { width: 38px; height: 34px; }
   .eg-reference-copyright { min-height: 18px; font-size: 9px; }
 }
+
+
+/* Mobile homepage: keep the footer at the bottom when the content is shorter than the screen. */
+@media (max-width: 900px) {
+  .eg-reference-home {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    min-height: 100svh;
+    height: auto;
+  }
+  .eg-reference-footer {
+    margin-top: auto;
+    flex: 0 0 auto;
+  }
+}
