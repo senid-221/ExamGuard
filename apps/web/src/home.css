@@ -1196,3 +1196,18 @@
   object-position: center center !important;
   background: #fff;
 }
+
+
+/* Start Exam is the primary action: use ExamGuard's deep-navy brand color for clear contrast. */
+.eg-reference-button-start {
+  color: #fff !important;
+  background: linear-gradient(120deg, #102B63 0%, #071B3D 100%) !important;
+  border-color: #102B63 !important;
+  box-shadow: 0 9px 22px rgba(16, 43, 99, .28) !important;
+}
+.eg-reference-button-start:hover {
+  color: #fff !important;
+  background: linear-gradient(120deg, #173b7c 0%, #0b2450 100%) !important;
+  border-color: #173b7c !important;
+  box-shadow: 0 13px 28px rgba(16, 43, 99, .34) !important;
+}
