@@ -1117,3 +1117,33 @@
   .eg-purdue-home .portal-card > svg,
   .eg-purdue-home .header-btn { transition: none; }
 }
+
+
+/* Desktop Register School CTA: visible and easy to find without disturbing the centered logo or mobile layout. */
+@media (min-width: 901px) {
+  .eg-reference-register-school {
+    display: inline-flex !important;
+    position: absolute;
+    z-index: 6;
+    right: clamp(28px, 5vw, 76px);
+    bottom: 28px;
+    min-width: 190px;
+    min-height: 50px;
+    padding: 0 24px;
+    border: 2px solid #102B63;
+    border-radius: 10px;
+    background: linear-gradient(120deg, #102B63 0%, #071B3D 100%);
+    color: #fff;
+    box-shadow: 0 10px 24px rgba(16,43,99,.24);
+    font: 750 14px/1 Lexend, Inter, system-ui, sans-serif;
+    letter-spacing: .035em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .eg-reference-register-school:hover {
+    color: #fff;
+    background: linear-gradient(120deg, #079FD2 0%, #087EBB 100%);
+    border-color: #079FD2;
+    transform: translateY(-2px);
+  }
+}
