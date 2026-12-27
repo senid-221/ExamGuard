@@ -1188,15 +1188,6 @@
 }
 
 
-/* Preserve the full student photographs in both homepage image cards.
-   Use contain so faces and heads are never clipped by the card frame. */
-.eg-reference-students > img,
-.eg-reference-inset img {
-  object-fit: contain !important;
-  object-position: center center !important;
-  background: #fff;
-}
-
 
 /* Start Exam is the primary action: use ExamGuard's deep-navy brand color for clear contrast. */
 .eg-reference-button-start {
