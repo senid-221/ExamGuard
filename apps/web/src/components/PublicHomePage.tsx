@@ -65,6 +65,7 @@ export function PublicHomePage() {
             decoding="async"
           />
         </div>
+        <a className="eg-reference-register-school" href="/institution/register">Register School</a>
         <div className="eg-reference-inset">
           <img
             src="/eg-assets/file_000000000fb4921198d820754f9409d2.png?v=20261227"
