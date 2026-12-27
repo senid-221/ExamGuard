@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  Sparkles, FileText, Globe, Youtube, GraduationCap, Eraser, Wand2, ArrowRight,
+  Sparkles, FileText, Globe, Eraser, Wand2, ArrowRight,
   LayoutGrid, BookOpen, ListChecks, Clock3, ShieldCheck, CheckCircle2, Trash2,
   LoaderCircle, Printer, Copy, RefreshCw, Bot, AlertCircle
 } from 'lucide-react';
@@ -73,7 +73,6 @@ export function TeacherAIWorkspace({ accessToken, onUseDraft }: {
   const [unit, setUnit] = useState('');
   const [readingLevel, setReadingLevel] = useState('Lower secondary');
   const [language, setLanguage] = useState<'English' | 'Kinyarwanda'>('English');
-  const [mode, setMode] = useState('Fast');
   const [questionCount, setQuestionCount] = useState(10);
   const [difficulty, setDifficulty] = useState<'easy' | 'medium' | 'hard'>('medium');
   const [durationMinutes, setDurationMinutes] = useState(60);
@@ -223,7 +222,6 @@ export function TeacherAIWorkspace({ accessToken, onUseDraft }: {
       <div className="aiws-builder-view" hidden={view !== 'builder'}>
       <div className="aiws-breadcrumb">
         <span className="aiws-crumb"><span className="aiws-crumb-mark"/>{activeTool.group} <i>›</i> <b>{activeTool.label}</b></span>
-        <button type="button" className="aiws-browse">Browse all tools <ArrowRight size={14}/></button>
       </div>
 
       <div className="aiws-hero">
@@ -246,11 +244,16 @@ export function TeacherAIWorkspace({ accessToken, onUseDraft }: {
           <textarea rows={4} value={topic} onChange={e => setTopic(e.target.value.slice(0, 2000))} placeholder="e.g. Finding the main idea"/>
           <span className="aiws-counter">{topic.length}/2000</span>
         </label>
-        <div className="aiws-attach-row">
-          <button type="button" className="aiws-attach" title="Only centrally approved textbooks are used for grounding" onClick={() => setNotice('ExamGuard grounds AI output in approved textbooks only — no file upload needed. Set the subject and class instead.')}><FileText size={15}/> File</button>
-          <button type="button" className={'aiws-attach' + (referenceLabel === 'Website' ? ' active' : '')} onClick={() => { setReferenceLabel('Website'); const url = window.prompt('Paste a website URL (unverified reference):', referenceUrl || 'https://'); if (url !== null) setReferenceUrl(url); }}><Globe size={15}/> Website</button>
-          <button type="button" className={'aiws-attach' + (referenceLabel === 'YouTube' ? ' active' : '')} onClick={() => { setReferenceLabel('YouTube'); const url = window.prompt('Paste a YouTube link (unverified reference):', referenceUrl || 'https://'); if (url !== null) setReferenceUrl(url); }}><Youtube size={15}/> YouTube</button>
-          <button type="button" className="aiws-attach aiws-attach-icon" title="Reading level" onClick={() => setNotice('Set the reading level below to tailor the language.')}><GraduationCap size={15}/></button>
+        <div className="aiws-reference-row">
+          <span className="aiws-reference-help"><BookOpen size={15}/> ExamGuard uses approved school textbooks when a matching subject and class are selected.</span>
+          <label className="aiws-field aiws-reference-type"><span className="aiws-label">Optional reference</span>
+            <select value={referenceLabel} onChange={e => { setReferenceLabel(e.target.value); if (!e.target.value) setReferenceUrl(''); }}>
+              <option value="">No external reference</option><option value="Website">Website link</option><option value="YouTube">YouTube link</option>
+            </select>
+          </label>
+          {referenceLabel && <label className="aiws-field aiws-reference-url"><span className="aiws-label">{referenceLabel} URL</span>
+            <input type="url" value={referenceUrl} onChange={e => setReferenceUrl(e.target.value)} placeholder={referenceLabel === 'YouTube' ? 'https://youtube.com/…' : 'https://example.com/…'} />
+          </label>}
         </div>
         {referenceUrl && <div className="aiws-ref-tag">{referenceLabel || 'Reference'}: <a href={referenceUrl} target="_blank" rel="noreferrer">{referenceUrl}</a><button type="button" onClick={() => { setReferenceUrl(''); setReferenceLabel(''); }}>remove</button></div>}
         <div className="aiws-form-actions">
@@ -265,7 +268,7 @@ export function TeacherAIWorkspace({ accessToken, onUseDraft }: {
             <select value={subject} onChange={e => setSubject(e.target.value)}>
               <option value="">Choose a subject</option>
               {subjects.map(s => <option key={s.id} value={s.name}>{s.name}</option>)}
-              {!subjects.length && <option value="Mathematics">Mathematics</option>}
+              {!subjects.length && <option value="" disabled>No subjects available</option>}
             </select>
           </label>
           <label className="aiws-field"><span className="aiws-label">Class</span>
@@ -295,12 +298,9 @@ export function TeacherAIWorkspace({ accessToken, onUseDraft }: {
 
       <div className="aiws-generate-row">
         <div className="aiws-mode-row">
-          <label className="aiws-mini-select" title="Generation mode">
-            <Sparkles size={14}/>
-            <select value={mode} onChange={e => setMode(e.target.value)}><option value="Fast">Fast</option><option value="Thorough">Thorough</option></select>
-          </label>
           <label className="aiws-mini-select">
             <Globe size={14}/>
+            <span>Output language</span>
             <select value={language} onChange={e => setLanguage(e.target.value as 'English' | 'Kinyarwanda')}><option value="English">English</option><option value="Kinyarwanda">Kinyarwanda</option></select>
           </label>
         </div>

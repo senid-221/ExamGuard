@@ -6,9 +6,9 @@
   --aiws-cream:#fbf6ee; --aiws-cream-line:#efe6d6; --aiws-navy:#102b63; --aiws-blue:#079fd2;
   --aiws-orange:#e8590c; --aiws-orange-hover:#cf4c09;
   --aiws-ctl-h:38px;
-  display:grid; grid-template-columns:260px minmax(0,1fr) 400px; gap:16px; align-items:start; width:100%;
+  display:grid; grid-template-columns:240px minmax(0,1fr); gap:16px; align-items:start; width:100%;
 }
-.aiws-shell.aiws-chat-closed{grid-template-columns:260px minmax(0,1fr) 56px}
+.aiws-shell.aiws-chat-closed{grid-template-columns:240px minmax(0,1fr)}
 .aiws-shell *{box-sizing:border-box}
 
 /* ---------- Left rail ---------- */
@@ -99,7 +99,7 @@
 
 /* generate row */
 .aiws-generate-row{display:grid; gap:10px}
-.aiws-mode-row{display:grid; grid-template-columns:auto minmax(0,1fr); gap:10px}
+.aiws-mode-row{display:flex; align-items:center; gap:10px}
 .aiws-mini-select{display:inline-flex; align-items:center; gap:7px; min-height:44px; padding:0 14px; border:1px solid var(--aiws-line); border-radius:10px; background:#fff; color:#41536f}
 .aiws-mini-select svg{color:#7d8da8; flex:none}
 .aiws-mini-select select{border:0; background:transparent; font-size:12.5px; font-weight:600; color:#41536f; padding:11px 2px; outline:none; cursor:pointer; width:100%}
@@ -304,3 +304,10 @@
 .aiws-text-btn,.aiws-attach{min-height:40px!important;padding:8px 12px!important;font-size:12px!important}
 .aiws-tool:disabled,.aiws-generate:disabled,.aiws-cta:disabled{opacity:.65;cursor:wait}
 @media(max-width:600px){.aiws-launch-card{min-height:125px!important;padding:15px!important}.aiws-launch-card b{font-size:14px!important}}
+
+/* Teacher-friendly reference controls */
+.aiws-reference-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(180px,.7fr);gap:12px;align-items:end}
+.aiws-reference-help{display:flex;align-items:center;gap:8px;min-height:42px;color:#68758a;font-size:12px;line-height:1.45}
+.aiws-reference-help svg{flex:none;color:#079fd2}
+.aiws-reference-type,.aiws-reference-url{min-width:0}
+@media(max-width:640px){.aiws-reference-row{grid-template-columns:1fr}.aiws-reference-help{align-items:flex-start}}
