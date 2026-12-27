@@ -3,7 +3,7 @@ import { Bot, Send, UserRound, Sparkles, RefreshCw, AlertCircle, BookOpen, Clipb
 
 type Message = { role: 'user' | 'assistant'; content: string };
 type ChatLanguage = 'English' | 'Kinyarwanda';
-const API = (import.meta.env.VITE_API_URL || '').replace(/\\/$/, '');
+const API = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 
 function friendlyError(code: string, status: number): string {
   const messages: Record<string, string> = {
