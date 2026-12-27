@@ -41,15 +41,16 @@ export function PublicHomePage() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [activeSlide, setActiveSlide] = useState(0);
   const [sliderPaused, setSliderPaused] = useState(false);
+  const [sliderHovered, setSliderHovered] = useState(false);
   const closeMenu = () => setMobileMenuOpen(false);
 
   useEffect(() => {
-    if (sliderPaused || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (sliderPaused || sliderHovered || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const timer = window.setInterval(() => {
       setActiveSlide(current => (current + 1) % homepageSlides.length);
     }, 5600);
     return () => window.clearInterval(timer);
-  }, [sliderPaused]);
+  }, [sliderPaused, sliderHovered]);
 
   const showPreviousSlide = () => setActiveSlide(current => (current - 1 + homepageSlides.length) % homepageSlides.length);
   const showNextSlide = () => setActiveSlide(current => (current + 1) % homepageSlides.length);
@@ -95,8 +96,8 @@ export function PublicHomePage() {
           role="region"
           aria-roledescription="carousel"
           aria-label="ExamGuard students and digital examination photos"
-          onMouseEnter={() => setSliderPaused(true)}
-          onMouseLeave={() => setSliderPaused(false)}
+          onMouseEnter={() => setSliderHovered(true)}
+          onMouseLeave={() => setSliderHovered(false)}
         >
           <div
             className="eg-reference-slider-track"
