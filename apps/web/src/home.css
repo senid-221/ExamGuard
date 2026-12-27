@@ -342,14 +342,14 @@
 }
 .eg-reference-button:hover { transform:translateY(-2px); filter:brightness(1.08); }
 .eg-reference-button-start {
-  color:var(--eg-yellow);
-  border:3px solid var(--eg-yellow);
-  background:transparent;
+  color:#fff;
+  border:3px solid var(--eg-navy);
+  background:var(--eg-navy);
 }
 .eg-reference-button-login {
-  color:#fff;
+  color:var(--eg-navy);
   border:3px solid #fff;
-  background:var(--eg-navy);
+  background:#fff;
 }
 .eg-reference-students {
   position:absolute;
@@ -474,7 +474,7 @@
   .eg-reference-copyright { min-height:24px; font-size:11px; }
 }
 @media (max-width: 900px) {
-  .eg-reference-header { height:88px; }
+  .eg-reference-header { height:70px; }
   .eg-reference-header-inner { width:calc(100% - 32px); justify-content:center; }
   .eg-reference-menu-toggle {
     display:inline-flex;
@@ -520,29 +520,29 @@
   }
   .eg-reference-copy {
     width:100%;
-    padding:72px 22px 0;
+    padding:28px 20px 0;
     text-align:center;
   }
   .eg-reference-copy h1 {
-    font-size:clamp(48px,9.3vw,82px);
+    font-size:clamp(42px,8.5vw,72px);
     line-height:1;
     letter-spacing:-.045em;
     white-space:normal;
   }
   .eg-reference-copy > p {
     max-width:760px;
-    margin:18px auto 0;
-    font-size:clamp(17px,3.5vw,24px);
-    line-height:1.42;
+    margin:10px auto 0;
+    font-size:clamp(16px,3vw,21px);
+    line-height:1.32;
   }
   .eg-reference-actions {
     width:min(700px,100%);
     gap:14px;
-    margin:30px auto 0;
+    margin:17px auto 0;
   }
   .eg-reference-button {
-    min-height:58px;
-    padding:12px 10px;
+    min-height:48px;
+    padding:10px 10px;
     font-size:clamp(14px,2.8vw,20px);
   }
   .eg-reference-students {
@@ -551,8 +551,8 @@
     right:auto;
     bottom:auto;
     width:100%;
-    height:clamp(390px,76vw,650px);
-    margin-top:26px;
+    height:clamp(250px,52vw,390px);
+    margin-top:14px;
   }
   .eg-reference-students:before {
     width:100%;
@@ -563,15 +563,15 @@
   .eg-reference-students > img { object-position:center top; }
   .eg-reference-inset {
     left:0;
-    bottom:22px;
-    width:39%;
-    height:36%;
+    bottom:12px;
+    width:36%;
+    height:32%;
     border-width:5px;
   }
   .eg-reference-footer-inner {
     width:100%;
-    min-height:88px;
-    padding:16px 18px;
+    min-height:64px;
+    padding:10px 16px;
     display:flex;
     align-items:center;
     justify-content:space-between;
@@ -602,18 +602,19 @@
   }
 }
 @media (max-width: 480px) {
-  .eg-reference-header { height:78px; }
-  .eg-reference-brand .brand-logo-image { width:116px; height:62px; }
-  .eg-reference-copy { padding:58px 16px 0; }
-  .eg-reference-copy h1 { font-size:clamp(43px,10.3vw,58px); }
-  .eg-reference-copy > p { margin-top:14px; font-size:16px; }
-  .eg-reference-actions { gap:10px; margin-top:24px; }
-  .eg-reference-button { min-height:52px; font-size:14px; border-width:2px; }
-  .eg-reference-students { height:430px; margin-top:20px; }
-  .eg-reference-inset { bottom:16px; width:42%; height:34%; border-width:4px; }
-  .eg-reference-footer-inner { min-height:76px; padding:14px 12px; }
-  .eg-reference-copyright { max-width:68%; font-size:11px; }
-  .eg-reference-contact-mobile { gap:6px; padding-left:10px; font-size:13px; }
+  .eg-reference-header { height:62px; }
+  .eg-reference-brand .brand-logo-image { width:108px; height:56px; }
+  .eg-reference-copy { padding:18px 14px 0; }
+  .eg-reference-copy h1 { font-size:clamp(38px,9.4vw,48px); }
+  .eg-reference-copy > p { margin-top:8px; font-size:14px; line-height:1.3; }
+  .eg-reference-actions { gap:9px; margin-top:14px; }
+  .eg-reference-button { min-height:42px; font-size:13px; border-width:2px; padding:8px 6px; }
+  .eg-reference-students { height:clamp(220px,58vw,270px); margin-top:10px; }
+  .eg-reference-inset { bottom:8px; width:36%; height:31%; border-width:3px; }
+  .eg-reference-footer-inner { min-height:54px; padding:8px 10px; }
+  .eg-reference-copyright { max-width:68%; font-size:10px; }
+  .eg-reference-contact-mobile { gap:5px; padding-left:8px; font-size:12px; }
+  .eg-reference-contact-mobile svg { width:16px; height:16px; }
 }
 @media (prefers-reduced-motion:reduce) {
   .eg-reference-button { transition:none; }
