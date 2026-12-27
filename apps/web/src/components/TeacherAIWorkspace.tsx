@@ -213,9 +213,9 @@ export function TeacherAIWorkspace({ accessToken, onUseDraft }: {
         </div>
       </section>
       <div className="aiws-view-switch" role="tablist" aria-label="AI Studio workspace">
-        <button type="button" role="tab" aria-selected={view === 'chat'} className={view === 'chat' ? 'active' : ''} onClick={() => setView('chat')}><Bot size={16}/> AI Chat</button>
-        <button type="button" role="tab" aria-selected={view === 'exam-chat'} className={view === 'exam-chat' ? 'active' : ''} onClick={() => setView('exam-chat')}><FileText size={16}/> Exam Assistant</button>
-        <button type="button" role="tab" aria-selected={view === 'builder'} className={view === 'builder' ? 'active' : ''} onClick={() => setView('builder')}><Sparkles size={16}/> Resource Builder</button>
+        <button type="button" role="tab" aria-selected={view === 'chat'} className={view === 'chat' ? 'active' : ''} onClick={() => setView('chat')}><Bot size={16}/> Chat</button>
+        <button type="button" role="tab" aria-selected={view === 'exam-chat'} className={view === 'exam-chat' ? 'active' : ''} onClick={() => setView('exam-chat')}><FileText size={16}/> Exam Help</button>
+        <button type="button" role="tab" aria-selected={view === 'builder'} className={view === 'builder' ? 'active' : ''} onClick={() => setView('builder')}><Sparkles size={16}/> Resources</button>
       </div>
       <div className="aiws-chat-view" hidden={view !== 'chat'}><TeacherAIGeneralChat accessToken={accessToken}/></div>
       <div className="aiws-chat-view" hidden={view !== 'exam-chat'}><TeacherAIExamChat accessToken={accessToken} onUseDraft={onUseDraft}/></div>
