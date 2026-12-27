@@ -350,6 +350,7 @@ export function TeacherAIWorkspace({ accessToken, onUseDraft }: {
         <b>Your generated resource will appear here.</b>
         <p>Pick a tool, describe the topic, then press Generate. Exams become editable questions; lesson plans open as a ready-to-use document.</p>
       </div>}
+      </div>
     </main>
   </section>;
 }
