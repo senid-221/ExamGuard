@@ -311,3 +311,11 @@
 .aiws-reference-help svg{flex:none;color:#079fd2}
 .aiws-reference-type,.aiws-reference-url{min-width:0}
 @media(max-width:640px){.aiws-reference-row{grid-template-columns:1fr}.aiws-reference-help{align-items:flex-start}}
+
+/* Compact AI Studio navigation and cleaner builder introduction */
+.aiws-view-switch{gap:4px}
+.aiws-view-switch button{white-space:nowrap;min-width:0}
+.aiws-hero{gap:5px;margin-bottom:2px}
+.aiws-hero h2{font-size:22px}
+.aiws-hero p{font-size:13.5px;line-height:1.45}
+@media(max-width:640px){.aiws-view-switch button{gap:5px;padding:0 6px;font-size:11.5px}.aiws-view-switch button svg{width:14px;height:14px}}
