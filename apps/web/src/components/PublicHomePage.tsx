@@ -67,7 +67,7 @@ export function PublicHomePage() {
         </div>
         <div className="eg-reference-inset">
           <img
-            src="/eg-assets/file_000000005cec9211a2945fd8d6863ae1.png"
+            src="/eg-assets/file_0000000060fc9211ac1592d508140372.png"
             alt="A student working on a laptop in a classroom"
             loading="lazy"
           />

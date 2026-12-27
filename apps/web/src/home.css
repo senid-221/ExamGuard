@@ -385,7 +385,7 @@
   overflow:hidden;
   border:6px solid var(--eg-yellow);
   border-radius:48% 44% 13% 22% / 44% 42% 15% 18%;
-  background:#f7c35b;
+  background:var(--eg-red);
 }
 .eg-reference-inset img {
   display:block;
