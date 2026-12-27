@@ -27,11 +27,14 @@ export function TeacherAIGeneralChat({ accessToken }: { accessToken: string }) {
   const [language, setLanguage] = useState<ChatLanguage>('English');
   const sending = useRef(false);
 
-  async function send(text = value) {
+  async function send(text = value, retrying = false) {
     const prompt = text.trim();
     if (!prompt || sending.current) return;
     sending.current = true;
-    const next = [...messages, { role: 'user' as const, content: prompt }];
+    const last = messages[messages.length - 1];
+    const next = retrying && last?.role === 'user' && last.content === prompt
+      ? messages
+      : [...messages, { role: 'user' as const, content: prompt }];
     setMessages(next);
     setValue('');
     setBusy(true);
@@ -73,7 +76,7 @@ export function TeacherAIGeneralChat({ accessToken }: { accessToken: string }) {
       {messages.map((m,i)=><article className={'teacher-ai-message '+m.role} key={i}><span className="teacher-ai-message-avatar">{m.role==='assistant'?<Bot size={15}/>:<UserRound size={15}/>}<b>{m.role==='assistant'?'ExamGuard AI':'You'}</b></span><p>{m.content}</p></article>)}
       {busy && <div className="teacher-ai-loading-card" role="status"><span className="teacher-ai-loading-orbit"><Bot size={20}/></span><div><b>ExamGuard AI is thinking</b><p>Preparing a helpful response for your teaching task…</p><div className="teacher-ai-progress-track"><span/></div></div></div>}
     </div>
-    {error && <div className="teacher-ai-error" role="alert"><span><AlertCircle size={15}/> {error}</span>{retry && <button type="button" className="text-button" disabled={busy} onClick={() => void send(retry)}><RefreshCw size={14}/> Retry</button>}</div>}
+    {error && <div className="teacher-ai-error" role="alert"><span><AlertCircle size={15}/> {error}</span>{retry && <button type="button" className="text-button" disabled={busy} onClick={() => void send(retry, true)}><RefreshCw size={14}/> Retry</button>}</div>}
     <div className="teacher-ai-compose-shell"><div className="teacher-ai-chat-compose"><textarea rows={3} value={value} disabled={busy} onChange={e=>setValue(e.target.value)} placeholder="Ask ExamGuard AI about teaching, lessons, quizzes or research…" onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();void send();}}}/><button type="button" className="primary" disabled={busy||!value.trim()} onClick={()=>void send()}>{busy?<RefreshCw size={16} className="teacher-ai-spin"/>:<Send size={16}/>}<span>{busy?'Sending…':'Send'}</span></button></div><div className="teacher-ai-compose-meta"><span>Enter to send <i/> Shift + Enter for a new line</span><span>Review AI-generated information before using it.</span></div></div>
   </section>;
 }
