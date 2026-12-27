@@ -59,19 +59,19 @@ export function PublicHomePage() {
         </div>
         <div className="eg-reference-students">
           <img
-            src="/eg-assets/students-computer-exam.jpg"
+            src="/eg-assets/students-right.webp"
             alt="Students taking an online examination on laptops"
             fetchPriority="high"
             decoding="async"
-            onError={event => { const image = event.currentTarget; image.onerror = null; image.src = '/eg-assets/students-computer-exam-desktop.svg'; }}
+            onError={event => { const image = event.currentTarget; image.onerror = null; image.src = '/eg-assets/students-right.webp'; }}
           />
         </div>
         <div className="eg-reference-inset">
           <img
-            src="/eg-assets/teacher-computer-class.jpg"
+            src="/eg-assets/student-left.webp"
             alt="A student working on a laptop in a classroom"
             loading="lazy"
-            onError={event => { const image = event.currentTarget; image.onerror = null; image.src = '/eg-assets/teacher-computer-class-desktop.svg'; }}
+            onError={event => { const image = event.currentTarget; image.onerror = null; image.src = '/eg-assets/student-left.webp'; }}
           />
         </div>
       </section>
