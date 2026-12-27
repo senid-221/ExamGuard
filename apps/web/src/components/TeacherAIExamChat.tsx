@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Send, Sparkles, RefreshCw, CheckCircle2, BookOpen, ArrowRight, RotateCcw, ShieldCheck, Bot, UserRound, Clock3, ListChecks } from 'lucide-react';
 import { BrandLogo } from './BrandLogo.js';
 
@@ -23,9 +23,11 @@ export function TeacherAIExamChat({ accessToken, onUseDraft }: {
   const [blueprintReady, setBlueprintReady] = useState(false);
   const [phase, setPhase] = useState<'chat' | 'matching' | 'generating'>('chat');
   const [retryText, setRetryText] = useState('');
+  const sending = useRef(false);
 
   async function requestAssistant(nextMessages: ChatMessage[], approveBlueprint = false, retrying = false) {
-    if (busy) return;
+    if (sending.current) return;
+    sending.current = true;
     setBusy(true);
     setError('');
     setDraft(null);
@@ -68,6 +70,7 @@ export function TeacherAIExamChat({ accessToken, onUseDraft }: {
       setRetryText(approveBlueprint ? '' : (nextMessages[nextMessages.length - 1]?.content ?? ''));
       setError(e instanceof Error ? e.message : 'The AI assistant could not respond.');
     } finally {
+      sending.current = false;
       setBusy(false);
       setPhase('chat');
     }
@@ -75,7 +78,7 @@ export function TeacherAIExamChat({ accessToken, onUseDraft }: {
 
   async function sendMessage() {
     const text = message.trim();
-    if (!text || busy) return;
+    if (!text || sending.current) return;
     const nextMessages = [...messages, { role: 'user' as const, content: text }];
     setMessages(nextMessages);
     setMessage('');
@@ -85,12 +88,12 @@ export function TeacherAIExamChat({ accessToken, onUseDraft }: {
   }
 
   async function approveBlueprint() {
-    if (!examSpec || busy) return;
+    if (!examSpec || sending.current) return;
     await requestAssistant(messages, true);
   }
 
   async function retryRequest() {
-    if (!retryText || busy) return;
+    if (!retryText || sending.current) return;
     setMessage('');
     await requestAssistant(messages, false, true);
   }
