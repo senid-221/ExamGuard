@@ -207,3 +207,49 @@
   .aiws-output-actions{width:100%}
   .aiws-output-actions .aiws-cta{width:100%}
 }
+
+
+/* Clean, chat-first AI Studio layout */
+.aiws-shell{grid-template-columns:220px minmax(0,1fr);gap:18px;align-items:start}
+.aiws-shell.aiws-chat-closed{grid-template-columns:220px minmax(0,1fr)}
+.aiws-rail{top:16px;max-height:calc(100vh - 32px);border-radius:16px;box-shadow:0 8px 28px rgba(16,43,99,.045)}
+.aiws-canvas{gap:14px;min-width:0}
+.aiws-view-switch{display:flex;align-items:center;gap:6px;width:max-content;max-width:100%;padding:4px;border:1px solid var(--aiws-line);border-radius:12px;background:#f5f7fb}
+.aiws-view-switch button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:38px;padding:0 15px;border:0;border-radius:9px;background:transparent;color:#64748b;font-size:12.5px;font-weight:650;cursor:pointer}
+.aiws-view-switch button.active{background:#fff;color:var(--aiws-navy);box-shadow:0 1px 4px rgba(16,43,99,.12)}
+.aiws-chat-view{min-width:0;width:100%;max-width:1120px;margin:0 auto}
+.aiws-chat-view .teacher-ai-exam-chat{width:100%;max-width:none;margin:0;gap:14px}
+.aiws-chat-view .teacher-ai-studio-heading{grid-template-columns:auto minmax(0,1fr) auto;align-items:center;padding:18px 20px;border:1px solid #dce5f1;border-radius:16px;background:linear-gradient(120deg,#f4f8ff,#fff)}
+.aiws-chat-view .teacher-ai-studio-copy h3{color:#102b63}
+.aiws-chat-view .teacher-ai-studio-copy p{max-width:70ch}
+.aiws-chat-view .teacher-ai-workflow{padding:12px 16px;border:1px solid var(--aiws-line);border-radius:14px;background:#fff}
+.aiws-chat-view .teacher-ai-reference-picker{border-radius:14px}
+.aiws-chat-view .teacher-ai-chat-window{min-height:280px;max-height:58vh;overflow:auto;padding:18px;border:1px solid var(--aiws-line);border-radius:16px;background:#fff}
+.aiws-chat-view .teacher-ai-welcome{max-width:620px;margin:0 auto}
+.aiws-chat-view .teacher-ai-chat-compose{border-radius:14px;border-color:#d7e0ed;background:#fff}
+.aiws-chat-view .teacher-ai-compose-shell{padding:12px;border:1px solid var(--aiws-line);border-radius:16px;background:#f8fafd}
+.aiws-chat-view .teacher-ai-compose-meta{padding:7px 3px 0}
+.aiws-chat-view .teacher-ai-draft-ready{border-radius:16px}
+.aiws-builder-view{display:grid;gap:16px;min-width:0}
+@media(max-width:1080px){
+ .aiws-shell,.aiws-shell.aiws-chat-closed{grid-template-columns:minmax(0,1fr)}
+ .aiws-rail{position:static;order:1;max-height:none;padding:12px}
+ .aiws-rail-head{padding:2px 4px}
+ .aiws-tools{display:flex;gap:10px;overflow-x:auto;padding-bottom:4px}
+ .aiws-tool-group{display:flex;align-items:stretch;gap:6px;flex:none}
+ .aiws-tool-group-title{display:none}
+ .aiws-tool{width:auto;min-width:150px;align-items:center}
+ .aiws-tool small{display:none}
+ .aiws-saved{display:none}
+ .aiws-canvas{order:2}
+ .aiws-chat-view .teacher-ai-chat-window{max-height:52vh}
+}
+@media(max-width:640px){
+ .aiws-view-switch{width:100%}
+ .aiws-view-switch button{flex:1;padding:0 8px}
+ .aiws-chat-view .teacher-ai-studio-heading{grid-template-columns:1fr;gap:10px;padding:14px}
+ .aiws-chat-view .teacher-ai-studio-brand{display:none}
+ .aiws-chat-view .teacher-ai-workflow{gap:6px}
+ .aiws-chat-view .teacher-ai-chat-window{min-height:240px;max-height:55vh;padding:12px}
+ .aiws-chat-view .teacher-ai-compose-meta{display:grid;gap:4px}
+}
