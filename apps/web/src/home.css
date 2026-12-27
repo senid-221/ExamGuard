@@ -651,9 +651,10 @@
     object-position: right bottom;
   }
   .eg-reference-inset {
-    left: 4.5%;
+    left: auto;
+    right: 4.5%;
     bottom: 12px;
-    width: 39%;
+    width: 34%;
     height: 40%;
     border-width: 5px;
   }
