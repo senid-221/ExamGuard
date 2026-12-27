@@ -7,15 +7,15 @@ import {
 import { BrandLogo } from './BrandLogo.js';
 import { TeacherAIExamChat } from './TeacherAIExamChat.js';
 
-type Tool = 'exam_multiple_choice' | 'exam_short_answer' | 'exam_mixed' | 'lesson_plan_5e';
+type Tool = 'exam_multiple_choice' | 'exam_short_answer' | 'exam_mixed' | 'lesson_plan_5e' | 'quiz_builder' | 'research_assistant';
 type Subject = { id: string; name: string };
 type ExamQuestion = { type: string; question: string; options?: string[]; correctAnswer?: unknown; modelAnswer?: string; markingPoints?: string[]; sourceReference?: string; points?: number };
 type ExamDraft = { title?: string; instructions?: string; durationMinutes?: number; subject?: string; questions: ExamQuestion[]; sourceNotes?: string[] };
 type LessonStage = { name: string; duration?: string; teacher?: string; students?: string; objective?: string };
-type LessonDoc = { title?: string; overview?: string; objectives?: string[]; materials?: string[]; stages: LessonStage[]; assessment?: string[]; differentiation?: string[]; homework?: string };
+type LessonDoc = { title?: string; overview?: string; objectives?: string[]; materials?: string[]; stages?: LessonStage[]; assessment?: string[]; differentiation?: string[]; homework?: string; sections?: Array<{heading:string;content:string}>; researchQuestions?: string[]; searchQueries?: string[]; evidenceChecklist?: string[]; classroomApplication?: string; verificationNote?: string };
 type SourceRef = { title: string; source: string; url?: string };
-type Result = { tool: Tool; kind: 'exam' | 'lesson_plan'; title: string; draft?: ExamDraft; document?: LessonDoc; groundedIn: string[]; sources: SourceRef[] };
-type SavedDraft = { id: string; tool: Tool; kind: 'exam' | 'lesson_plan'; title: string; result: Result; createdAt: string };
+type Result = { tool: Tool; kind: 'exam' | 'lesson_plan' | 'research'; title: string; draft?: ExamDraft; document?: LessonDoc; groundedIn: string[]; sources: SourceRef[] };
+type SavedDraft = { id: string; tool: Tool; kind: 'exam' | 'lesson_plan' | 'research'; title: string; result: Result; createdAt: string };
 
 const API = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 const STORE_KEY = 'examguard-ai-workspace-drafts';
@@ -24,7 +24,9 @@ const TOOLS: Array<{ id: Tool; group: string; label: string; blurb: string; icon
   { id: 'exam_multiple_choice', group: 'Exam Builder', label: 'Multiple Choice Exam', blurb: 'Auto-marked objective questions', icon: ListChecks },
   { id: 'exam_short_answer', group: 'Exam Builder', label: 'Short Answer Exam', blurb: 'Model answers and marking points', icon: FileText },
   { id: 'exam_mixed', group: 'Exam Builder', label: 'Mixed Exam', blurb: 'MCQ, true/false and short answer', icon: LayoutGrid },
-  { id: 'lesson_plan_5e', group: 'Lesson Planning', label: "5 E's Lesson Plan", blurb: 'Engage, Explore, Explain, Elaborate, Evaluate', icon: BookOpen }
+  { id: 'lesson_plan_5e', group: 'Lesson Planning', label: "5 E's Lesson Plan", blurb: 'Engage, Explore, Explain, Elaborate, Evaluate', icon: BookOpen },
+  { id: 'quiz_builder', group: 'Assessment Tools', label: 'Quiz Maker', blurb: 'Quick formative quizzes with answer keys', icon: CheckCircle2 },
+  { id: 'research_assistant', group: 'Research', label: 'Research Assistant', blurb: 'Research briefs, questions and evidence plans', icon: Globe }
 ];
 
 const GRADE_LEVELS = ['S1', 'S2', 'S3', 'S4', 'S5', 'S6'];
@@ -85,7 +87,7 @@ export function TeacherAIWorkspace({ accessToken, onUseDraft }: {
   const [view, setView] = useState<'chat' | 'builder'>('chat');
 
   const activeTool = useMemo(() => TOOLS.find(t => t.id === tool)!, [tool]);
-  const isExam = tool !== 'lesson_plan_5e';
+  const isExam = tool !== 'lesson_plan_5e' && tool !== 'research_assistant';
 
   useEffect(() => {
     if (result?.tool !== tool) setResult(null);
@@ -192,7 +194,7 @@ export function TeacherAIWorkspace({ accessToken, onUseDraft }: {
         {saved.map(entry => <div className="aiws-saved-row" key={entry.id}>
           <button type="button" className="aiws-saved-open" onClick={() => openSaved(entry)}>
             <b>{entry.title || 'Untitled draft'}</b>
-            <small>{entry.kind === 'exam' ? 'Exam' : 'Lesson plan'} · {new Date(entry.createdAt).toLocaleDateString()}</small>
+            <small>{entry.kind === 'exam' ? (entry.tool === 'quiz_builder' ? 'Quiz' : 'Exam') : entry.kind === 'research' ? 'Research brief' : 'Lesson plan'} · {new Date(entry.createdAt).toLocaleDateString()}</small>
           </button>
           <button type="button" className="aiws-saved-del" aria-label="Remove saved draft" onClick={() => removeSaved(entry.id)}><Trash2 size={14}/></button>
         </div>)}
@@ -303,11 +305,11 @@ export function TeacherAIWorkspace({ accessToken, onUseDraft }: {
 
       {result && !busy && <div className="aiws-output">
         <div className="aiws-output-head">
-          <div><span className="aiws-output-kind">{result.kind === 'exam' ? 'Exam draft' : 'Lesson plan'}</span><h3>{result.title}</h3></div>
+          <div><span className="aiws-output-kind">{result.kind === 'exam' ? (result.tool === 'quiz_builder' ? 'Quiz draft' : 'Exam draft') : result.kind === 'research' ? 'Research brief' : 'Lesson plan'}</span><h3>{result.title}</h3></div>
           <div className="aiws-output-actions">
             <button type="button" className="aiws-text-btn" onClick={() => void copyResult()}><Copy size={15}/> Copy</button>
             <button type="button" className="aiws-text-btn" onClick={() => window.print()}><Printer size={15}/> Print</button>
-            {result.kind === 'exam' && result.draft && <button type="button" className="aiws-cta" onClick={() => onUseDraft(result.draft!)}><ArrowRight size={15}/> Open in Exam Builder</button>}
+            {result.kind === 'exam' && result.draft && <button type="button" className="aiws-cta" onClick={() => onUseDraft(result.draft!)}><ArrowRight size={15}/> Send File to Exam Editor</button>}
           </div>
         </div>
         {result.groundedIn.length > 0 && <div className="aiws-grounded"><ShieldCheck size={14}/> Grounded in approved textbooks: {result.groundedIn.join(', ')}</div>}
@@ -327,6 +329,7 @@ export function TeacherAIWorkspace({ accessToken, onUseDraft }: {
           {Array.isArray(result.draft.sourceNotes) && result.draft.sourceNotes.length > 0 && <div className="aiws-notes"><b>Source notes</b><ul>{result.draft.sourceNotes.map((n, i) => <li key={i}>{n}</li>)}</ul></div>}
         </div>}
 
+        {result.kind === 'research' && result.document && <div className="aiws-lesson aiws-research">{result.document.overview && <p className="aiws-overview">{result.document.overview}</p>}{(result.document.sections ?? []).map((section,i)=><section className="aiws-stage" key={i}><h4>{section.heading}</h4><p>{section.content}</p></section>)}{result.document.researchQuestions?.length ? <section><h4>Research questions</h4><ul>{result.document.researchQuestions.map((x,i)=><li key={i}>{x}</li>)}</ul></section> : null}{result.document.searchQueries?.length ? <section><h4>Suggested search queries</h4><ul>{result.document.searchQueries.map((x,i)=><li key={i}>{x}</li>)}</ul></section> : null}{result.document.evidenceChecklist?.length ? <section><h4>Evidence to collect</h4><ul>{result.document.evidenceChecklist.map((x,i)=><li key={i}>{x}</li>)}</ul></section> : null}{result.document.classroomApplication && <section><h4>Classroom application</h4><p>{result.document.classroomApplication}</p></section>}<p className="aiws-research-note">{result.document.verificationNote || 'Verify claims and sources before academic submission. AI-generated citations are not supplied as verified references.'}</p></div>}
         {result.kind === 'lesson_plan' && result.document && <div className="aiws-lesson">
           {result.document.overview && <p className="aiws-overview">{result.document.overview}</p>}
           {!!result.document.objectives?.length && <section><h4>Learning objectives</h4><ul>{result.document.objectives.map((o, i) => <li key={i}>{o}</li>)}</ul></section>}
