@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Sparkles, FileText, Globe, Eraser, Wand2, ArrowRight,
   LayoutGrid, BookOpen, ListChecks, Clock3, ShieldCheck, CheckCircle2, Trash2,
@@ -79,6 +79,7 @@ export function TeacherAIWorkspace({ accessToken, onUseDraft }: {
   const [referenceUrl, setReferenceUrl] = useState('');
   const [referenceLabel, setReferenceLabel] = useState('');
   const [busy, setBusy] = useState(false);
+  const requestInFlight = useRef(false);
   const [enhancing, setEnhancing] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -107,6 +108,7 @@ export function TeacherAIWorkspace({ accessToken, onUseDraft }: {
   }
 
   function clearForm() {
+    if (requestInFlight.current) return;
     setLearningObjective(''); setTopic(''); setUnit(''); setReferenceUrl(''); setReferenceLabel('');
     setError(''); setNotice('');
   }
@@ -114,6 +116,8 @@ export function TeacherAIWorkspace({ accessToken, onUseDraft }: {
   async function enhance() {
     const text = topic.trim() || learningObjective.trim();
     if (!text) { setError(ERROR_MESSAGES.INVALID_ENHANCE_REQUEST); return; }
+    if (requestInFlight.current) return;
+    requestInFlight.current = true;
     setEnhancing(true); setError(''); setNotice('');
     try {
       const r = await fetch(API + '/api/teacher-library/workspace/enhance', {
@@ -125,12 +129,14 @@ export function TeacherAIWorkspace({ accessToken, onUseDraft }: {
       if (topic.trim()) setTopic(String(d.text)); else setLearningObjective(String(d.text));
       setNotice('Wording improved. Review it before generating.');
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not enhance the text.'); }
-    finally { setEnhancing(false); }
+    finally { requestInFlight.current = false; setEnhancing(false); }
   }
 
   async function generate() {
     if (topic.trim().length < 2) { setError('Add a topic or main idea (at least 2 characters).'); return; }
     if (isExam && (!subject || !gradeLevel)) { setError('Choose the subject and class so ExamGuard can match the approved textbook.'); return; }
+    if (requestInFlight.current) return;
+    requestInFlight.current = true;
     setBusy(true); setError(''); setNotice('');
     try {
       const r = await fetch(API + '/api/teacher-library/workspace/generate', {
@@ -148,7 +154,7 @@ export function TeacherAIWorkspace({ accessToken, onUseDraft }: {
       persist([{ id: window.crypto.randomUUID(), tool, kind: next.kind, title: next.title, result: next, createdAt: new Date().toISOString() }, ...saved].slice(0, 12));
       setNotice('Draft ready. Review every part before you use it.');
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not generate a draft.'); }
-    finally { setBusy(false); }
+    finally { requestInFlight.current = false; setBusy(false); }
   }
 
   function openSaved(entry: SavedDraft) {
