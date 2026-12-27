@@ -220,18 +220,9 @@ export function TeacherAIWorkspace({ accessToken, onUseDraft }: {
       <div className="aiws-chat-view" hidden={view !== 'chat'}><TeacherAIGeneralChat accessToken={accessToken}/></div>
       <div className="aiws-chat-view" hidden={view !== 'exam-chat'}><TeacherAIExamChat accessToken={accessToken} onUseDraft={onUseDraft}/></div>
       <div className="aiws-builder-view" hidden={view !== 'builder'}>
-      <div className="aiws-breadcrumb">
-        <span className="aiws-crumb"><span className="aiws-crumb-mark"/>{activeTool.group} <i>›</i> <b>{activeTool.label}</b></span>
-      </div>
-
       <div className="aiws-hero">
-        <h2>Let&rsquo;s create your <span className="aiws-hero-accent">{activeTool.label}</span>.</h2>
-        <p>Add a learning objective, a topic, or both, plus any extra context to tailor your resource.</p>
-        <small>{activeTool.id === 'lesson_plan_5e' ? 'A lesson plan in five stages: Engage, Explore, Explain, Elaborate, Evaluate.' : 'A curriculum-aligned exam that ExamGuard will anchor in the approved textbook for the subject and class you choose.'}</small>
-        <div className="aiws-chips"><span>Try a topic:</span>
-          <button type="button" onClick={() => setTopic('Finding the main idea')}>Finding the main idea</button>
-          <button type="button" onClick={() => setTopic('Adding and subtracting fractions')}>Fractions</button>
-        </div>
+        <h2>Create <span className="aiws-hero-accent">{activeTool.label}</span></h2>
+        <p>Enter a topic or learning objective, then choose the subject and class.</p>
       </div>
 
       <div className="aiws-form-card">
