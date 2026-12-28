@@ -6,7 +6,6 @@ import {
   GraduationCap,
   Landmark,
   LoaderCircle,
-  LogOut,
   Plus,
   ShieldCheck,
   Users,
@@ -14,7 +13,7 @@ import {
 } from 'lucide-react';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
-import { BrandLogo } from './BrandLogo';
+import { RoleDashboardShell, type RoleDashboardNavItem } from './RoleDashboardShell';
 import { KioskManagementPanel } from './KioskManagementPanel';
 import { GentelellaStatGrid } from './GentelellaStatGrid';
 import { useTeacherFeedback } from './teacher/TeacherFeedbackContext';
@@ -78,50 +77,36 @@ type Staff = {
 function Shell({
   title,
   children,
-  onLogout
+  onLogout,
+  navigation,
+  activeItem,
+  onNavigate,
+  fullName
 }: {
   title: string;
   children: ReactNode;
   onLogout: () => void;
+  navigation: RoleDashboardNavItem[];
+  activeItem: string;
+  onNavigate: (id: string) => void;
+  fullName: string;
 }) {
-  const { confirm } = useTeacherFeedback();
-
-  async function handleLogout() {
-    const ok = await confirm({
-      title: 'Do you want to sign out?',
-      confirmLabel: 'Sign out',
-      cancelLabel: 'Cancel',
-      tone: 'danger'
-    });
-    if (ok) onLogout();
-  }
-
   return (
     <div className="admin-workspace eg-gentelella-dashboard">
-      <aside className="admin-side">
-        <BrandLogo size="sm" />
-      </aside>
-      <main className="admin-main">
-        <header className="admin-top">
-          <span style={{ fontWeight: 600, color: '#0b2458' }}>{title}</span>
-          <span className="admin-top-actions">
-            <button
-              type="button"
-              className="admin-logout"
-              onClick={() => void handleLogout()}
-            >
-              <LogOut size={15} aria-hidden="true" />
-              <span>Sign out</span>
-            </button>
-          </span>
-        </header>
+      <RoleDashboardShell
+        roleLabel={title}
+        fullName={fullName}
+        title={title}
+        navigation={navigation}
+        activeItem={activeItem}
+        onNavigate={onNavigate}
+        onLogout={onLogout}
+      >
         <section className="admin-content">
-          <div className="admin-page-heading">
-            <h1>{title}</h1>
-          </div>
+          <div className="admin-page-heading"><h1>{title}</h1></div>
           {children}
         </section>
-      </main>
+      </RoleDashboardShell>
     </div>
   );
 }
@@ -540,7 +525,9 @@ export function PlatformAdminDashboard({
   }
 
   return (
-    <Shell title="Platform Admin" onLogout={onLogout}>
+    <Shell title="Platform Admin" fullName="Platform Administrator" onLogout={onLogout}
+      navigation={[{ id: 'institutions', label: 'Institutions', icon: Building2 }, { id: 'security', label: 'Kiosk Security', icon: ShieldCheck }]}
+      activeItem={workspace} onNavigate={(id) => setWorkspace(id as 'institutions' | 'security')}>
       <nav className="admin-nav-tabs" aria-label="Platform Admin sections">
         <button
           className={workspace === 'institutions' ? 'active' : ''}
@@ -796,7 +783,9 @@ export function InstitutionAdminDashboard({
   }
 
   return (
-    <Shell title="Institution Admin" onLogout={onLogout}>
+    <Shell title="Institution Admin" fullName="Institution Administrator" onLogout={onLogout}
+      navigation={[{ id: 'staff', label: 'IT Teachers & Accounts', icon: Users }]}
+      activeItem="staff" onNavigate={() => undefined}>
       <div className="admin-stat-grid">
         <div className="admin-stat">
           <span><Users size={17} /></span>
