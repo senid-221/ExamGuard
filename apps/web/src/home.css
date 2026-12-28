@@ -1308,12 +1308,12 @@
 
 
 
-/* Desktop: keep the inset photo card on the right and slightly lower,
-   leaving the Start Exam and Login actions completely unobstructed. */
+/* Desktop: anchor the inset photo card from the right edge so it stays
+   inside the hero photo area and clear of the Start Exam / Login actions. */
 @media (min-width: 901px) {
   .eg-reference-inset {
-    left: 58%;
-    right: auto;
+    left: auto;
+    right: 5.3%;
     top: clamp(230px, 32vh, 310px);
     bottom: auto;
     width: 32%;
