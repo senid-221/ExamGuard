@@ -105,11 +105,12 @@ export function StudentExamWorkspace({
   const [routeOpeningId, setRouteOpeningId] = useState('');
   const [securePreflightPassed, setSecurePreflightPassed] = useState(windowsKioskRequested);
   const [kioskSessionVerified, setKioskSessionVerified] = useState(!windowsKioskRequested);
+  const [kioskQuestionsLoaded, setKioskQuestionsLoaded] = useState(false);
   // The initial browser tab only initiates the handoff. Exam controls and
   // questions are enabled exclusively in the Agent-launched session URL.
   const examInteractionReady =
     identityApproved &&
-    (!kioskActivationRequired || (windowsKioskRequested && kioskSessionVerified));
+    (!kioskActivationRequired || (windowsKioskRequested && kioskSessionVerified && kioskQuestionsLoaded));
 
   const handleCameraState = useCallback((ready: boolean) => setCameraHealthy(ready), []);
   const handleFullscreenState = useCallback((activeFs: boolean) => {
@@ -322,6 +323,7 @@ export function StudentExamWorkspace({
       setTeacherWarning('');
       seenTeacherActions.current.clear();
       setKioskActivationRequired(useWindowsKiosk);
+      setKioskQuestionsLoaded(false);
       setIdentityApproved(false);
       try {
         // Reserve/reuse the attempt first. Questions are fetched only after
@@ -618,6 +620,7 @@ export function StudentExamWorkspace({
               setActive((current) =>
                 current ? { ...current, attempt: data.attempt, questions: data.questions } : current
               );
+              setKioskQuestionsLoaded(true);
               setIdentityApproved(true);
             }}
           />
