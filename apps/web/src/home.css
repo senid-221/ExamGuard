@@ -1073,6 +1073,23 @@
   transform: translateY(-2px);
   box-shadow: 0 12px 24px rgba(16,43,99,.22);
 }
+/* Desktop: extend the student photo carousel across the entire hero.
+   This removes the hard vertical seam between the solid cyan page background
+   and the cyan baked into the photo artwork; copy and buttons stay above it. */
+@media (min-width: 901px) {
+  .eg-reference-students {
+    left: 0;
+    right: 0;
+    width: 100%;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .eg-reference-students > img {
+    object-fit: cover;
+    object-position: right center;
+  }
+}
+
 @media (min-width: 901px) {
   .eg-reference-home {
     /* PublicHomePage has only two direct children: hero and footer.
