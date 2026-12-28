@@ -336,3 +336,44 @@
   border-color: var(--eg-accent);
   box-shadow: 0 0 0 3px rgba(7, 159, 210, .12);
 }
+
+/* Role dashboards now share the Teacher shell geometry. */
+.eg-role-shell .tg-content { min-width: 0; }
+.admin-workspace .eg-role-shell .admin-content,
+.it-management .eg-role-shell .it-management-main,
+.student-workspace .eg-role-shell .student-workspace-content {
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+}
+.it-management .it-dashboard-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--eg-border);
+  border-radius: var(--eg-radius-card);
+  background: var(--eg-surface);
+  color: var(--eg-muted);
+  font-size: 12px;
+}
+.it-management .it-dashboard-toolbar .it-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 38px;
+  white-space: nowrap;
+}
+@media (max-width: 560px) {
+  .it-management .it-dashboard-toolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .it-management .it-dashboard-toolbar .it-primary { width: 100%; }
+}
