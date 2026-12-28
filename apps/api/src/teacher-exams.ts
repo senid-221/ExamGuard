@@ -301,7 +301,7 @@ teacherExamsRouter.delete('/:examId', requireAuth, requireRoles('teacher'), asyn
       for (const row of bankIds.rows) {
         await client.query(
           `DELETE FROM question_banks b WHERE b.id=$1 AND b.created_by=$2
-           AND NOT EXISTS (SELECT 1 FROM questions q WHERE q.bank_id=b.id)`,
+           AND NOT EXISTS (SELECT 1 FROM questions q JOIN exam_questions eq ON eq.question_id=q.id WHERE q.bank_id=b.id)`,
           [row.id, req.user!.id]
         );
       }
