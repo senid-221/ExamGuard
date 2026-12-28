@@ -422,3 +422,31 @@
   border-radius: var(--eg-radius-sm);
 }
 .eg-role-shell .tg-topbar-title { color: var(--eg-brand); }
+
+.student-workspace .student-exam-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: min(100%, 420px);
+  min-height: 42px;
+  margin: 14px 0;
+  padding: 0 12px;
+  border: 1px solid var(--eg-border-strong);
+  border-radius: var(--eg-radius-sm);
+  background: var(--eg-surface);
+  color: var(--eg-muted);
+}
+.student-workspace .student-exam-search input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  box-shadow: none;
+  background: transparent;
+  color: var(--eg-text);
+  font: inherit;
+}
+.student-workspace .student-exam-search:focus-within {
+  border-color: var(--eg-accent);
+  box-shadow: 0 0 0 3px rgba(7, 159, 210, .12);
+}
