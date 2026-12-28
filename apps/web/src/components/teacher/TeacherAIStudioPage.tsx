@@ -46,12 +46,14 @@ function fileToBase64(file: File): Promise<string> {
 
 export function TeacherAIStudioPage({
   accessToken,
-  onOpenInBuilder
+  onOpenInBuilder,
+  importOnly = false
 }: {
   accessToken: string;
   onOpenInBuilder: (exam: ExamDraft) => void;
+  importOnly?: boolean;
 }) {
-  const [mode, setMode] = useState<'scratch' | 'import'>('scratch');
+  const [mode, setMode] = useState<'scratch' | 'import'>(importOnly ? 'import' : 'scratch');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -227,7 +229,7 @@ export function TeacherAIStudioPage({
   return (
     <div className="tg-stack">
       <div className="tg-row-between">
-        <div className="tg-tabs" role="tablist" aria-label="AI Studio mode">
+        {!importOnly && <div className="tg-tabs" role="tablist" aria-label="AI Studio mode">
           <button
             type="button"
             role="tab"
@@ -246,7 +248,7 @@ export function TeacherAIStudioPage({
           >
             Import PDF / DOCX
           </button>
-        </div>
+        </div>}
 
         {resultExam && (
           <button type="button" className="tg-btn tg-btn-accent" onClick={() => onOpenInBuilder(resultExam)}>
