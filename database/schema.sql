@@ -33,6 +33,7 @@ CREATE TABLE examinations (
  id UUID PRIMARY KEY DEFAULT gen_random_uuid(), institution_id UUID NOT NULL REFERENCES institutions(id) ON DELETE CASCADE,
  subject_id UUID REFERENCES subjects(id) ON DELETE SET NULL, title TEXT NOT NULL, instructions TEXT,
  status exam_status NOT NULL DEFAULT 'draft', starts_at TIMESTAMPTZ, ends_at TIMESTAMPTZ,
+ scheduled_date DATE, actual_started_at TIMESTAMPTZ, actual_stopped_at TIMESTAMPTZ,
  duration_minutes INTEGER NOT NULL CHECK(duration_minutes>0), total_points NUMERIC(10,2) NOT NULL DEFAULT 0, created_by UUID REFERENCES users(id) ON DELETE SET NULL,
  CHECK(ends_at IS NULL OR starts_at IS NULL OR ends_at>starts_at)
 );
