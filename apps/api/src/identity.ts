@@ -145,7 +145,7 @@ identityRouter.patch('/match-reviews/:reviewId', requireAuth, requireRoles('it_t
         // to the student recorded on this review.
         const attempt = await client.query(
           `UPDATE exam_attempts
-           SET started_at=COALESCE(started_at, now())
+           SET started_at=now()
            WHERE id=$1 AND student_id=$2 AND institution_id=$3 AND status='in_progress'
            RETURNING started_at`,
           [current.rows[0].attempt_id, current.rows[0].student_id, req.user!.institutionId]
