@@ -3,7 +3,6 @@ import {
   FileText,
   FolderOpen,
   LoaderCircle,
-  Save,
   Sparkles,
   Upload
 } from 'lucide-react';
@@ -47,11 +46,9 @@ function fileToBase64(file: File): Promise<string> {
 
 export function TeacherAIStudioPage({
   accessToken,
-  onSaveExam,
   onOpenInBuilder
 }: {
   accessToken: string;
-  onSaveExam: (exam: ExamDraft) => void;
   onOpenInBuilder: (exam: ExamDraft) => void;
 }) {
   const [mode, setMode] = useState<'scratch' | 'import'>('scratch');
@@ -252,18 +249,9 @@ export function TeacherAIStudioPage({
         </div>
 
         {resultExam && (
-          <div className="tg-row">
-            <button type="button" className="tg-btn tg-btn-outline" onClick={() => {
-              onSaveExam(resultExam);
-              setNotice('Saved to My Exams.');
-              notify('Draft saved to My Exams', 'success');
-            }}>
-              <Save size={15} /> Save Draft
-            </button>
-            <button type="button" className="tg-btn tg-btn-accent" onClick={() => onOpenInBuilder(resultExam)}>
-              <FolderOpen size={15} /> Open in Builder
-            </button>
-          </div>
+          <button type="button" className="tg-btn tg-btn-accent" onClick={() => onOpenInBuilder(resultExam)}>
+            <FolderOpen size={15} /> Open in Exam Builder
+          </button>
         )}
       </div>
 
