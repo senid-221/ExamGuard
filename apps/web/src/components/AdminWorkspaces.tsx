@@ -402,7 +402,7 @@ export function PlatformAdminDashboard({
   const { confirm, notify } = useTeacherFeedback();
   const [workspace, setWorkspace] = useState<'institutions' | 'security'>('institutions');
   const [items, setItems] = useState<Institution[]>([]);
-  const [filter, setFilter] = useState('pending');
+  const [filter, setFilter] = useState('');
   const [locationSearch, setLocationSearch] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -416,10 +416,9 @@ export function PlatformAdminDashboard({
     setBusy(true);
     setError('');
     try {
-      const data = await api(
-        '/institutions/admin' + (filter ? '?status=' + filter : ''),
-        accessToken
-      );
+      // Load the complete platform directory once; status filtering is applied locally
+      // so dashboard totals always represent every institution, not only one status.
+      const data = await api('/institutions/admin', accessToken);
       setItems(data.institutions || []);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not load institutions.');
@@ -434,7 +433,8 @@ export function PlatformAdminDashboard({
 
   const filteredItems = items.filter(
     (item) =>
-      !locationSearch.trim() ||
+      (!filter || item.status === filter) &&
+      (!locationSearch.trim() ||
       [
         item.name,
         item.address,
@@ -447,7 +447,7 @@ export function PlatformAdminDashboard({
         item.villageName
       ].some((value) =>
         (value || '').toLowerCase().includes(locationSearch.trim().toLowerCase())
-      )
+      ))
   );
 
   const platformSummary = [
