@@ -36,7 +36,7 @@ test('student exam start discovers an idle enrolled kiosk agent before requestin
   assert.match(workspace, /Boolean\(device\.deviceId\)/);
   assert.match(workspace, /setKioskActivationRequired\(useWindowsKiosk\)/);
   assert.match(workspace, /openAttempt\(exam, useWindowsKiosk\)/);
-  assert.match(workspace, /kioskActivationRequired && !identityApproved && \([\s\S]*?<LocalFaceMatch/);
+  assert.match(workspace, /!identityApproved && \([\s\S]*?<LocalFaceMatch/);
   assert.match(workspace, /kioskActivationRequired && identityApproved && \([\s\S]*?<KioskExamActivation/);
   assert.match(workspace, /windowsKioskActive=\{kioskActivationRequired\}/);
 });
@@ -60,4 +60,55 @@ test('Windows Agent launches the exam route in managed Edge fullscreen kiosk mod
   assert.match(agent, /\/student\/exams\/\$\(\$claims\.examId\)\/take\?egKioskSession=/);
   assert.match(agent, /Register-ManagedEdgeProcessBinding/);
   assert.match(agent, /Release-ActiveSession 'managed_edge_binding_or_launch_failed'/);
+});
+
+
+test('teacher-approved identity gates question delivery and answer saves, and starts the timer on approval', async () => {
+  const exams = await read('../src/exams.ts');
+  const attemptRead = exams.slice(
+    exams.indexOf("examsRouter.get('/attempts/:attemptId'"),
+    exams.indexOf("examsRouter.put('/attempts/:attemptId/answers/:questionId'")
+  );
+  assert.match(attemptRead, /student_identity_match_reviews/);
+  assert.match(attemptRead, /status !== 'approved'/);
+  assert.match(attemptRead, /IDENTITY_APPROVAL_REQUIRED/);
+
+  const answerSave = exams.slice(exams.indexOf("examsRouter.put('/attempts/:attemptId/answers/:questionId'"));
+  assert.match(answerSave, /student_identity_match_reviews/);
+  assert.match(answerSave, /status='approved'/);
+
+  const identity = await read('../src/identity.ts');
+  assert.match(identity, /SET started_at=now\(\)/);
+  assert.doesNotMatch(identity, /SET started_at=COALESCE\(started_at, now\(\)\)/);
+
+  const workspace = await read('../../web/src/components/StudentExamWorkspace.tsx');
+  assert.match(workspace, /const \[identityApproved, setIdentityApproved\] = useState\(false\)/);
+  assert.match(workspace, /!identityApproved && \([\s\S]*?<LocalFaceMatch/);
+  assert.match(workspace, /request\('\/exams\/attempts\/' \+ active\.attempt\.id\)/);
+});
+
+test('pre-approval integrity signals cannot trigger a violation or lockout', async () => {
+  const security = await read('../src/exam-security.ts');
+  const violations = security.slice(
+    security.indexOf("examSecurityRouter.post('/attempts/:attemptId/violations'"),
+    security.indexOf("examSecurityRouter.post('/attempts/:attemptId/submit'")
+  );
+  assert.match(violations, /student_identity_match_reviews/);
+  assert.match(violations, /status!=='approved'/);
+  assert.match(violations, /IDENTITY_APPROVAL_REQUIRED/);
+  assert.ok(violations.indexOf('IDENTITY_APPROVAL_REQUIRED') < violations.indexOf('finalizeIfExpired'));
+});
+
+
+test('only the Agent-launched kiosk window may load questions or run exam controls', async () => {
+  const activation = await read('../../web/src/components/KioskExamActivation.tsx');
+  assert.match(activation, /new URLSearchParams\(window\.location\.search\)\.get\('egKioskSession'\)/);
+  assert.match(activation, /if \(!launchedSessionId\)[\s\S]*?return;/);
+  assert.match(activation, /launchedSessionId !== sessionId/);
+
+  const workspace = await read('../../web/src/components/StudentExamWorkspace.tsx');
+  assert.match(workspace, /const examInteractionReady =[\s\S]*?windowsKioskRequested && kioskSessionVerified && kioskQuestionsLoaded/);
+  assert.match(workspace, /\{examInteractionReady && \([\s\S]*?<ExamGuardMonitor/);
+  assert.match(workspace, /\{examInteractionReady && \([\s\S]*?<LocalProctorMonitor/);
+  assert.match(workspace, /!examInteractionReady \? \([\s\S]*?launch tab cannot display or submit exam answers/);
 });

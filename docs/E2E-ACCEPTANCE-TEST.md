@@ -16,15 +16,16 @@ Run this against a staging institution and a non-production database before enab
 2. Register a test student with a unique SDMS code, full name, a clear front-facing JPEG/PNG/WebP photo, and the school's authorization/consent confirmation.
 3. Copy the generated temporary password and sign in as that student; change the password when prompted.
 4. Publish a test examination for the same institution.
-5. Start the examination. Confirm camera permission is requested and the browser performs the local SDMS-to-camera comparison.
+5. Start the examination. Confirm camera permission is requested on both Windows-kiosk and browser-fullscreen devices, and the browser performs the local SDMS-to-camera comparison.
 6. Confirm the comparison category is treated as advisory only. The category is submitted by the student browser and is not a server-verified biometric result.
-7. Before teacher approval, verify that the question list is hidden and direct API requests for questions, answer saves, and exam submission are denied.
-8. Sign in as a teacher/IT Teacher in the same institution and open **Student identity review**.
-9. Open **View SDMS photo**. Verify only authorized school staff can retrieve the student's encrypted reference photo, that the endpoint is tenant-scoped, and that the response is not cacheable.
-10. Physically compare the student present at the exam desk with the SDMS photo. Do not approve or reject based only on the AI label. Add a teacher note and confirm identity.
-11. Verify that the student's question list is released and the exam timer begins only after approval.
-12. Save an answer, refresh the page, and confirm the answer persists. Submit the examination.
-13. Repeat with uncertain/no-face/multiple-face results. Verify that the teacher can request a rescan or make a documented manual decision.
+7. Before teacher approval, verify that the question list is hidden and direct API requests for questions, answer saves, and exam submission are denied with an identity-approval response.
+8. Verify the exam timer starts from the teacher approval timestamp, not from the earlier attempt reservation time.
+9. Sign in as a teacher/IT Teacher in the same institution and open **Student identity review**.
+10. Open **View SDMS photo**. Verify only authorized school staff can retrieve the student's encrypted reference photo, that the endpoint is tenant-scoped, and that the response is not cacheable.
+11. Physically compare the student present at the exam desk with the SDMS photo. Do not approve or reject based only on the AI label. Add a teacher note and confirm identity.
+12. Verify that the student's question list is released and the exam timer begins only after approval.
+13. Save an answer, refresh the page, and confirm the answer persists. Submit the examination.
+14. Repeat with uncertain/no-face/multiple-face results. Verify that the teacher can request a rescan or make a documented manual decision.
 
 ## Exam security and expiry
 

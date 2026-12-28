@@ -81,6 +81,14 @@ export function KioskExamActivation({ accessToken, attemptId, onActivated }: Pro
         await new Promise(resolve => window.setTimeout(resolve, 500));
       }
       if (!ready) throw new Error('Windows Kiosk did not confirm the session. Ask the IT Teacher to check this enrolled PC.');
+      const launchedSessionId = new URLSearchParams(window.location.search).get('egKioskSession');
+      if (!launchedSessionId) {
+        setStatus('The protected exam window has been opened in Microsoft Edge. Continue there; this launch tab will not load exam questions.');
+        return;
+      }
+      if (launchedSessionId !== sessionId) {
+        throw new Error('This Edge window is not bound to the verified kiosk session.');
+      }
       const examResponse = await fetch(`${API}/api/exams/attempts/${attemptId}`, {
         headers: { Authorization: `Bearer ${accessToken}` }, cache: 'no-store'
       });
@@ -98,7 +106,7 @@ export function KioskExamActivation({ accessToken, attemptId, onActivated }: Pro
     <div className="local-face-copy">
       <strong>Secure Exam Mode</strong>
       <p>{error || status}</p>
-      <small>SDMS photos and AI Face Matching are not used. Windows kiosk protection and separate AI camera monitoring remain active.</small>
+      <small>Your teacher-approved SDMS identity check is complete. The local comparison is advisory; the teacher makes the final identity decision.</small>
     </div>
   </section>;
 }

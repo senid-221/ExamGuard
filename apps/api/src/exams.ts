@@ -78,7 +78,8 @@ examsRouter.post('/:examId/start', requireAuth, requireRoles('student'), async (
         : await client.query('SELECT id, started_at, status FROM exam_attempts WHERE exam_id=$1 AND student_id=$2', [exam.id, req.user!.id]);
       const attempt = attemptResult.rows[0];
       if (attempt.status !== 'in_progress') return { error: 'ATTEMPT_ALREADY_FINISHED' as const, status: attempt.status };
-      // Face Matching is disabled; exam questions are released after secure kiosk activation.
+      // Reserve the attempt first. Teacher approval resets started_at and is required
+      // before question delivery or answer writes are allowed.
       return { exam, attempt, questions: [] };
     });
     if (result && 'error' in result) return res.status(result.error === 'EXAM_NOT_AVAILABLE' ? 404 : 409).json(result);
@@ -99,6 +100,14 @@ examsRouter.get('/attempts/:attemptId', requireAuth, requireRoles('student'), as
         [parsed.data, req.user!.id, req.user!.institutionId]
       );
       if (!attempt.rowCount) return null;
+      const identity = await client.query(
+        `SELECT status FROM student_identity_match_reviews
+         WHERE attempt_id=$1 AND student_id=$2 AND institution_id=$3`,
+        [parsed.data, req.user!.id, req.user!.institutionId]
+      );
+      if (identity.rows[0]?.status !== 'approved') {
+        return { identityApprovalRequired: true as const };
+      }
       const questions = await client.query(
         `SELECT q.id, q.question_type, q.prompt, q.options,
                 COALESCE(eq.points_override, q.points) AS points, eq.position,
@@ -112,6 +121,11 @@ examsRouter.get('/attempts/:attemptId', requireAuth, requireRoles('student'), as
       return { attempt: attempt.rows[0], questions: questions.rows };
     });
     if (!result) return res.status(404).json({ error: 'ATTEMPT_NOT_FOUND' });
+    if ('identityApprovalRequired' in result) {
+      return res.status(423).json({ error: 'IDENTITY_APPROVAL_REQUIRED' });
+    }
+    res.setHeader('Cache-Control', 'no-store, private, max-age=0');
+    res.setHeader('Pragma', 'no-cache');
     res.json(result);
   } catch (error) { next(error); }
 });
@@ -127,6 +141,11 @@ examsRouter.put('/attempts/:attemptId/answers/:questionId', requireAuth, require
         `SELECT a.id FROM exam_attempts a JOIN examinations e ON e.id=a.exam_id
          WHERE a.id=$1 AND a.student_id=$2 AND a.institution_id=$3 AND a.status='in_progress'
            AND now() < a.started_at + (e.duration_minutes * interval '1 minute')
+           AND EXISTS (
+             SELECT 1 FROM student_identity_match_reviews r
+             WHERE r.attempt_id=a.id AND r.student_id=a.student_id
+               AND r.institution_id=a.institution_id AND r.status='approved'
+           )
            AND EXISTS (SELECT 1 FROM exam_questions eq WHERE eq.exam_id=a.exam_id AND eq.question_id=$4)
          FOR UPDATE OF a`,
         [attemptId.data, req.user!.id, req.user!.institutionId, questionId.data]

@@ -4,7 +4,7 @@
 
 - Runs as a Windows Service and enforces LocalSystem identity at startup and before restore adapters execute.
 - Uses a protected transaction manifest and hash-chained journal, strict signed-command verification, replay protection, and the `ExamGuard.Recovery.v1` named pipe.
-- The command dispatcher supports read-only status. Signed release requests currently return `VerifiedNotExecuted` with `ReleaseExecutionNotEnabled`; the dispatcher is not wired to the restore executor.
+- The command dispatcher supports read-only status. Signed release requests currently persist a release intent but return `RestoreExecutionNotEnabled`; the dispatcher is not wired to the restore executor.
 - Captures and validates read-only Assigned Access and Keyboard Filter baseline candidates before lockdown can be considered.
 - Signs successful baseline-capture acknowledgements with a per-device RSA-PSS key whose private PEM is ACL-restricted to LocalSystem and local Administrators; the student-facing broker only relays the signature.
 - Concrete Assigned Access and Keyboard Filter restore adapters are registered. They are guarded by LocalSystem checks and bounded PowerShell execution. The restore executor is not yet invoked by the release dispatcher.
@@ -18,7 +18,7 @@ The signed PrepareSession verifier, student-SID named-pipe broker, machine-signe
 
 **Do not deploy system-wide lockdown to production PCs until the full recovery service is installed and signed, baseline capture succeeds, policy application and restore are tested on disposable Windows VMs, post-reboot effective state is verified, and independent administrator recovery is demonstrated.**
 
-## Installation\n\nSee [INSTALLATION.md](INSTALLATION.md). The installation step is not the full API-to-Agent-to-broker handshake; the API start route must remain fail-closed until signed acknowledgement verification is implemented.\n\n## Build and test
+## Installation\n\nSee [INSTALLATION.md](INSTALLATION.md). The API-to-Agent-to-broker baseline preparation and signed acknowledgement verification handshake is implemented in source. It must be configured with the device public key, trusted API signing key, dedicated student SID, and enrolled Agent. This preparation handshake does not apply Windows policy or execute restoration.\n\n## Build and test
 
 On Windows with .NET 8 SDK:
 
