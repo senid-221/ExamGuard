@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { BookOpen, GraduationCap, RefreshCw, Search, Users } from 'lucide-react';
+import { BookOpen, GraduationCap, RefreshCw, Search, Users, UserRound, X } from 'lucide-react';
 
 type SchoolClass = {
   id: string;
@@ -15,6 +15,11 @@ export function TeacherClassesWorkspace({ accessToken }: { accessToken: string }
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [studentQuery, setStudentQuery] = useState('');
+  const [studentRows, setStudentRows] = useState<any[]>([]);
+  const [studentsLoading, setStudentsLoading] = useState(false);
+  const [studentProfile, setStudentProfile] = useState<any | null>(null);
+  const [profileLoading, setProfileLoading] = useState(false);
   const API = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 
   const load = useCallback(async () => {
