@@ -107,7 +107,7 @@ test('only the Agent-launched kiosk window may load questions or run exam contro
   assert.match(activation, /launchedSessionId !== sessionId/);
 
   const workspace = await read('../../web/src/components/StudentExamWorkspace.tsx');
-  assert.match(workspace, /const examInteractionReady =[\s\S]*?windowsKioskRequested && kioskSessionVerified/);
+  assert.match(workspace, /const examInteractionReady =[\s\S]*?windowsKioskRequested && kioskSessionVerified && kioskQuestionsLoaded/);
   assert.match(workspace, /\{examInteractionReady && \([\s\S]*?<ExamGuardMonitor/);
   assert.match(workspace, /\{examInteractionReady && \([\s\S]*?<LocalProctorMonitor/);
   assert.match(workspace, /!examInteractionReady \? \([\s\S]*?launch tab cannot display or submit exam answers/);
