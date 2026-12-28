@@ -1,4 +1,4 @@
-import { cp, mkdir, rm } from 'node:fs/promises';
+import { cp, mkdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { buildMigrationBundle } from './build-migrations.mjs';
 
@@ -12,6 +12,13 @@ await mkdir(output, { recursive: true });
 
 // Keep the compiled Express application and its route modules at the output root.
 await cp(apiBuild, output, { recursive: true });
+// Mark the assembled runtime bundle as ESM so Node can load the compiled API
+// without reparsing each route module or emitting MODULE_TYPELESS_PACKAGE_JSON.
+await writeFile(
+  path.join(output, 'package.json'),
+  JSON.stringify({ type: 'module' }, null, 2) + '\n',
+  'utf8'
+);
 // Serve the Vite frontend from the public directory beside server.js.
 await cp(webBuild, path.join(output, 'public'), { recursive: true });
 
