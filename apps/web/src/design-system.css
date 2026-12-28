@@ -272,3 +272,67 @@
     transition-duration: .01ms !important;
   }
 }
+
+/* Compatibility aliases used by the existing dashboard component styles. */
+:root {
+  --eg-navy: var(--eg-brand);
+  --eg-navy-dark: #07193f;
+  --eg-blue: var(--eg-accent);
+  --eg-blue-dark: var(--eg-accent-strong);
+  --eg-radius: var(--eg-radius-card);
+}
+
+/* Match the actual IT Teacher component class names. */
+.it-management .it-management-main { max-width: 1160px; padding: 28px 20px 40px; }
+.it-management .it-panel,
+.it-management .it-class-card {
+  border-color: var(--eg-border);
+  border-radius: var(--eg-radius-card);
+  background: var(--eg-surface);
+  box-shadow: var(--eg-shadow-card);
+}
+.it-management .it-tabs button.active {
+  color: var(--eg-brand);
+  border-bottom-color: var(--eg-accent);
+}
+.it-management .it-primary {
+  border-radius: var(--eg-radius-sm);
+  background: var(--eg-brand);
+}
+.it-management .it-primary:hover:not(:disabled) { background: #173d82; }
+.it-management .it-file-drop {
+  border-color: #9bcfe0;
+  border-radius: var(--eg-radius-card);
+  background: #f2fafe;
+}
+.it-management .it-results {
+  border-color: #c9e8d6;
+  border-radius: var(--eg-radius-sm);
+}
+@media (max-width: 700px) {
+  .it-management .it-management-main { padding: 22px 14px 30px; }
+}
+
+/* Admin surfaces used by institution approval, staff and registration flows. */
+.admin-workspace .admin-form-card,
+.admin-workspace .register-card,
+.admin-workspace .institution-card,
+.admin-workspace .institution-row,
+.admin-workspace .admin-list-card {
+  border: 1px solid var(--eg-border);
+  border-radius: var(--eg-radius-card);
+  background: var(--eg-surface);
+  box-shadow: var(--eg-shadow-card);
+}
+.admin-workspace .ui-button-default {
+  background: var(--eg-brand);
+  border-color: var(--eg-brand);
+}
+.admin-workspace .ui-button-default:hover:not(:disabled) {
+  background: #173d82;
+  border-color: #173d82;
+}
+.admin-workspace .ui-input:focus {
+  border-color: var(--eg-accent);
+  box-shadow: 0 0 0 3px rgba(7, 159, 210, .12);
+}
