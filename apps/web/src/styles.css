@@ -4762,8 +4762,8 @@ tr:hover td{background:#f8fbff}
 .teacher-portal .teacher-exam-builder .gform-section-label .gform-question-actions{
   display:flex;
   align-items:center;
-  justify-content:flex-end;
-  gap:12px;
+  justify-content:space-between;
+  gap:16px;
   flex:1 1 auto;
   min-width:0;
   width:100%;
@@ -4803,7 +4803,7 @@ tr:hover td{background:#f8fbff}
     min-width:0;
     box-sizing:border-box;
     align-items:center;
-    justify-content:flex-end;
-    gap:12px;
+    justify-content:space-between;
+    gap:16px;
   }
 }
