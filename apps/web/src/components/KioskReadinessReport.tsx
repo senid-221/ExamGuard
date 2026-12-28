@@ -40,13 +40,13 @@ function parseReport(value: unknown): PreflightReport {
   if (
     !isRecord(value) ||
     value.product !== 'ExamGuard Windows Kiosk Preflight' ||
-    value.schemaVersion !== 2 ||
+    ![2, 3].includes(Number(value.schemaVersion)) ||
     !isRecord(value.operatingSystem) ||
     !isRecord(value.windowsCapabilities) ||
     !isRecord(value.capabilities) ||
     !isRecord(value.deploymentDecision)
   ) {
-    throw new Error('Invalid preflight JSON report (schema v2 required).');
+    throw new Error('Invalid ExamGuard preflight JSON report (supported schema versions: 2 or 3).');
   }
   const os = value.operatingSystem;
   const windows = value.windowsCapabilities;
