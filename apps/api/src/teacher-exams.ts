@@ -17,7 +17,7 @@ const createSchema = z.object({
   title: z.string().trim().min(3).max(180),
   instructions: z.string().max(5000).default(''),
   durationMinutes: z.number().int().min(1).max(600),
-  scheduledDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  scheduledDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   studentIds: z.array(uuid).min(1).max(1000),
   questions: z.array(questionSchema).min(1).max(200),
   publish: z.boolean().default(false)
