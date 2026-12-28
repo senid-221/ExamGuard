@@ -290,7 +290,7 @@ export function TeacherExamBuilder({ accessToken, initialTab = 'create', initial
       if (questions.some(q => !q.prompt.trim())) throw new Error('Every question must have a prompt.');
       if (questions.some(q => (q.type === 'single_choice' || q.type === 'multiple_choice' || q.type === 'checkbox') && (q.options.filter(Boolean).length < 2))) throw new Error('Each multiple-choice question must have at least two options and a correct answer.');
       const body = { subjectId, title, instructions, durationMinutes, scheduledDate, studentIds,
-        questions: questions.map(q => ({ ...q, options: q.options.filter((v:any) => typeof v !== 'string' || v.trim()) })), publish };
+        questions: questions.map(q => ({ ...q, options: q.type === 'matching' ? (Array.isArray(q.answerKey) ? q.answerKey : []) : q.options.filter((v:any) => typeof v !== 'string' || v.trim()), answerKey: q.type === 'matching' ? null : q.answerKey })), publish };
       const r = await fetch(API + '/api/teacher-exams', { method: 'POST', headers, body: JSON.stringify(body) });
       const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.message || d.error || d.error || 'Could not save exam.');
       const message = publish ? 'The exam was published and assigned. It will remain closed until you press Get Started Exam.' : 'The exam was saved as a draft.';
