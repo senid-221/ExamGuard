@@ -86,3 +86,15 @@ test('teacher-approved identity gates question delivery and answer saves, and st
   assert.match(workspace, /!identityApproved && \([\s\S]*?<LocalFaceMatch/);
   assert.match(workspace, /request\('\/exams\/attempts\/' \+ active\.attempt\.id\)/);
 });
+
+test('pre-approval integrity signals cannot trigger a violation or lockout', async () => {
+  const security = await read('../src/exam-security.ts');
+  const violations = security.slice(
+    security.indexOf("examSecurityRouter.post('/attempts/:attemptId/violations'"),
+    security.indexOf("examSecurityRouter.post('/attempts/:attemptId/submit'")
+  );
+  assert.match(violations, /student_identity_match_reviews/);
+  assert.match(violations, /status!=='approved'/);
+  assert.match(violations, /IDENTITY_APPROVAL_REQUIRED/);
+  assert.ok(violations.indexOf('IDENTITY_APPROVAL_REQUIRED') < violations.indexOf('finalizeIfExpired'));
+});
