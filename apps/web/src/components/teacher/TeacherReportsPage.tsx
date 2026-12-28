@@ -251,10 +251,10 @@ export function TeacherReportsPage({
             <button type="button" className="tg-btn tg-btn-outline" onClick={() => window.print()}>
               <Printer size={15} /> Print
             </button>
-            <button type="button" className="tg-btn tg-btn-outline" onClick={() => saveReport('draft')}>
+            <button type="button" className="tg-btn tg-btn-outline" disabled={busy} onClick={() => void saveReport('draft')}>
               <Save size={15} /> Save
             </button>
-            <button type="button" className="tg-btn tg-btn-accent" onClick={() => saveReport('submitted')}>
+            <button type="button" className="tg-btn tg-btn-accent" disabled={busy} onClick={() => void saveReport('submitted')}>
               <Send size={15} /> {draft.status === 'submitted' ? 'Update' : 'Submit'}
             </button>
           </div>
@@ -390,7 +390,7 @@ export function TeacherReportsPage({
             {reports.some((x) => x.id === draft.id) && (
               <div className="tg-row-between" style={{ paddingTop: 10, borderTop: '1px solid #f1f5f9' }}>
                 <span className="tg-meta">Status: {draft.status === 'submitted' ? 'Submitted' : 'Draft'}</span>
-                <button type="button" className="tg-btn tg-btn-danger" onClick={deleteReport}>
+                <button type="button" className="tg-btn tg-btn-danger" disabled={busy} onClick={() => void deleteReport()}>
                   <Trash2 size={14} /> Delete
                 </button>
               </div>
