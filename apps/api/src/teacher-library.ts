@@ -1,11 +1,9 @@
 import { Router } from 'express';
-import { z } from 'zod';
 import { requireAuth, requireRoles } from './auth.js';
 import { withTenant } from './db.js';
 
 export const teacherLibraryRouter = Router();
 const teacherOnly = [requireAuth, requireRoles('teacher')];
-const uuid = z.string().uuid();
 teacherLibraryRouter.get('/documents', ...teacherOnly, async (req, res, next) => {
   try {
     const result = await withTenant(req.user!.institutionId!, client => client.query(
