@@ -1308,11 +1308,15 @@
 
 
 
-/* Desktop: lift the secondary photo card so it sits beside the hero actions. */
+/* Desktop: keep the inset photo card on the right and slightly lower,
+   leaving the Start Exam and Login actions completely unobstructed. */
 @media (min-width: 901px) {
   .eg-reference-inset {
-    top: clamp(190px, 27vh, 270px);
+    left: 58%;
+    right: auto;
+    top: clamp(230px, 32vh, 310px);
     bottom: auto;
-    height: clamp(180px, 27vh, 240px);
+    width: 32%;
+    height: clamp(170px, 22vh, 220px);
   }
 }
