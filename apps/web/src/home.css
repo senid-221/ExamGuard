@@ -1074,8 +1074,10 @@
 }
 @media (min-width: 901px) {
   .eg-reference-home {
+    /* PublicHomePage has only two direct children: hero and footer.
+       The site header is rendered outside this main element. */
     display: grid;
-    grid-template-rows: 88px minmax(560px, 1fr) auto;
+    grid-template-rows: minmax(560px, auto) auto;
     min-height: 100svh;
     height: auto;
     overflow: visible;
