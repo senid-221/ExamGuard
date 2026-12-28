@@ -477,9 +477,8 @@ export function TeacherAIStudioPage({
           </div>
           {busy && (
             <div className="tg-conversion-progress" role="status" aria-live="polite">
-              <div className="tg-row-between" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'nowrap', gap: 8 }}>
-                <span className="tg-meta" style={{ whiteSpace: 'nowrap' }}>{conversionProgress?.total ? 'Adding converted questions' : 'Reading document with AI…'}</span>
-                {conversionProgress?.total ? <strong style={{ whiteSpace: 'nowrap', flexShrink: 0 }}>{conversionProgress.completed}/{conversionProgress.total} questions converted</strong> : <LoaderCircle size={16} className="spin" />}
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', whiteSpace: 'nowrap' }}>
+                {conversionProgress?.total ? <strong>{conversionProgress.completed}/{conversionProgress.total} questions converted</strong> : <LoaderCircle size={16} className="spin" />}
               </div>
               {conversionProgress?.total ? (
                 <div className="tg-progress-track" aria-label={`${conversionProgress.completed} of ${conversionProgress.total} questions converted`}>
