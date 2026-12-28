@@ -2,9 +2,9 @@
 
 ## Status
 
-**Partial service-side implementation; end-to-end handshake is not complete.** The Recovery Service now recognizes a signed `PrepareSession` command, requires an `attemptId`, captures the read-only Assigned Access and Keyboard Filter baseline, persists a `Captured` transaction, and returns transaction/device/session/attempt identifiers plus baseline and journal hashes. A separate `ExamGuard.PrepareSession.v1` named pipe is registered for the configured interactive-user SID; the existing `ExamGuard.Recovery.v1` pipe remains restricted to LocalSystem and local Administrators.
+**Preparation handshake implemented in source; Windows policy apply/restore remains disabled.** The API creates a pending session and signs a short-lived `PrepareSession` envelope. The Windows Agent relays that opaque envelope through the dedicated `ExamGuard.PrepareSession.v1` broker pipe. The Recovery Service validates it, captures the read-only Assigned Access and Keyboard Filter baseline, persists a `Captured` transaction, and signs the acknowledgement with the device-bound machine key. The Agent relays that acknowledgement to the API, which verifies the signature and exact command/transaction/device/session/attempt binding before marking preparation verified and creating the active `kiosk_sessions` record.
 
-The prepare pipe is disabled unless `EXAMGUARD_STUDENT_SID` is provisioned with the dedicated local/domain ExamGuard interactive account SID. The API route that creates and signs the pending prepare envelope, the agent's named-pipe client, and an authenticated acknowledgement endpoint are **not yet implemented**. The current pipe response is not independently signed for API verification. Do not treat a `BaselineCaptured` local response or an API-created `kiosk_sessions` row as proof that the API has verified recovery preparation.
+The prepare pipe remains disabled unless `EXAMGUARD_STUDENT_SID` is provisioned with the dedicated local/domain ExamGuard interactive account SID. This code-level handshake is covered by API and Recovery Service tests, but it is not evidence of successful operation on a physical Windows device. The broker's baseline capture is read-only; no Assigned Access or Keyboard Filter policy is applied by this handshake. Do not treat a successful acknowledgement as proof of full Windows lockdown or restore readiness.
 
 ## Security boundary
 
@@ -42,8 +42,8 @@ The server signing key must remain server-side. The public verification key must
 5. The broker authenticates the Windows caller SID, rejects every command except `PrepareSession`, and forwards the envelope to the Recovery Service through its privileged service boundary.
 6. The Recovery Service verifies the envelope and replay protection, captures Assigned Access and Keyboard Filter state using read-only adapters, validates both captured values, and durably writes the immutable manifest and initial `Captured` journal record.
 7. The Recovery Service returns a local response containing the command ID, transaction ID, device ID, session ID, attempt ID, baseline hash, and initial journal sequence/hash. The broker returns this response to the local caller. This response is not yet a cryptographically authenticated API acknowledgement.
-8. The agent/API acknowledgement exchange remains to be implemented. It must use a device-bound proof or dedicated device key; the API must not trust arbitrary client-supplied IDs or a plain success boolean.
-9. The API marks the session as recovery-prepared only after verifying that the acknowledgement matches the pending session and exact device/attempt/transaction binding. Only a separately reviewed policy-application path may then issue a lease or progress beyond `Captured`.
+8. **Implemented:** the Recovery Service signs the baseline-capture acknowledgement with the device-bound machine key; the Agent relays it to the authenticated API endpoint.
+9. **Implemented:** the API verifies the signature and pending session/device/attempt/transaction binding, stores the acknowledgement hashes, and creates the active session only after successful verification. The normal lease is then issued on the authenticated Agent heartbeat. This proves preparation only; it does not authorize policy application.
 10. If any step fails or times out, the API must fail closed: do not activate Windows lockdown, do not issue an active kiosk lease, record an audit event, and mark/expire the pending session for operator review. A retry must be idempotent and must not create a second baseline transaction.
 
 ## Required implementation tests
@@ -57,7 +57,7 @@ The server signing key must remain server-side. The public verification key must
 - unsupported command names and extra payload properties are rejected;
 - capture, validation, durable-write, broker, acknowledgement, and API-verification failures never activate a lease or lockdown;
 - replayed command IDs/nonces and a second active transaction on the same device are rejected; idempotent retries remain unimplemented;
-- the future API acknowledgement cannot be replayed across sessions, attempts, devices, or institutions;
+- the API acknowledgement cannot be replayed across sessions, attempts, devices, or institutions;
 - the API does not treat a newly inserted `kiosk_sessions` row as recovery-prepared;
 - no test invokes real Windows policy mutation, restore, terminal release, or reboot.
 
