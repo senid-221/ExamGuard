@@ -184,6 +184,7 @@ export function TeacherAIStudioPage({
       const decoder = new TextDecoder();
       let buffer = '';
       let examBase: ExamDraft | null = null;
+      let totalQuestions = 0;
       const convertedQuestions: ExamDraft['questions'] = [];
       let streamError = '';
 
@@ -203,14 +204,15 @@ export function TeacherAIStudioPage({
         }
         if (event.type === 'start' && event.exam) {
           examBase = normalizeImportedExam({ ...event.exam, questions: [] }, 'ai_import', selectedFile.name);
+          totalQuestions = event.total || 0;
           setResultExam(examBase);
-          setConversionProgress({ completed: 0, total: event.total || 0 });
+          setConversionProgress({ completed: 0, total: totalQuestions });
         }
         if (event.type === 'question' && event.question && examBase) {
           const converted = normalizeRawQuestion(event.question);
           convertedQuestions.push(converted);
           setResultExam({ ...examBase, questions: [...convertedQuestions] });
-          setConversionProgress({ completed: convertedQuestions.length, total: event.index ? Math.max(event.index, conversionProgress?.total || 0) : conversionProgress?.total || convertedQuestions.length });
+          setConversionProgress({ completed: convertedQuestions.length, total: totalQuestions });
           if (convertedQuestions.length === 1) setActiveQId(converted.id);
         }
       };
