@@ -32,7 +32,7 @@ builder.Services.AddSingleton<RecoveryReleaseOrchestrationCoordinator>();
 builder.Services.AddSingleton<RecoveryStatusDiagnosticCoordinator>();
 builder.Services.AddSingleton<IRecoveryCommandDispatcher, RecoveryCommandDispatcher>();
 builder.Services.AddSingleton<IReadOnlyCommandRunner, WindowsPowerShellCommandRunner>();
-builder.Services.AddSingleton<IManagedEdgeReleaseGate, DenyAllManagedEdgeReleaseGate>();
+builder.Services.AddSingleton<IManagedEdgeReleaseGate, VerifiedManagedEdgeReleaseGate>();
 builder.Services.AddSingleton<IManagedEdgeProcessController, WindowsManagedEdgeProcessController>();
 builder.Services.AddSingleton<ManagedEdgeProcessBindingAcceptanceService>(services =>
 {
