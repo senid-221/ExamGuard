@@ -87,8 +87,8 @@ export function TeacherOverviewPage({
       </section>
 
       <section className="tg-overview-grid">
-        <div className="tg-card">
-          <div className="tg-row-between" style={{ marginBottom: 12 }}>
+        <div className="tg-card tg-overview-card tg-overview-card--exams">
+          <div className="tg-row-between tg-overview-card-heading" style={{ marginBottom: 12 }}>
             <h2 className="tg-section-title">Recent Exams</h2>
             <button
               type="button"
@@ -126,10 +126,10 @@ export function TeacherOverviewPage({
                         <strong>{exam.title}</strong>
                         <div className="tg-meta">Database examination</div>
                       </td>
-                      <td>{exam.assignedStudents} students</td>
-                      <td className="num">{exam.questionCount}</td>
-                      <td className="num">{exam.totalPoints}</td>
-                      <td>
+                      <td data-label="Assigned">{exam.assignedStudents} students</td>
+                      <td className="num" data-label="Questions">{exam.questionCount}</td>
+                      <td className="num" data-label="Marks">{exam.totalPoints}</td>
+                      <td data-label="Status">
                         <span className={`tg-status ${exam.status}`}>
                           {exam.status === 'published' ? 'Published' : 'Draft'}
                         </span>
@@ -142,8 +142,8 @@ export function TeacherOverviewPage({
           )}
         </div>
 
-        <div className="tg-card">
-          <div className="tg-row-between" style={{ marginBottom: 12, minHeight: 38 }}>
+        <div className="tg-card tg-overview-card tg-overview-card--activity">
+          <div className="tg-row-between tg-overview-card-heading" style={{ marginBottom: 12, minHeight: 38 }}>
             <h2 className="tg-section-title">Recent Activity</h2>
           </div>
 

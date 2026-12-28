@@ -1537,6 +1537,224 @@
   }
 }
 
+
+/* Teacher overview cards: compact, overflow-safe mobile layout */
+.tg-overview-grid,
+.tg-overview-grid > .tg-overview-card {
+  min-width: 0;
+}
+
+.tg-overview-card {
+  overflow: hidden;
+}
+
+.tg-overview-card-heading {
+  min-width: 0;
+  align-items: center;
+}
+
+.tg-overview-card-heading .tg-section-title {
+  min-width: 0;
+}
+
+.tg-overview-card--activity .tg-stack {
+  min-width: 0;
+}
+
+.tg-overview-card--activity .tg-list-item {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.tg-overview-card--activity .tg-list-item strong,
+.tg-overview-card--activity .tg-list-item span {
+  display: block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+  .tg-overview-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .tg-overview-card {
+    width: 100%;
+    min-width: 0;
+    padding: 12px;
+    border-radius: 10px;
+  }
+
+  .tg-overview-card-heading {
+    gap: 6px;
+    margin-bottom: 8px !important;
+    min-height: 0 !important;
+  }
+
+  .tg-overview-card-heading .tg-section-title {
+    font-size: 14px;
+    line-height: 1.3;
+  }
+
+  .tg-overview-card-heading .tg-btn {
+    min-height: 30px;
+    padding: 5px 8px;
+    gap: 4px;
+    font-size: 11.5px;
+  }
+
+  /* Turn the wide five-column exam table into compact, readable exam rows. */
+  .tg-overview-card--exams .tg-table-wrap {
+    width: 100%;
+    max-width: 100%;
+    overflow: visible;
+  }
+
+  .tg-overview-card--exams .tg-table {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    font-size: 12px;
+  }
+
+  .tg-overview-card--exams .tg-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .tg-overview-card--exams .tg-table tbody {
+    display: grid;
+    gap: 8px;
+    width: 100%;
+  }
+
+  .tg-overview-card--exams .tg-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 10px;
+    min-width: 0;
+    padding: 7px 9px;
+    border: 1px solid var(--tg-border);
+    border-radius: 8px;
+    background: var(--tg-surface);
+  }
+
+  .tg-overview-card--exams .tg-table td {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    min-width: 0;
+    padding: 5px 0;
+    border: 0;
+    font-size: 11.5px;
+    text-align: right;
+    overflow-wrap: anywhere;
+  }
+
+  .tg-overview-card--exams .tg-table td:first-child {
+    grid-column: 1 / -1;
+    display: block;
+    padding: 3px 0 7px;
+    border-bottom: 1px solid var(--tg-border);
+    text-align: left;
+  }
+
+  .tg-overview-card--exams .tg-table td:first-child strong {
+    display: block;
+    font-size: 12.5px;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+
+  .tg-overview-card--exams .tg-table td:first-child .tg-meta {
+    margin-top: 2px;
+    font-size: 10.5px;
+  }
+
+  .tg-overview-card--exams .tg-table td[data-label]::before {
+    content: attr(data-label);
+    flex: 0 0 auto;
+    color: var(--tg-text-muted);
+    font-size: 10.5px;
+    font-weight: 500;
+    text-align: left;
+  }
+
+  .tg-overview-card--exams .tg-table td[data-label="Assigned"] {
+    grid-column: 1 / -1;
+  }
+
+  .tg-overview-card--exams .tg-table td[data-label="Status"] {
+    align-items: center;
+  }
+
+  .tg-overview-card--exams .tg-table .tg-status {
+    font-size: 10.5px;
+  }
+
+  .tg-overview-card--activity .tg-stack {
+    gap: 7px !important;
+  }
+
+  .tg-overview-card--activity .tg-list-item {
+    padding: 9px 10px;
+    gap: 3px;
+    border-radius: 7px;
+  }
+
+  .tg-overview-card--activity .tg-list-item strong {
+    font-size: 12px;
+    line-height: 1.35;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+  }
+
+  .tg-overview-card--activity .tg-list-item span {
+    font-size: 10.5px;
+    line-height: 1.35;
+  }
+
+  .tg-overview-card .tg-empty {
+    padding: 22px 10px;
+    gap: 8px;
+  }
+}
+
+@media (max-width: 380px) {
+  .tg-overview-card {
+    padding: 10px;
+  }
+
+  .tg-overview-card--exams .tg-table tbody tr {
+    padding: 6px 7px;
+    gap: 0 7px;
+  }
+
+  .tg-overview-card--exams .tg-table td {
+    gap: 5px;
+    font-size: 10.5px;
+  }
+
+  .tg-overview-card--exams .tg-table td[data-label]::before {
+    font-size: 9.5px;
+  }
+
+  .tg-overview-card-heading .tg-section-title {
+    font-size: 13px;
+  }
+}
+
 @media print {
   .tg-sidebar,
   .tg-topbar,
