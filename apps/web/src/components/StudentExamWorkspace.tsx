@@ -35,8 +35,7 @@ type Exam = {
   attempt_id: string | null;
   attempt_status: string | null;
   started_at: string | null;
-  starts_at?: string | null;
-  ends_at?: string | null;
+  scheduled_date?: string | null;
   can_start?: boolean;
 };
 type Question = {
@@ -991,9 +990,7 @@ export function StudentExamWorkspace({
                         <span>
                           <Clock3 size={14} /> {exam.duration_minutes} min
                         </span>
-                        {exam.can_start === false && exam.starts_at && (
-                          <span>{new Date(exam.starts_at).toLocaleString()}</span>
-                        )}
+                        {exam.scheduled_date && <span>Scheduled date: {new Date(exam.scheduled_date + 'T00:00:00').toLocaleDateString()}</span>}
                       </div>
                     </div>
                     <button
