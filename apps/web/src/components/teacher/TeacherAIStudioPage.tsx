@@ -459,10 +459,7 @@ export function TeacherAIStudioPage({
           </div>
 
           <div className="tg-row-between">
-            <span className="tg-meta">
-              Detects MCQ, Checkboxes, True/False, Fill in Blank, Matching, Short Answer, Open
-            </span>
-            <button type="button" className="tg-btn tg-btn-accent" disabled={busy || !selectedFile} onClick={() => void handleImport()}>
+<button type="button" className="tg-btn tg-btn-accent" disabled={busy || !selectedFile} onClick={() => void handleImport()}>
               {busy ? <LoaderCircle size={15} /> : <Sparkles size={15} />}
               {busy ? 'Converting…' : 'Convert to Form'}
             </button>
