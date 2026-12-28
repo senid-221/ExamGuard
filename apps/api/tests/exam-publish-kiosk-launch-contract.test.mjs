@@ -54,7 +54,7 @@ test('kiosk lease activation waits for teacher-approved SDMS identity and protec
 });
 
 test('Windows Agent launches the exam route in managed Edge fullscreen kiosk mode', async () => {
-  const agent = await read('../../../../windows-kiosk/ExamGuard-Kiosk-Agent.ps1');
+  const agent = await read('../../../windows-kiosk/ExamGuard-Kiosk-Agent.ps1');
   assert.match(agent, /--kiosk/);
   assert.match(agent, /--edge-kiosk-type=fullscreen/);
   assert.match(agent, /\/student\/exams\/\$\(\$claims\.examId\)\/take\?egKioskSession=/);
