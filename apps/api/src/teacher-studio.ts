@@ -6,7 +6,7 @@ import { requireAuth, requireRoles } from './auth.js';
 export const teacherStudioRouter = Router();
 
 const teacherOnly = [requireAuth, requireRoles('teacher', 'institution_admin')];
-const MODEL = process.env.OPENAI_MODEL?.trim() || 'gpt-6.3-astra';
+const MODEL = process.env.OPENAI_MODEL?.trim() || 'gpt-6-luna';
 
 const QUESTION_TYPES = [
   'mcq',
