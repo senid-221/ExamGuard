@@ -4759,7 +4759,7 @@ tr:hover td{background:#f8fbff}
 }
 
 /* Exam Builder: keep the import action compact and centered. */
-.teacher-exam-builder .gform-section-label .gform-question-actions{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px;flex:1;min-width:0;width:100%}
+.teacher-exam-builder .gform-section-label .gform-question-actions{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;column-gap:16px;row-gap:12px;flex:1;min-width:0;width:100%}
 .teacher-exam-builder .gform-question-actions .gform-import-button{grid-column:2;grid-row:1;justify-self:center;display:inline-flex;align-items:center;justify-content:center;gap:6px;width:auto;min-height:32px;padding:5px 10px;font-size:11px;line-height:1.2;border-radius:7px;white-space:nowrap}
 .teacher-exam-builder .gform-question-actions .gform-add-question-button{grid-column:3;grid-row:1;justify-self:end;width:auto;white-space:nowrap}
 @media(max-width:640px){.teacher-exam-builder .gform-section-label:has(.gform-question-actions){align-items:center;flex-wrap:wrap}.teacher-exam-builder .gform-section-label .gform-question-actions{flex-basis:100%;width:100%}.teacher-portal .teacher-exam-builder .gform-question-actions button{width:auto}}
