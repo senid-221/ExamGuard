@@ -9,6 +9,8 @@ const answerBody = z.object({ answer: z.unknown() });
 
 examsRouter.get('/available', requireAuth, requireRoles('student'), async (req, res, next) => {
   try {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+    res.setHeader('Pragma', 'no-cache');
     const result = await withTenant(req.user!.institutionId!, client => client.query(
       `SELECT e.id, e.title, e.instructions, e.duration_minutes, e.starts_at, e.ends_at,
               a.id AS attempt_id, a.status AS attempt_status, a.started_at,
@@ -22,8 +24,6 @@ examsRouter.get('/available', requireAuth, requireRoles('student'), async (req, 
        ORDER BY e.starts_at NULLS FIRST, e.title`,
       [req.user!.id, req.user!.institutionId]
     ));
-    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
-    res.setHeader('Pragma', 'no-cache');
     res.json({ exams: result.rows });
   } catch (error) { next(error); }
 });
