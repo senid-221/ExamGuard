@@ -70,13 +70,22 @@ export function TeacherExamBuilder({ accessToken, initialTab = 'create', initial
     setStudents([]);
     setStudentIds([]);
     setScheduledDate('');
-    setQuestions(draftToLoad.questions.map(q => ({
-      type: q.type === 'mcq' ? 'single_choice' : q.type === 'checkbox' ? 'checkbox' : q.type === 'open' ? 'essay' : q.type,
-      prompt: q.prompt,
-      options: Array.isArray(q.options) ? q.options : [],
-      answerKey: q.type === 'matching' ? q.pairs : q.type === 'checkbox' ? q.correctAnswers : q.correctAnswer || '',
-      points: Math.max(0.25, Number(q.points) || 1)
-    })));
+    setQuestions(draftToLoad.questions.map(q => {
+      const rawQuestion = q as typeof q & Record<string, unknown>;
+      const promptCandidates = [
+        rawQuestion.prompt, rawQuestion.question, rawQuestion.questionText,
+        rawQuestion.text, rawQuestion.statement, rawQuestion.stem,
+        rawQuestion.instruction, rawQuestion.task, rawQuestion.sourceText
+      ];
+      const prompt = promptCandidates.find(value => typeof value === 'string' && value.trim());
+      return {
+        type: q.type === 'mcq' ? 'single_choice' : q.type === 'checkbox' ? 'checkbox' : q.type === 'open' ? 'essay' : q.type,
+        prompt: typeof prompt === 'string' ? prompt.trim() : '',
+        options: Array.isArray(q.options) ? q.options : [],
+        answerKey: q.type === 'matching' ? q.pairs : q.type === 'checkbox' ? q.correctAnswers : q.correctAnswer || '',
+        points: Math.max(0.25, Number(q.points) || 1)
+      };
+    }));
     setActiveTab('create');
     setNotice('Assessment draft imported. Review the questions, select students and save it to the database.');
     setError('');
@@ -300,7 +309,8 @@ export function TeacherExamBuilder({ accessToken, initialTab = 'create', initial
     setBusy(true); setError(''); setNotice('');
     try {
       if (!title.trim() || !subjectId || !scheduledDate || !studentIds.length || !questions.length) throw new Error('Complete the exam title, subject, scheduled date, student selection, and questions.');
-      if (questions.some(q => !q.prompt.trim())) throw new Error('Every question must have a prompt.');
+      const missingPromptIndex = questions.findIndex(q => typeof q.prompt !== 'string' || !q.prompt.trim());
+      if (missingPromptIndex >= 0) throw new Error(`Question ${missingPromptIndex + 1} is missing its question text. Please enter it before saving.`);
       if (questions.some(q => (q.type === 'single_choice' || q.type === 'multiple_choice' || q.type === 'checkbox') && (q.options.filter(Boolean).length < 2))) throw new Error('Each multiple-choice question must have at least two options and a correct answer.');
       const body = { subjectId, title, instructions, durationMinutes, scheduledDate, studentIds,
         questions: questions.map(q => ({ ...q, options: q.type === 'matching' ? (Array.isArray(q.answerKey) ? q.answerKey : []) : q.options.filter((v:any) => typeof v !== 'string' || v.trim()), answerKey: q.type === 'matching' ? null : q.answerKey })), publish };
