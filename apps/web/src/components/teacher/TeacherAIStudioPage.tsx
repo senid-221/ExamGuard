@@ -237,6 +237,10 @@ export function TeacherAIStudioPage({
       if (streamError) throw new Error(streamError);
       if (!examBase || convertedQuestions.length === 0) throw new Error('No questions were converted from this document.');
 
+      const completedExam: ExamDraft = { ...examBase, questions: convertedQuestions };
+      setResultExam(completedExam);
+      if (importOnly) onOpenInBuilder(completedExam);
+
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'Could not import exam document.';
       setError(msg);
