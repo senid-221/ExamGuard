@@ -77,6 +77,7 @@ teacherExamsRouter.post('/drafts', requireAuth, requireRoles('teacher'), async (
       const latest = await client.query(
         `SELECT version, payload FROM exam_builder_drafts
          WHERE institution_id=$1 AND teacher_id=$2 AND draft_id=$3
+           AND coalesce(payload->>'resourceType', '') = ''
          ORDER BY version DESC LIMIT 1`,
         [req.user!.institutionId, req.user!.id, parsed.data.draftId]
       );
