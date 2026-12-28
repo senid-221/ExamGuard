@@ -4202,3 +4202,169 @@ tr:hover td{background:#f8fbff}
 .teacher-portal .teacher-book-row b{font-size:13px!important}
 .teacher-portal .teacher-book-row small{font-size:11px!important}
 @media(max-width:640px){.teacher-portal .gform-card{padding:14px!important}.teacher-portal .gform-top-actions{flex-wrap:wrap}}
+
+
+/* Compact dashboard visual system — aligned with the corrected Teacher Workspace.
+   Scoped to non-teacher dashboards; does not affect exam-taking/kiosk screens. */
+.student-workspace,
+.it-management,
+.admin-workspace,
+.portal:not(.teacher-portal) {
+  font-family: 'Lexend', system-ui, -apple-system, sans-serif !important;
+  color: #0f172a;
+}
+
+.student-workspace,
+.it-management,
+.admin-workspace,
+.portal:not(.teacher-portal) {
+  --dashboard-ink: #0f172a;
+  --dashboard-muted: #64748b;
+  --dashboard-border: #e2e8f0;
+  --dashboard-canvas: #f4f7fb;
+  --dashboard-surface: #ffffff;
+}
+
+.portal:not(.teacher-portal) .portal-content {
+  max-width: 1280px;
+  padding: 24px 28px;
+}
+
+.portal:not(.teacher-portal) .portal-header {
+  height: 60px;
+  padding-inline: 24px;
+  font-family: 'Lexend', system-ui, -apple-system, sans-serif;
+  font-size: 12px;
+}
+
+.portal:not(.teacher-portal) .page-heading {
+  margin: 0 0 18px;
+}
+
+.portal:not(.teacher-portal) .page-heading h1,
+.it-management .it-heading h1,
+.admin-workspace .admin-page-heading h1,
+.student-workspace-content > h1 {
+  margin: 0 !important;
+  color: #0f172a !important;
+  font-size: 20px !important;
+  line-height: 1.25 !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.45px !important;
+}
+
+.portal:not(.teacher-portal) .page-heading p,
+.admin-workspace .admin-page-heading p {
+  display: none !important;
+}
+
+.it-management .it-heading {
+  margin: 0 0 16px !important;
+}
+
+.it-management .it-management-main {
+  max-width: 1280px;
+  padding: 24px 28px !important;
+}
+
+.it-management .it-tabs,
+.admin-workspace .admin-nav-tabs {
+  gap: 4px !important;
+  margin: 0 0 16px !important;
+}
+
+.it-management .it-panel,
+.admin-workspace .admin-content > section,
+.admin-workspace .admin-content .register-card,
+.admin-workspace .admin-content .institution-card {
+  border-radius: 10px !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+}
+
+.it-management .it-panel {
+  padding: 18px !important;
+}
+
+.it-management .it-panel h2,
+.it-management .it-staff-list h3,
+.admin-workspace .admin-toolbar h2,
+.admin-workspace .register-card-heading h2,
+.admin-workspace .institution-card-title h3 {
+  color: #0f172a !important;
+  font-size: 15px !important;
+  line-height: 1.3 !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.2px !important;
+}
+
+.it-management label,
+.admin-workspace label,
+.portal:not(.teacher-portal) .registration-grid label {
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  color: #475569 !important;
+}
+
+.it-management input,
+.it-management select,
+.admin-workspace input,
+.admin-workspace select,
+.admin-workspace textarea {
+  min-height: 38px;
+  border-radius: 7px !important;
+  font-family: 'Lexend', system-ui, -apple-system, sans-serif !important;
+  font-size: 13px !important;
+}
+
+.it-management .it-primary,
+.admin-workspace button,
+.portal:not(.teacher-portal) .registration-grid button {
+  font-family: 'Lexend', system-ui, -apple-system, sans-serif;
+  font-size: 12.5px;
+}
+
+.student-workspace-content {
+  max-width: 1120px !important;
+  padding: 24px clamp(16px, 4vw, 28px) 40px !important;
+}
+
+.student-workspace-content > h1 {
+  margin-bottom: 16px !important;
+}
+
+.student-exam-list {
+  gap: 12px !important;
+}
+
+.student-exam-card {
+  gap: 12px !important;
+  padding: 16px !important;
+  border-radius: 10px !important;
+}
+
+.student-exam-card-body h2 {
+  font-size: 15px !important;
+  line-height: 1.35 !important;
+  font-weight: 600 !important;
+}
+
+.student-exam-card-meta {
+  gap: 8px !important;
+  font-size: 12px !important;
+}
+
+@media (max-width: 760px) {
+  .portal:not(.teacher-portal) .portal-content,
+  .it-management .it-management-main {
+    padding: 18px 14px !important;
+  }
+
+  .portal:not(.teacher-portal) .portal-header {
+    height: 56px;
+    padding-inline: 12px;
+  }
+
+  .it-management .it-panel {
+    padding: 15px !important;
+  }
+}
