@@ -235,19 +235,17 @@ export function LocalProctorMonitor({ attemptId, accessToken, onCameraState }: P
     };
   }, [attemptId, accessToken, onCameraState, reconnectAttempt]);
 
-  return <section className="local-face-monitor" aria-live="polite">
+  return <section className="local-face-monitor eg-proctor-bar" aria-live="polite">
     <div className="local-face-copy">
-      <strong>{cameraReady ? 'Continuous AI-assisted camera monitoring' : 'Camera monitoring — exam locked'}</strong>
+      <strong>{cameraReady ? 'Camera active' : 'Camera disconnected'}</strong>
       <p>{message}</p>
       {teacherRequest && !cameraReady && <div className="notice">
-        <b>Your teacher has requested that you reconnect the exam camera.</b>
-        <p>Confirm below. Your browser may ask you to allow camera access again.</p>
+        <b>Reconnect camera</b>
         <button type="button" className="primary" disabled={responding} onClick={() => void acceptTeacherRequest()}>
-          {responding ? 'Confirming request…' : 'Allow camera reconnect'}
+          {responding ? 'Confirming…' : 'Allow camera'}
         </button>
       </div>}
-      <small>Privacy: face landmarks are processed in this browser. Only event metadata and camera/fullscreen/page-status heartbeats are sent to ExamGuard; no camera frames are uploaded or saved.</small>
     </div>
-    <video ref={videoRef} muted playsInline autoPlay aria-label="Local exam camera preview" />
+    <video ref={videoRef} muted playsInline autoPlay aria-label="Exam camera preview" />
   </section>;
 }
