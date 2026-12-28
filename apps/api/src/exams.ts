@@ -22,6 +22,8 @@ examsRouter.get('/available', requireAuth, requireRoles('student'), async (req, 
        ORDER BY e.starts_at NULLS FIRST, e.title`,
       [req.user!.id, req.user!.institutionId]
     ));
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+    res.setHeader('Pragma', 'no-cache');
     res.json({ exams: result.rows });
   } catch (error) { next(error); }
 });

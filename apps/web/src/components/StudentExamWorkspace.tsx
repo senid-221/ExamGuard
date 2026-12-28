@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BookOpenCheck, Clock3, LogOut } from 'lucide-react';
+import { BookOpenCheck, Clock3, LogOut, RefreshCw } from 'lucide-react';
 import { BrandLogo } from './BrandLogo';
 import { GentelellaStatGrid } from './GentelellaStatGrid';
 import { ExamGuardMonitor } from './ExamGuardMonitor';
@@ -35,6 +35,7 @@ export function StudentExamWorkspace({ accessToken, fullName, pathname, onNaviga
 
   const request = useCallback(async (path: string, method = 'GET', body?: unknown) => {
     const response = await fetch(`${API}/api${path}`, {
+      cache: 'no-store',
       method, headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
       ...(body === undefined ? {} : { body: JSON.stringify(body) })
     });
@@ -43,17 +44,36 @@ export function StudentExamWorkspace({ accessToken, fullName, pathname, onNaviga
     return data;
   }, [accessToken]);
 
-  const loadExams = useCallback(async () => {
-    setLoading(true); setError('');
+  const loadExams = useCallback(async (showLoading = true) => {
+    if (showLoading) setLoading(true);
+    setError('');
     try {
       const [availableData, historyData] = await Promise.all([request('/exams/available'), request('/exams/history')]);
       setExams(availableData.exams || []);
       setHistory(historyData.history || []);
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not load exams.'); }
-    finally { setLoading(false); }
+    finally { if (showLoading) setLoading(false); }
   }, [request]);
 
   useEffect(() => { void loadExams(); }, [loadExams]);
+
+  // Keep the student list current when a teacher publishes an exam while the
+  // student dashboard is already open. Refresh on return to the tab and every
+  // 30 seconds while visible; background refreshes do not replace the page with
+  // a loading state.
+  useEffect(() => {
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === 'visible') void loadExams(false);
+    };
+    window.addEventListener('focus', refreshWhenVisible);
+    document.addEventListener('visibilitychange', refreshWhenVisible);
+    const interval = window.setInterval(refreshWhenVisible, 30_000);
+    return () => {
+      window.removeEventListener('focus', refreshWhenVisible);
+      document.removeEventListener('visibilitychange', refreshWhenVisible);
+      window.clearInterval(interval);
+    };
+  }, [loadExams]);
   const handleTeacherWarning = useCallback((note: string) => setTeacherWarning(note), []);
   const handleTeacherEnded = useCallback((status: string) => {
     setFinished(status === 'voided' ? 'Your teacher ended this examination. Contact your teacher for details.' : 'Your examination has ended.');
@@ -277,6 +297,7 @@ export function StudentExamWorkspace({ accessToken, fullName, pathname, onNaviga
         <span className="eyebrow">{pathname === '/student/exams' ? 'YOUR EXAMINATIONS' : 'STUDENT OVERVIEW'}</span>
         <h1>{pathname === '/student/exams' ? 'My examinations' : 'Welcome, ' + fullName}</h1>
         <p>{pathname === '/student/exams' ? 'Review available examinations and their instructions.' : 'Your examination workspace. Select an exam when your teacher makes it available.'}</p>
+        {!showHistory && !showInstructions && <button type="button" className="text-button" onClick={() => void loadExams()} disabled={loading}><RefreshCw size={15}/> Refresh exams</button>}
         {!showInstructions && <GentelellaStatGrid items={studentSummary} loading={loading} />}
         {error && <div className="error">{error}</div>}{finished && <div className="notice">{finished}</div>}
         {loading ? <p>Loading examinations…</p> : exams.length === 0 ? <div className="student-empty"><BookOpenCheck size={28}/><b>No examinations available</b><span>Your school has not published an exam for you yet.</span></div> : <div className="student-exam-list">{exams.map(exam => <article className="student-exam-card card" key={exam.id}><div className="student-exam-card-icon"><BookOpenCheck/></div><div className="student-exam-card-body"><h2>{exam.title}</h2><p>{exam.instructions || 'Online examination'}</p><span><Clock3 size={14}/> {exam.duration_minutes} minutes</span>{exam.can_start === false && exam.starts_at && <span>Starts {new Date(exam.starts_at).toLocaleString()}</span>}</div><button className="primary" onClick={() => onNavigate('/student/exams/' + exam.id + '/instructions')} disabled={busy || exam.can_start === false || Boolean(exam.attempt_status && exam.attempt_status !== 'in_progress')}>{exam.attempt_status === 'in_progress' ? 'Resume exam' : exam.attempt_status ? 'Completed' : exam.can_start === false ? 'Scheduled' : 'View instructions'}</button></article>)}</div>}
