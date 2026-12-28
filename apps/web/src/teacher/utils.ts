@@ -302,7 +302,7 @@ export function scoreQuizAttempt(
   return { earnedPoints, totalAutoPoints, pendingManualCount, percent, correctByQuestionId };
 }
 
-export function normalizeRawQuestion(raw: Partial<ExamQuestion> & { type?: string }): ExamQuestion {
+export function normalizeRawQuestion(raw: Partial<ExamQuestion> & Record<string, unknown>): ExamQuestion {
   const allowed: QuestionType[] = [
     'mcq',
     'checkbox',
@@ -315,7 +315,7 @@ export function normalizeRawQuestion(raw: Partial<ExamQuestion> & { type?: strin
   const type: QuestionType = allowed.includes(raw.type as QuestionType)
     ? (raw.type as QuestionType)
     : 'open';
-  const base = createEmptyQuestion(type, raw.section || 'Section A');
+  const base = createEmptyQuestion(type, String(raw.section || 'Section A'));
   const options =
     type === 'true_false'
       ? ['True', 'False']
@@ -324,12 +324,21 @@ export function normalizeRawQuestion(raw: Partial<ExamQuestion> & { type?: strin
         : base.options;
   const pairs =
     type === 'matching' && Array.isArray(raw.pairs) && raw.pairs.length > 0
-      ? raw.pairs.map((p) => ({ left: String(p.left ?? ''), right: String(p.right ?? '') }))
+      ? raw.pairs.map((p: any) => ({ left: String(p.left ?? ''), right: String(p.right ?? '') }))
       : base.pairs;
+  const promptCandidates = [
+    raw.prompt, raw.question, raw.questionText, raw.text, raw.statement,
+    raw.stem, raw.instruction, raw.task, raw.description, raw.title
+  ];
+  let prompt = promptCandidates.find((value) => typeof value === 'string' && value.trim()) as string | undefined;
+  if (!prompt && type === 'matching') prompt = 'Match each item in the first column with its correct pair in the second column.';
+  if (!prompt && type === 'fill_blank') prompt = 'Complete the sentence by filling in the blank.';
+  if (!prompt && type === 'true_false') prompt = 'Read the statement and decide whether it is True or False.';
+  if (!prompt && (type === 'mcq' || type === 'checkbox')) prompt = 'Read the question and select the correct answer from the options below.';
   return {
-    id: raw.id || makeId('q'),
+    id: typeof raw.id === 'string' && raw.id ? raw.id : makeId('q'),
     type,
-    prompt: String(raw.prompt ?? '').trim(),
+    prompt: String(prompt ?? '').trim(),
     options,
     correctAnswer: String(raw.correctAnswer ?? ''),
     correctAnswers: Array.isArray(raw.correctAnswers) ? raw.correctAnswers.map((a) => String(a)) : [],
