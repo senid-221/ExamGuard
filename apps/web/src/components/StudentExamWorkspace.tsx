@@ -94,6 +94,9 @@ export function StudentExamWorkspace({
 
   const windowsKioskRequested = shouldUseWindowsKioskAgent(window.location.search);
   const [identityApproved, setIdentityApproved] = useState(!windowsKioskRequested);
+  const [kioskAgentAvailable, setKioskAgentAvailable] = useState(windowsKioskRequested);
+  const [kioskAgentChecked, setKioskAgentChecked] = useState(windowsKioskRequested);
+  const [kioskActivationRequired, setKioskActivationRequired] = useState(windowsKioskRequested);
   const [cameraHealthy, setCameraHealthy] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(() => isDocumentFullscreen());
   const [fsError, setFsError] = useState('');
@@ -236,6 +239,41 @@ export function StudentExamWorkspace({
   const routeExamId = routeMatch?.[1];
   const routeStep = routeMatch?.[2];
 
+  // Detect the enrolled Windows Agent before starting an exam. The Agent is
+  // idle at this point; the student attempt must exist before the API can issue
+  // a signed kiosk lease, so waiting for an egKioskSession URL here would create
+  // a circular launch dependency.
+  useEffect(() => {
+    if (!routeExamId || !['instructions', 'take'].includes(routeStep || '')) return;
+    if (windowsKioskRequested) {
+      setKioskAgentAvailable(true);
+      setKioskAgentChecked(true);
+      setKioskActivationRequired(true);
+      return;
+    }
+
+    let cancelled = false;
+    fetch('http://127.0.0.1:17831/status', { mode: 'cors', cache: 'no-store' })
+      .then((response) => {
+        if (!response.ok) throw new Error('Windows Kiosk Agent unavailable.');
+        return response.json();
+      })
+      .then((device) => {
+        if (cancelled) return;
+        setKioskAgentAvailable(Boolean(device.deviceId));
+      })
+      .catch(() => {
+        if (!cancelled) setKioskAgentAvailable(false);
+      })
+      .finally(() => {
+        if (!cancelled) setKioskAgentChecked(true);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [pathname, routeExamId, routeStep, windowsKioskRequested]);
+
   // Verify Windows Kiosk Agent ONLY when launched with ?egKioskSession=...
   useEffect(() => {
     const sessionId = new URLSearchParams(window.location.search).get('egKioskSession');
@@ -270,13 +308,14 @@ export function StudentExamWorkspace({
   }, []);
 
   const openAttempt = useCallback(
-    async (exam: Exam) => {
+    async (exam: Exam, useWindowsKiosk = windowsKioskRequested || kioskAgentAvailable) => {
       setBusy(true);
       setError('');
       setFinished('');
       setTeacherWarning('');
       seenTeacherActions.current.clear();
-      setIdentityApproved(!windowsKioskRequested);
+      setKioskActivationRequired(useWindowsKiosk);
+      setIdentityApproved(!useWindowsKiosk);
       try {
         const data =
           exam.attempt_id && exam.attempt_status === 'in_progress'
@@ -296,7 +335,7 @@ export function StudentExamWorkspace({
         setBusy(false);
       }
     },
-    [onNavigate, request, windowsKioskRequested]
+    [kioskAgentAvailable, onNavigate, request, windowsKioskRequested]
   );
 
   useEffect(() => {
@@ -310,12 +349,13 @@ export function StudentExamWorkspace({
     ) {
       return;
     }
+    if (!kioskAgentChecked) return;
     if (windowsKioskRequested && !kioskSessionVerified) return;
     if (!securePreflightPassed) return;
     const exam = exams.find((item) => item.id === routeExamId);
     if (exam) {
       setRouteOpeningId(routeExamId);
-      void openAttempt(exam);
+      void openAttempt(exam, windowsKioskRequested || kioskAgentAvailable);
     }
   }, [
     routeStep,
@@ -325,6 +365,8 @@ export function StudentExamWorkspace({
     busy,
     exams,
     routeOpeningId,
+    kioskAgentChecked,
+    kioskAgentAvailable,
     securePreflightPassed,
     kioskSessionVerified,
     windowsKioskRequested,
@@ -357,12 +399,33 @@ export function StudentExamWorkspace({
     setError('');
     setFsError('');
     try {
-      // Request fullscreen directly inside the user click gesture so browsers allow it.
-      const fsResult = await enterExamFullscreen();
-      if (fsResult.entered) {
-        setIsFullscreen(true);
-      } else if (fsResult.error) {
-        setFsError(fsResult.error);
+      // Probe from the explicit Start Exam action as well as the route effect.
+      // On an enrolled PC, skip browser Fullscreen API: the Agent will replace
+      // this managed Edge window with its signed --kiosk fullscreen session.
+      let useWindowsKiosk = windowsKioskRequested || kioskAgentAvailable;
+      if (!useWindowsKiosk) {
+        try {
+          const local = await fetch('http://127.0.0.1:17831/status', { mode: 'cors', cache: 'no-store' });
+          if (local.ok) {
+            const device = await local.json();
+            useWindowsKiosk = Boolean(device.deviceId);
+          }
+        } catch {
+          useWindowsKiosk = false;
+        }
+      }
+      setKioskAgentAvailable(useWindowsKiosk);
+      setKioskAgentChecked(true);
+      setKioskActivationRequired(useWindowsKiosk);
+
+      if (!useWindowsKiosk) {
+        // Request browser fullscreen directly inside the user click gesture.
+        const fsResult = await enterExamFullscreen();
+        if (fsResult.entered) {
+          setIsFullscreen(true);
+        } else if (fsResult.error) {
+          setFsError(fsResult.error);
+        }
       }
 
       if (!navigator.mediaDevices?.getUserMedia) {
@@ -376,10 +439,10 @@ export function StudentExamWorkspace({
 
       // Keep proceeding to /take even if the permission prompt exited fullscreen;
       // the blocking Fullscreen Gate overlay immediately lets the student re-enter with 1 click.
-      setIsFullscreen(isDocumentFullscreen());
+      setIsFullscreen(useWindowsKiosk ? false : isDocumentFullscreen());
       setSecurePreflightPassed(true);
       setRouteOpeningId(exam.id);
-      await openAttempt(exam);
+      await openAttempt(exam, useWindowsKiosk);
     } catch (e) {
       await exitExamFullscreen();
       setIsFullscreen(false);
@@ -490,14 +553,14 @@ export function StudentExamWorkspace({
   const mustShowFullscreenGate =
     Boolean(active) &&
     identityApproved &&
-    !windowsKioskRequested &&
+    !kioskActivationRequired &&
     fullscreenSupported &&
     !isFullscreen;
 
   if (active) {
     return (
       <div className="student-exam-shell">
-        {windowsKioskRequested && (
+        {kioskActivationRequired && (
           <KioskExamActivation
             accessToken={accessToken}
             attemptId={active.attempt.id}
@@ -522,7 +585,7 @@ export function StudentExamWorkspace({
             startedAt={active.attempt.started_at}
             durationMinutes={active.exam.duration_minutes}
             apiBaseUrl={API}
-            windowsKioskActive={windowsKioskRequested}
+            windowsKioskActive={kioskActivationRequired}
             onFullscreenState={handleFullscreenState}
             onFinished={(status) => {
               void exitExamFullscreen();
@@ -534,6 +597,7 @@ export function StudentExamWorkspace({
               setFinished(msg);
               notify(msg, status === 'voided' ? 'warning' : 'success');
               setActive(null);
+              setKioskActivationRequired(false);
               onNavigate('/student/dashboard');
               void loadExams();
             }}
