@@ -1,5 +1,4 @@
 import { Router, type Response } from 'express';
-import { GoogleGenAI } from '@google/genai';
 import mammoth from 'mammoth';
 import { z } from 'zod';
 import { requireAuth, requireRoles } from './auth.js';
@@ -7,7 +6,7 @@ import { requireAuth, requireRoles } from './auth.js';
 export const teacherStudioRouter = Router();
 
 const teacherOnly = [requireAuth, requireRoles('teacher', 'institution_admin')];
-const MODEL = process.env.GEMINI_MODEL?.trim() || 'gemini-helium';
+const MODEL = process.env.OPENAI_MODEL?.trim() || 'gpt-6.3-astra';
 
 const QUESTION_TYPES = [
   'mcq',
@@ -62,29 +61,40 @@ const examJsonSchema = {
   required: ['title', 'questions']
 };
 
-function getAiClient(): GoogleGenAI | null {
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
-  if (!apiKey) return null;
-  return new GoogleGenAI({
-    apiKey,
-    httpOptions: { headers: { 'User-Agent': 'aistudio-build' } }
+type OpenAIInputContent = Record<string, unknown>;
+class OpenAIRequestError extends Error {
+  constructor(public readonly status: number, message: string) { super(message); this.name = 'OpenAIRequestError'; }
+}
+function getOpenAIKey(): string | null { return process.env.OPENAI_API_KEY?.trim() || null; }
+async function createStructuredResponse(input: string | OpenAIInputContent[], instructions: string, schema: Record<string, unknown>): Promise<string> {
+  const apiKey = getOpenAIKey();
+  if (!apiKey) throw new OpenAIRequestError(503, 'OPENAI_API_KEY is not configured.');
+  const response = await fetch('https://api.openai.com/v1/responses', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + apiKey, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ model: MODEL, instructions, input: typeof input === 'string' ? input : [{ role: 'user', content: input }], store: false, text: { format: { type: 'json_schema', name: 'examguard_teacher_studio_output', strict: false, schema } } })
   });
+  const payload = await response.json().catch(() => ({})) as { error?: { message?: string }; output_text?: string; output?: Array<{ content?: Array<{ type?: string; text?: string }> }> };
+  if (!response.ok) throw new OpenAIRequestError(response.status, payload.error?.message || 'OpenAI request failed with status ' + response.status + '.');
+  const outputText = payload.output_text || payload.output?.flatMap(item => item.content || []).filter(item => item.type === 'output_text' && typeof item.text === 'string').map(item => item.text).join('\n');
+  if (!outputText) throw new Error('OpenAI returned no structured output.');
+  return outputText;
 }
 
 function sendAiError(res: Response, error: unknown, fallback: string) {
   const err = error as { status?: number; statusCode?: number; message?: string };
   const status = err?.status || err?.statusCode || 500;
   const rawMessage = err?.message || fallback;
-  if (status === 403 || /PERMISSION_DENIED|API_KEY_INVALID/i.test(rawMessage)) {
+  if (status === 401 || status === 403 || /PERMISSION_DENIED|API_KEY_INVALID|invalid_api_key/i.test(rawMessage)) {
     return res.status(403).json({
       error: 'AI_KEY_INVALID',
-      message: 'Please check the attached API key in Settings > Secrets.'
+      message: 'Please check OPENAI_API_KEY in the API service environment.'
     });
   }
-  if (status === 429 || /RESOURCE_EXHAUSTED|quota/i.test(rawMessage)) {
+  if (status === 429 || /RESOURCE_EXHAUSTED|quota|rate limit/i.test(rawMessage)) {
     return res.status(429).json({
       error: 'AI_QUOTA_EXCEEDED',
-      message: 'AI quota reached. Try again shortly or switch to a billing-enabled key in Settings > Secrets.'
+      message: 'OpenAI API quota or rate limit reached. Check the API project billing and usage limits.'
     });
   }
   return res.status(status >= 400 && status < 600 ? status : 500).json({
@@ -104,7 +114,7 @@ function parseJsonText<T>(raw: string | undefined): T {
 }
 
 teacherStudioRouter.get('/status', ...teacherOnly, (_req, res) => {
-  res.json({ configured: Boolean(process.env.GEMINI_API_KEY?.trim()) });
+  res.json({ configured: Boolean(getOpenAIKey()) });
 });
 
 const generateExamSchema = z.object({
@@ -134,12 +144,8 @@ teacherStudioRouter.post('/generate-exam', ...teacherOnly, async (req, res) => {
   if (!parsed.success) {
     return res.status(400).json({ error: 'INVALID_INPUT', message: 'Check exam parameters and try again.' });
   }
-  const ai = getAiClient();
-  if (!ai) {
-    return res.status(503).json({
-      error: 'AI_KEY_MISSING',
-      message: 'GEMINI_API_KEY is not configured. Attach an API key in Settings > Secrets.'
-    });
+  if (!getOpenAIKey()) {
+    return res.status(503).json({ error: 'AI_KEY_MISSING', message: 'OPENAI_API_KEY is not configured for the API service.' });
   }
 
   const data = parsed.data;
@@ -177,18 +183,8 @@ teacherStudioRouter.post('/generate-exam', ...teacherOnly, async (req, res) => {
   ].filter(Boolean).join('\n');
 
   try {
-    const interaction = await ai.interactions.create({
-      model: MODEL,
-      input: prompt,
-      system_instruction: 'You are an expert school assessment designer. Return strictly valid JSON matching the requested schema.',
-      store: false,
-      response_format: {
-        type: 'text',
-        mime_type: 'application/json',
-        schema: examJsonSchema
-      }
-    });
-    const exam = parseJsonText<Record<string, unknown>>(interaction.output_text);
+    const output = await createStructuredResponse(prompt, 'You are an expert school assessment designer. Return strictly valid JSON matching the requested schema.', examJsonSchema);
+    const exam = parseJsonText<Record<string, unknown>>(output);
     return res.json({ exam });
   } catch (error) {
     return sendAiError(res, error, 'Could not generate examination.');
@@ -210,12 +206,8 @@ teacherStudioRouter.post('/import-exam-document', ...teacherOnly, async (req, re
   if (!parsed.success) {
     return res.status(400).json({ error: 'INVALID_INPUT', message: 'Upload a valid PDF, DOCX, or text document.' });
   }
-  const ai = getAiClient();
-  if (!ai) {
-    return res.status(503).json({
-      error: 'AI_KEY_MISSING',
-      message: 'GEMINI_API_KEY is not configured. Attach an API key in Settings > Secrets.'
-    });
+  if (!getOpenAIKey()) {
+    return res.status(503).json({ error: 'AI_KEY_MISSING', message: 'OPENAI_API_KEY is not configured for the API service.' });
   }
 
   const { fileName, mimeType, base64Data, language, subject, classLevel, notes } = parsed.data;
@@ -244,8 +236,8 @@ teacherStudioRouter.post('/import-exam-document', ...teacherOnly, async (req, re
     let input: string | Array<Record<string, unknown>>;
     if (mimeType === 'application/pdf' || lowerName.endsWith('.pdf')) {
       input = [
-        { type: 'document', mime_type: 'application/pdf', data: cleanBase64 },
-        { type: 'text', text: instructions }
+        { type: 'input_file', filename: fileName, file_data: 'data:application/pdf;base64,' + cleanBase64 },
+        { type: 'input_text', text: instructions }
       ];
     } else if (
       mimeType === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' ||
@@ -271,19 +263,9 @@ teacherStudioRouter.post('/import-exam-document', ...teacherOnly, async (req, re
       });
     }
 
-    const interaction = await ai.interactions.create({
-      model: MODEL,
-      input: input as any,
-      system_instruction: 'You are an expert exam document parser. Extract every question accurately and classify each question type strictly according to the schema.',
-      store: false,
-      response_format: {
-        type: 'text',
-        mime_type: 'application/json',
-        schema: examJsonSchema
-      }
-    });
+    const output = await createStructuredResponse(input, 'You are an expert exam document parser. Extract every question accurately and classify each question type strictly according to the schema.', examJsonSchema);
 
-    const exam = parseJsonText<Record<string, unknown>>(interaction.output_text);
+    const exam = parseJsonText<Record<string, unknown>>(output);
     return res.json({ exam, sourceFile: fileName });
   } catch (error) {
     return sendAiError(res, error, 'Could not parse the uploaded exam document.');
@@ -309,12 +291,8 @@ teacherStudioRouter.post('/refine-question', ...teacherOnly, async (req, res) =>
   if (!parsed.success) {
     return res.status(400).json({ error: 'INVALID_INPUT', message: 'Invalid question refinement request.' });
   }
-  const ai = getAiClient();
-  if (!ai) {
-    return res.status(503).json({
-      error: 'AI_KEY_MISSING',
-      message: 'GEMINI_API_KEY is not configured. Attach an API key in Settings > Secrets.'
-    });
+  if (!getOpenAIKey()) {
+    return res.status(503).json({ error: 'AI_KEY_MISSING', message: 'OPENAI_API_KEY is not configured for the API service.' });
   }
 
   const { action, subject, classLevel, question } = parsed.data;
@@ -329,18 +307,8 @@ teacherStudioRouter.post('/refine-question', ...teacherOnly, async (req, res) =>
   };
 
   try {
-    const interaction = await ai.interactions.create({
-      model: MODEL,
-      input: `${actionMap[action]}\nSubject: ${subject}\nClass: ${classLevel}\nCurrent question JSON:\n${JSON.stringify(question)}`,
-      system_instruction: 'Return a single improved question matching the JSON schema.',
-      store: false,
-      response_format: {
-        type: 'text',
-        mime_type: 'application/json',
-        schema: questionJsonSchema
-      }
-    });
-    const updated = parseJsonText<Record<string, unknown>>(interaction.output_text);
+    const output = await createStructuredResponse([actionMap[action], 'Subject: ' + subject, 'Class: ' + classLevel, 'Current question JSON:', JSON.stringify(question)].join('\n'), 'Return a single improved question matching the JSON schema.', questionJsonSchema);
+    const updated = parseJsonText<Record<string, unknown>>(output);
     return res.json({ question: updated });
   } catch (error) {
     return sendAiError(res, error, 'Could not refine question.');
@@ -379,35 +347,13 @@ teacherStudioRouter.post('/generate-lesson-plan', ...teacherOnly, async (req, re
   if (!parsed.success) {
     return res.status(400).json({ error: 'INVALID_INPUT', message: 'Provide subject, class, and lesson topic.' });
   }
-  const ai = getAiClient();
-  if (!ai) {
-    return res.status(503).json({
-      error: 'AI_KEY_MISSING',
-      message: 'GEMINI_API_KEY is not configured. Attach an API key in Settings > Secrets.'
-    });
+  if (!getOpenAIKey()) {
+    return res.status(503).json({ error: 'AI_KEY_MISSING', message: 'OPENAI_API_KEY is not configured for the API service.' });
   }
   const d = parsed.data;
   try {
-    const interaction = await ai.interactions.create({
-      model: MODEL,
-      input: [
-        `Generate a practical, classroom-ready lesson plan in JSON.`,
-        `Subject: ${d.subject} | Class: ${d.classLevel} | Term: ${d.term} | Duration: ${d.durationMinutes} min`,
-        d.unit ? `Unit: ${d.unit}` : '',
-        `Topic: ${d.topic}`,
-        `Language: ${d.language}`,
-        d.notes ? `Teacher notes: ${d.notes}` : '',
-        `Allocate realistic minute timings inside introduction, development, and conclusion.`
-      ].filter(Boolean).join('\n'),
-      system_instruction: 'You are an experienced school curriculum specialist. Produce clear, concise, actionable lesson plans in valid JSON.',
-      store: false,
-      response_format: {
-        type: 'text',
-        mime_type: 'application/json',
-        schema: lessonPlanJsonSchema
-      }
-    });
-    const plan = parseJsonText<Record<string, unknown>>(interaction.output_text);
+    const output = await createStructuredResponse(['Generate a practical, classroom-ready lesson plan in JSON.', 'Subject: ' + d.subject + ' | Class: ' + d.classLevel + ' | Term: ' + d.term + ' | Duration: ' + d.durationMinutes + ' min', d.unit ? 'Unit: ' + d.unit : '', 'Topic: ' + d.topic, 'Language: ' + d.language, d.notes ? 'Teacher notes: ' + d.notes : '', 'Allocate realistic minute timings inside introduction, development, and conclusion.'].filter(Boolean).join('\n'), 'You are an experienced school curriculum specialist. Produce clear, concise, actionable lesson plans in valid JSON.', lessonPlanJsonSchema);
+    const plan = parseJsonText<Record<string, unknown>>(output);
     return res.json({ plan });
   } catch (error) {
     return sendAiError(res, error, 'Could not generate lesson plan.');
@@ -428,32 +374,13 @@ teacherStudioRouter.post('/generate-quiz', ...teacherOnly, async (req, res) => {
   if (!parsed.success) {
     return res.status(400).json({ error: 'INVALID_INPUT', message: 'Provide subject, class, and topic.' });
   }
-  const ai = getAiClient();
-  if (!ai) {
-    return res.status(503).json({
-      error: 'AI_KEY_MISSING',
-      message: 'GEMINI_API_KEY is not configured. Attach an API key in Settings > Secrets.'
-    });
+  if (!getOpenAIKey()) {
+    return res.status(503).json({ error: 'AI_KEY_MISSING', message: 'OPENAI_API_KEY is not configured for the API service.' });
   }
   const d = parsed.data;
   try {
-    const interaction = await ai.interactions.create({
-      model: MODEL,
-      input: [
-        `Generate a fast formative classroom quiz with ${d.questionCount} questions.`,
-        `Subject: ${d.subject} | Class: ${d.classLevel} | Topic: ${d.topic}`,
-        `Difficulty: ${d.difficulty} | Language: ${d.language}`,
-        `Use a mix of "mcq", "true_false", "fill_blank", and "short_answer". Include exact correctAnswer for every question and brief explanation in rubric.`
-      ].join('\n'),
-      system_instruction: 'Return strictly valid JSON matching the schema.',
-      store: false,
-      response_format: {
-        type: 'text',
-        mime_type: 'application/json',
-        schema: examJsonSchema
-      }
-    });
-    const quiz = parseJsonText<Record<string, unknown>>(interaction.output_text);
+    const output = await createStructuredResponse(['Generate a fast formative classroom quiz with ' + d.questionCount + ' questions.', 'Subject: ' + d.subject + ' | Class: ' + d.classLevel + ' | Topic: ' + d.topic, 'Difficulty: ' + d.difficulty + ' | Language: ' + d.language, 'Use a mix of mcq, true_false, fill_blank, and short_answer. Include exact correctAnswer for every question and brief explanation in rubric.'].join('\n'), 'Return strictly valid JSON matching the schema.', examJsonSchema);
+    const quiz = parseJsonText<Record<string, unknown>>(output);
     return res.json({ quiz });
   } catch (error) {
     return sendAiError(res, error, 'Could not generate quiz.');
@@ -489,33 +416,13 @@ teacherStudioRouter.post('/draft-report', ...teacherOnly, async (req, res) => {
   if (!parsed.success) {
     return res.status(400).json({ error: 'INVALID_INPUT', message: 'Add brief notes before drafting the report.' });
   }
-  const ai = getAiClient();
-  if (!ai) {
-    return res.status(503).json({
-      error: 'AI_KEY_MISSING',
-      message: 'GEMINI_API_KEY is not configured. Attach an API key in Settings > Secrets.'
-    });
+  if (!getOpenAIKey()) {
+    return res.status(503).json({ error: 'AI_KEY_MISSING', message: 'OPENAI_API_KEY is not configured for the API service.' });
   }
   const d = parsed.data;
   try {
-    const interaction = await ai.interactions.create({
-      model: MODEL,
-      input: [
-        `Draft a concise, formal school report for the ${d.recipient}.`,
-        `Type: ${d.reportType} | Subject: ${d.subject || 'General'} | Class: ${d.classLevel || 'All'} | Period: ${d.period || 'Current'}`,
-        d.attendanceRate ? `Attendance rate: ${d.attendanceRate}` : '',
-        d.passRate ? `Pass rate: ${d.passRate}` : '',
-        `Teacher notes:\n${d.notes}`
-      ].filter(Boolean).join('\n'),
-      system_instruction: 'Write concise, factual administrative school reports in JSON format without inventing metrics not supplied by the teacher.',
-      store: false,
-      response_format: {
-        type: 'text',
-        mime_type: 'application/json',
-        schema: reportJsonSchema
-      }
-    });
-    const report = parseJsonText<Record<string, unknown>>(interaction.output_text);
+    const output = await createStructuredResponse(['Draft a concise, formal school report for the ' + d.recipient + '.', 'Type: ' + d.reportType + ' | Subject: ' + (d.subject || 'General') + ' | Class: ' + (d.classLevel || 'All') + ' | Period: ' + (d.period || 'Current'), d.attendanceRate ? 'Attendance rate: ' + d.attendanceRate : '', d.passRate ? 'Pass rate: ' + d.passRate : '', 'Teacher notes:\n' + d.notes].filter(Boolean).join('\n'), 'Write concise, factual administrative school reports in JSON format without inventing metrics not supplied by the teacher.', reportJsonSchema);
+    const report = parseJsonText<Record<string, unknown>>(output);
     return res.json({ report });
   } catch (error) {
     return sendAiError(res, error, 'Could not draft report.');
