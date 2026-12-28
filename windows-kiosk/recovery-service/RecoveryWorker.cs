@@ -15,6 +15,8 @@ public sealed class RecoveryWorker : BackgroundService
     private readonly IWindowsBootTimeProvider _bootTimeProvider;
     private readonly RecoveryEffectiveStateVerifier _effectiveStateVerifier;
     private readonly IRecoverySessionLeaseAcceptanceStore? _leaseAcceptanceStore;
+    private readonly IManagedEdgeProcessBindingStore? _edgeBindingStore;
+    private readonly ManagedEdgeProcessReleaseCoordinator? _edgeReleaseCoordinator;
 
     public RecoveryWorker(
         ILogger<RecoveryWorker> logger,
@@ -31,12 +33,27 @@ public sealed class RecoveryWorker : BackgroundService
         IWindowsBootTimeProvider bootTimeProvider,
         RecoveryEffectiveStateVerifier effectiveStateVerifier,
         IRecoverySessionLeaseAcceptanceStore? leaseAcceptanceStore)
+        : this(logger, transactionStore, bootTimeProvider, effectiveStateVerifier,
+            leaseAcceptanceStore, null, null)
+    {
+    }
+
+    public RecoveryWorker(
+        ILogger<RecoveryWorker> logger,
+        IProtectedRecoveryTransactionStore transactionStore,
+        IWindowsBootTimeProvider bootTimeProvider,
+        RecoveryEffectiveStateVerifier effectiveStateVerifier,
+        IRecoverySessionLeaseAcceptanceStore? leaseAcceptanceStore,
+        IManagedEdgeProcessBindingStore? edgeBindingStore,
+        ManagedEdgeProcessReleaseCoordinator? edgeReleaseCoordinator)
     {
         _logger = logger;
         _transactionStore = transactionStore;
         _bootTimeProvider = bootTimeProvider;
         _effectiveStateVerifier = effectiveStateVerifier;
         _leaseAcceptanceStore = leaseAcceptanceStore;
+        _edgeBindingStore = edgeBindingStore;
+        _edgeReleaseCoordinator = edgeReleaseCoordinator;
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -70,6 +87,7 @@ public sealed class RecoveryWorker : BackgroundService
         }
 
         await InspectAcceptedLeaseDeadlineAsync(manifest, cancellationToken);
+        await TryReleaseManagedEdgeAsync(manifest, cancellationToken);
 
         var journal = await _transactionStore.ReadJournalAsync(manifest.TransactionId, cancellationToken);
         if (journal.Count == 0)
@@ -102,6 +120,55 @@ public sealed class RecoveryWorker : BackgroundService
             manifest.TransactionId, manifest.DeviceId, manifest.SessionId, latest.State, latest.Sequence);
     }
 
+
+    private async Task TryReleaseManagedEdgeAsync(
+        RecoveryTransactionManifest manifest, CancellationToken cancellationToken)
+    {
+        if (_edgeBindingStore is null || _edgeReleaseCoordinator is null)
+            return;
+
+        var record = await _edgeBindingStore.ReadAsync(cancellationToken);
+        if (record is null)
+            return;
+
+        if (record.TransactionId != manifest.TransactionId ||
+            record.DeviceId != manifest.DeviceId ||
+            record.SessionId != manifest.SessionId ||
+            record.AttemptId != manifest.AttemptId ||
+            record.BaselineSha256 != manifest.BaselineSha256)
+        {
+            _logger.LogCritical(
+                "Managed Edge binding does not match the active recovery transaction; release was refused. TransactionId={TransactionId}; BindingTransactionId={BindingTransactionId}.",
+                manifest.TransactionId, record.TransactionId);
+            return;
+        }
+
+        var result = await _edgeReleaseCoordinator.CloseAsync(record.Binding, cancellationToken);
+        switch (result.Status)
+        {
+            case ManagedEdgeProcessReleaseStatus.Terminated:
+                _logger.LogInformation(
+                    "The exact ExamGuard-managed Edge process was closed after verified release authorization. TransactionId={TransactionId}; ProcessId={ProcessId}.",
+                    manifest.TransactionId, record.Binding.ProcessId);
+                break;
+            case ManagedEdgeProcessReleaseStatus.ProcessNotFound:
+                _logger.LogInformation(
+                    "The previously bound ExamGuard Edge process is already absent. TransactionId={TransactionId}; ProcessId={ProcessId}.",
+                    manifest.TransactionId, record.Binding.ProcessId);
+                break;
+            case ManagedEdgeProcessReleaseStatus.ReleaseNotAuthorized:
+                _logger.LogDebug(
+                    "Managed Edge remains active because no signed release intent or expired accepted lease is present. TransactionId={TransactionId}.",
+                    manifest.TransactionId);
+                break;
+            default:
+                _logger.LogWarning(
+                    "Managed Edge release was refused or failed closed. TransactionId={TransactionId}; Status={Status}; Reason={Reason}.",
+                    manifest.TransactionId, result.Status, result.Reason);
+                break;
+        }
+    }
+
     private async Task InspectAcceptedLeaseDeadlineAsync(
         RecoveryTransactionManifest manifest, CancellationToken cancellationToken)
     {
@@ -124,8 +191,8 @@ public sealed class RecoveryWorker : BackgroundService
         var remaining = accepted.DeadlineUtc - DateTimeOffset.UtcNow;
         if (remaining <= TimeSpan.Zero)
         {
-            _logger.LogCritical(
-                "Accepted kiosk session deadline has elapsed. TransactionId={TransactionId}; SessionId={SessionId}; AttemptId={AttemptId}. This observer does not terminate Edge or restore Windows policy; an independently verified release workflow is still required.",
+            _logger.LogWarning(
+                "Accepted kiosk session deadline has elapsed. The managed Edge release coordinator will close only the exact process binding if all transaction evidence matches. Windows policy restoration remains separately gated. TransactionId={TransactionId}; SessionId={SessionId}; AttemptId={AttemptId}.",
                 manifest.TransactionId, manifest.SessionId, manifest.AttemptId);
         }
         else

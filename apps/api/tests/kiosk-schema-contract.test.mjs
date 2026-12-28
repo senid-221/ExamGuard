@@ -135,6 +135,7 @@ test('Windows Agent requires LocalSystem manifest-bound lease verification befor
   const acceptance = await read('../../../windows-kiosk/recovery-service/RecoverySessionLeaseAcceptanceService.cs');
   const durableStore = await read('../../../windows-kiosk/recovery-service/RecoverySessionLeaseAcceptanceStore.cs');
   const worker = await read('../../../windows-kiosk/recovery-service/RecoveryWorker.cs');
+  const releaseGate = await read('../../../windows-kiosk/recovery-service/VerifiedManagedEdgeReleaseGate.cs');
   assert.ok(agent.includes("'ExamGuard.SessionLease.v1'"));
   assert.ok(agent.includes('Invoke-SessionLeaseVerifier $session.lease'));
   assert.ok(agent.includes('$reply.durable -ne $true'));
@@ -145,7 +146,11 @@ test('Windows Agent requires LocalSystem manifest-bound lease verification befor
   assert.ok(durableStore.includes('AtomicWriteAsync'));
   assert.ok(durableStore.includes('A replayed or out-of-order session lease'));
   assert.ok(worker.includes('InspectAcceptedLeaseDeadlineAsync'));
-  assert.ok(worker.includes('does not terminate Edge or restore Windows policy'));
+  assert.ok(worker.includes('TryReleaseManagedEdgeAsync'));
+  assert.ok(worker.includes('Windows policy restoration remains separately gated'));
+  assert.ok(releaseGate.includes('"ReleaseRequested" or "EmergencyReleaseRequested" or "Restoring"'));
+  assert.ok(releaseGate.includes('acceptedLease.DeadlineUtc <= DateTimeOffset.UtcNow'));
+  assert.ok(releaseGate.includes('_bindings.ReadAsync'));
 });
 
 test('Windows agent relays only bounded signed prepare envelopes to the restricted LocalSystem broker', async () => {
