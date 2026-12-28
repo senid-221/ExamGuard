@@ -26,7 +26,6 @@ export function TeacherExamBuilder({ accessToken, initialTab = 'create', initial
   const [startsAt, setStartsAt] = useState('');
   const [endsAt, setEndsAt] = useState('');
   const [questions, setQuestions] = useState<Question[]>([blankQuestion()]);
-  const [aiJson, setAiJson] = useState('');
   const [exams, setExams] = useState<any[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -210,20 +209,6 @@ export function TeacherExamBuilder({ accessToken, initialTab = 'create', initial
     notify(`Question ${questionIndex + 1} deleted`, 'success');
   }
 
-  function importAiDraft() {
-    try {
-      const parsed = JSON.parse(aiJson);
-      const raw = Array.isArray(parsed) ? parsed : parsed.questions;
-      if (!Array.isArray(raw) || !raw.length) throw new Error('No questions were found in the AI draft.');
-      const imported: Question[] = raw.map((q: any) => {
-        const type = q.type === 'multiple_choice' ? 'single_choice' : ['single_choice','true_false','short_answer','essay'].includes(q.type) ? q.type : 'short_answer';
-        return { type, prompt: String(q.question ?? q.prompt ?? ''), options: Array.isArray(q.options) ? q.options.map(String) : [],
-          answerKey: q.correctAnswer ?? q.modelAnswer ?? '', points: Math.max(0.25, Number(q.points) || 1) };
-      });
-      if (imported.some(q => q.prompt.trim().length < 3)) throw new Error('The AI draft contains an incomplete question.');
-      setQuestions(imported); setNotice('AI questions imported. Review them before saving.'); notify('AI questions imported', 'success');
-    } catch(e) { const message = e instanceof Error ? e.message : 'AI draft format is invalid.'; setError(message); notify(message, 'error'); }
-  }
   async function publishExisting(exam: any) {
     const ok = await confirm({ title: `Do you want to publish "${exam.title}" now?`, message: 'It will become available to its assigned students when the exam schedule allows.', confirmLabel: 'Yes, publish', cancelLabel: 'Cancel', tone: 'primary' });
     if (!ok) return;
@@ -273,7 +258,7 @@ export function TeacherExamBuilder({ accessToken, initialTab = 'create', initial
   const roots = classes.filter(c => !c.parentId);
   return <section className="dashboard-module teacher-exam-builder gform-shell">
     <div className="gform-topbar"><div className="gform-brand"><span className="gform-brand-mark"><BrandLogo size="sm"/></span><div><b>ExamGuard Exam Builder</b><small>Create, review and publish examinations</small></div></div><div className="gform-top-actions"><span className="gform-save-state" aria-live="polite">{saveState === 'saving' ? 'Saving…' : saveState === 'saved' ? 'All changes saved' : saveState === 'error' ? 'Autosave failed — retrying on edit' : 'Changes save automatically'}{savedVersion ? ' · v' + savedVersion : ''}</span><button type="button" className="text-button" onClick={() => void loadVersions().catch(e => setError(e instanceof Error ? e.message : 'Could not load history.'))}>Version history</button><button type="button" className="primary" disabled={busy} onClick={()=>void save(false)}><Save size={16}/> Save draft</button><button type="button" className="primary gform-publish" disabled={busy} onClick={()=>void save(true)}>{busy ? <RefreshCw size={16} className="teacher-action-spin"/> : <Send size={16}/>} {busy ? 'Publishing…' : 'Publish'}</button></div></div>
-    <div className="module-heading gform-intro"><div className="module-heading-copy"><h2>Build an examination</h2><p>Start with the AI assistant to create a curriculum-aligned exam, approve its blueprint, then review and edit every question before publishing.</p></div></div>
+    <div className="module-heading gform-intro"><div className="module-heading-copy"><h2>Build an examination</h2><p>Create and manage examination questions here. To generate a draft with AI, use the dedicated AI Studio.</p></div></div>
     {error && <div className="error">{error}</div>}{notice && <div className="notice">{notice}</div>}
     {showVersions && <div className="gform-card gform-version-history"><div className="gform-section-label"><div><b>Version history</b><small>Restore an earlier autosaved version.</small></div><button type="button" className="text-button" onClick={() => setShowVersions(false)}>Close</button></div>{versions.length ? versions.map(v => <div className="teacher-book-row" key={v.version}><span><b>Version {v.version}</b><small>{new Date(v.createdAt).toLocaleString()}</small></span><button type="button" className="text-button" onClick={() => void restoreVersion(v.payload)}>Restore</button></div>) : <p className="muted">No saved versions yet.</p>}</div>}
     
@@ -285,7 +270,6 @@ export function TeacherExamBuilder({ accessToken, initialTab = 'create', initial
       {q.type==='true_false' && <label className="gform-answer-key"><span>Correct answer</span><select value={String(q.answerKey ?? '')} onChange={e=>updateQuestion(i,{answerKey:e.target.value})}><option value="">Choose answer</option><option value="true">True</option><option value="false">False</option></select></label>}
       {(q.type==='short_answer'||q.type==='essay') && <div className="gform-response-preview">{q.type==='essay'?'Long answer text':'Short answer text'}<span>........................................................................</span></div>}</div><aside className="gform-question-tools"><label><span>Points</span><input type="number" min={0.25} step={0.25} value={q.points} onChange={e=>updateQuestion(i,{points:Number(e.target.value)})}/></label><button type="button" className="gform-icon-button" title="Duplicate question" onClick={()=>setQuestions(old=>[...old.slice(0,i+1),{...q,options:[...q.options]},...old.slice(i+1)])}><Plus size={16}/><small>Duplicate</small></button><button type="button" className="gform-icon-button gform-delete" title="Delete question" disabled={questions.length===1} onClick={()=>void removeQuestion(i)}><Trash2 size={16}/><small>Delete</small></button></aside></div></article>)}
       <div className="gform-card gform-assignment-card"><div><b>Assign this exam</b><p>Select the classes and students who should receive it.</p></div><div className="teacher-class-grid">{roots.map(root=><label className="teacher-class-option" key={root.id}><input type="checkbox" checked={classIds.includes(root.id)} onChange={e=>{setClassIds(old=>e.target.checked?[...old,root.id]:old.filter(x=>x!==root.id));setStudents([]);setStudentIds([]);}}/><span className="teacher-class-copy"><b>{root.name}</b></span></label>)}</div><button type="button" className="primary" disabled={busy || !classIds.length} onClick={()=>void loadStudents()}>{busy?<RefreshCw size={16}/> : <ClipboardList size={16}/>} Load students</button>{students.length>0&&<div className="gform-student-list">{students.map(s=><label className="teacher-student-option" key={s.id}><input type="checkbox" checked={studentIds.includes(s.id)} onChange={e=>setStudentIds(old=>e.target.checked?[...old,s.id]:old.filter(x=>x!==s.id))}/><span><b>{s.fullName}</b><small>{s.sdmsCode || ''}</small></span></label>)}</div>}</div>
-      <div className="gform-card gform-ai-card"><div><b>Import questions from AI</b><p>Paste the AI-generated JSON draft. Review every question and answer before saving.</p></div><textarea rows={5} value={aiJson} onChange={e=>setAiJson(e.target.value)} placeholder='Paste AI JSON draft here…'/><button type="button" className="text-button" onClick={importAiDraft} disabled={!aiJson.trim()}><RefreshCw size={16}/> Import AI questions</button></div>
       <div className="gform-bottom-actions"><button type="button" className="primary" disabled={busy} onClick={()=>void save(false)}><Save size={16}/> Save as draft</button><button type="button" className="primary gform-publish" disabled={busy} onClick={()=>void save(true)}>{busy ? <RefreshCw size={16} className="teacher-action-spin"/> : <Send size={16}/>} {busy ? 'Publishing…' : 'Publish exam'}</button></div>
     </div>}
     {activeTab !== 'create' && <div className="teacher-class-picker"><h3>{activeTab === 'published' ? 'Published Exams' : 'My Exams'}</h3>{exams.filter(ex => activeTab === 'published' ? ex.status === 'published' : true).map(ex=><div className="teacher-book-row" key={ex.id}><div><b>{ex.title}</b><small>{ex.status === 'published' ? 'Published' : 'Draft'} · {ex.questionCount} questions · {ex.assignedStudents} assigned · {ex.attemptedStudents || 0} started · {ex.submittedStudents || 0} submitted</small></div><span>{ex.durationMinutes} min</span>{ex.status === 'draft' && <button type="button" className="primary" disabled={busy} onClick={() => void publishExisting(ex)}>{busy ? <RefreshCw size={14} className="teacher-action-spin"/> : <Send size={14}/>} {busy ? 'Publishing…' : 'Publish'}</button>}</div>)}{!exams.filter(ex => activeTab === 'published' ? ex.status === 'published' : true).length&&<p className="muted">{activeTab === 'published' ? 'No published exams yet.' : 'No exams created yet.'}</p>}</div>}
