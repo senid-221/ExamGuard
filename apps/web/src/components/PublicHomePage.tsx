@@ -75,7 +75,6 @@ export function PublicHomePage() {
 export function PortalLoginPage() {
   return (
     <main className="eg-purdue-home">
-      <div className="site-navigation"><div className="container nav-inner"><a className="site-logo" href="/"><BrandLogo size="lg"/></a><a className="header-btn" href="/">Home</a></div></div>
       <section className="portal-home">
         <div className="container">
           <div className="section-title"><h4>EXAMGUARD ACCESS</h4><h1>Choose your ExamGuard portal.</h1><p>Sign in through the workspace that matches your role.</p></div>
