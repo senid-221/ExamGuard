@@ -94,7 +94,7 @@ export function StudentExamWorkspace({
   const seenTeacherActions = useRef<Set<string>>(new Set());
 
   const windowsKioskRequested = shouldUseWindowsKioskAgent(window.location.search);
-  const [identityApproved, setIdentityApproved] = useState(!windowsKioskRequested);
+  const [identityApproved, setIdentityApproved] = useState(false);
   const [kioskAgentAvailable, setKioskAgentAvailable] = useState(windowsKioskRequested);
   const [kioskAgentChecked, setKioskAgentChecked] = useState(windowsKioskRequested);
   const [kioskActivationRequired, setKioskActivationRequired] = useState(windowsKioskRequested);
@@ -317,12 +317,11 @@ export function StudentExamWorkspace({
       setTeacherWarning('');
       seenTeacherActions.current.clear();
       setKioskActivationRequired(useWindowsKiosk);
-      setIdentityApproved(!useWindowsKiosk);
+      setIdentityApproved(false);
       try {
-        const data =
-          exam.attempt_id && exam.attempt_status === 'in_progress'
-            ? await request(`/exams/attempts/${exam.attempt_id}`)
-            : await request(`/exams/${exam.id}/start`, 'POST', {});
+        // Reserve/reuse the attempt first. Questions are fetched only after
+        // the teacher has approved the student's SDMS identity review.
+        const data = await request(`/exams/${exam.id}/start`, 'POST', {});
         const nextExam: Exam = data.exam || exam;
         setActive({ exam: nextExam, attempt: data.attempt, questions: data.questions });
         onNavigate('/student/exams/' + exam.id + '/take');
@@ -562,17 +561,36 @@ export function StudentExamWorkspace({
   if (active) {
     return (
       <div className="student-exam-shell">
-        {kioskActivationRequired && !identityApproved && identityReviewPending && (
+        {!identityApproved && identityReviewPending && (
           <div className="notice" role="status">Identity check submitted. Waiting for your teacher to confirm.</div>
         )}
 
-        {kioskActivationRequired && !identityApproved && (
+        {!identityApproved && (
           <LocalFaceMatch
             accessToken={accessToken}
             attemptId={active.attempt.id}
             onReviewPending={setIdentityReviewPending}
-            onApproved={(startedAt) => {
+            onApproved={async (startedAt) => {
               setIdentityReviewPending(false);
+              if (!kioskActivationRequired) {
+                try {
+                  const data = await request('/exams/attempts/' + active.attempt.id);
+                  setActive((current) => current ? {
+                    ...current,
+                    attempt: data.attempt,
+                    questions: data.questions || []
+                  } : current);
+                  const initial: Record<string, unknown> = {};
+                  for (const q of data.questions as Question[]) {
+                    if (q.answer !== null && q.answer !== undefined) initial[q.id] = q.answer;
+                  }
+                  setAnswers(initial);
+                  setIdentityApproved(true);
+                } catch (e) {
+                  setError(e instanceof Error ? e.message : 'Could not load approved exam questions.');
+                }
+                return;
+              }
               setActive((current) => current ? {
                 ...current,
                 attempt: { ...current.attempt, started_at: startedAt }
@@ -673,7 +691,7 @@ export function StudentExamWorkspace({
             </div>
           )}
           {!identityApproved ? (
-            <div className="notice">Starting kiosk session…</div>
+            <div className="notice">Waiting for teacher identity confirmation…</div>
           ) : !cameraHealthy ? (
             <div className="notice">Reconnect your camera to continue.</div>
           ) : (
