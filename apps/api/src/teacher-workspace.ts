@@ -294,6 +294,7 @@ teacherWorkspaceRouter.get('/students/:studentId', requireAuth, requireRoles('te
                 count(a.id) FILTER (WHERE a.status IN ('submitted','auto_submitted','graded'))::int AS submitted,
                 count(a.id) FILTER (WHERE a.status='auto_submitted')::int AS auto_submitted,
                 count(a.id) FILTER (WHERE a.status='graded')::int AS graded,
+                count(*) FILTER (WHERE a.id IS NULL)::int AS missed,
                 COALESCE(avg(a.score / NULLIF(e.total_points,0) * 100)
                   FILTER (WHERE a.score IS NOT NULL AND e.total_points>0),0)::numeric(6,2) AS "averagePercent"
          FROM exam_assignments ea JOIN examinations e ON e.id=ea.exam_id
