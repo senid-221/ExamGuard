@@ -42,6 +42,15 @@ examSecurityRouter.post('/attempts/:attemptId/violations', requireAuth, requireR
     const params=attemptParams.safeParse(req.params), body=violationBody.safeParse(req.body);
     if(!params.success || !body.success) return res.status(400).json({error:'INVALID_INPUT'});
     const result=await withTenant(req.user!.institutionId!, async client => {
+      // Integrity signals are accepted only after the teacher has approved the
+      // identity review. Otherwise a student could trigger a lockout before the
+      // exam has actually started.
+      const identity=await client.query(
+        `SELECT status FROM student_identity_match_reviews
+         WHERE attempt_id=$1 AND student_id=$2 AND institution_id=$3`,
+        [params.data.attemptId,req.user!.id,req.user!.institutionId]
+      );
+      if(identity.rows[0]?.status!=='approved') return {error:'IDENTITY_APPROVAL_REQUIRED'};
       const timing=await finalizeIfExpired(client,params.data.attemptId,req.user!.id,req.user!.institutionId!);
       if(timing.finished) return { ...timing, warning:false, violations:0 };
       const previous=await client.query(
