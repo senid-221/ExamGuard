@@ -9,14 +9,13 @@ import {
   Folder,
   GraduationCap,
   LoaderCircle,
-  LogOut,
   Plus,
   Search,
   Upload,
   UserPlus,
   UserRound
 } from 'lucide-react';
-import { BrandLogo } from './BrandLogo';
+import { RoleDashboardShell } from './RoleDashboardShell';
 import { GentelellaStatGrid } from './GentelellaStatGrid';
 import { useTeacherFeedback } from './teacher/TeacherFeedbackContext';
 
@@ -58,7 +57,7 @@ export function ITTeacherManagement({
   onNavigate,
   onLogout
 }: Props) {
-  const { confirm, notify } = useTeacherFeedback();
+  const { notify } = useTeacherFeedback();
   const [classes, setClasses] = useState<ClassItem[]>([]);
   const [staff, setStaff] = useState<Array<{ id: string; fullName: string; email: string }>>([]);
   const [students, setStudents] = useState<Student[]>([]);
@@ -410,16 +409,6 @@ export function ITTeacherManagement({
     }
   }
 
-  async function handleLogoutClick() {
-    const ok = await confirm({
-      title: 'Do you want to sign out?',
-      confirmLabel: 'Sign out',
-      cancelLabel: 'Cancel',
-      tone: 'danger'
-    });
-    if (ok) onLogout();
-  }
-
   const visibleStudents = students.filter((s) =>
     (s.fullName + ' ' + s.sdmsCode).toLowerCase().includes(query.toLowerCase())
   );
@@ -442,17 +431,28 @@ export function ITTeacherManagement({
 
   return (
     <div className="it-management eg-gentelella-dashboard">
-      <header className="it-management-header">
-        <BrandLogo size="sm" />
-        <div className="it-user">
-          <span>{fullName}</span>
-          <button onClick={() => void handleLogoutClick()}>
-            <LogOut size={15} /> Sign out
-          </button>
-        </div>
-      </header>
-
-      <main className="it-management-main">
+      <RoleDashboardShell
+        roleLabel="IT Teacher"
+        fullName={fullName}
+        title={teachers ? 'Teachers' : subjectsPage ? 'Subjects' : 'Classes'}
+        navigation={[
+          { id: 'classes', label: 'Classes & Students', icon: Folder },
+          { id: 'subjects', label: 'Subjects', icon: BookOpen },
+          { id: 'teachers', label: 'Teacher Accounts', icon: GraduationCap }
+        ]}
+        activeItem={teachers ? 'teachers' : subjectsPage ? 'subjects' : 'classes'}
+        onNavigate={(id) => {
+          if (id === 'classes') {
+            setChosen(null);
+            setSelected(null);
+            onNavigate('/it-teacher/dashboard');
+          } else {
+            onNavigate(id === 'subjects' ? '/it-teacher/subjects' : '/it-teacher/staff');
+          }
+        }}
+        onLogout={onLogout}
+      >
+      <div className="it-management-main">
         <div className="it-heading">
           <h1>{teachers ? 'Teachers' : subjectsPage ? 'Subjects' : 'Classes'}</h1>
         </div>
@@ -461,31 +461,6 @@ export function ITTeacherManagement({
           items={summaryItems}
           loading={loading && !teachers && !subjectsPage}
         />
-
-        <nav className="it-tabs" aria-label="IT Teacher sections">
-          <button
-            className={!teachers && !subjectsPage ? 'active' : ''}
-            onClick={() => {
-              setChosen(null);
-              setSelected(null);
-              onNavigate('/it-teacher/dashboard');
-            }}
-          >
-            <Folder size={15} /> Classes
-          </button>
-          <button
-            className={subjectsPage ? 'active' : ''}
-            onClick={() => onNavigate('/it-teacher/subjects')}
-          >
-            <BookOpen size={15} /> Subjects
-          </button>
-          <button
-            className={teachers ? 'active' : ''}
-            onClick={() => onNavigate('/it-teacher/staff')}
-          >
-            <GraduationCap size={15} /> Teachers
-          </button>
-        </nav>
 
         {error && <div className="it-alert error">{error}</div>}
         {notice && <div className="it-alert success">{notice}</div>}
@@ -1012,7 +987,8 @@ export function ITTeacherManagement({
             )}
           </>
         )}
-      </main>
+      </div>
+      </RoleDashboardShell>
     </div>
   );
 }
