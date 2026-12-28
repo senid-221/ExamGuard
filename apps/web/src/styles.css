@@ -4758,32 +4758,36 @@ tr:hover td{background:#f8fbff}
   }
 }
 
-/* Exam Builder actions: align both buttons together on the right. */
+/* Exam Builder actions: keep the two actions separated on desktop and mobile.
+   Explicitly override the older mobile rule that makes every section button 100% wide. */
 .teacher-portal .teacher-exam-builder .gform-section-label .gform-question-actions{
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  gap:16px;
-  flex:1 1 auto;
-  min-width:0;
-  width:100%;
+  display:flex !important;
+  flex-direction:row !important;
+  align-items:center !important;
+  justify-content:space-between !important;
+  gap:16px !important;
+  flex:1 1 auto !important;
+  width:100% !important;
+  min-width:0 !important;
+  box-sizing:border-box !important;
 }
-.teacher-portal .teacher-exam-builder .gform-question-actions .gform-import-button,
-.teacher-portal .teacher-exam-builder .gform-question-actions .gform-add-question-button{
-  display:inline-flex;
-  align-items:center;
-  justify-content:center;
-  gap:6px;
-  flex:0 0 auto;
-  width:auto;
-  min-width:0;
-  max-width:100%;
-  white-space:nowrap;
-  position:static;
-  margin:0;
-  transform:none;
+.teacher-portal .teacher-exam-builder .gform-section-label .gform-question-actions > button.gform-add-question-button,
+.teacher-portal .teacher-exam-builder .gform-section-label .gform-question-actions > button.gform-import-button{
+  display:inline-flex !important;
+  align-items:center !important;
+  justify-content:center !important;
+  flex:0 0 auto !important;
+  width:auto !important;
+  min-width:0 !important;
+  max-width:100% !important;
+  white-space:nowrap !important;
+  position:static !important;
+  margin:0 !important;
+  transform:none !important;
 }
-.teacher-portal .teacher-exam-builder .gform-question-actions .gform-import-button{
+.teacher-portal .teacher-exam-builder .gform-section-label .gform-question-actions > button.gform-add-question-button{order:1}
+.teacher-portal .teacher-exam-builder .gform-section-label .gform-question-actions > button.gform-import-button{
+  order:2;
   min-height:32px;
   padding:5px 10px;
   font-size:11px;
@@ -4792,18 +4796,12 @@ tr:hover td{background:#f8fbff}
 }
 @media(max-width:640px){
   .teacher-portal .teacher-exam-builder .gform-section-label:has(.gform-question-actions){
-    align-items:stretch;
-    flex-wrap:wrap;
+    align-items:stretch !important;
+    flex-wrap:wrap !important;
   }
   .teacher-portal .teacher-exam-builder .gform-section-label .gform-question-actions{
-    display:flex;
-    position:static;
-    flex:0 0 100%;
-    width:100%;
-    min-width:0;
-    box-sizing:border-box;
-    align-items:center;
-    justify-content:space-between;
-    gap:16px;
+    flex:0 0 100% !important;
+    width:100% !important;
+    justify-content:space-between !important;
   }
 }
