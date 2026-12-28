@@ -26,7 +26,7 @@ test('student available exams are teacher-started, assigned, and not cacheable',
 
   const start = exams.slice(exams.indexOf("examsRouter.post('/:examId/start'"), exams.indexOf("examsRouter.get('/attempts/:attemptId'"));
   assert.match(start, /status='in_progress'/);
-  assert.match(start, /starts_at IS NULL OR starts_at <= now()/);
+  assert.doesNotMatch(start, /starts_at|ends_at/);
   assert.match(start, /EXISTS \(SELECT 1 FROM exam_assignments ea WHERE ea\.exam_id=examinations\.id AND ea\.student_id=\$3 AND ea\.institution_id=\$2\)/);
 });
 
