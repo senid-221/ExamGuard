@@ -328,6 +328,7 @@ teacherStudioRouter.post('/import-exam-document', ...teacherOnly, async (req, re
       send({
         type: 'question',
         index: index + 1,
+        sourceText,
         question: {
           ...question,
           prompt: finalPrompt,
