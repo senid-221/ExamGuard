@@ -1308,15 +1308,15 @@
 
 
 
-/* Desktop: anchor the inset photo card from the right edge so it stays
-   inside the hero photo area and clear of the Start Exam / Login actions. */
+/* Desktop: keep the inset photo card in the lower-right corner of the
+   student-photo area. It must not intrude into the left-side action buttons. */
 @media (min-width: 901px) {
   .eg-reference-inset {
     left: auto;
-    right: 5.3%;
-    top: clamp(230px, 32vh, 310px);
+    right: 3.5%;
+    top: clamp(285px, 39vh, 365px);
     bottom: auto;
-    width: 32%;
-    height: clamp(170px, 22vh, 220px);
+    width: 30%;
+    height: clamp(165px, 20vh, 205px);
   }
 }
