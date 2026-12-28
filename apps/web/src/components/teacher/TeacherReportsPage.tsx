@@ -52,7 +52,7 @@ export function TeacherReportsPage({
   accessToken: string;
   teacherName: string;
   reports: SchoolReport[];
-  onSaveReports: (next: SchoolReport[]) => void;
+  onSaveReports: (next: SchoolReport[]) => Promise<void>;
 }) {
   const [selectedId, setSelectedId] = useState<string>(reports[0]?.id ?? '');
   const [draft, setDraft] = useState<SchoolReport>(() => reports[0] ?? createBlankReport());
@@ -113,17 +113,27 @@ export function TeacherReportsPage({
     };
     const exists = reports.some((x) => x.id === next.id);
     const list = exists ? reports.map((x) => (x.id === next.id ? next : x)) : [next, ...reports];
-    onSaveReports(list);
-    setDraft(next);
-    setSelectedId(next.id);
-    const msg =
-      statusOverride === 'submitted'
-        ? draft.status === 'submitted'
-          ? `Report updated for ${next.recipient}`
-          : `Submitted to ${next.recipient}`
-        : 'Report draft saved';
-    setFeedback({ kind: 'success', text: msg });
-    notify(msg, 'success');
+    setBusy(true);
+    setFeedback(null);
+    try {
+      await onSaveReports(list);
+      setDraft(next);
+      setSelectedId(next.id);
+      const msg =
+        statusOverride === 'submitted'
+          ? draft.status === 'submitted'
+            ? `Report updated for ${next.recipient}`
+            : `Submitted to ${next.recipient}`
+          : 'Report draft saved';
+      setFeedback({ kind: 'success', text: msg });
+      notify(msg, 'success');
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : 'Could not save report to the database.';
+      setFeedback({ kind: 'error', text: msg });
+      notify(msg, 'error');
+    } finally {
+      setBusy(false);
+    }
   };
 
   const deleteReport = async () => {
@@ -136,16 +146,25 @@ export function TeacherReportsPage({
     if (!ok) return;
     const deletedTitle = draft.title || 'Report';
     const list = reports.filter((x) => x.id !== draft.id);
-    onSaveReports(list);
-    if (list[0]) selectReport(list[0]);
-    else {
-      const fresh = createBlankReport();
-      setSelectedId(fresh.id);
-      setDraft(fresh);
-      setView('edit');
-      setFeedback(null);
+    setBusy(true);
+    try {
+      await onSaveReports(list);
+      if (list[0]) selectReport(list[0]);
+      else {
+        const fresh = createBlankReport();
+        setSelectedId(fresh.id);
+        setDraft(fresh);
+        setView('edit');
+        setFeedback(null);
+      }
+      notify(`Deleted "${deletedTitle}"`, 'success');
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : 'Could not delete report from the database.';
+      setFeedback({ kind: 'error', text: msg });
+      notify(msg, 'error');
+    } finally {
+      setBusy(false);
     }
-    notify(`Deleted "${deletedTitle}"`, 'success');
   };
 
   const draftWithAI = async () => {
