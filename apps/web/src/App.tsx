@@ -16,6 +16,7 @@ import { InstitutionRegistrationPage, PlatformAdminDashboard, InstitutionAdminDa
 import { ITTeacherManagement } from './components/ITTeacherManagement';
 import { TeacherBookLibrary } from './components/TeacherBookLibrary';
 import { TeacherExamBuilder } from './components/TeacherExamBuilder';
+import { TeacherWorkspace } from './components/teacher/TeacherWorkspace';
 import { TeacherFeedbackProvider } from './components/teacher/TeacherFeedbackContext';
 import { PublicHomePage, PortalLoginPage } from './components/PublicHomePage';
 import { SharedSiteHeader } from './components/SharedSiteHeader';
@@ -432,6 +433,8 @@ export default function App() {
     view = <TeacherFeedbackProvider><StudentExamWorkspace accessToken={session.accessToken} fullName={session.user.fullName} pathname={pathname} onNavigate={navigate} onLogout={logout} /></TeacherFeedbackProvider>;
   } else if (session.user.role === 'it_teacher') {
     view = <TeacherFeedbackProvider><ITTeacherManagement accessToken={session.accessToken} fullName={session.user.fullName} pathname={pathname} onNavigate={navigate} onLogout={logout} /></TeacherFeedbackProvider>;
+  } else if (session.user.role === 'teacher') {
+    view = <TeacherWorkspace accessToken={session.accessToken} fullName={session.user.fullName} pathname={pathname} onNavigate={navigate} onLogout={logout} />;
   } else {
     const isIT = session.user.role === 'it_teacher';
     const teacherPage = pathname.endsWith('/exams') ? 'exams' : pathname.endsWith('/ai-studio') ? 'ai-studio' : pathname.endsWith('/my-exams') ? 'my-exams' : pathname.endsWith('/published-exams') ? 'published-exams' : pathname.endsWith('/resources') ? 'resources' : pathname.endsWith('/live-exams') ? 'live-exams' : pathname.endsWith('/identity-review') ? 'identity-review' : pathname.endsWith('/ai-marking') ? 'ai-marking' : pathname.endsWith('/proctor-signals') ? 'proctor-signals' : pathname.endsWith('/marks-export') ? 'marks-export' : pathname.endsWith('/classes') ? 'classes' : pathname.endsWith('/students') ? 'students' : pathname.endsWith('/staff') ? 'staff' : 'dashboard';
