@@ -4,12 +4,14 @@ import {
   ArrowLeft,
   BookOpenCheck,
   Clock3,
-  LogOut,
+  LayoutDashboard,
+  ClipboardList,
+  History,
   Maximize2,
   RefreshCw,
   ShieldCheck
 } from 'lucide-react';
-import { BrandLogo } from './BrandLogo';
+import { RoleDashboardShell } from './RoleDashboardShell';
 import { GentelellaStatGrid } from './GentelellaStatGrid';
 import { ExamGuardMonitor } from './ExamGuardMonitor';
 import { KioskExamActivation } from './KioskExamActivation';
@@ -520,19 +522,6 @@ export function StudentExamWorkspace({
     }
   }
 
-  async function handleLogoutClick() {
-    const ok = await confirm({
-      title: 'Do you want to sign out?',
-      confirmLabel: 'Sign out',
-      cancelLabel: 'Cancel',
-      tone: 'danger'
-    });
-    if (ok) {
-      await exitExamFullscreen();
-      onLogout();
-    }
-  }
-
   useEffect(() => {
     if (!active || !identityApproved) return;
     const stopContextMenu = (event: MouseEvent) => event.preventDefault();
@@ -806,45 +795,22 @@ export function StudentExamWorkspace({
 
   return (
     <div className="student-workspace eg-gentelella-dashboard">
-      <header className="student-workspace-header">
-        <BrandLogo size="sm" />
-        <nav className="student-route-nav" aria-label="Student navigation">
-          <button
-            className={pathname === '/student/dashboard' && !showHistory ? 'active' : ''}
-            onClick={() => {
-              setShowHistory(false);
-              onNavigate('/student/dashboard');
-            }}
-          >
-            Dashboard
-          </button>
-          <button
-            className={pathname === '/student/exams' || showInstructions ? 'active' : ''}
-            onClick={() => {
-              setShowHistory(false);
-              onNavigate('/student/exams');
-            }}
-          >
-            My Exams
-          </button>
-          <button
-            className={showHistory ? 'active' : ''}
-            onClick={() => {
-              setShowHistory(true);
-              onNavigate('/student/dashboard');
-            }}
-          >
-            History
-          </button>
-        </nav>
-        <div className="student-user">
-          <span>{fullName}</span>
-          <button className="logout" onClick={() => void handleLogoutClick()}>
-            <LogOut size={15} /> Sign out
-          </button>
-        </div>
-      </header>
-
+      <RoleDashboardShell
+        roleLabel="Student"
+        fullName={fullName}
+        title={showHistory ? 'Exam History' : showInstructions ? 'Exam Instructions' : pathname === '/student/exams' ? 'My Exams' : 'Dashboard'}
+        navigation={[
+          { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+          { id: 'exams', label: 'My Exams', icon: ClipboardList },
+          { id: 'history', label: 'Exam History', icon: History }
+        ]}
+        activeItem={showHistory ? 'history' : pathname === '/student/exams' || showInstructions ? 'exams' : 'dashboard'}
+        onNavigate={(id) => {
+          setShowHistory(id === 'history');
+          onNavigate(id === 'exams' ? '/student/exams' : '/student/dashboard');
+        }}
+        onLogout={onLogout}
+      >
       <main className="student-workspace-content">
         {showHistory ? (
           <>
@@ -1022,6 +988,7 @@ export function StudentExamWorkspace({
           </>
         )}
       </main>
+      </RoleDashboardShell>
     </div>
   );
 }
