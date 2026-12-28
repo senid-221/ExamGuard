@@ -226,3 +226,95 @@ teacherWorkspaceRouter.delete('/resources/:draftId', requireAuth, requireRoles('
     res.json({ deleted: true });
   } catch (error) { next(error); }
 });
+
+
+// Teacher-only, tenant-scoped student directory with stable row numbering.
+teacherWorkspaceRouter.get('/students', requireAuth, requireRoles('teacher'), async (req, res, next) => {
+  try {
+    const q = String(req.query.q ?? '').trim().slice(0, 100);
+    const classId = typeof req.query.classId === 'string' ? req.query.classId : '';
+    if (classId && !z.string().uuid().safeParse(classId).success) return res.status(400).json({ error: 'INVALID_CLASS_ID' });
+    const students = await withTenant(req.user!.institutionId!, client => client.query(
+      `SELECT row_number() OVER (ORDER BY u.full_name, u.id)::int AS number,
+              u.id, u.full_name AS "fullName", u.sdms_code AS "sdmsCode",
+              u.email, u.is_active AS "isActive", u.created_at AS "createdAt",
+              c.id AS "classId", c.name AS "className"
+       FROM users u LEFT JOIN institution_classes c
+         ON c.id=u.class_id AND c.institution_id=u.institution_id
+       WHERE u.institution_id=$1 AND u.role::text='student'
+         AND ($2='' OR u.full_name ILIKE '%' || $2 || '%' OR COALESCE(u.sdms_code,'') ILIKE '%' || $2 || '%')
+         AND ($3='' OR u.class_id=$3::uuid)
+       ORDER BY u.full_name, u.id LIMIT 300`,
+      [req.user!.institutionId, q, classId]
+    ));
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ students: students.rows });
+  } catch (error) { next(error); }
+});
+
+teacherWorkspaceRouter.get('/students/:studentId', requireAuth, requireRoles('teacher'), async (req, res, next) => {
+  try {
+    const studentId = z.string().uuid().safeParse(req.params.studentId);
+    if (!studentId.success) return res.status(400).json({ error: 'INVALID_STUDENT_ID' });
+    const data = await withTenant(req.user!.institutionId!, async client => {
+      const profile = await client.query(
+        `SELECT u.id, u.full_name AS "fullName", u.sdms_code AS "sdmsCode",
+                u.email, u.is_active AS "isActive", u.created_at AS "createdAt",
+                u.must_change_password AS "mustChangePassword",
+                c.name AS "className", c.grade, c.section
+         FROM users u LEFT JOIN institution_classes c
+           ON c.id=u.class_id AND c.institution_id=u.institution_id
+         WHERE u.id=$1 AND u.institution_id=$2 AND u.role::text='student'`,
+        [studentId.data, req.user!.institutionId]
+      );
+      if (!profile.rowCount) return null;
+      const history = await client.query(
+        `SELECT e.id AS "examId", e.title, s.name AS "subjectName",
+                e.total_points AS "totalPoints", a.status,
+                a.score, a.started_at AS "startedAt", a.submitted_at AS "submittedAt",
+                r.status AS "identityReviewStatus", r.match_result AS "identityMatchResult",
+                COALESCE(sig.signal_count,0)::int AS "integritySignalCount"
+         FROM exam_assignments ea JOIN examinations e
+           ON e.id=ea.exam_id AND e.institution_id=ea.institution_id
+         LEFT JOIN subjects s ON s.id=e.subject_id
+         LEFT JOIN exam_attempts a ON a.exam_id=e.id AND a.student_id=ea.student_id AND a.institution_id=ea.institution_id
+         LEFT JOIN student_identity_match_reviews r
+           ON r.attempt_id=a.id AND r.student_id=ea.student_id AND r.institution_id=ea.institution_id
+         LEFT JOIN LATERAL (
+           SELECT count(*) AS signal_count FROM exam_integrity_signals es
+           WHERE es.attempt_id=a.id AND es.institution_id=ea.institution_id
+         ) sig ON true
+         WHERE ea.student_id=$1 AND ea.institution_id=$2
+         ORDER BY e.starts_at DESC NULLS LAST, ea.assigned_at DESC`,
+        [studentId.data, req.user!.institutionId]
+      );
+      const totals = await client.query(
+        `SELECT count(*)::int AS assigned,
+                count(a.id)::int AS attempted,
+                count(a.id) FILTER (WHERE a.status IN ('submitted','auto_submitted','graded'))::int AS submitted,
+                count(a.id) FILTER (WHERE a.status='auto_submitted')::int AS auto_submitted,
+                count(a.id) FILTER (WHERE a.status='graded')::int AS graded,
+                COALESCE(avg(a.score / NULLIF(e.total_points,0) * 100)
+                  FILTER (WHERE a.score IS NOT NULL AND e.total_points>0),0)::numeric(6,2) AS "averagePercent"
+         FROM exam_assignments ea JOIN examinations e ON e.id=ea.exam_id
+         LEFT JOIN exam_attempts a ON a.exam_id=e.id AND a.student_id=ea.student_id AND a.institution_id=ea.institution_id
+         WHERE ea.student_id=$1 AND ea.institution_id=$2`,
+        [studentId.data, req.user!.institutionId]
+      );
+      const signals = await client.query(
+        `SELECT es.id, es.event_type AS "eventType", es.confidence, es.detail,
+                es.review_status AS "reviewStatus", es.review_note AS "reviewNote",
+                es.created_at AS "createdAt"
+         FROM exam_integrity_signals es JOIN exam_attempts a ON a.id=es.attempt_id
+         WHERE es.student_id=$1 AND es.institution_id=$2
+           AND EXISTS (SELECT 1 FROM examinations e WHERE e.id=a.exam_id AND e.created_by=$3)
+         ORDER BY es.created_at DESC LIMIT 100`,
+        [studentId.data, req.user!.institutionId, req.user!.id]
+      );
+      return { student: profile.rows[0], summary: totals.rows[0], exams: history.rows, integritySignals: signals.rows };
+    });
+    if (!data) return res.status(404).json({ error: 'STUDENT_NOT_FOUND' });
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(data);
+  } catch (error) { next(error); }
+});
