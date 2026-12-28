@@ -25,7 +25,7 @@ test('student available exams are published, assigned, in-window, and not cachea
   assert.match(available, /Pragma', 'no-cache/);
 
   const start = exams.slice(exams.indexOf("examsRouter.post('/:examId/start'"), exams.indexOf("examsRouter.get('/attempts/:attemptId'"));
-  assert.match(start, /e\.status='published'/);
+  assert.match(start, /status='published'/);
   assert.match(start, /starts_at IS NULL OR starts_at <= now()/);
   assert.match(start, /EXISTS \(SELECT 1 FROM exam_assignments ea WHERE ea\.exam_id=examinations\.id AND ea\.student_id=\$3 AND ea\.institution_id=\$2\)/);
 });
