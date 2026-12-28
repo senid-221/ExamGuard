@@ -101,7 +101,7 @@ export function TeacherQuizzesPage({
     if (statusOverride === 'published') {
       const ok = await confirm({
         title: `Do you want to publish "${draft.title}"?`,
-        message: `${draft.questions.length} quiz questions will be marked as published.`,
+        message: `${draft.questions.length} questions will be marked as published in your teacher library. This does not assign the quiz to students; use Exam Builder to create and assign an examination.`,
         confirmLabel: 'Yes, publish',
         tone: 'primary'
       });
@@ -253,7 +253,7 @@ export function TeacherQuizzesPage({
             <button type="button" className="tg-btn tg-btn-outline" onClick={() => onConvertToExam(draft)}>
               <ArrowUpRight size={15} /> To Exam
             </button>
-            <button type="button" className="tg-btn tg-btn-outline" onClick={() => saveQuiz('draft')}>
+            <button type="button" className="tg-btn tg-btn-outline" disabled={busy} onClick={() => void saveQuiz('draft')}>
               <Save size={15} /> Save
             </button>
           </div>
@@ -382,7 +382,7 @@ export function TeacherQuizzesPage({
                 ))}
               </div>
               {quizzes.some((x) => x.id === draft.id) && (
-                <button type="button" className="tg-btn tg-btn-danger" onClick={deleteQuiz}>
+                <button type="button" className="tg-btn tg-btn-danger" disabled={busy} onClick={() => void deleteQuiz()}>
                   <Trash2 size={14} /> Delete
                 </button>
               )}
@@ -402,7 +402,7 @@ export function TeacherQuizzesPage({
           <span className="tg-meta">
             {draft.questions.length} questions · {calculateTotalPoints(draft.questions)} marks · {draft.status === 'published' ? 'Published' : 'Draft'}
           </span>
-          <button type="button" className="tg-btn tg-btn-accent" onClick={() => saveQuiz('published')}>
+          <button type="button" className="tg-btn tg-btn-accent" disabled={busy} onClick={() => void saveQuiz('published')}>
             <Send size={15} /> Publish
           </button>
         </div>
