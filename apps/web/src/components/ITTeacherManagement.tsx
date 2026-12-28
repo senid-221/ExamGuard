@@ -9,14 +9,14 @@ import {
   Folder,
   GraduationCap,
   LoaderCircle,
-  LogOut,
   Plus,
   Search,
+  RefreshCw,
   Upload,
   UserPlus,
   UserRound
 } from 'lucide-react';
-import { BrandLogo } from './BrandLogo';
+import { RoleDashboardShell } from './RoleDashboardShell';
 import { GentelellaStatGrid } from './GentelellaStatGrid';
 import { useTeacherFeedback } from './teacher/TeacherFeedbackContext';
 
@@ -58,7 +58,7 @@ export function ITTeacherManagement({
   onNavigate,
   onLogout
 }: Props) {
-  const { confirm, notify } = useTeacherFeedback();
+  const { notify } = useTeacherFeedback();
   const [classes, setClasses] = useState<ClassItem[]>([]);
   const [staff, setStaff] = useState<Array<{ id: string; fullName: string; email: string }>>([]);
   const [students, setStudents] = useState<Student[]>([]);
@@ -73,6 +73,8 @@ export function ITTeacherManagement({
   const [chosen, setChosen] = useState<ClassItem | null>(null);
   const [selected, setSelected] = useState<Student | null>(null);
   const [query, setQuery] = useState('');
+  const [staffQuery, setStaffQuery] = useState('');
+  const [subjectQuery, setSubjectQuery] = useState('');
   const [photo, setPhoto] = useState('');
   const [consent, setConsent] = useState(false);
   const [manualCode, setManualCode] = useState('');
@@ -119,7 +121,9 @@ export function ITTeacherManagement({
       const d = await api('/classes');
       setClasses(d.classes || []);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not load classes.');
+      const message = e instanceof Error ? e.message : 'Could not load classes.';
+      setError(message);
+      notify(message, 'error');
     } finally {
       setLoading(false);
     }
@@ -130,20 +134,32 @@ export function ITTeacherManagement({
   }, [accessToken]);
 
   async function loadStaff() {
+    setLoading(true);
+    setError('');
     try {
       const d = await api('/staff');
       setStaff(d.staff || []);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not load teachers.');
+      const message = e instanceof Error ? e.message : 'Could not load teachers.';
+      setError(message);
+      notify(message, 'error');
+    } finally {
+      setLoading(false);
     }
   }
 
   async function loadSubjects() {
+    setLoading(true);
+    setError('');
     try {
       const d = await api('/classes/subjects');
       setSubjects(d.subjects || []);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not load subjects.');
+      const message = e instanceof Error ? e.message : 'Could not load subjects.';
+      setError(message);
+      notify(message, 'error');
+    } finally {
+      setLoading(false);
     }
   }
 
@@ -154,6 +170,13 @@ export function ITTeacherManagement({
   useEffect(() => {
     if (subjectsPage) void loadSubjects();
   }, [subjectsPage, accessToken]);
+
+  async function refreshCurrent() {
+    if (teachers) return loadStaff();
+    if (subjectsPage) return loadSubjects();
+    if (chosen) return loadStudents(chosen);
+    return load();
+  }
 
   async function addSubject(e: FormEvent) {
     e.preventDefault();
@@ -194,7 +217,9 @@ export function ITTeacherManagement({
       const d = await api('/students?classId=' + encodeURIComponent(c.id));
       setStudents(d.students || []);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not load students.');
+      const message = e instanceof Error ? e.message : 'Could not load students.';
+      setError(message);
+      notify(message, 'error');
     } finally {
       setLoading(false);
     }
@@ -410,18 +435,14 @@ export function ITTeacherManagement({
     }
   }
 
-  async function handleLogoutClick() {
-    const ok = await confirm({
-      title: 'Do you want to sign out?',
-      confirmLabel: 'Sign out',
-      cancelLabel: 'Cancel',
-      tone: 'danger'
-    });
-    if (ok) onLogout();
-  }
-
   const visibleStudents = students.filter((s) =>
     (s.fullName + ' ' + s.sdmsCode).toLowerCase().includes(query.toLowerCase())
+  );
+  const visibleStaff = staff.filter((person) =>
+    (person.fullName + ' ' + person.email).toLowerCase().includes(staffQuery.trim().toLowerCase())
+  );
+  const visibleSubjects = subjects.filter((subject) =>
+    (subject.name + ' ' + (subject.code || '')).toLowerCase().includes(subjectQuery.trim().toLowerCase())
   );
   const sectionCount = classes.filter((c) => Boolean(c.parentId)).length;
   const totalStudents = sectionCount
@@ -442,50 +463,39 @@ export function ITTeacherManagement({
 
   return (
     <div className="it-management eg-gentelella-dashboard">
-      <header className="it-management-header">
-        <BrandLogo size="sm" />
-        <div className="it-user">
-          <span>{fullName}</span>
-          <button onClick={() => void handleLogoutClick()}>
-            <LogOut size={15} /> Sign out
+      <RoleDashboardShell
+        roleLabel="IT Teacher"
+        fullName={fullName}
+        title={teachers ? 'Teachers' : subjectsPage ? 'Subjects' : 'Classes'}
+        navigation={[
+          { id: 'classes', label: 'Classes & Students', icon: Folder },
+          { id: 'subjects', label: 'Subjects', icon: BookOpen },
+          { id: 'teachers', label: 'Teacher Accounts', icon: GraduationCap }
+        ]}
+        activeItem={teachers ? 'teachers' : subjectsPage ? 'subjects' : 'classes'}
+        onNavigate={(id) => {
+          if (id === 'classes') {
+            setChosen(null);
+            setSelected(null);
+            onNavigate('/it-teacher/dashboard');
+          } else {
+            onNavigate(id === 'subjects' ? '/it-teacher/subjects' : '/it-teacher/staff');
+          }
+        }}
+        onLogout={onLogout}
+      >
+      <div className="it-management-main">
+        <div className="it-dashboard-toolbar">
+          <span>{teachers ? 'Manage teacher accounts' : subjectsPage ? 'Manage school subjects' : chosen ? 'Manage class learners' : 'Manage classes and student records'}</span>
+          <button type="button" className="it-primary" onClick={() => void refreshCurrent()} disabled={loading}>
+            {loading ? <LoaderCircle className="spin" size={16} /> : <RefreshCw size={15} />}
+            {loading ? 'Refreshing…' : 'Refresh'}
           </button>
         </div>
-      </header>
-
-      <main className="it-management-main">
-        <div className="it-heading">
-          <h1>{teachers ? 'Teachers' : subjectsPage ? 'Subjects' : 'Classes'}</h1>
-        </div>
-
         <GentelellaStatGrid
           items={summaryItems}
-          loading={loading && !teachers && !subjectsPage}
+          loading={loading}
         />
-
-        <nav className="it-tabs" aria-label="IT Teacher sections">
-          <button
-            className={!teachers && !subjectsPage ? 'active' : ''}
-            onClick={() => {
-              setChosen(null);
-              setSelected(null);
-              onNavigate('/it-teacher/dashboard');
-            }}
-          >
-            <Folder size={15} /> Classes
-          </button>
-          <button
-            className={subjectsPage ? 'active' : ''}
-            onClick={() => onNavigate('/it-teacher/subjects')}
-          >
-            <BookOpen size={15} /> Subjects
-          </button>
-          <button
-            className={teachers ? 'active' : ''}
-            onClick={() => onNavigate('/it-teacher/staff')}
-          >
-            <GraduationCap size={15} /> Teachers
-          </button>
-        </nav>
 
         {error && <div className="it-alert error">{error}</div>}
         {notice && <div className="it-alert success">{notice}</div>}
@@ -523,13 +533,17 @@ export function ITTeacherManagement({
             </section>
             <div className="it-staff-list">
               <h3>Subjects ({subjects.length})</h3>
-              {subjects.map((subject) => (
+              <label className="it-search">
+                <Search size={16} />
+                <input value={subjectQuery} onChange={(e) => setSubjectQuery(e.target.value)} placeholder="Search subjects…" />
+              </label>
+              {visibleSubjects.map((subject) => (
                 <div key={subject.id}>
                   <b>{subject.name}</b>
                   <span>{subject.code || '—'}</span>
                 </div>
               ))}
-              {subjects.length === 0 && <p>No subjects yet.</p>}
+              {visibleSubjects.length === 0 && <p>{subjects.length ? 'No matching subjects.' : 'No subjects yet.'}</p>}
             </div>
           </section>
         ) : teachers ? (
@@ -677,13 +691,17 @@ export function ITTeacherManagement({
 
             <div className="it-staff-list">
               <h3>Teachers ({staff.length})</h3>
-              {staff.map((t) => (
+              <label className="it-search">
+                <Search size={16} />
+                <input value={staffQuery} onChange={(e) => setStaffQuery(e.target.value)} placeholder="Search teachers…" />
+              </label>
+              {visibleStaff.map((t) => (
                 <div key={t.id}>
                   <b>{t.fullName}</b>
                   <span>{t.email}</span>
                 </div>
               ))}
-              {staff.length === 0 && <p>No teachers yet.</p>}
+              {visibleStaff.length === 0 && <p>{staff.length ? 'No matching teachers.' : 'No teachers yet.'}</p>}
             </div>
           </section>
         ) : !chosen ? (
@@ -1012,7 +1030,8 @@ export function ITTeacherManagement({
             )}
           </>
         )}
-      </main>
+      </div>
+      </RoleDashboardShell>
     </div>
   );
 }

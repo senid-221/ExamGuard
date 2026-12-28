@@ -6,8 +6,8 @@ import {
   GraduationCap,
   Landmark,
   LoaderCircle,
-  LogOut,
   Plus,
+  RefreshCw,
   ShieldCheck,
   Users,
   XCircle
@@ -15,6 +15,7 @@ import {
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { BrandLogo } from './BrandLogo';
+import { RoleDashboardShell, type RoleDashboardNavItem } from './RoleDashboardShell';
 import { KioskManagementPanel } from './KioskManagementPanel';
 import { GentelellaStatGrid } from './GentelellaStatGrid';
 import { useTeacherFeedback } from './teacher/TeacherFeedbackContext';
@@ -78,50 +79,36 @@ type Staff = {
 function Shell({
   title,
   children,
-  onLogout
+  onLogout,
+  navigation,
+  activeItem,
+  onNavigate,
+  fullName
 }: {
   title: string;
   children: ReactNode;
   onLogout: () => void;
+  navigation: RoleDashboardNavItem[];
+  activeItem: string;
+  onNavigate: (id: string) => void;
+  fullName: string;
 }) {
-  const { confirm } = useTeacherFeedback();
-
-  async function handleLogout() {
-    const ok = await confirm({
-      title: 'Do you want to sign out?',
-      confirmLabel: 'Sign out',
-      cancelLabel: 'Cancel',
-      tone: 'danger'
-    });
-    if (ok) onLogout();
-  }
-
   return (
     <div className="admin-workspace eg-gentelella-dashboard">
-      <aside className="admin-side">
-        <BrandLogo size="sm" />
-      </aside>
-      <main className="admin-main">
-        <header className="admin-top">
-          <span style={{ fontWeight: 600, color: '#0b2458' }}>{title}</span>
-          <span className="admin-top-actions">
-            <button
-              type="button"
-              className="admin-logout"
-              onClick={() => void handleLogout()}
-            >
-              <LogOut size={15} aria-hidden="true" />
-              <span>Sign out</span>
-            </button>
-          </span>
-        </header>
+      <RoleDashboardShell
+        roleLabel={title}
+        fullName={fullName}
+        title={title}
+        navigation={navigation}
+        activeItem={activeItem}
+        onNavigate={onNavigate}
+        onLogout={onLogout}
+      >
         <section className="admin-content">
-          <div className="admin-page-heading">
-            <h1>{title}</h1>
-          </div>
+          
           {children}
         </section>
-      </main>
+      </RoleDashboardShell>
     </div>
   );
 }
@@ -540,22 +527,9 @@ export function PlatformAdminDashboard({
   }
 
   return (
-    <Shell title="Platform Admin" onLogout={onLogout}>
-      <nav className="admin-nav-tabs" aria-label="Platform Admin sections">
-        <button
-          className={workspace === 'institutions' ? 'active' : ''}
-          onClick={() => setWorkspace('institutions')}
-        >
-          <Building2 size={15} /> Institutions
-        </button>
-        <button
-          className={workspace === 'security' ? 'active' : ''}
-          onClick={() => setWorkspace('security')}
-        >
-          <ShieldCheck size={15} /> Kiosk Security
-        </button>
-      </nav>
-
+    <Shell title="Platform Admin" fullName="Platform Administrator" onLogout={onLogout}
+      navigation={[{ id: 'institutions', label: 'Institutions', icon: Building2 }, { id: 'security', label: 'Kiosk Security', icon: ShieldCheck }]}
+      activeItem={workspace} onNavigate={(id) => setWorkspace(id as 'institutions' | 'security')}>
       {workspace === 'institutions' && (
         <>
           <GentelellaStatGrid items={platformSummary} loading={busy} />
@@ -574,6 +548,9 @@ export function PlatformAdminDashboard({
                 <option value="suspended">Suspended</option>
                 <option value="">All</option>
               </select>
+              <Button variant="outline" onClick={() => void load()} disabled={busy}>
+                <RefreshCw size={15} /> {busy ? 'Refreshing…' : 'Refresh'}
+              </Button>
             </div>
           </div>
 
@@ -753,24 +730,36 @@ export function InstitutionAdminDashboard({
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [busy, setBusy] = useState(false);
+  const [loadingStaff, setLoadingStaff] = useState(true);
   const [error, setError] = useState('');
   const [credential, setCredential] = useState('');
   const [staff, setStaff] = useState<Staff[]>([]);
+  const [staffQuery, setStaffQuery] = useState('');
   const [counts, setCounts] = useState<Record<string, number>>({});
 
   async function load() {
+    setLoadingStaff(true);
+    setError('');
     try {
       const data = await api('/staff', accessToken);
       setStaff(data.staff || []);
       setCounts(data.counts || {});
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not load accounts.');
+      const message = e instanceof Error ? e.message : 'Could not load accounts.';
+      setError(message);
+      notify(message, 'error');
+    } finally {
+      setLoadingStaff(false);
     }
   }
 
   useEffect(() => {
     void load();
   }, [accessToken]);
+
+  const visibleStaff = staff.filter((person) =>
+    (person.fullName + ' ' + person.email).toLowerCase().includes(staffQuery.trim().toLowerCase())
+  );
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -796,7 +785,9 @@ export function InstitutionAdminDashboard({
   }
 
   return (
-    <Shell title="Institution Admin" onLogout={onLogout}>
+    <Shell title="Institution Admin" fullName="Institution Administrator" onLogout={onLogout}
+      navigation={[]}
+      activeItem="" onNavigate={() => undefined}>
       <div className="admin-stat-grid">
         <div className="admin-stat">
           <span><Users size={17} /></span>
@@ -855,9 +846,15 @@ export function InstitutionAdminDashboard({
       <section className="institution-it-teachers-section">
         <div className="admin-toolbar">
           <h2>IT Teachers</h2>
+          <div className="admin-toolbar-controls">
+            <Input value={staffQuery} onChange={(e) => setStaffQuery(e.target.value)} placeholder="Search IT Teachers…" />
+            <Button variant="outline" onClick={() => void load()} disabled={loadingStaff}>
+              <RefreshCw size={15} /> {loadingStaff ? 'Refreshing…' : 'Refresh'}
+            </Button>
+          </div>
         </div>
         <div className="admin-staff-list">
-          {staff.map((person) => (
+          {loadingStaff ? <SectionLoader label="Loading IT Teachers…" /> : visibleStaff.map((person) => (
             <div key={person.id}>
               <span className="staff-avatar">
                 {person.fullName.slice(0, 1).toUpperCase()}
@@ -869,7 +866,7 @@ export function InstitutionAdminDashboard({
               <span className="status-pill active">Active</span>
             </div>
           ))}
-          {staff.length === 0 && <div className="admin-empty">No IT Teachers yet.</div>}
+          {!loadingStaff && visibleStaff.length === 0 && <div className="admin-empty">{staff.length ? 'No matching IT Teachers.' : 'No IT Teachers yet.'}</div>}
         </div>
       </section>
     </Shell>

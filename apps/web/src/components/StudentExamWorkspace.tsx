@@ -4,12 +4,15 @@ import {
   ArrowLeft,
   BookOpenCheck,
   Clock3,
-  LogOut,
+  LayoutDashboard,
+  ClipboardList,
+  History,
   Maximize2,
   RefreshCw,
+  Search,
   ShieldCheck
 } from 'lucide-react';
-import { BrandLogo } from './BrandLogo';
+import { RoleDashboardShell } from './RoleDashboardShell';
 import { GentelellaStatGrid } from './GentelellaStatGrid';
 import { ExamGuardMonitor } from './ExamGuardMonitor';
 import { KioskExamActivation } from './KioskExamActivation';
@@ -80,6 +83,7 @@ export function StudentExamWorkspace({
   const [exams, setExams] = useState<Exam[]>([]);
   const [history, setHistory] = useState<HistoryItem[]>([]);
   const [showHistory, setShowHistory] = useState(false);
+  const [examQuery, setExamQuery] = useState('');
   const [active, setActive] = useState<{
     exam: Exam;
     attempt: Attempt;
@@ -520,19 +524,6 @@ export function StudentExamWorkspace({
     }
   }
 
-  async function handleLogoutClick() {
-    const ok = await confirm({
-      title: 'Do you want to sign out?',
-      confirmLabel: 'Sign out',
-      cancelLabel: 'Cancel',
-      tone: 'danger'
-    });
-    if (ok) {
-      await exitExamFullscreen();
-      onLogout();
-    }
-  }
-
   useEffect(() => {
     if (!active || !identityApproved) return;
     const stopContextMenu = (event: MouseEvent) => event.preventDefault();
@@ -796,6 +787,12 @@ export function StudentExamWorkspace({
   const completedCount = history.filter((item) =>
     ['submitted', 'auto_submitted', 'voided'].includes(item.status)
   ).length;
+  const visibleExams = exams.filter((exam) =>
+    exam.title.toLowerCase().includes(examQuery.trim().toLowerCase())
+  );
+  const visibleHistory = history.filter((item) =>
+    item.title.toLowerCase().includes(examQuery.trim().toLowerCase())
+  );
 
   const studentSummary = [
     { label: 'Available', value: availableCount, icon: <BookOpenCheck size={18} /> },
@@ -806,49 +803,30 @@ export function StudentExamWorkspace({
 
   return (
     <div className="student-workspace eg-gentelella-dashboard">
-      <header className="student-workspace-header">
-        <BrandLogo size="sm" />
-        <nav className="student-route-nav" aria-label="Student navigation">
-          <button
-            className={pathname === '/student/dashboard' && !showHistory ? 'active' : ''}
-            onClick={() => {
-              setShowHistory(false);
-              onNavigate('/student/dashboard');
-            }}
-          >
-            Dashboard
-          </button>
-          <button
-            className={pathname === '/student/exams' || showInstructions ? 'active' : ''}
-            onClick={() => {
-              setShowHistory(false);
-              onNavigate('/student/exams');
-            }}
-          >
-            My Exams
-          </button>
-          <button
-            className={showHistory ? 'active' : ''}
-            onClick={() => {
-              setShowHistory(true);
-              onNavigate('/student/dashboard');
-            }}
-          >
-            History
-          </button>
-        </nav>
-        <div className="student-user">
-          <span>{fullName}</span>
-          <button className="logout" onClick={() => void handleLogoutClick()}>
-            <LogOut size={15} /> Sign out
-          </button>
-        </div>
-      </header>
-
+      <RoleDashboardShell
+        roleLabel="Student"
+        fullName={fullName}
+        title={showHistory ? 'Exam History' : showInstructions ? 'Exam Instructions' : pathname === '/student/exams' ? 'My Exams' : 'Dashboard'}
+        navigation={[
+          { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+          { id: 'exams', label: 'My Exams', icon: ClipboardList },
+          { id: 'history', label: 'Exam History', icon: History }
+        ]}
+        activeItem={showHistory ? 'history' : pathname === '/student/exams' || showInstructions ? 'exams' : 'dashboard'}
+        onNavigate={(id) => {
+          setShowHistory(id === 'history');
+          onNavigate(id === 'exams' ? '/student/exams' : '/student/dashboard');
+        }}
+        onLogout={onLogout}
+      >
       <main className="student-workspace-content">
         {showHistory ? (
           <>
             <h1>History</h1>
+            <label className="student-exam-search">
+              <Search size={16} />
+              <input value={examQuery} onChange={(e) => setExamQuery(e.target.value)} placeholder="Search exam history…" />
+            </label>
             {loading ? (
               <SectionLoader label="Loading history…" />
             ) : history.length === 0 ? (
@@ -856,9 +834,11 @@ export function StudentExamWorkspace({
                 <BookOpenCheck size={26} />
                 <b>No exam history</b>
               </div>
+            ) : visibleHistory.length === 0 ? (
+              <div className="student-empty"><b>No matching exam history</b></div>
             ) : (
               <div className="student-exam-list">
-                {history.map((item) => {
+                {visibleHistory.map((item) => {
                   const score = item.score === null ? null : Number(item.score);
                   const total = Number(item.total_points || 0);
                   const percentage =
@@ -960,6 +940,10 @@ export function StudentExamWorkspace({
             <GentelellaStatGrid items={studentSummary} loading={loading} />
             {error && <div className="error">{error}</div>}
             {finished && <div className="notice">{finished}</div>}
+            <label className="student-exam-search">
+              <Search size={16} />
+              <input value={examQuery} onChange={(e) => setExamQuery(e.target.value)} placeholder="Search available exams…" />
+            </label>
             <div className="student-exam-refresh">
               <button type="button" className="secondary" onClick={() => void loadExams(false)} disabled={loading}>
                 <RefreshCw size={15} /> Refresh exams
@@ -972,9 +956,11 @@ export function StudentExamWorkspace({
                 <BookOpenCheck size={26} />
                 <b>No exams available</b>
               </div>
+            ) : visibleExams.length === 0 ? (
+              <div className="student-empty"><b>No matching exams</b></div>
             ) : (
               <div className="student-exam-list">
-                {exams.map((exam) => (
+                {visibleExams.map((exam) => (
                   <article className="student-exam-card" key={exam.id}>
                     <div>
                       <div className="student-exam-card-head">
@@ -1022,6 +1008,7 @@ export function StudentExamWorkspace({
           </>
         )}
       </main>
+      </RoleDashboardShell>
     </div>
   );
 }

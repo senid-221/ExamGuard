@@ -11,6 +11,7 @@ import { TeacherBookLibrary } from '../TeacherBookLibrary';
 import { TeacherClassesWorkspace } from '../TeacherClassesWorkspace';
 import { TeacherOverviewPage } from './TeacherOverviewPage';
 import { TeacherExamBuilder } from '../TeacherExamBuilder';
+import { TeacherAIStudioPage } from './TeacherAIStudioPage';
 import { TeacherLiveExamCenter } from '../TeacherLiveExamCenter';
 import { TeacherFeedbackProvider, useTeacherFeedback } from './TeacherFeedbackContext';
 import { TeacherLessonPlansPage } from './TeacherLessonPlansPage';
@@ -251,11 +252,9 @@ function TeacherWorkspaceInner({
 
   const examBuilderTab = pathname.endsWith('/published-exams')
     ? 'published'
-    : activePage === 'ai-studio'
-      ? 'workspace'
-      : activePage === 'my-exams'
-        ? 'mine'
-        : 'create';
+    : activePage === 'my-exams'
+      ? 'mine'
+      : 'create';
 
   return (
     <TeacherShell
@@ -269,7 +268,18 @@ function TeacherWorkspaceInner({
         <TeacherOverviewPage exams={exams} plans={plans} quizzes={quizzes} reports={reports} onNavigate={onNavigate} onOpenExam={() => onNavigate('/teacher/my-exams')} onNewExam={() => onNavigate('/teacher/exams')} />
       )}
 
-      {['exams', 'ai-studio', 'my-exams'].includes(activePage) && (
+      {activePage === 'ai-studio' && (
+        <TeacherAIStudioPage
+          accessToken={accessToken}
+          onOpenInBuilder={(exam) => {
+            setPendingExamDraft(exam);
+            onNavigate('/teacher/exams');
+            notify('AI-generated examination opened in Exam Builder for review.', 'success');
+          }}
+        />
+      )}
+
+      {['exams', 'my-exams'].includes(activePage) && (
         <TeacherExamBuilder
           accessToken={accessToken}
           initialTab={examBuilderTab}
