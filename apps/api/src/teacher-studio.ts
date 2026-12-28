@@ -318,11 +318,16 @@ teacherStudioRouter.post('/import-exam-document', ...teacherOnly, async (req, re
         questionJsonSchema
       );
       const question = parseJsonText<Record<string, unknown>>(convertedOutput);
+      const promptCandidates = [question.prompt, question.question, question.questionText, question.text, question.statement, question.stem, question.instruction, question.task, question.description, question.title];
+      const resolvedPrompt = promptCandidates.find(value => typeof value === 'string' && value.trim());
+      const finalPrompt = typeof resolvedPrompt === 'string' ? resolvedPrompt.trim() : sourceQuestion.sourceText.trim();
+      if (!finalPrompt) throw new Error(`Question ${index + 1} could not be converted because its source text is empty.`);
       send({
         type: 'question',
         index: index + 1,
         question: {
           ...question,
+          prompt: finalPrompt,
           section: sourceQuestion.section || question.section,
           points: typeof question.points === 'number' ? question.points : sourceQuestion.points
         }
