@@ -328,7 +328,8 @@ export function normalizeRawQuestion(raw: Partial<ExamQuestion> & Record<string,
       : base.pairs;
   const promptCandidates = [
     raw.prompt, raw.question, raw.questionText, raw.text, raw.statement,
-    raw.stem, raw.instruction, raw.task, raw.description, raw.title
+    raw.stem, raw.instruction, raw.task, raw.description, raw.title,
+    raw.sourceText, raw.content, raw.body
   ];
   let prompt = promptCandidates.find((value) => typeof value === 'string' && value.trim()) as string | undefined;
   if (!prompt && type === 'matching') prompt = 'Match each item in the first column with its correct pair in the second column.';
