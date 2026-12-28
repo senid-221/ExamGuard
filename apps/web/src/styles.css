@@ -4770,9 +4770,9 @@ tr:hover td{background:#f8fbff}
   width:100%;
 }
 .teacher-portal .teacher-exam-builder .gform-question-actions .gform-import-button{
-  grid-column:2;
+  grid-column:3;
   grid-row:1;
-  justify-self:center;
+  justify-self:end;
   display:inline-flex;
   align-items:center;
   justify-content:center;
@@ -4816,9 +4816,9 @@ tr:hover td{background:#f8fbff}
   }
   .teacher-portal .teacher-exam-builder .gform-question-actions .gform-import-button{
     position:static;
-    grid-column:2;
+    grid-column:3;
     grid-row:1;
-    justify-self:center;
+    justify-self:end;
     flex:0 0 auto;
     width:auto;
     min-width:0;
