@@ -122,8 +122,8 @@ export function TeacherAIStudioPage({
       setResultExam(normalized);
       setActiveQId(normalized.questions[0]?.id ?? null);
       const msg = `${normalized.questions.length} questions generated.`;
-      setNotice(msg);
-      notify(msg, 'success');
+
+
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'Could not generate exam.';
       setError(msg);
@@ -157,7 +157,7 @@ export function TeacherAIStudioPage({
     setConversionProgress({ completed: 0, total: 0 });
     try {
       const base64Data = await fileToBase64(selectedFile);
-      const apiBase = (((import.meta as any).env?.VITE_API_URL) || '').replace(/\\/$/, '');
+      const apiBase = String((import.meta as any).env?.VITE_API_URL || '').replace(new RegExp('/$'), '');
       const response = await fetch(`${apiBase}/api/teacher-studio/import-exam-document`, {
         method: 'POST',
         headers: {
@@ -221,7 +221,7 @@ export function TeacherAIStudioPage({
         const { value, done } = await reader.read();
         if (done) break;
         buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split('\\n');
+        const lines = buffer.split(String.fromCharCode(10));
         buffer = lines.pop() || '';
         for (const line of lines) handleEvent(line);
         if (streamError) throw new Error(streamError);
@@ -231,9 +231,9 @@ export function TeacherAIStudioPage({
       if (streamError) throw new Error(streamError);
       if (!examBase || convertedQuestions.length === 0) throw new Error('No questions were converted from this document.');
 
-      const msg = `${convertedQuestions.length} questions converted from ${selectedFile.name}.`;
-      setNotice(msg);
-      notify(msg, 'success');
+      // Keep the final numeric progress visible without adding a completion sentence.
+
+
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'Could not import exam document.';
       setError(msg);
