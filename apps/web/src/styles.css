@@ -4488,3 +4488,272 @@ tr:hover td{background:#f8fbff}
  .tg-student-profile-heading>b{width:100%}
  .tg-student-table th,.tg-student-table td{padding:9px 10px}
 }
+
+
+/* Mobile layouts for examination details and full student profiles. */
+.teacher-exam-details,
+.tg-student-profile {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.teacher-exam-details {
+  overflow: hidden;
+}
+
+.teacher-exam-details .gform-section-label,
+.tg-student-profile .tg-classes-panel-head {
+  min-width: 0;
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+
+.teacher-exam-details .gform-section-label > div,
+.tg-student-profile .tg-classes-panel-head > div {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.teacher-exam-details .gform-section-label b,
+.teacher-exam-details .gform-section-label small,
+.teacher-exam-details .gform-meta-grid p,
+.teacher-exam-details .teacher-book-row b,
+.teacher-exam-details .teacher-book-row small,
+.tg-student-profile,
+.tg-student-profile h2,
+.tg-student-profile h3,
+.tg-student-profile p,
+.tg-student-profile span,
+.tg-student-profile b,
+.tg-student-profile small {
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+.teacher-exam-details .gform-meta-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.teacher-exam-details .gform-meta-grid > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.teacher-exam-details .teacher-book-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: 5px;
+}
+
+.teacher-exam-details .teacher-book-row > span {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.teacher-exam-details .teacher-book-row b,
+.teacher-exam-details .teacher-book-row small {
+  display: block;
+  white-space: normal;
+  line-height: 1.5;
+}
+
+.tg-student-profile {
+  overflow: hidden;
+}
+
+.tg-student-profile .tg-classes-panel-head {
+  gap: 10px;
+}
+
+.tg-student-profile .tg-classes-panel-head button {
+  flex: 0 0 auto;
+  min-height: 40px;
+}
+
+.tg-student-profile-heading {
+  min-width: 0;
+}
+
+.tg-student-profile-heading > div {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.tg-student-profile-heading > b {
+  flex: 0 0 auto;
+}
+
+.tg-student-profile .tg-classes-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.tg-student-profile .tg-classes-stat {
+  min-width: 0;
+}
+
+.tg-student-profile .tg-classes-stat span,
+.tg-student-profile .tg-classes-stat strong {
+  overflow-wrap: anywhere;
+}
+
+.tg-student-table-wrap {
+  max-width: 100%;
+  min-width: 0;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+}
+
+.tg-student-table {
+  table-layout: auto;
+}
+
+.tg-student-table th,
+.tg-student-table td {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 760px) {
+  .teacher-exam-details {
+    margin-top: 14px;
+    padding: 14px !important;
+    border-radius: 14px !important;
+  }
+
+  .teacher-exam-details .gform-section-label {
+    gap: 8px;
+  }
+
+  .teacher-exam-details .gform-section-label > button {
+    min-height: 40px;
+    flex: 0 0 auto;
+  }
+
+  .teacher-exam-details .gform-meta-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .teacher-exam-details .gform-meta-grid > div {
+    padding: 9px !important;
+  }
+
+  .teacher-exam-details h4 {
+    margin: 16px 0 7px;
+    font-size: 13px;
+    line-height: 1.4;
+  }
+
+  .teacher-exam-details .teacher-book-row {
+    padding: 11px 4px !important;
+  }
+
+  .teacher-exam-details .teacher-book-row small {
+    line-height: 1.55;
+  }
+
+  .tg-student-directory,
+  .tg-student-profile {
+    margin-top: 16px;
+    min-width: 0;
+  }
+
+  .tg-student-profile {
+    padding: 14px !important;
+    border-radius: 14px !important;
+  }
+
+  .tg-student-profile .tg-classes-panel-head {
+    align-items: flex-start;
+  }
+
+  .tg-student-profile .tg-classes-panel-head button {
+    width: auto;
+  }
+
+  .tg-student-profile-heading {
+    gap: 10px;
+    padding: 12px 0;
+  }
+
+  .tg-student-profile-heading h3 {
+    font-size: 16px;
+    line-height: 1.35;
+  }
+
+  .tg-student-profile-heading > div > span {
+    display: block;
+    line-height: 1.5;
+  }
+
+  .tg-student-profile .tg-classes-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .tg-student-profile .tg-classes-stat {
+    padding: 11px !important;
+  }
+
+  .tg-student-profile > h3 {
+    margin: 16px 0 8px;
+    font-size: 14px;
+  }
+
+  .tg-student-details-grid {
+    gap: 8px;
+    margin: 10px 0 16px;
+  }
+
+  .tg-student-details-grid > div {
+    padding: 10px;
+  }
+
+  .tg-student-table {
+    min-width: 680px;
+  }
+
+  .tg-student-table th,
+  .tg-student-table td {
+    padding: 9px 10px;
+    font-size: 12px;
+    line-height: 1.45;
+  }
+
+  .tg-student-event {
+    padding: 10px 2px;
+  }
+}
+
+@media (max-width: 420px) {
+  .teacher-exam-details .gform-meta-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .teacher-exam-details .gform-section-label > div {
+    flex-basis: 100%;
+  }
+
+  .teacher-exam-details .gform-section-label > button {
+    margin-left: auto;
+  }
+
+  .tg-student-profile .tg-classes-panel-head > div {
+    flex-basis: 100%;
+  }
+
+  .tg-student-profile .tg-classes-panel-head button {
+    margin-left: auto;
+  }
+
+  .tg-student-profile .tg-classes-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
