@@ -52,7 +52,7 @@ export function TeacherReportsPage({
   accessToken: string;
   teacherName: string;
   reports: SchoolReport[];
-  onSaveReports: (next: SchoolReport[]) => void;
+  onSaveReports: (next: SchoolReport[]) => Promise<void>;
 }) {
   const [selectedId, setSelectedId] = useState<string>(reports[0]?.id ?? '');
   const [draft, setDraft] = useState<SchoolReport>(() => reports[0] ?? createBlankReport());
@@ -113,17 +113,27 @@ export function TeacherReportsPage({
     };
     const exists = reports.some((x) => x.id === next.id);
     const list = exists ? reports.map((x) => (x.id === next.id ? next : x)) : [next, ...reports];
-    onSaveReports(list);
-    setDraft(next);
-    setSelectedId(next.id);
-    const msg =
-      statusOverride === 'submitted'
-        ? draft.status === 'submitted'
-          ? `Report updated for ${next.recipient}`
-          : `Submitted to ${next.recipient}`
-        : 'Report draft saved';
-    setFeedback({ kind: 'success', text: msg });
-    notify(msg, 'success');
+    setBusy(true);
+    setFeedback(null);
+    try {
+      await onSaveReports(list);
+      setDraft(next);
+      setSelectedId(next.id);
+      const msg =
+        statusOverride === 'submitted'
+          ? draft.status === 'submitted'
+            ? `Report updated for ${next.recipient}`
+            : `Submitted to ${next.recipient}`
+          : 'Report draft saved';
+      setFeedback({ kind: 'success', text: msg });
+      notify(msg, 'success');
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : 'Could not save report to the database.';
+      setFeedback({ kind: 'error', text: msg });
+      notify(msg, 'error');
+    } finally {
+      setBusy(false);
+    }
   };
 
   const deleteReport = async () => {
@@ -136,16 +146,25 @@ export function TeacherReportsPage({
     if (!ok) return;
     const deletedTitle = draft.title || 'Report';
     const list = reports.filter((x) => x.id !== draft.id);
-    onSaveReports(list);
-    if (list[0]) selectReport(list[0]);
-    else {
-      const fresh = createBlankReport();
-      setSelectedId(fresh.id);
-      setDraft(fresh);
-      setView('edit');
-      setFeedback(null);
+    setBusy(true);
+    try {
+      await onSaveReports(list);
+      if (list[0]) selectReport(list[0]);
+      else {
+        const fresh = createBlankReport();
+        setSelectedId(fresh.id);
+        setDraft(fresh);
+        setView('edit');
+        setFeedback(null);
+      }
+      notify(`Deleted "${deletedTitle}"`, 'success');
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : 'Could not delete report from the database.';
+      setFeedback({ kind: 'error', text: msg });
+      notify(msg, 'error');
+    } finally {
+      setBusy(false);
     }
-    notify(`Deleted "${deletedTitle}"`, 'success');
   };
 
   const draftWithAI = async () => {
@@ -232,10 +251,10 @@ export function TeacherReportsPage({
             <button type="button" className="tg-btn tg-btn-outline" onClick={() => window.print()}>
               <Printer size={15} /> Print
             </button>
-            <button type="button" className="tg-btn tg-btn-outline" onClick={() => saveReport('draft')}>
+            <button type="button" className="tg-btn tg-btn-outline" disabled={busy} onClick={() => void saveReport('draft')}>
               <Save size={15} /> Save
             </button>
-            <button type="button" className="tg-btn tg-btn-accent" onClick={() => saveReport('submitted')}>
+            <button type="button" className="tg-btn tg-btn-accent" disabled={busy} onClick={() => void saveReport('submitted')}>
               <Send size={15} /> {draft.status === 'submitted' ? 'Update' : 'Submit'}
             </button>
           </div>
@@ -371,7 +390,7 @@ export function TeacherReportsPage({
             {reports.some((x) => x.id === draft.id) && (
               <div className="tg-row-between" style={{ paddingTop: 10, borderTop: '1px solid #f1f5f9' }}>
                 <span className="tg-meta">Status: {draft.status === 'submitted' ? 'Submitted' : 'Draft'}</span>
-                <button type="button" className="tg-btn tg-btn-danger" onClick={deleteReport}>
+                <button type="button" className="tg-btn tg-btn-danger" disabled={busy} onClick={() => void deleteReport()}>
                   <Trash2 size={14} /> Delete
                 </button>
               </div>

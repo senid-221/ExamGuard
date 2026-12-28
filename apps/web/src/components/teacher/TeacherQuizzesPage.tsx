@@ -53,7 +53,7 @@ export function TeacherQuizzesPage({
 }: {
   accessToken: string;
   quizzes: QuizDraft[];
-  onSaveQuizzes: (next: QuizDraft[]) => void;
+  onSaveQuizzes: (next: QuizDraft[]) => Promise<void>;
   onConvertToExam: (quiz: QuizDraft) => void;
 }) {
   const [selectedId, setSelectedId] = useState<string>(quizzes[0]?.id ?? '');
@@ -101,7 +101,7 @@ export function TeacherQuizzesPage({
     if (statusOverride === 'published') {
       const ok = await confirm({
         title: `Do you want to publish "${draft.title}"?`,
-        message: `${draft.questions.length} quiz questions will be marked as published.`,
+        message: `${draft.questions.length} questions will be marked as published in your teacher library. This does not assign the quiz to students; use Exam Builder to create and assign an examination.`,
         confirmLabel: 'Yes, publish',
         tone: 'primary'
       });
@@ -114,12 +114,22 @@ export function TeacherQuizzesPage({
     };
     const exists = quizzes.some((x) => x.id === next.id);
     const list = exists ? quizzes.map((x) => (x.id === next.id ? next : x)) : [next, ...quizzes];
-    onSaveQuizzes(list);
-    setDraft(next);
-    setSelectedId(next.id);
-    const msg = statusOverride === 'published' ? `"${next.title}" published` : 'Quiz saved';
-    setFeedback({ kind: 'success', text: msg });
-    notify(msg, 'success');
+    setBusy(true);
+    setFeedback(null);
+    try {
+      await onSaveQuizzes(list);
+      setDraft(next);
+      setSelectedId(next.id);
+      const msg = statusOverride === 'published' ? `"${next.title}" marked as published` : 'Quiz saved';
+      setFeedback({ kind: 'success', text: msg });
+      notify(msg, 'success');
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : 'Could not save quiz to the database.';
+      setFeedback({ kind: 'error', text: msg });
+      notify(msg, 'error');
+    } finally {
+      setBusy(false);
+    }
   };
 
   const deleteQuiz = async () => {
@@ -132,17 +142,26 @@ export function TeacherQuizzesPage({
     if (!ok) return;
     const deletedTitle = draft.title || 'Quiz';
     const list = quizzes.filter((x) => x.id !== draft.id);
-    onSaveQuizzes(list);
-    if (list[0]) selectQuiz(list[0]);
-    else {
-      const fresh = createBlankQuiz();
-      setSelectedId(fresh.id);
-      setDraft(fresh);
-      setActiveQId(fresh.questions[0]?.id ?? null);
-      setTab('edit');
-      setFeedback(null);
+    setBusy(true);
+    try {
+      await onSaveQuizzes(list);
+      if (list[0]) selectQuiz(list[0]);
+      else {
+        const fresh = createBlankQuiz();
+        setSelectedId(fresh.id);
+        setDraft(fresh);
+        setActiveQId(fresh.questions[0]?.id ?? null);
+        setTab('edit');
+        setFeedback(null);
+      }
+      notify(`Deleted "${deletedTitle}"`, 'success');
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : 'Could not delete quiz from the database.';
+      setFeedback({ kind: 'error', text: msg });
+      notify(msg, 'error');
+    } finally {
+      setBusy(false);
     }
-    notify(`Deleted "${deletedTitle}"`, 'success');
   };
 
   const generateWithAI = async () => {
@@ -234,7 +253,7 @@ export function TeacherQuizzesPage({
             <button type="button" className="tg-btn tg-btn-outline" onClick={() => onConvertToExam(draft)}>
               <ArrowUpRight size={15} /> To Exam
             </button>
-            <button type="button" className="tg-btn tg-btn-outline" onClick={() => saveQuiz('draft')}>
+            <button type="button" className="tg-btn tg-btn-outline" disabled={busy} onClick={() => void saveQuiz('draft')}>
               <Save size={15} /> Save
             </button>
           </div>
@@ -363,7 +382,7 @@ export function TeacherQuizzesPage({
                 ))}
               </div>
               {quizzes.some((x) => x.id === draft.id) && (
-                <button type="button" className="tg-btn tg-btn-danger" onClick={deleteQuiz}>
+                <button type="button" className="tg-btn tg-btn-danger" disabled={busy} onClick={() => void deleteQuiz()}>
                   <Trash2 size={14} /> Delete
                 </button>
               )}
@@ -383,8 +402,8 @@ export function TeacherQuizzesPage({
           <span className="tg-meta">
             {draft.questions.length} questions · {calculateTotalPoints(draft.questions)} marks · {draft.status === 'published' ? 'Published' : 'Draft'}
           </span>
-          <button type="button" className="tg-btn tg-btn-accent" onClick={() => saveQuiz('published')}>
-            <Send size={15} /> Publish
+          <button type="button" className="tg-btn tg-btn-accent" disabled={busy} onClick={() => void saveQuiz('published')}>
+            <Send size={15} /> Mark as Published
           </button>
         </div>
       </div>

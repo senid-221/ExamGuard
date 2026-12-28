@@ -199,31 +199,22 @@ function TeacherWorkspaceInner({
     await Promise.all(operations);
   }
 
-  const persistPlans = (next: LessonPlan[]) => {
-    const previous = plans;
+  const persistPlans = async (next: LessonPlan[]): Promise<void> => {
+    await syncResourceCollection('lesson_plan', next, plans);
     setPlans(next);
     teacherStorage.savePlans(next);
-    void syncResourceCollection('lesson_plan', next, previous).catch(error =>
-      notify(error instanceof Error ? error.message : 'Could not save lesson plans to the database.', 'error')
-    );
   };
 
-  const persistQuizzes = (next: QuizDraft[]) => {
-    const previous = quizzes;
+  const persistQuizzes = async (next: QuizDraft[]): Promise<void> => {
+    await syncResourceCollection('quiz', next, quizzes);
     setQuizzes(next);
     teacherStorage.saveQuizzes(next);
-    void syncResourceCollection('quiz', next, previous).catch(error =>
-      notify(error instanceof Error ? error.message : 'Could not save quizzes to the database.', 'error')
-    );
   };
 
-  const persistReports = (next: SchoolReport[]) => {
-    const previous = reports;
+  const persistReports = async (next: SchoolReport[]): Promise<void> => {
+    await syncResourceCollection('report', next, reports);
     setReports(next);
     teacherStorage.saveReports(next);
-    void syncResourceCollection('report', next, previous).catch(error =>
-      notify(error instanceof Error ? error.message : 'Could not save reports to the database.', 'error')
-    );
   };
 
   const handleConvertQuizToExam = async (quiz: QuizDraft) => {

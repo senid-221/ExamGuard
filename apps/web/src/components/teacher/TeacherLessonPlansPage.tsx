@@ -46,7 +46,7 @@ export function TeacherLessonPlansPage({
 }: {
   accessToken: string;
   plans: LessonPlan[];
-  onSavePlans: (next: LessonPlan[]) => void;
+  onSavePlans: (next: LessonPlan[]) => Promise<void>;
 }) {
   const [selectedId, setSelectedId] = useState<string>(plans[0]?.id ?? '');
   const [draft, setDraft] = useState<LessonPlan>(() => plans[0] ?? createBlankPlan());
@@ -104,12 +104,22 @@ export function TeacherLessonPlansPage({
     const nextList = exists
       ? plans.map((p) => (p.id === nextPlan.id ? nextPlan : p))
       : [nextPlan, ...plans];
-    onSavePlans(nextList);
-    setDraft(nextPlan);
-    setSelectedId(nextPlan.id);
-    const msg = statusOverride === 'ready' ? 'Lesson plan marked ready' : 'Lesson plan saved';
-    setFeedback({ kind: 'success', text: msg });
-    notify(msg, 'success');
+    setBusy(true);
+    setFeedback(null);
+    try {
+      await onSavePlans(nextList);
+      setDraft(nextPlan);
+      setSelectedId(nextPlan.id);
+      const msg = statusOverride === 'ready' ? 'Lesson plan marked ready' : 'Lesson plan saved';
+      setFeedback({ kind: 'success', text: msg });
+      notify(msg, 'success');
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : 'Could not save lesson plan to the database.';
+      setFeedback({ kind: 'error', text: msg });
+      notify(msg, 'error');
+    } finally {
+      setBusy(false);
+    }
   };
 
   const deletePlan = async () => {
@@ -122,16 +132,25 @@ export function TeacherLessonPlansPage({
     if (!ok) return;
     const deletedTitle = draft.title || 'Lesson plan';
     const nextList = plans.filter((p) => p.id !== draft.id);
-    onSavePlans(nextList);
-    if (nextList[0]) selectPlan(nextList[0]);
-    else {
-      const fresh = createBlankPlan();
-      setSelectedId(fresh.id);
-      setDraft(fresh);
-      setView('edit');
-      setFeedback(null);
+    setBusy(true);
+    try {
+      await onSavePlans(nextList);
+      if (nextList[0]) selectPlan(nextList[0]);
+      else {
+        const fresh = createBlankPlan();
+        setSelectedId(fresh.id);
+        setDraft(fresh);
+        setView('edit');
+        setFeedback(null);
+      }
+      notify(`Deleted "${deletedTitle}"`, 'success');
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : 'Could not delete lesson plan from the database.';
+      setFeedback({ kind: 'error', text: msg });
+      notify(msg, 'error');
+    } finally {
+      setBusy(false);
     }
-    notify(`Deleted "${deletedTitle}"`, 'success');
   };
 
   const generateWithAI = async () => {
@@ -232,10 +251,10 @@ export function TeacherLessonPlansPage({
             <button type="button" className="tg-btn tg-btn-outline" onClick={() => window.print()}>
               <Printer size={15} /> Print
             </button>
-            <button type="button" className="tg-btn tg-btn-outline" onClick={() => savePlan('draft')}>
+            <button type="button" className="tg-btn tg-btn-outline" disabled={busy} onClick={() => void savePlan('draft')}>
               <Save size={15} /> Save
             </button>
-            <button type="button" className="tg-btn tg-btn-accent" onClick={() => savePlan('ready')}>
+            <button type="button" className="tg-btn tg-btn-accent" disabled={busy} onClick={() => void savePlan('ready')}>
               <CheckCircle2 size={15} /> Mark Ready
             </button>
           </div>
@@ -366,7 +385,7 @@ export function TeacherLessonPlansPage({
             {plans.some((p) => p.id === draft.id) && (
               <div className="tg-row-between" style={{ paddingTop: 10, borderTop: '1px solid #f1f5f9' }}>
                 <span className="tg-meta">Status: {draft.status === 'ready' ? 'Ready' : 'Draft'}</span>
-                <button type="button" className="tg-btn tg-btn-danger" onClick={deletePlan}>
+                <button type="button" className="tg-btn tg-btn-danger" disabled={busy} onClick={() => void deletePlan()}>
                   <Trash2 size={14} /> Delete
                 </button>
               </div>
