@@ -4760,6 +4760,5 @@ tr:hover td{background:#f8fbff}
 
 /* Exam Builder: keep the import action compact and centered. */
 .teacher-exam-builder .gform-section-label .gform-question-actions{display:flex;align-items:center;justify-content:center;gap:8px;flex:1;min-width:0;flex-wrap:wrap}
-.teacher-exam-builder .gform-question-actions button{min-height:36px;padding:7px 13px;font-size:12px;line-height:1.2;border-radius:7px}
-.teacher-exam-builder .gform-question-actions .gform-import-button{display:inline-flex;align-items:center;justify-content:center;gap:7px}
+.teacher-exam-builder .gform-question-actions .gform-import-button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:32px;padding:5px 10px;font-size:11px;line-height:1.2;border-radius:7px}
 @media(max-width:640px){.teacher-exam-builder .gform-section-label:has(.gform-question-actions){align-items:center;flex-wrap:wrap}.teacher-exam-builder .gform-section-label .gform-question-actions{flex-basis:100%;width:100%}}
