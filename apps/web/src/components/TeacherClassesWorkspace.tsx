@@ -67,6 +67,8 @@ export function TeacherClassesWorkspace({ accessToken }: { accessToken: string }
     finally { setProfileLoading(false); }
   }, [API, accessToken]);
 
+  useEffect(() => { void loadStudents(); }, [loadStudents]);
+
   const rows = classes
     .filter((x) => !x.parentId)
     .map((parent) => {
