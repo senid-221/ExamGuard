@@ -453,10 +453,6 @@ export function ITTeacherManagement({
         onLogout={onLogout}
       >
       <div className="it-management-main">
-        <div className="it-heading">
-          <h1>{teachers ? 'Teachers' : subjectsPage ? 'Subjects' : 'Classes'}</h1>
-        </div>
-
         <GentelellaStatGrid
           items={summaryItems}
           loading={loading && !teachers && !subjectsPage}

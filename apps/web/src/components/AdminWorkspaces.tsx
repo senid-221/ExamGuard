@@ -104,7 +104,7 @@ function Shell({
         onLogout={onLogout}
       >
         <section className="admin-content">
-          <div className="admin-page-heading"><h1>{title}</h1></div>
+          
           {children}
         </section>
       </RoleDashboardShell>
@@ -529,21 +529,6 @@ export function PlatformAdminDashboard({
     <Shell title="Platform Admin" fullName="Platform Administrator" onLogout={onLogout}
       navigation={[{ id: 'institutions', label: 'Institutions', icon: Building2 }, { id: 'security', label: 'Kiosk Security', icon: ShieldCheck }]}
       activeItem={workspace} onNavigate={(id) => setWorkspace(id as 'institutions' | 'security')}>
-      <nav className="admin-nav-tabs" aria-label="Platform Admin sections">
-        <button
-          className={workspace === 'institutions' ? 'active' : ''}
-          onClick={() => setWorkspace('institutions')}
-        >
-          <Building2 size={15} /> Institutions
-        </button>
-        <button
-          className={workspace === 'security' ? 'active' : ''}
-          onClick={() => setWorkspace('security')}
-        >
-          <ShieldCheck size={15} /> Kiosk Security
-        </button>
-      </nav>
-
       {workspace === 'institutions' && (
         <>
           <GentelellaStatGrid items={platformSummary} loading={busy} />
