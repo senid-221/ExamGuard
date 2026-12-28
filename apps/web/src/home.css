@@ -1202,3 +1202,102 @@
   border-color: #173b7c !important;
   box-shadow: 0 13px 28px rgba(16, 43, 99, .34) !important;
 }
+
+/* Sliding photo carousels for both homepage image cards. */
+.eg-reference-students {
+  border-radius: 22px 22px 22px 58px;
+  box-shadow: 0 22px 55px rgba(16, 43, 99, .17);
+  background: #079FD2;
+}
+.eg-reference-students:before {
+  z-index: 2;
+}
+.eg-slide-viewport {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: inherit;
+}
+.eg-slide-track {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  transition: transform 0.72s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+.eg-slide-item {
+  display: block;
+  flex: 0 0 100%;
+  width: 100%;
+  min-width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 22%;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.eg-slide-dots {
+  position: absolute;
+  z-index: 3;
+  bottom: 14px;
+  right: 18px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 9px;
+  border-radius: 999px;
+  background: rgba(7, 27, 61, 0.42);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+.eg-reference-inset .eg-slide-dots {
+  bottom: 10px;
+  right: 12px;
+  gap: 6px;
+  padding: 4px 8px;
+}
+.eg-slide-dot {
+  width: 8px;
+  height: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.55);
+  cursor: pointer;
+  transition: width 0.25s ease, background 0.25s ease, transform 0.25s ease;
+}
+.eg-slide-dot:hover {
+  background: rgba(255, 255, 255, 0.9);
+}
+.eg-slide-dot.is-active {
+  width: 22px;
+  background: #fff;
+}
+.eg-slide-dot:focus-visible {
+  outline: 2px solid #f0b429;
+  outline-offset: 2px;
+}
+@media (max-width: 900px) {
+  .eg-reference-students {
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .eg-slide-dots {
+    bottom: 10px;
+    right: 50%;
+    transform: translateX(50%);
+  }
+  .eg-reference-inset .eg-slide-dots {
+    bottom: 8px;
+    right: 50%;
+    transform: translateX(50%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .eg-slide-track,
+  .eg-slide-dot {
+    transition: none;
+  }
+}
+
