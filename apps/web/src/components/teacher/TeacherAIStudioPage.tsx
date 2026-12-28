@@ -477,9 +477,9 @@ export function TeacherAIStudioPage({
           </div>
           {busy && (
             <div className="tg-conversion-progress" role="status" aria-live="polite">
-              <div className="tg-row-between">
-                <span className="tg-meta">{conversionProgress?.total ? 'Adding converted questions to the form' : 'Reading document and converting questions with AI…'}</span>
-                {conversionProgress?.total ? <strong>{conversionProgress.completed}/{conversionProgress.total} questions converted</strong> : <LoaderCircle size={16} className="spin" />}
+              <div className="tg-row-between" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'nowrap', gap: 8 }}>
+                <span className="tg-meta" style={{ whiteSpace: 'nowrap' }}>{conversionProgress?.total ? 'Adding converted questions' : 'Reading document with AI…'}</span>
+                {conversionProgress?.total ? <strong style={{ whiteSpace: 'nowrap', flexShrink: 0 }}>{conversionProgress.completed}/{conversionProgress.total} questions converted</strong> : <LoaderCircle size={16} className="spin" />}
               </div>
               {conversionProgress?.total ? (
                 <div className="tg-progress-track" aria-label={`${conversionProgress.completed} of ${conversionProgress.total} questions converted`}>
@@ -490,7 +490,7 @@ export function TeacherAIStudioPage({
           )}
           {!busy && conversionProgress && conversionProgress.total > 0 && (
             <div className="tg-conversion-progress" role="status">
-              <strong>{conversionProgress.completed}/{conversionProgress.total} questions converted</strong>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, whiteSpace: 'nowrap' }}><strong>{conversionProgress.completed}/{conversionProgress.total} questions converted</strong></div>
               <div className="tg-progress-track"><div className="tg-progress-fill" style={{ width: '100%' }} /></div>
             </div>
           )}
