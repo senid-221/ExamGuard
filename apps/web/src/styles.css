@@ -4758,8 +4758,69 @@ tr:hover td{background:#f8fbff}
   }
 }
 
-/* Exam Builder: keep the import action compact and centered. */
-.teacher-exam-builder .gform-section-label .gform-question-actions{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;column-gap:16px;row-gap:12px;flex:1;min-width:0;width:100%}
-.teacher-exam-builder .gform-question-actions .gform-import-button{grid-column:2;grid-row:1;justify-self:center;display:inline-flex;align-items:center;justify-content:center;gap:6px;width:auto;min-height:32px;padding:5px 10px;font-size:11px;line-height:1.2;border-radius:7px;white-space:nowrap}
-.teacher-exam-builder .gform-question-actions .gform-add-question-button{grid-column:3;grid-row:1;justify-self:end;width:auto;white-space:nowrap}
-@media(max-width:640px){.teacher-exam-builder .gform-section-label:has(.gform-question-actions){align-items:stretch;flex-wrap:wrap}.teacher-exam-builder .gform-section-label .gform-question-actions{display:flex;position:static;flex:0 0 100%;width:100%;min-width:0;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap}.teacher-exam-builder .gform-question-actions .gform-import-button{position:static;left:auto;transform:none;flex:0 0 auto;width:auto;max-width:100%;white-space:nowrap}.teacher-exam-builder .gform-question-actions .gform-add-question-button{position:static;grid-column:auto;grid-row:auto;flex:0 0 auto;width:auto;max-width:100%;white-space:nowrap}.teacher-portal .teacher-exam-builder .gform-question-actions button{width:auto;min-width:0}}
+/* Exam Builder actions: keep Import Exam centered and both actions visible. */
+.teacher-portal .teacher-exam-builder .gform-section-label .gform-question-actions{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
+  align-items:center;
+  column-gap:16px;
+  row-gap:12px;
+  flex:1 1 auto;
+  min-width:0;
+  width:100%;
+}
+.teacher-portal .teacher-exam-builder .gform-question-actions .gform-import-button{
+  grid-column:2;
+  grid-row:1;
+  justify-self:center;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
+  flex:0 0 auto;
+  width:auto;
+  min-width:0;
+  min-height:32px;
+  padding:5px 10px;
+  font-size:11px;
+  line-height:1.2;
+  border-radius:7px;
+  white-space:nowrap;
+}
+.teacher-portal .teacher-exam-builder .gform-question-actions .gform-add-question-button{
+  grid-column:3;
+  grid-row:1;
+  justify-self:end;
+  flex:0 0 auto;
+  width:auto;
+  min-width:0;
+  white-space:nowrap;
+}
+@media(max-width:640px){
+  .teacher-portal .teacher-exam-builder .gform-section-label:has(.gform-question-actions){
+    align-items:stretch;
+    flex-wrap:wrap;
+  }
+  .teacher-portal .teacher-exam-builder .gform-section-label .gform-question-actions{
+    display:flex;
+    position:static;
+    flex:0 0 100%;
+    width:100%;
+    min-width:0;
+    box-sizing:border-box;
+    align-items:center;
+    justify-content:center;
+    gap:12px;
+    flex-wrap:nowrap;
+  }
+  .teacher-portal .teacher-exam-builder .gform-question-actions .gform-import-button,
+  .teacher-portal .teacher-exam-builder .gform-question-actions .gform-add-question-button{
+    position:static;
+    flex:0 0 auto;
+    width:auto;
+    min-width:0;
+    max-width:100%;
+    white-space:nowrap;
+    transform:none;
+  }
+}
