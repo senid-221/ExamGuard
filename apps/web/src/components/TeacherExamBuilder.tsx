@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ClipboardList, Plus, Trash2, Save, Send, RefreshCw } from 'lucide-react';
+import { ClipboardList, Plus, Trash2, Save, Send, RefreshCw, Eye, X } from 'lucide-react';
 import { BrandLogo } from './BrandLogo.js';
 import type { ExamDraft } from '../teacher/types';
 import { useTeacherFeedback } from './teacher/TeacherFeedbackContext.js';
@@ -45,6 +45,8 @@ export function TeacherExamBuilder({ accessToken, initialTab = 'create', initial
   const [showVersions, setShowVersions] = useState(false);
   const [pendingSubjectName, setPendingSubjectName] = useState('');
   const [optionsLoaded, setOptionsLoaded] = useState(false);
+  const [examDetails, setExamDetails] = useState<any | null>(null);
+  const [detailsLoading, setDetailsLoading] = useState(false);
 
   useEffect(() => { setActiveTab(initialTab); }, [initialTab]);
 
@@ -209,6 +211,41 @@ export function TeacherExamBuilder({ accessToken, initialTab = 'create', initial
     notify(`Question ${questionIndex + 1} deleted`, 'success');
   }
 
+  async function viewExamDetails(exam: any) {
+    setDetailsLoading(true); setExamDetails({ exam, loading: true });
+    try {
+      const response = await fetch(API + '/api/teacher-exams/' + exam.id, { headers });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.message || data.error || 'Could not load exam details.');
+      setExamDetails(data);
+    } catch (e) {
+      setExamDetails(null);
+      const message = e instanceof Error ? e.message : 'Could not load exam details.';
+      setError(message); notify(message, 'error');
+    } finally { setDetailsLoading(false); }
+  }
+
+  async function deleteExam(exam: any) {
+    const ok = await confirm({
+      title: 'Delete this draft examination?',
+      message: 'Only a draft with no student attempts can be permanently deleted. Exams with attempts or grades are protected.',
+      confirmLabel: 'Delete draft', cancelLabel: 'Keep exam', tone: 'danger'
+    });
+    if (!ok) return;
+    setBusy(true);
+    try {
+      const response = await fetch(API + '/api/teacher-exams/' + exam.id, { method: 'DELETE', headers });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.message || (data.error === 'EXAM_HAS_ATTEMPTS' ? 'This exam has student attempts or grades. It cannot be deleted.' : data.error === 'ONLY_DRAFTS_CAN_BE_DELETED' ? 'Only draft examinations can be deleted. Published exams are kept in the record.' : data.error === 'EXAM_NOT_FOUND' ? 'This exam was not found or you do not have access.' : 'Could not delete exam.'));
+      notify('Draft examination deleted.', 'success');
+      if (examDetails?.exam?.id === exam.id) setExamDetails(null);
+      await loadExams();
+    } catch (e) {
+      const message = e instanceof Error ? e.message : 'Could not delete exam.';
+      setError(message); notify(message, 'error');
+    } finally { setBusy(false); }
+  }
+
   async function publishExisting(exam: any) {
     const ok = await confirm({ title: `Do you want to publish "${exam.title}" now?`, message: 'It will become available to its assigned students when the exam schedule allows.', confirmLabel: 'Yes, publish', cancelLabel: 'Cancel', tone: 'primary' });
     if (!ok) return;
@@ -272,6 +309,15 @@ export function TeacherExamBuilder({ accessToken, initialTab = 'create', initial
       <div className="gform-card gform-assignment-card"><div><b>Assign this exam</b><p>Select the classes and students who should receive it.</p></div><div className="teacher-class-grid">{roots.map(root=><label className="teacher-class-option" key={root.id}><input type="checkbox" checked={classIds.includes(root.id)} onChange={e=>{setClassIds(old=>e.target.checked?[...old,root.id]:old.filter(x=>x!==root.id));setStudents([]);setStudentIds([]);}}/><span className="teacher-class-copy"><b>{root.name}</b></span></label>)}</div><button type="button" className="primary" disabled={busy || !classIds.length} onClick={()=>void loadStudents()}>{busy?<RefreshCw size={16}/> : <ClipboardList size={16}/>} Load students</button>{students.length>0&&<div className="gform-student-list">{students.map(s=><label className="teacher-student-option" key={s.id}><input type="checkbox" checked={studentIds.includes(s.id)} onChange={e=>setStudentIds(old=>e.target.checked?[...old,s.id]:old.filter(x=>x!==s.id))}/><span><b>{s.fullName}</b><small>{s.sdmsCode || ''}</small></span></label>)}</div>}</div>
       <div className="gform-bottom-actions"><button type="button" className="primary" disabled={busy} onClick={()=>void save(false)}><Save size={16}/> Save as draft</button><button type="button" className="primary gform-publish" disabled={busy} onClick={()=>void save(true)}>{busy ? <RefreshCw size={16} className="teacher-action-spin"/> : <Send size={16}/>} {busy ? 'Publishing…' : 'Publish exam'}</button></div>
     </div>}
-    {activeTab !== 'create' && <div className="teacher-class-picker"><h3>{activeTab === 'published' ? 'Published Exams' : 'My Exams'}</h3>{exams.filter(ex => activeTab === 'published' ? ex.status === 'published' : true).map(ex=><div className="teacher-book-row teacher-exam-list-row" key={ex.id}><div className="teacher-exam-list-summary"><b>{ex.title}</b><small>{ex.status === 'published' ? 'Published' : 'Draft'} · {ex.questionCount} questions · {ex.assignedStudents} assigned · {ex.attemptedStudents || 0} started · {ex.submittedStudents || 0} submitted</small></div><span>{ex.durationMinutes} min</span>{ex.status === 'draft' && <button type="button" className="primary" disabled={busy} onClick={() => void publishExisting(ex)}>{busy ? <RefreshCw size={14} className="teacher-action-spin"/> : <Send size={14}/>} {busy ? 'Publishing…' : 'Publish'}</button>}</div>)}{!exams.filter(ex => activeTab === 'published' ? ex.status === 'published' : true).length&&<p className="muted">{activeTab === 'published' ? 'No published exams yet.' : 'No exams created yet.'}</p>}</div>}
+    {activeTab !== 'create' && <div className="teacher-class-picker"><h3>{activeTab === 'published' ? 'Published Exams' : 'My Exams'}</h3>{exams.filter(ex => activeTab === 'published' ? ex.status === 'published' : true).map((ex, index)=><div className="teacher-book-row teacher-exam-list-row" key={ex.id}><div className="teacher-exam-list-summary"><b>{index + 1}. {ex.title}</b><small>{ex.status === 'published' ? 'Published' : 'Draft'} · {ex.questionCount} questions · {ex.assignedStudents} assigned · {ex.attemptedStudents || 0} started · {ex.submittedStudents || 0} submitted</small></div><span>{ex.durationMinutes} min</span><div className="teacher-exam-list-actions"><button type="button" className="text-button" disabled={busy} onClick={() => void viewExamDetails(ex)}><Eye size={14}/> View details</button>{ex.status === 'draft' && <><button type="button" className="primary" disabled={busy} onClick={() => void publishExisting(ex)}>{busy ? <RefreshCw size={14} className="teacher-action-spin"/> : <Send size={14}/>} {busy ? 'Publishing…' : 'Publish'}</button><button type="button" className="text-button" disabled={busy} onClick={() => void deleteExam(ex)}><Trash2 size={14}/> Delete</button></>}</div></div>)}{!exams.filter(ex => activeTab === 'published' ? ex.status === 'published' : true).length&&<p className="muted">{activeTab === 'published' ? 'No published exams yet.' : 'No exams created yet.'}</p>}</div>}
+    {examDetails && <div className="gform-card teacher-exam-details" role="dialog" aria-modal="true" aria-label="Examination details">
+      <div className="gform-section-label"><div><b>Examination details</b><small>{examDetails.exam?.title || examDetails.exam?.id}</small></div><button type="button" className="text-button" onClick={() => setExamDetails(null)}><X size={16}/> Close</button></div>
+      {detailsLoading ? <p className="muted">Loading examination details…</p> : <>
+        <div className="gform-meta-grid"><div><b>Subject</b><p>{examDetails.exam?.subjectName || '—'}</p></div><div><b>Status</b><p>{examDetails.exam?.status}</p></div><div><b>Duration</b><p>{examDetails.exam?.durationMinutes} minutes</p></div><div><b>Total points</b><p>{examDetails.exam?.totalPoints}</p></div><div><b>Starts</b><p>{examDetails.exam?.startsAt ? new Date(examDetails.exam.startsAt).toLocaleString() : 'Not scheduled'}</p></div><div><b>Ends</b><p>{examDetails.exam?.endsAt ? new Date(examDetails.exam.endsAt).toLocaleString() : 'Not scheduled'}</p></div><div><b>Assigned</b><p>{examDetails.students?.length || 0}</p></div><div><b>Questions</b><p>{examDetails.questions?.length || 0}</p></div></div>
+        {examDetails.exam?.instructions && <p>{examDetails.exam.instructions}</p>}
+        <h4>Questions and points</h4>{examDetails.questions?.map((q: any, index: number) => <div className="teacher-book-row" key={q.id}><span><b>{index + 1}. {q.prompt}</b><small>{q.type} · {q.points} points{Array.isArray(q.options) && q.options.length ? ' · Options: ' + q.options.join(' / ') : ''}</small></span></div>)}
+        <h4>Assigned students and results</h4>{examDetails.students?.length ? examDetails.students.map((student: any, index: number) => <div className="teacher-book-row" key={student.id}><span><b>{index + 1}. {student.fullName}</b><small>SDMS: {student.sdmsCode || '—'} · {student.className || 'No class'} · {student.attemptStatus || 'Not started'} · Score: {student.score ?? '—'} · Identity: {student.identityReviewStatus || 'Not reviewed'} · Proctor signals: {student.integritySignalCount} · Submitted: {student.submittedAt ? new Date(student.submittedAt).toLocaleString() : '—'}</small></span></div>) : <p className="muted">No students assigned.</p>}
+      </>}
+    </div>}
   </section>;
 }

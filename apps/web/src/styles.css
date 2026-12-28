@@ -4428,3 +4428,63 @@ tr:hover td{background:#f8fbff}
     justify-content: center;
   }
 }
+
+/* Tighten the Exam Builder status/history stack on narrow screens. */
+@media (max-width: 760px) {
+  .teacher-exam-builder .gform-topbar {
+    gap: 8px;
+    padding-bottom: 10px;
+  }
+  .teacher-exam-builder .gform-top-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    gap: 4px;
+    width: 100%;
+  }
+  .teacher-exam-builder .gform-top-actions .gform-save-state {
+    grid-column: 1;
+    width: 100%;
+    margin: 0;
+    line-height: 1.35;
+    text-align: center;
+  }
+  .teacher-exam-builder .gform-top-actions .text-button {
+    width: auto;
+    min-height: 34px;
+    margin: 0;
+    padding: 5px 12px;
+    justify-self: center;
+  }
+  .teacher-exam-builder .gform-intro {
+    margin: 14px 0 12px;
+  }
+}
+
+/* Teacher exam details and student directory */
+.teacher-exam-list-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.teacher-exam-details{margin-top:18px;scroll-margin-top:24px}
+.teacher-exam-details h4{margin:18px 0 8px}
+.teacher-exam-details .gform-meta-grid>div{padding:10px;border:1px solid #e6ebf2;border-radius:10px}
+.teacher-exam-details .gform-meta-grid p{margin:5px 0 0}
+.tg-student-directory,.tg-student-profile{margin-top:22px}
+.tg-student-table-wrap{width:100%;overflow-x:auto}
+.tg-student-table{width:100%;border-collapse:collapse;min-width:720px}
+.tg-student-table th,.tg-student-table td{padding:11px 12px;border-bottom:1px solid #e8edf3;text-align:left;vertical-align:middle}
+.tg-student-table th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#637083;background:#f7f9fc}
+.tg-student-table td{font-size:13px}
+.tg-student-profile-heading{display:flex;align-items:center;gap:14px;padding:14px 0}
+.tg-student-profile-heading h3{margin:0 0 4px}
+.tg-student-profile-heading>div{flex:1;min-width:0}
+.tg-student-details-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0 20px}
+.tg-student-details-grid>div{display:flex;flex-direction:column;gap:5px;padding:12px;border:1px solid #e6ebf2;border-radius:10px;min-width:0}
+.tg-student-event{display:flex;flex-direction:column;gap:4px;padding:10px 12px;border-bottom:1px solid #e8edf3}
+.tg-student-event span,.tg-student-event small{color:#637083;overflow-wrap:anywhere}
+@media(max-width:760px){
+ .teacher-exam-list-actions{width:100%;justify-content:stretch}
+ .teacher-exam-list-actions button{flex:1;min-height:42px}
+ .tg-student-details-grid{grid-template-columns:minmax(0,1fr)}
+ .tg-student-profile-heading{align-items:flex-start;flex-wrap:wrap}
+ .tg-student-profile-heading>b{width:100%}
+ .tg-student-table th,.tg-student-table td{padding:9px 10px}
+}

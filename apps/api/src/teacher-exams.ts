@@ -221,3 +221,96 @@ teacherExamsRouter.post('/:examId/publish', requireAuth, requireRoles('teacher')
     res.json(result);
   } catch (error) { next(error); }
 });
+
+
+// Full exam review: question details, assigned learners, scores and proctoring review metadata.
+teacherExamsRouter.get('/:examId', requireAuth, requireRoles('teacher'), async (req, res, next) => {
+  try {
+    const parsedId = uuid.safeParse(req.params.examId);
+    if (!parsedId.success) return res.status(400).json({ error: 'INVALID_EXAM_ID' });
+    const data = await withTenant(req.user!.institutionId!, async client => {
+      const exam = await client.query(
+        `SELECT e.id, e.title, e.instructions, e.status, e.starts_at AS "startsAt",
+                e.ends_at AS "endsAt", e.duration_minutes AS "durationMinutes",
+                e.total_points AS "totalPoints", s.name AS "subjectName"
+         FROM examinations e LEFT JOIN subjects s ON s.id=e.subject_id
+         WHERE e.id=$1 AND e.institution_id=$2 AND e.created_by=$3`,
+        [parsedId.data, req.user!.institutionId, req.user!.id]
+      );
+      if (!exam.rowCount) return null;
+      const questions = await client.query(
+        `SELECT q.id, eq.position, q.question_type AS type, q.prompt,
+                q.options, COALESCE(eq.points_override,q.points) AS points
+         FROM exam_questions eq JOIN questions q ON q.id=eq.question_id
+         WHERE eq.exam_id=$1 ORDER BY eq.position`,
+        [parsedId.data]
+      );
+      const students = await client.query(
+        `SELECT u.id, u.full_name AS "fullName", u.sdms_code AS "sdmsCode",
+                c.name AS "className", ea.assigned_at AS "assignedAt",
+                a.id AS "attemptId", a.status AS "attemptStatus",
+                a.started_at AS "startedAt", a.submitted_at AS "submittedAt",
+                a.score, r.status AS "identityReviewStatus",
+                r.match_result AS "identityMatchResult",
+                COALESCE(sig.signal_count,0)::int AS "integritySignalCount"
+         FROM exam_assignments ea
+         JOIN users u ON u.id=ea.student_id AND u.institution_id=ea.institution_id
+         LEFT JOIN institution_classes c ON c.id=u.class_id AND c.institution_id=u.institution_id
+         LEFT JOIN exam_attempts a ON a.exam_id=ea.exam_id AND a.student_id=u.id AND a.institution_id=ea.institution_id
+         LEFT JOIN student_identity_match_reviews r ON r.attempt_id=a.id AND r.student_id=u.id AND r.institution_id=ea.institution_id
+         LEFT JOIN LATERAL (
+           SELECT count(*) AS signal_count FROM exam_integrity_signals es
+           WHERE es.attempt_id=a.id AND es.institution_id=ea.institution_id
+         ) sig ON true
+         WHERE ea.exam_id=$1 AND ea.institution_id=$2
+         ORDER BY u.full_name`,
+        [parsedId.data, req.user!.institutionId]
+      );
+      return { exam: exam.rows[0], questions: questions.rows, students: students.rows };
+    });
+    if (!data) return res.status(404).json({ error: 'EXAM_NOT_FOUND' });
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(data);
+  } catch (error) { next(error); }
+});
+
+// Only untouched drafts can be permanently deleted. Any attempt/history blocks deletion.
+teacherExamsRouter.delete('/:examId', requireAuth, requireRoles('teacher'), async (req, res, next) => {
+  try {
+    const parsedId = uuid.safeParse(req.params.examId);
+    if (!parsedId.success) return res.status(400).json({ error: 'INVALID_EXAM_ID' });
+    const result = await withTenant(req.user!.institutionId!, async client => {
+      const exam = await client.query(
+        `SELECT id, title, status FROM examinations
+         WHERE id=$1 AND institution_id=$2 AND created_by=$3 FOR UPDATE`,
+        [parsedId.data, req.user!.institutionId, req.user!.id]
+      );
+      if (!exam.rowCount) return { error: 'EXAM_NOT_FOUND' as const };
+      if (exam.rows[0].status !== 'draft') return { error: 'ONLY_DRAFTS_CAN_BE_DELETED' as const };
+      const attempts = await client.query(
+        'SELECT count(*)::int AS count FROM exam_attempts WHERE exam_id=$1 AND institution_id=$2',
+        [parsedId.data, req.user!.institutionId]
+      );
+      if (Number(attempts.rows[0].count) > 0) return { error: 'EXAM_HAS_ATTEMPTS' as const };
+      const bankIds = await client.query(
+        `SELECT DISTINCT q.bank_id AS id FROM exam_questions eq
+         JOIN questions q ON q.id=eq.question_id WHERE eq.exam_id=$1`,
+        [parsedId.data]
+      );
+      await client.query('DELETE FROM examinations WHERE id=$1 AND institution_id=$2', [parsedId.data, req.user!.institutionId]);
+      for (const row of bankIds.rows) {
+        await client.query(
+          `DELETE FROM question_banks b WHERE b.id=$1 AND b.created_by=$2
+           AND NOT EXISTS (SELECT 1 FROM questions q JOIN exam_questions eq ON eq.question_id=q.id WHERE q.bank_id=b.id)`,
+          [row.id, req.user!.id]
+        );
+      }
+      return { deleted: true };
+    });
+    if ('error' in result) {
+      const status = result.error === 'EXAM_NOT_FOUND' ? 404 : 409;
+      return res.status(status).json(result);
+    }
+    res.json(result);
+  } catch (error) { next(error); }
+});
