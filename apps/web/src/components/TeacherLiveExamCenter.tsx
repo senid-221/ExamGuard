@@ -209,9 +209,11 @@ export function TeacherLiveExamCenter({ accessToken }: { accessToken: string }) 
             {attempt.latest_signal && <p className="module-footnote">Latest alert: <b>{attempt.latest_signal.replace(/_/g, ' ')}</b>{attempt.latest_signal_at ? ' · ' + new Date(attempt.latest_signal_at).toLocaleTimeString() : ''}</p>}
             <div className="live-exam-actions">
               <input value={notes[attempt.attempt_id] || ''} onChange={e => setNotes(current => ({ ...current, [attempt.attempt_id]: e.target.value }))} placeholder="Write a warning or action note…" aria-label={'Teacher note for ' + attempt.student_name}/>
-              <Button size="sm" variant="outline" disabled={Boolean(busyId)} onClick={() => void runAction(attempt, 'warning')}>{busyId === attempt.attempt_id ? 'Working…' : 'Send warning'}</Button>
-              <Button size="sm" variant="outline" disabled={Boolean(busyId) || (cameraOk && online) || attempt.reconnect_status === 'pending' || attempt.reconnect_status === 'accepted'} onClick={() => void requestReconnect(attempt)}>{busyId === attempt.attempt_id ? 'Requesting…' : attempt.reconnect_status === 'pending' || attempt.reconnect_status === 'accepted' ? 'Reconnect requested' : attempt.reconnect_status === 'completed' ? 'Camera reconnected' : 'Request camera reconnect'}</Button>
-              <Button size="sm" variant="destructive" disabled={Boolean(busyId)} onClick={() => void runAction(attempt, 'end_exam')}>{busyId === attempt.attempt_id ? <RefreshCw size={14} className="teacher-action-spin"/> : <StopCircle size={14}/>} {busyId === attempt.attempt_id ? 'Ending…' : 'End exam'}</Button>
+              <div className="live-exam-action-buttons">
+                <Button size="sm" variant="outline" disabled={Boolean(busyId)} onClick={() => void runAction(attempt, 'warning')}>{busyId === attempt.attempt_id ? 'Working…' : 'Send warning'}</Button>
+                <Button size="sm" variant="outline" disabled={Boolean(busyId) || (cameraOk && online) || attempt.reconnect_status === 'pending' || attempt.reconnect_status === 'accepted'} onClick={() => void requestReconnect(attempt)}>{busyId === attempt.attempt_id ? 'Requesting…' : attempt.reconnect_status === 'pending' || attempt.reconnect_status === 'accepted' ? 'Reconnect requested' : attempt.reconnect_status === 'completed' ? 'Camera reconnected' : 'Request camera reconnect'}</Button>
+                <Button size="sm" variant="destructive" disabled={Boolean(busyId)} onClick={() => void runAction(attempt, 'end_exam')}>{busyId === attempt.attempt_id ? <RefreshCw size={14} className="teacher-action-spin"/> : <StopCircle size={14}/>} {busyId === attempt.attempt_id ? 'Ending…' : 'End exam'}</Button>
+              </div>
             </div>
           </article>;
         })}</div>}
