@@ -1,7 +1,139 @@
+import { useEffect, useState } from 'react';
 import { Phone, ArrowRight, Home, Star, Mail, ShieldCheck, FileText } from 'lucide-react';
 import { BrandLogo } from './BrandLogo';
-import { SharedSiteHeader } from './SharedSiteHeader';
 
+interface SlideItem {
+  src: string;
+  alt: string;
+  objectPosition?: string;
+}
+
+const HERO_SLIDES: SlideItem[] = [
+  {
+    src: '/eg-assets/file_0000000022e09211b07a266a4905c921.png?v=20261227',
+    alt: 'Smiling female student taking an online examination on a laptop',
+    objectPosition: 'center 22%',
+  },
+  {
+    src: '/eg-assets/hero-teacher-guiding.jpg?v=20261228',
+    alt: 'Teacher guiding a student through the ExamGuard system on a laptop',
+    objectPosition: 'center 18%',
+  },
+  {
+    src: '/eg-assets/hero-girls-exam.jpg?v=20261228',
+    alt: 'Two female students completing an online exam side by side on laptops',
+    objectPosition: 'center 20%',
+  },
+  {
+    src: '/eg-assets/hero-class-together.jpg?v=20261228',
+    alt: 'Students smiling while working together on laptops in ExamGuard',
+    objectPosition: 'center 22%',
+  },
+];
+
+const INSET_SLIDES: SlideItem[] = [
+  {
+    src: '/eg-assets/file_000000000fb4921198d820754f9409d2.png?v=20261227',
+    alt: 'A male student and classmates working on laptops during class',
+    objectPosition: 'center 25%',
+  },
+  {
+    src: '/eg-assets/inset-teacher-demo.jpg?v=20261228',
+    alt: 'Teacher demonstrating how the ExamGuard platform works to students',
+    objectPosition: 'center 20%',
+  },
+  {
+    src: '/eg-assets/inset-students-exam.jpg?v=20261228',
+    alt: 'Students focused on their laptops while sitting an online exam',
+    objectPosition: 'center 24%',
+  },
+  {
+    src: '/eg-assets/inset-boys-review.jpg?v=20261228',
+    alt: 'Teacher supervising students taking a digital assessment on laptops',
+    objectPosition: 'center 20%',
+  },
+];
+
+interface SlidingPhotoCardProps {
+  className: string;
+  slides: SlideItem[];
+  label: string;
+  intervalMs?: number;
+  eagerFirst?: boolean;
+}
+
+function SlidingPhotoCard({
+  className,
+  slides,
+  label,
+  intervalMs = 3000,
+  eagerFirst = false,
+}: SlidingPhotoCardProps) {
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [paused, setPaused] = useState(false);
+
+  useEffect(() => {
+    if (paused || slides.length <= 1) return;
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReduced) return;
+
+    const timer = window.setInterval(() => {
+      setActiveIndex(current => (current + 1) % slides.length);
+    }, intervalMs);
+
+    return () => window.clearInterval(timer);
+  }, [paused, slides.length, intervalMs]);
+
+  return (
+    <div
+      className={className}
+      aria-roledescription="carousel"
+      aria-label={label}
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onFocusCapture={() => setPaused(true)}
+      onBlurCapture={() => setPaused(false)}
+    >
+      <div className="eg-slide-viewport">
+        <div
+          className="eg-slide-track"
+          style={{ transform: `translate3d(-${activeIndex * 100}%, 0, 0)` }}
+        >
+          {slides.map((slide, index) => (
+            <img
+              key={slide.src}
+              className="eg-slide-item"
+              src={slide.src}
+              alt={slide.alt}
+              style={slide.objectPosition ? { objectPosition: slide.objectPosition } : undefined}
+              loading="eager"
+              decoding="async"
+              aria-hidden={index !== activeIndex}
+              {...(eagerFirst && index === 0
+                ? ({ fetchpriority: 'high' } as Record<string, string>)
+                : {})}
+            />
+          ))}
+        </div>
+      </div>
+      <div className="eg-slide-dots" role="tablist" aria-label={`${label} slides`}>
+        {slides.map((slide, index) => (
+          <button
+            key={slide.src}
+            type="button"
+            role="tab"
+            className={index === activeIndex ? 'eg-slide-dot is-active' : 'eg-slide-dot'}
+            aria-label={`Show slide ${index + 1} of ${slides.length}`}
+            aria-selected={index === activeIndex}
+            onClick={() => setActiveIndex(index)}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
 
 const footerLinks = [
   { label: 'About Us', href: '#about', icon: Home },
@@ -21,8 +153,6 @@ const accessAreas = [
 export function PublicHomePage() {
   return (
     <main className="eg-reference-home">
-      <SharedSiteHeader />
-
       <section className="eg-reference-hero" aria-labelledby="eg-reference-title">
         <div className="eg-reference-copy">
           <h1 id="eg-reference-title">EXAM GUARD</h1>
@@ -32,22 +162,20 @@ export function PublicHomePage() {
             <a className="eg-reference-button eg-reference-button-login" href="/portals">LOGIN</a>
           </div>
         </div>
-        <div className="eg-reference-students">
-          <img
-            src="/eg-assets/file_0000000022e09211b07a266a4905c921.png?v=20261227"
-            alt="Students taking an online examination on individual laptops"
-            fetchPriority="high"
-            decoding="async"
-          />
-        </div>
+        <SlidingPhotoCard
+          className="eg-reference-students"
+          slides={HERO_SLIDES}
+          label="Students and teachers using ExamGuard"
+          intervalMs={3000}
+          eagerFirst
+        />
         <a className="eg-reference-register-school" href="/institution/register">Register School</a>
-        <div className="eg-reference-inset">
-          <img
-            src="/eg-assets/file_000000000fb4921198d820754f9409d2.png?v=20261227"
-            alt="A student working on a laptop in a classroom"
-            loading="lazy"
-          />
-        </div>
+        <SlidingPhotoCard
+          className="eg-reference-inset"
+          slides={INSET_SLIDES}
+          label="Classroom demonstrations and online exams"
+          intervalMs={3000}
+        />
       </section>
 
       <footer className="eg-reference-footer">
