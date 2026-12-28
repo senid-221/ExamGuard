@@ -1,0 +1,63 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+const read = (path) => readFile(new URL(path, import.meta.url), 'utf8');
+
+test('teacher publish creates a published exam and assignments in one tenant transaction', async () => {
+  const teacher = await read('../src/teacher-exams.ts');
+  assert.match(teacher, /publish: z\.boolean\(\)\.default\(false\)/);
+  assert.match(teacher, /const status = input\.publish \? 'published' : 'draft'/);
+  assert.match(teacher, /INSERT INTO examinations[\s\S]*?status[\s\S]*?VALUES/);
+  assert.match(teacher, /INSERT INTO exam_assignments[\s\S]*?\[institutionId, examId, studentId, req\.user!\.id\]/);
+  assert.match(teacher, /teacherExamsRouter\.post\('\/:examId\/publish'/);
+  assert.match(teacher, /UPDATE examinations SET status='published'/);
+  assert.match(teacher, /if \(!assignedStudents \|\| !questionCount\)/);
+});
+
+test('student available exams are published, assigned, in-window, and not cacheable', async () => {
+  const exams = await read('../src/exams.ts');
+  const available = exams.slice(exams.indexOf("examsRouter.get('/available'"), exams.indexOf("examsRouter.get('/history'"));
+  assert.match(available, /e\.status='published'/);
+  assert.match(available, /EXISTS \(SELECT 1 FROM exam_assignments ea WHERE ea\.exam_id=e\.id AND ea\.student_id=\$1 AND ea\.institution_id=\$2\)/);
+  assert.match(available, /e\.ends_at IS NULL OR e\.ends_at > now\(\)/);
+  assert.match(available, /Cache-Control', 'no-store/);
+  assert.match(available, /Pragma', 'no-cache/);
+
+  const start = exams.slice(exams.indexOf("examsRouter.post('/:examId/start'"), exams.indexOf("examsRouter.get('/attempts/:attemptId'"));
+  assert.match(start, /status='published'/);
+  assert.match(start, /starts_at IS NULL OR starts_at <= now()/);
+  assert.match(start, /EXISTS \(SELECT 1 FROM exam_assignments ea WHERE ea\.exam_id=examinations\.id AND ea\.student_id=\$3 AND ea\.institution_id=\$2\)/);
+});
+
+test('student exam start discovers an idle enrolled kiosk agent before requesting a lease', async () => {
+  const workspace = await read('../../web/src/components/StudentExamWorkspace.tsx');
+  assert.match(workspace, /fetch\('http:\/\/127\.0\.0\.1:17831\/status'/);
+  assert.match(workspace, /Boolean\(device\.deviceId\)/);
+  assert.match(workspace, /setKioskActivationRequired\(useWindowsKiosk\)/);
+  assert.match(workspace, /openAttempt\(exam, useWindowsKiosk\)/);
+  assert.match(workspace, /kioskActivationRequired && !identityApproved && \([\s\S]*?<LocalFaceMatch/);
+  assert.match(workspace, /kioskActivationRequired && identityApproved && \([\s\S]*?<KioskExamActivation/);
+  assert.match(workspace, /windowsKioskActive=\{kioskActivationRequired\}/);
+});
+
+test('kiosk lease activation waits for teacher-approved SDMS identity and protected baseline acknowledgement', async () => {
+  const kiosk = await read('../src/kiosk.ts');
+  const start = kiosk.slice(kiosk.indexOf("kioskRouter.post('/sessions/start'"), kiosk.indexOf("kioskRouter.post('/sessions/acknowledge'"));
+  const acknowledge = kiosk.slice(kiosk.indexOf("kioskRouter.post('/sessions/acknowledge'"), kiosk.indexOf("kioskRouter.post('/agent/heartbeat'"));
+  assert.match(start, /identityReview\.rows\[0\]\?\.status !== 'approved'/);
+  assert.match(start, /PROTECTED_RECOVERY_SIGNING_NOT_CONFIGURED/);
+  assert.match(start, /signRecoveryCommand/);
+  assert.match(acknowledge, /verifyPrepareAcknowledgement/);
+  assert.match(acknowledge, /INSERT INTO kiosk_sessions/);
+  assert.ok(acknowledge.indexOf('verifyPrepareAcknowledgement') < acknowledge.indexOf('INSERT INTO kiosk_sessions'));
+});
+
+test('Windows Agent launches the exam route in managed Edge fullscreen kiosk mode', async () => {
+  const agent = await read('../../../windows-kiosk/ExamGuard-Kiosk-Agent.ps1');
+  assert.match(agent, /--kiosk/);
+  assert.match(agent, /--edge-kiosk-type=fullscreen/);
+  assert.match(agent, /\/student\/exams\/\$\(\$claims\.examId\)\/take\?egKioskSession=/);
+  assert.match(agent, /Register-ManagedEdgeProcessBinding/);
+  assert.match(agent, /Release-ActiveSession 'managed_edge_binding_or_launch_failed'/);
+});
