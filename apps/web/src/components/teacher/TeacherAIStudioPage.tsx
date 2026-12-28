@@ -122,8 +122,8 @@ export function TeacherAIStudioPage({
       setResultExam(normalized);
       setActiveQId(normalized.questions[0]?.id ?? null);
       const msg = `${normalized.questions.length} questions generated.`;
-
-
+      setNotice(msg);
+      notify(msg, 'success');
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'Could not generate exam.';
       setError(msg);
@@ -230,9 +230,6 @@ export function TeacherAIStudioPage({
       if (buffer.trim()) handleEvent(buffer);
       if (streamError) throw new Error(streamError);
       if (!examBase || convertedQuestions.length === 0) throw new Error('No questions were converted from this document.');
-
-      // Keep the final numeric progress visible without adding a completion sentence.
-
 
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'Could not import exam document.';
