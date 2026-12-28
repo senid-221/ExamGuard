@@ -105,6 +105,11 @@ export function StudentExamWorkspace({
   const [routeOpeningId, setRouteOpeningId] = useState('');
   const [securePreflightPassed, setSecurePreflightPassed] = useState(windowsKioskRequested);
   const [kioskSessionVerified, setKioskSessionVerified] = useState(!windowsKioskRequested);
+  // The initial browser tab only initiates the handoff. Exam controls and
+  // questions are enabled exclusively in the Agent-launched session URL.
+  const examInteractionReady =
+    identityApproved &&
+    (!kioskActivationRequired || (windowsKioskRequested && kioskSessionVerified));
 
   const handleCameraState = useCallback((ready: boolean) => setCameraHealthy(ready), []);
   const handleFullscreenState = useCallback((activeFs: boolean) => {
@@ -618,7 +623,7 @@ export function StudentExamWorkspace({
           />
         )}
 
-        {identityApproved && (
+        {examInteractionReady && (
           <ExamGuardMonitor
             attemptId={active.attempt.id}
             accessToken={accessToken}
@@ -644,7 +649,7 @@ export function StudentExamWorkspace({
           />
         )}
 
-        {identityApproved && (
+        {examInteractionReady && (
           <LocalProctorMonitor
             attemptId={active.attempt.id}
             accessToken={accessToken}
@@ -678,7 +683,7 @@ export function StudentExamWorkspace({
             <button
               className="primary"
               onClick={() => void submit()}
-              disabled={busy || !identityApproved || !cameraHealthy}
+              disabled={busy || !examInteractionReady || !cameraHealthy}
             >
               Submit exam
             </button>
@@ -692,6 +697,8 @@ export function StudentExamWorkspace({
           )}
           {!identityApproved ? (
             <div className="notice">Waiting for teacher identity confirmation…</div>
+          ) : !examInteractionReady ? (
+            <div className="notice">ExamGuard opened the protected exam window in Microsoft Edge. Continue in that secure window; this launch tab cannot display or submit exam answers.</div>
           ) : !cameraHealthy ? (
             <div className="notice">Reconnect your camera to continue.</div>
           ) : (
@@ -761,7 +768,7 @@ export function StudentExamWorkspace({
               <button
                 className="primary full"
                 onClick={() => void submit()}
-                disabled={busy || !identityApproved || !cameraHealthy}
+                disabled={busy || !examInteractionReady || !cameraHealthy}
               >
                 Submit exam
               </button>
