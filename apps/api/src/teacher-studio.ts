@@ -332,7 +332,6 @@ teacherStudioRouter.post('/import-exam-document', ...teacherOnly, async (req, re
     res.end();
   } catch (error) {
     const err = error as { status?: number; statusCode?: number; message?: string };
-    const status = err?.status || err?.statusCode || 500;
     if (res.headersSent) {
       res.write(JSON.stringify({ type: 'error', message: err?.message || 'Could not convert the exam document.' }) + '\n');
       return res.end();
