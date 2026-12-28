@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Sparkles, FileText, Globe, Eraser, Wand2, ArrowRight,
-  LayoutGrid, BookOpen, ListChecks, Clock3, ShieldCheck, CheckCircle2, Trash2,
+  LayoutGrid, ListChecks, Clock3, ShieldCheck, CheckCircle2, Trash2,
   LoaderCircle, Printer, Copy, RefreshCw, Bot, AlertCircle
 } from 'lucide-react';
 import { BrandLogo } from './BrandLogo.js';
 import { TeacherAIExamChat } from './TeacherAIExamChat.js';
 import { TeacherAIGeneralChat } from './TeacherAIGeneralChat.js';
+import { useTeacherFeedback } from './teacher/TeacherFeedbackContext.js';
 
 type Tool = 'exam_multiple_choice' | 'exam_short_answer' | 'exam_mixed' | 'lesson_plan_5e' | 'quiz_builder' | 'research_assistant';
 type Subject = { id: string; name: string };
@@ -25,8 +26,6 @@ const TOOLS: Array<{ id: Tool; group: string; label: string; blurb: string; icon
   { id: 'exam_multiple_choice', group: 'Exam Builder', label: 'Multiple Choice Exam', blurb: 'Auto-marked objective questions', icon: ListChecks },
   { id: 'exam_short_answer', group: 'Exam Builder', label: 'Short Answer Exam', blurb: 'Model answers and marking points', icon: FileText },
   { id: 'exam_mixed', group: 'Exam Builder', label: 'Mixed Exam', blurb: 'MCQ, true/false and short answer', icon: LayoutGrid },
-  { id: 'lesson_plan_5e', group: 'Teaching Resources', label: "5 E's Lesson Plan", blurb: 'Engage, Explore, Explain, Elaborate, Evaluate', icon: BookOpen },
-  { id: 'quiz_builder', group: 'Teaching Resources', label: 'Quiz Maker', blurb: 'Quick formative quizzes with answer keys', icon: CheckCircle2 },
   { id: 'research_assistant', group: 'Research', label: 'Research Assistant', blurb: 'Research briefs, questions and evidence plans', icon: Globe }
 ];
 
@@ -55,7 +54,7 @@ function loadSaved(): SavedDraft[] {
   try {
     const raw = window.localStorage.getItem(STORE_KEY);
     const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed : [];
+    return Array.isArray(parsed) ? parsed.filter((entry: SavedDraft) => entry.tool !== 'lesson_plan_5e' && entry.tool !== 'quiz_builder') : [];
   } catch { return []; }
 }
 
@@ -64,7 +63,8 @@ export function TeacherAIWorkspace({ accessToken, onUseDraft }: {
   onUseDraft: (draft: ExamDraft) => void;
 }) {
   const headers = { Authorization: 'Bearer ' + accessToken, 'Content-Type': 'application/json' };
-  const [tool, setTool] = useState<Tool>('lesson_plan_5e');
+  const { confirm, notify } = useTeacherFeedback();
+  const [tool, setTool] = useState<Tool>('exam_multiple_choice');
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [learningObjective, setLearningObjective] = useState('');
   const [topic, setTopic] = useState('');
@@ -88,7 +88,7 @@ export function TeacherAIWorkspace({ accessToken, onUseDraft }: {
   const [view, setView] = useState<'chat' | 'exam-chat' | 'builder'>('chat');
 
   const activeTool = useMemo(() => TOOLS.find(t => t.id === tool)!, [tool]);
-  const isExam = tool !== 'lesson_plan_5e' && tool !== 'research_assistant';
+  const isExam = tool !== 'research_assistant';
 
   useEffect(() => {
     if (result?.tool !== tool) setResult(null);
@@ -153,7 +153,8 @@ export function TeacherAIWorkspace({ accessToken, onUseDraft }: {
       setResult(next);
       persist([{ id: window.crypto.randomUUID(), tool, kind: next.kind, title: next.title, result: next, createdAt: new Date().toISOString() }, ...saved].slice(0, 12));
       setNotice('Draft ready. Review every part before you use it.');
-    } catch (e) { setError(e instanceof Error ? e.message : 'Could not generate a draft.'); }
+      notify('AI draft generated successfully', 'success');
+    } catch (e) { const message = e instanceof Error ? e.message : 'Could not generate a draft.'; setError(message); notify(message, 'error'); }
     finally { requestInFlight.current = false; setBusy(false); }
   }
 
@@ -163,11 +164,14 @@ export function TeacherAIWorkspace({ accessToken, onUseDraft }: {
     setResult(entry.result);
     setNotice('Loaded a saved draft from this device.');
     setError('');
+    notify('Saved draft opened', 'info');
   }
 
-  function removeSaved(id: string) {
-    if (!window.confirm('Remove this saved draft from this device?')) return;
+  async function removeSaved(id: string) {
+    const ok = await confirm({ title: 'Do you want to delete this saved AI draft?', message: 'This removes the saved copy from this device.', confirmLabel: 'Yes, delete', cancelLabel: 'Cancel', tone: 'danger' });
+    if (!ok) return;
     persist(saved.filter(entry => entry.id !== id));
+    notify('Saved AI draft deleted', 'success');
   }
 
   async function copyResult() {
@@ -175,8 +179,8 @@ export function TeacherAIWorkspace({ accessToken, onUseDraft }: {
     const text = result.kind === 'exam'
       ? [result.title, result.draft?.instructions, ...(result.draft?.questions ?? []).map((q, i) => `${i + 1}. ${q.question}`)].filter(Boolean).join('\n\n')
       : [result.title, result.document?.overview].filter(Boolean).join('\n\n');
-    try { await navigator.clipboard.writeText(text); setNotice('Copied to clipboard.'); }
-    catch { setError('Could not copy to clipboard.'); }
+    try { await navigator.clipboard.writeText(text); setNotice('Copied to clipboard.'); notify('Copied to clipboard', 'success'); }
+    catch { setError('Could not copy to clipboard.'); notify('Could not copy to clipboard', 'error'); }
   }
 
   const groupedTools = TOOLS.reduce<Record<string, typeof TOOLS>>((acc, item) => {
@@ -185,7 +189,7 @@ export function TeacherAIWorkspace({ accessToken, onUseDraft }: {
 
   return <section className="aiws-shell">
     <aside className="aiws-rail">
-      <div className="aiws-rail-head"><BrandLogo size="sm"/><div><b>AI Studio</b><small>Create exams &amp; lesson plans</small></div></div>
+      <div className="aiws-rail-head"><BrandLogo size="sm"/><div><b>AI Studio</b><small>AI-assisted exam creation &amp; research</small></div></div>
       <nav className="aiws-tools" aria-label="AI tools">
         {Object.entries(groupedTools).map(([group, items]) => <div className="aiws-tool-group" key={group}>
           <span className="aiws-tool-group-title">{group}</span>
@@ -202,7 +206,7 @@ export function TeacherAIWorkspace({ accessToken, onUseDraft }: {
             <b>{entry.title || 'Untitled draft'}</b>
             <small>{entry.kind === 'exam' ? (entry.tool === 'quiz_builder' ? 'Quiz' : 'Exam') : entry.kind === 'research' ? 'Research brief' : 'Lesson plan'} · {new Date(entry.createdAt).toLocaleDateString()}</small>
           </button>
-          <button type="button" className="aiws-saved-del" aria-label="Remove saved draft" onClick={() => removeSaved(entry.id)}><Trash2 size={14}/></button>
+          <button type="button" className="aiws-saved-del" aria-label="Remove saved draft" onClick={() => void removeSaved(entry.id)}><Trash2 size={14}/></button>
         </div>)}
       </div>
     </aside>
@@ -314,7 +318,7 @@ export function TeacherAIWorkspace({ accessToken, onUseDraft }: {
       {error && <div className="aiws-alert error"><AlertCircle size={15}/><span>{error}</span></div>}
       {notice && <div className="aiws-alert notice"><CheckCircle2 size={15}/><span>{notice}</span></div>}
 
-      {busy && <div className="aiws-loading"><span className="aiws-loading-orb"><BrandLogo size="sm"/></span><div><b>{isExam ? 'Building your examination' : 'Writing your lesson plan'}</b><p>{isExam ? 'Reading the approved textbook and drafting balanced questions…' : 'Structuring the five stages from your topic…'}</p><div className="aiws-progress"><span/></div></div></div>}
+      {busy && <div className="aiws-loading"><span className="aiws-loading-orb"><BrandLogo size="sm"/></span><div><b>{isExam ? 'Building your examination' : 'Preparing your research brief'}</b><p>{isExam ? 'Reading the approved textbook and drafting balanced questions…' : 'Organizing research questions and evidence…'}</p><div className="aiws-progress"><span/></div></div></div>}
 
       {result && !busy && <div className="aiws-output">
         <div className="aiws-output-head">
@@ -364,7 +368,7 @@ export function TeacherAIWorkspace({ accessToken, onUseDraft }: {
       {!result && !busy && <div className="aiws-empty">
         <span className="aiws-empty-orb"><Sparkles size={20}/></span>
         <b>Your generated resource will appear here.</b>
-        <p>Pick a tool, describe the topic, then press Generate. Exams become editable questions; lesson plans open as a ready-to-use document.</p>
+        <p>Choose an exam format or Research Assistant, describe the topic, then generate and review the draft before using it.</p>
       </div>}
       </div>
     </main>
