@@ -734,6 +734,7 @@ export function InstitutionAdminDashboard({
   const [error, setError] = useState('');
   const [credential, setCredential] = useState('');
   const [staff, setStaff] = useState<Staff[]>([]);
+  const [staffQuery, setStaffQuery] = useState('');
   const [counts, setCounts] = useState<Record<string, number>>({});
 
   async function load() {
@@ -755,6 +756,10 @@ export function InstitutionAdminDashboard({
   useEffect(() => {
     void load();
   }, [accessToken]);
+
+  const visibleStaff = staff.filter((person) =>
+    (person.fullName + ' ' + person.email).toLowerCase().includes(staffQuery.trim().toLowerCase())
+  );
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -841,12 +846,15 @@ export function InstitutionAdminDashboard({
       <section className="institution-it-teachers-section">
         <div className="admin-toolbar">
           <h2>IT Teachers</h2>
-          <Button variant="outline" onClick={() => void load()} disabled={loadingStaff}>
-            <RefreshCw size={15} /> {loadingStaff ? 'Refreshing…' : 'Refresh'}
-          </Button>
+          <div className="admin-toolbar-controls">
+            <Input value={staffQuery} onChange={(e) => setStaffQuery(e.target.value)} placeholder="Search IT Teachers…" />
+            <Button variant="outline" onClick={() => void load()} disabled={loadingStaff}>
+              <RefreshCw size={15} /> {loadingStaff ? 'Refreshing…' : 'Refresh'}
+            </Button>
+          </div>
         </div>
         <div className="admin-staff-list">
-          {loadingStaff ? <SectionLoader label="Loading IT Teachers…" /> : staff.map((person) => (
+          {loadingStaff ? <SectionLoader label="Loading IT Teachers…" /> : visibleStaff.map((person) => (
             <div key={person.id}>
               <span className="staff-avatar">
                 {person.fullName.slice(0, 1).toUpperCase()}
@@ -858,7 +866,7 @@ export function InstitutionAdminDashboard({
               <span className="status-pill active">Active</span>
             </div>
           ))}
-          {staff.length === 0 && <div className="admin-empty">No IT Teachers yet.</div>}
+          {!loadingStaff && visibleStaff.length === 0 && <div className="admin-empty">{staff.length ? 'No matching IT Teachers.' : 'No IT Teachers yet.'}</div>}
         </div>
       </section>
     </Shell>

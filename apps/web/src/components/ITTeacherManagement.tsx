@@ -73,6 +73,8 @@ export function ITTeacherManagement({
   const [chosen, setChosen] = useState<ClassItem | null>(null);
   const [selected, setSelected] = useState<Student | null>(null);
   const [query, setQuery] = useState('');
+  const [staffQuery, setStaffQuery] = useState('');
+  const [subjectQuery, setSubjectQuery] = useState('');
   const [photo, setPhoto] = useState('');
   const [consent, setConsent] = useState(false);
   const [manualCode, setManualCode] = useState('');
@@ -436,6 +438,12 @@ export function ITTeacherManagement({
   const visibleStudents = students.filter((s) =>
     (s.fullName + ' ' + s.sdmsCode).toLowerCase().includes(query.toLowerCase())
   );
+  const visibleStaff = staff.filter((person) =>
+    (person.fullName + ' ' + person.email).toLowerCase().includes(staffQuery.trim().toLowerCase())
+  );
+  const visibleSubjects = subjects.filter((subject) =>
+    (subject.name + ' ' + (subject.code || '')).toLowerCase().includes(subjectQuery.trim().toLowerCase())
+  );
   const sectionCount = classes.filter((c) => Boolean(c.parentId)).length;
   const totalStudents = sectionCount
     ? classes
@@ -525,13 +533,17 @@ export function ITTeacherManagement({
             </section>
             <div className="it-staff-list">
               <h3>Subjects ({subjects.length})</h3>
-              {subjects.map((subject) => (
+              <label className="it-search">
+                <Search size={16} />
+                <input value={subjectQuery} onChange={(e) => setSubjectQuery(e.target.value)} placeholder="Search subjects…" />
+              </label>
+              {visibleSubjects.map((subject) => (
                 <div key={subject.id}>
                   <b>{subject.name}</b>
                   <span>{subject.code || '—'}</span>
                 </div>
               ))}
-              {subjects.length === 0 && <p>No subjects yet.</p>}
+              {visibleSubjects.length === 0 && <p>{subjects.length ? 'No matching subjects.' : 'No subjects yet.'}</p>}
             </div>
           </section>
         ) : teachers ? (
@@ -679,13 +691,17 @@ export function ITTeacherManagement({
 
             <div className="it-staff-list">
               <h3>Teachers ({staff.length})</h3>
-              {staff.map((t) => (
+              <label className="it-search">
+                <Search size={16} />
+                <input value={staffQuery} onChange={(e) => setStaffQuery(e.target.value)} placeholder="Search teachers…" />
+              </label>
+              {visibleStaff.map((t) => (
                 <div key={t.id}>
                   <b>{t.fullName}</b>
                   <span>{t.email}</span>
                 </div>
               ))}
-              {staff.length === 0 && <p>No teachers yet.</p>}
+              {visibleStaff.length === 0 && <p>{staff.length ? 'No matching teachers.' : 'No teachers yet.'}</p>}
             </div>
           </section>
         ) : !chosen ? (
