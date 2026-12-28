@@ -11,6 +11,7 @@ import {
   LoaderCircle,
   Plus,
   Search,
+  RefreshCw,
   Upload,
   UserPlus,
   UserRound
@@ -129,20 +130,32 @@ export function ITTeacherManagement({
   }, [accessToken]);
 
   async function loadStaff() {
+    setLoading(true);
+    setError('');
     try {
       const d = await api('/staff');
       setStaff(d.staff || []);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not load teachers.');
+      const message = e instanceof Error ? e.message : 'Could not load teachers.';
+      setError(message);
+      notify(message, 'error');
+    } finally {
+      setLoading(false);
     }
   }
 
   async function loadSubjects() {
+    setLoading(true);
+    setError('');
     try {
       const d = await api('/classes/subjects');
       setSubjects(d.subjects || []);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not load subjects.');
+      const message = e instanceof Error ? e.message : 'Could not load subjects.';
+      setError(message);
+      notify(message, 'error');
+    } finally {
+      setLoading(false);
     }
   }
 
@@ -153,6 +166,13 @@ export function ITTeacherManagement({
   useEffect(() => {
     if (subjectsPage) void loadSubjects();
   }, [subjectsPage, accessToken]);
+
+  async function refreshCurrent() {
+    if (teachers) return loadStaff();
+    if (subjectsPage) return loadSubjects();
+    if (chosen) return loadStudents(chosen);
+    return load();
+  }
 
   async function addSubject(e: FormEvent) {
     e.preventDefault();
@@ -453,9 +473,16 @@ export function ITTeacherManagement({
         onLogout={onLogout}
       >
       <div className="it-management-main">
+        <div className="it-dashboard-toolbar">
+          <span>{teachers ? 'Manage teacher accounts' : subjectsPage ? 'Manage school subjects' : chosen ? 'Manage class learners' : 'Manage classes and student records'}</span>
+          <button type="button" className="it-primary" onClick={() => void refreshCurrent()} disabled={loading}>
+            {loading ? <LoaderCircle className="spin" size={16} /> : <RefreshCw size={15} />}
+            {loading ? 'Refreshing…' : 'Refresh'}
+          </button>
+        </div>
         <GentelellaStatGrid
           items={summaryItems}
-          loading={loading && !teachers && !subjectsPage}
+          loading={loading}
         />
 
         {error && <div className="it-alert error">{error}</div>}

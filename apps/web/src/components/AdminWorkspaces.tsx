@@ -7,6 +7,7 @@ import {
   Landmark,
   LoaderCircle,
   Plus,
+  RefreshCw,
   ShieldCheck,
   Users,
   XCircle
@@ -547,6 +548,9 @@ export function PlatformAdminDashboard({
                 <option value="suspended">Suspended</option>
                 <option value="">All</option>
               </select>
+              <Button variant="outline" onClick={() => void load()} disabled={busy}>
+                <RefreshCw size={15} /> {busy ? 'Refreshing…' : 'Refresh'}
+              </Button>
             </div>
           </div>
 
@@ -726,18 +730,25 @@ export function InstitutionAdminDashboard({
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [busy, setBusy] = useState(false);
+  const [loadingStaff, setLoadingStaff] = useState(true);
   const [error, setError] = useState('');
   const [credential, setCredential] = useState('');
   const [staff, setStaff] = useState<Staff[]>([]);
   const [counts, setCounts] = useState<Record<string, number>>({});
 
   async function load() {
+    setLoadingStaff(true);
+    setError('');
     try {
       const data = await api('/staff', accessToken);
       setStaff(data.staff || []);
       setCounts(data.counts || {});
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not load accounts.');
+      const message = e instanceof Error ? e.message : 'Could not load accounts.';
+      setError(message);
+      notify(message, 'error');
+    } finally {
+      setLoadingStaff(false);
     }
   }
 
@@ -830,9 +841,12 @@ export function InstitutionAdminDashboard({
       <section className="institution-it-teachers-section">
         <div className="admin-toolbar">
           <h2>IT Teachers</h2>
+          <Button variant="outline" onClick={() => void load()} disabled={loadingStaff}>
+            <RefreshCw size={15} /> {loadingStaff ? 'Refreshing…' : 'Refresh'}
+          </Button>
         </div>
         <div className="admin-staff-list">
-          {staff.map((person) => (
+          {loadingStaff ? <SectionLoader label="Loading IT Teachers…" /> : staff.map((person) => (
             <div key={person.id}>
               <span className="staff-avatar">
                 {person.fullName.slice(0, 1).toUpperCase()}
