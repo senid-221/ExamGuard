@@ -214,7 +214,7 @@ export function TeacherAIStudioPage({
             ...event.question,
             prompt: typeof event.question.prompt === 'string' && event.question.prompt.trim()
               ? event.question.prompt
-              : event.sourceText || event.question.sourceText || event.question.question || event.question.text || ''
+              : String(event.sourceText || event.question.sourceText || event.question.question || event.question.text || '')
           });
           convertedQuestions.push(converted);
           setResultExam({ ...examBase, questions: [...convertedQuestions] });
