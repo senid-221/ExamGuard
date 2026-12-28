@@ -17,15 +17,11 @@ const createSchema = z.object({
   title: z.string().trim().min(3).max(180),
   instructions: z.string().max(5000).default(''),
   durationMinutes: z.number().int().min(1).max(600),
-  startsAt: z.string().datetime().nullable().optional(),
-  endsAt: z.string().datetime().nullable().optional(),
+  scheduledDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
   studentIds: z.array(uuid).min(1).max(1000),
   questions: z.array(questionSchema).min(1).max(200),
   publish: z.boolean().default(false)
 }).refine(v => !v.startsAt || !v.endsAt || new Date(v.endsAt) > new Date(v.startsAt), {
-  message: 'End time must be after start time.', path: ['endsAt']
-});
-
 
 const draftSaveSchema = z.object({
   draftId: uuid,
@@ -102,7 +98,7 @@ teacherExamsRouter.get('/', requireAuth, requireRoles('teacher'), async (req, re
   try {
     const exams = await withTenant(req.user!.institutionId!, client => client.query(
       `SELECT e.id, e.title, e.status, e.duration_minutes AS "durationMinutes",
-              e.starts_at AS "startsAt", e.ends_at AS "endsAt",
+              e.scheduled_date AS "scheduledDate", e.actual_started_at AS "actualStartedAt", e.actual_stopped_at AS "actualStoppedAt",
               e.total_points AS "totalPoints",
               count(DISTINCT ea.student_id)::int AS "assignedStudents",
               count(DISTINCT a.student_id)::int AS "attemptedStudents",
@@ -144,12 +140,12 @@ teacherExamsRouter.post('/', requireAuth, requireRoles('teacher'), async (req, r
       const status = input.publish ? 'published' : 'draft';
       const exam = await client.query(
         `INSERT INTO examinations
-          (institution_id, subject_id, title, instructions, status, starts_at, ends_at,
+          (institution_id, subject_id, title, instructions, status, scheduled_date,
            duration_minutes, total_points, created_by)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
          RETURNING id, title, status`,
         [institutionId, input.subjectId, input.title, input.instructions, status,
-         input.startsAt ?? null, input.endsAt ?? null, input.durationMinutes, totalPoints, req.user!.id]
+         input.scheduledDate ?? null, input.durationMinutes, totalPoints, req.user!.id]
       );
       const examId = exam.rows[0].id;
       const bank = await client.query(
@@ -231,8 +227,8 @@ teacherExamsRouter.get('/:examId', requireAuth, requireRoles('teacher'), async (
     if (!parsedId.success) return res.status(400).json({ error: 'INVALID_EXAM_ID' });
     const data = await withTenant(req.user!.institutionId!, async client => {
       const exam = await client.query(
-        `SELECT e.id, e.title, e.instructions, e.status, e.starts_at AS "startsAt",
-                e.ends_at AS "endsAt", e.duration_minutes AS "durationMinutes",
+        `SELECT e.id, e.title, e.instructions, e.status, e.scheduled_date AS "scheduledDate", e.actual_started_at AS "actualStartedAt",
+                e.actual_stopped_at AS "actualStoppedAt", e.duration_minutes AS "durationMinutes",
                 e.total_points AS "totalPoints", s.name AS "subjectName"
          FROM examinations e LEFT JOIN subjects s ON s.id=e.subject_id
          WHERE e.id=$1 AND e.institution_id=$2 AND e.created_by=$3`,
