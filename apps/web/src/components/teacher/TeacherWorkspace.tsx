@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Plus, Sparkles } from 'lucide-react';
 import type { ExamDraft, LessonPlan, QuizDraft, SchoolReport } from '../../teacher/types';
 import { teacherStorage } from '../../teacher/storage';
-import { convertQuizToExam, normalizeImportedExam } from '../../teacher/utils';
+import { convertQuizToExam } from '../../teacher/utils';
 import { AIAutoMarkingPanel } from '../AIAutoMarkingPanel';
 import { IdentityReviewPanel } from '../IdentityReviewPanel';
 import { MarksExportPanel } from '../MarksExportPanel';
@@ -11,7 +11,6 @@ import { TeacherBookLibrary } from '../TeacherBookLibrary';
 import { TeacherClassesWorkspace } from '../TeacherClassesWorkspace';
 import { TeacherOverviewPage } from './TeacherOverviewPage';
 import { TeacherExamBuilder } from '../TeacherExamBuilder';
-import { TeacherAIWorkspace } from '../TeacherAIWorkspace';
 import { TeacherLiveExamCenter } from '../TeacherLiveExamCenter';
 import { TeacherFeedbackProvider, useTeacherFeedback } from './TeacherFeedbackContext';
 import { TeacherLessonPlansPage } from './TeacherLessonPlansPage';
@@ -270,38 +269,12 @@ function TeacherWorkspaceInner({
         <TeacherOverviewPage exams={exams} plans={plans} quizzes={quizzes} reports={reports} onNavigate={onNavigate} onOpenExam={() => onNavigate('/teacher/my-exams')} onNewExam={() => onNavigate('/teacher/exams')} />
       )}
 
-      {['exams', 'my-exams'].includes(activePage) && (
+      {['exams', 'ai-studio', 'my-exams'].includes(activePage) && (
         <TeacherExamBuilder
           accessToken={accessToken}
           initialTab={examBuilderTab}
           initialDraft={pendingExamDraft}
           onDraftImported={() => setPendingExamDraft(null)}
-        />
-      )}
-
-      {activePage === 'ai-studio' && (
-        <TeacherAIWorkspace
-          accessToken={accessToken}
-          onUseDraft={(draft) => {
-            const imported = normalizeImportedExam({
-              title: draft.title,
-              subject: draft.subject,
-              classLevel: 'S4',
-              instructions: draft.instructions,
-              durationMinutes: draft.durationMinutes,
-              questions: draft.questions.map((question) => ({
-                ...question,
-                prompt: question.question,
-                type: question.type === 'multiple_choice' ? 'mcq'
-                  : question.type === 'true_false' ? 'true_false'
-                  : question.type === 'essay' ? 'open'
-                  : question.type
-              }))
-            }, 'ai_scratch');
-            setPendingExamDraft(imported);
-            onNavigate('/teacher/exams');
-            notify('AI draft sent to Exam Editor. Review it before saving or publishing.', 'success');
-          }}
         />
       )}
 
