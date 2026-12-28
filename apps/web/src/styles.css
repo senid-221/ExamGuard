@@ -4763,7 +4763,7 @@ tr:hover td{background:#f8fbff}
   display:grid;
   grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
   align-items:center;
-  column-gap:16px;
+  column-gap:24px;
   row-gap:12px;
   flex:1 1 auto;
   min-width:0;
@@ -4791,6 +4791,7 @@ tr:hover td{background:#f8fbff}
   grid-column:1;
   grid-row:1;
   justify-self:start;
+  margin-right:8px;
   flex:0 0 auto;
   width:auto;
   min-width:0;
@@ -4810,7 +4811,7 @@ tr:hover td{background:#f8fbff}
     box-sizing:border-box;
     grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
     align-items:center;
-    column-gap:12px;
+    column-gap:20px;
     row-gap:12px;
   }
   .teacher-portal .teacher-exam-builder .gform-question-actions .gform-import-button{
@@ -4830,6 +4831,7 @@ tr:hover td{background:#f8fbff}
     grid-column:1;
     grid-row:1;
     justify-self:start;
+    margin-right:8px;
     flex:0 0 auto;
     width:auto;
     min-width:0;
