@@ -21,7 +21,7 @@ const createSchema = z.object({
   studentIds: z.array(uuid).min(1).max(1000),
   questions: z.array(questionSchema).min(1).max(200),
   publish: z.boolean().default(false)
-}).refine(v => !v.startsAt || !v.endsAt || new Date(v.endsAt) > new Date(v.startsAt), {
+});
 
 const draftSaveSchema = z.object({
   draftId: uuid,
