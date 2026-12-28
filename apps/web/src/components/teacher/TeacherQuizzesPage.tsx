@@ -403,7 +403,7 @@ export function TeacherQuizzesPage({
             {draft.questions.length} questions · {calculateTotalPoints(draft.questions)} marks · {draft.status === 'published' ? 'Published' : 'Draft'}
           </span>
           <button type="button" className="tg-btn tg-btn-accent" disabled={busy} onClick={() => void saveQuiz('published')}>
-            <Send size={15} /> Publish
+            <Send size={15} /> Mark as Published
           </button>
         </div>
       </div>
