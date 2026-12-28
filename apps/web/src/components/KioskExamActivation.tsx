@@ -98,7 +98,7 @@ export function KioskExamActivation({ accessToken, attemptId, onActivated }: Pro
     <div className="local-face-copy">
       <strong>Secure Exam Mode</strong>
       <p>{error || status}</p>
-      <small>SDMS photos and AI Face Matching are not used. Windows kiosk protection and separate AI camera monitoring remain active.</small>
+      <small>Your teacher-approved SDMS identity check is complete. The local comparison is advisory; the teacher makes the final identity decision.</small>
     </div>
   </section>;
 }
