@@ -54,10 +54,11 @@ Tenant-scoped data access must run inside `withTenant(institutionId, ...)`. Obta
 - Students must change the temporary password before accessing protected endpoints using `POST /api/auth/change-password`.
 - Apply `database/migrations/003_student_accounts.sql` after migration 002, then apply `database/migrations/004_unambiguous_student_login.sql`. SDMS codes are unique per institution; if the same code exists in multiple institutions, login is deliberately rejected rather than risking access to the wrong student's account. Provision IT Teacher accounts through a trusted administrator process.
 
-## Student identity photos and Face Matching (paused)
-- Student photos are not required to create accounts or sit examinations. Existing encrypted photos are retained but are not read during exam sessions.
-- AI Face Matching is disabled in the student exam flow. No SDMS reference-photo retrieval, face comparison, match-result submission, or teacher face-match approval is required.
-- Keep existing photo records and encryption configuration intact so Face Matching can be re-enabled later if the school chooses.
+## Student SDMS identity review
+- A student must have an encrypted SDMS reference photo before starting an examination.
+- At exam start, the browser compares the SDMS reference photo with the live camera locally. Camera frames and face descriptors are not uploaded; only an advisory result category is sent for teacher review.
+- A teacher or authorized IT Teacher must physically confirm the student against the SDMS photo before questions are released. The automated comparison never makes the final identity decision.
+- The authoritative exam timer begins when the teacher approves the identity review. Time spent waiting for review does not consume the exam duration.
 - Camera access remains available for the separate AI exam-monitoring workflow. Camera-derived signals are approximate and are not proof of cheating.
 
 ## Exam timing and integrity controls
