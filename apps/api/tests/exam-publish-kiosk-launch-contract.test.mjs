@@ -98,3 +98,17 @@ test('pre-approval integrity signals cannot trigger a violation or lockout', asy
   assert.match(violations, /IDENTITY_APPROVAL_REQUIRED/);
   assert.ok(violations.indexOf('IDENTITY_APPROVAL_REQUIRED') < violations.indexOf('finalizeIfExpired'));
 });
+
+
+test('only the Agent-launched kiosk window may load questions or run exam controls', async () => {
+  const activation = await read('../../web/src/components/KioskExamActivation.tsx');
+  assert.match(activation, /new URLSearchParams\(window\.location\.search\)\.get\('egKioskSession'\)/);
+  assert.match(activation, /if \(!launchedSessionId\)[\s\S]*?return;/);
+  assert.match(activation, /launchedSessionId !== sessionId/);
+
+  const workspace = await read('../../web/src/components/StudentExamWorkspace.tsx');
+  assert.match(workspace, /const examInteractionReady =[\s\S]*?windowsKioskRequested && kioskSessionVerified/);
+  assert.match(workspace, /\{examInteractionReady && \([\s\S]*?<ExamGuardMonitor/);
+  assert.match(workspace, /\{examInteractionReady && \([\s\S]*?<LocalProctorMonitor/);
+  assert.match(workspace, /!examInteractionReady \? \([\s\S]*?launch tab cannot display or submit exam answers/);
+});
