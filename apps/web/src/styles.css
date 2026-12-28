@@ -4788,9 +4788,9 @@ tr:hover td{background:#f8fbff}
   white-space:nowrap;
 }
 .teacher-portal .teacher-exam-builder .gform-question-actions .gform-add-question-button{
-  grid-column:3;
+  grid-column:1;
   grid-row:1;
-  justify-self:end;
+  justify-self:start;
   flex:0 0 auto;
   width:auto;
   min-width:0;
@@ -4827,9 +4827,9 @@ tr:hover td{background:#f8fbff}
   }
   .teacher-portal .teacher-exam-builder .gform-question-actions .gform-add-question-button{
     position:static;
-    grid-column:3;
+    grid-column:1;
     grid-row:1;
-    justify-self:end;
+    justify-self:start;
     flex:0 0 auto;
     width:auto;
     min-width:0;
