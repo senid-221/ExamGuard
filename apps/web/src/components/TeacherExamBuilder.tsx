@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { ClipboardList, Plus, Trash2, Save, Send, RefreshCw } from 'lucide-react';
-import { TeacherAIWorkspace } from './TeacherAIWorkspace.js';
 import { BrandLogo } from './BrandLogo.js';
 import type { ExamDraft } from '../teacher/types';
 import { useTeacherFeedback } from './teacher/TeacherFeedbackContext.js';
@@ -12,7 +11,7 @@ type Question = { type: 'single_choice'|'multiple_choice'|'true_false'|'short_an
 const API = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 const blankQuestion = (): Question => ({ type: 'single_choice', prompt: '', options: ['', '', '', ''], answerKey: '', points: 1 });
 
-export function TeacherExamBuilder({ accessToken, initialTab = 'create', initialDraft, onDraftImported }: { accessToken: string; initialTab?: 'create' | 'mine' | 'published' | 'workspace'; initialDraft?: ExamDraft | null; onDraftImported?: () => void }) {
+export function TeacherExamBuilder({ accessToken, initialTab = 'create', initialDraft, onDraftImported }: { accessToken: string; initialTab?: 'create' | 'mine' | 'published'; initialDraft?: ExamDraft | null; onDraftImported?: () => void }) {
   const headers = { Authorization: 'Bearer ' + accessToken, 'Content-Type': 'application/json' };
   const { confirm, notify } = useTeacherFeedback();
   const [subjects, setSubjects] = useState<Subject[]>([]);
@@ -32,7 +31,7 @@ export function TeacherExamBuilder({ accessToken, initialTab = 'create', initial
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [activeTab, setActiveTab] = useState<'create' | 'mine' | 'published' | 'workspace'>(initialTab);
+  const [activeTab, setActiveTab] = useState<'create' | 'mine' | 'published'>(initialTab);
   const [draftId, setDraftId] = useState(() => {
     const key = 'examguard-current-builder-draft';
     const existing = window.localStorage.getItem(key);
@@ -270,43 +269,10 @@ export function TeacherExamBuilder({ accessToken, initialTab = 'create', initial
     finally { setBusy(false); }
   }
 
-  function useChatDraft(draft: { title?: string; instructions?: string; durationMinutes?: number; subject?: string; questions: Array<{ type: string; question: string; options?: string[]; correctAnswer?: unknown; modelAnswer?: string; points?: number }> }) {
-    const imported: Question[] = draft.questions.map(q => ({
-      type: q.type === 'multiple_choice' ? 'single_choice' : (['single_choice','true_false','short_answer','essay'].includes(q.type) ? q.type : 'short_answer') as Question['type'],
-      prompt: String(q.question ?? ''),
-      options: Array.isArray(q.options) ? q.options.map(String) : [],
-      answerKey: q.correctAnswer ?? q.modelAnswer ?? '',
-      points: Math.max(0.25, Number(q.points) || 1)
-    }));
-    const nextDraftId = window.crypto.randomUUID();
-    window.localStorage.setItem('examguard-current-builder-draft', nextDraftId);
-    setDraftId(nextDraftId);
-    setSavedVersion(0);
-    setVersions([]);
-    setShowVersions(false);
-    setClassIds([]);
-    setStudents([]);
-    setStudentIds([]);
-    setStartsAt('');
-    setEndsAt('');
-    setSubjectId('');
-    setTitle(draft.title ?? '');
-    setInstructions(draft.instructions ?? '');
-    setDurationMinutes(Math.max(1, Math.min(600, Number(draft.durationMinutes) || 60)));
-    if (draft.subject) {
-      const matchedSubject = subjects.find(subject => subject.name.trim().toLowerCase() === draft.subject!.trim().toLowerCase());
-      if (matchedSubject) setSubjectId(matchedSubject.id);
-    }
-    setQuestions(imported);
-    setActiveTab('create');
-    setNotice('AI exam draft imported. Review every question, answer, marks and source before assigning students and saving.');
-    notify('AI exam draft sent to the Exam Builder', 'success');
-    setError('');
-  }
 
   const roots = classes.filter(c => !c.parentId);
   return <section className="dashboard-module teacher-exam-builder gform-shell">
-    <div className="gform-topbar"><div className="gform-brand"><span className="gform-brand-mark"><BrandLogo size="sm"/></span><div><b>{activeTab === 'workspace' ? 'ExamGuard AI Studio' : 'ExamGuard Exam Builder'}</b><small>{activeTab === 'workspace' ? 'AI-assisted exam design' : 'Create, review and publish examinations'}</small></div></div><div className="gform-top-actions"><span className="gform-save-state" aria-live="polite">{saveState === 'saving' ? 'Saving…' : saveState === 'saved' ? 'All changes saved' : saveState === 'error' ? 'Autosave failed — retrying on edit' : 'Changes save automatically'}{savedVersion ? ' · v' + savedVersion : ''}</span><button type="button" className="text-button" onClick={() => void loadVersions().catch(e => setError(e instanceof Error ? e.message : 'Could not load history.'))}>Version history</button><button type="button" className="primary" disabled={busy} onClick={()=>void save(false)}><Save size={16}/> Save draft</button><button type="button" className="primary gform-publish" disabled={busy} onClick={()=>void save(true)}>{busy ? <RefreshCw size={16} className="teacher-action-spin"/> : <Send size={16}/>} {busy ? 'Publishing…' : 'Publish'}</button></div></div>
+    <div className="gform-topbar"><div className="gform-brand"><span className="gform-brand-mark"><BrandLogo size="sm"/></span><div><b>ExamGuard Exam Builder</b><small>Create, review and publish examinations</small></div></div><div className="gform-top-actions"><span className="gform-save-state" aria-live="polite">{saveState === 'saving' ? 'Saving…' : saveState === 'saved' ? 'All changes saved' : saveState === 'error' ? 'Autosave failed — retrying on edit' : 'Changes save automatically'}{savedVersion ? ' · v' + savedVersion : ''}</span><button type="button" className="text-button" onClick={() => void loadVersions().catch(e => setError(e instanceof Error ? e.message : 'Could not load history.'))}>Version history</button><button type="button" className="primary" disabled={busy} onClick={()=>void save(false)}><Save size={16}/> Save draft</button><button type="button" className="primary gform-publish" disabled={busy} onClick={()=>void save(true)}>{busy ? <RefreshCw size={16} className="teacher-action-spin"/> : <Send size={16}/>} {busy ? 'Publishing…' : 'Publish'}</button></div></div>
     <div className="module-heading gform-intro"><div className="module-heading-copy"><h2>Build an examination</h2><p>Start with the AI assistant to create a curriculum-aligned exam, approve its blueprint, then review and edit every question before publishing.</p></div></div>
     {error && <div className="error">{error}</div>}{notice && <div className="notice">{notice}</div>}
     {showVersions && <div className="gform-card gform-version-history"><div className="gform-section-label"><div><b>Version history</b><small>Restore an earlier autosaved version.</small></div><button type="button" className="text-button" onClick={() => setShowVersions(false)}>Close</button></div>{versions.length ? versions.map(v => <div className="teacher-book-row" key={v.version}><span><b>Version {v.version}</b><small>{new Date(v.createdAt).toLocaleString()}</small></span><button type="button" className="text-button" onClick={() => void restoreVersion(v.payload)}>Restore</button></div>) : <p className="muted">No saved versions yet.</p>}</div>}
@@ -322,7 +288,6 @@ export function TeacherExamBuilder({ accessToken, initialTab = 'create', initial
       <div className="gform-card gform-ai-card"><div><b>Import questions from AI</b><p>Paste the AI-generated JSON draft. Review every question and answer before saving.</p></div><textarea rows={5} value={aiJson} onChange={e=>setAiJson(e.target.value)} placeholder='Paste AI JSON draft here…'/><button type="button" className="text-button" onClick={importAiDraft} disabled={!aiJson.trim()}><RefreshCw size={16}/> Import AI questions</button></div>
       <div className="gform-bottom-actions"><button type="button" className="primary" disabled={busy} onClick={()=>void save(false)}><Save size={16}/> Save as draft</button><button type="button" className="primary gform-publish" disabled={busy} onClick={()=>void save(true)}>{busy ? <RefreshCw size={16} className="teacher-action-spin"/> : <Send size={16}/>} {busy ? 'Publishing…' : 'Publish exam'}</button></div>
     </div>}
-    {activeTab === 'workspace' && <TeacherAIWorkspace accessToken={accessToken} onUseDraft={useChatDraft} />}
-    {activeTab !== 'create' && activeTab !== 'workspace' && <div className="teacher-class-picker"><h3>{activeTab === 'published' ? 'Published Exams' : 'My Exams'}</h3>{exams.filter(ex => activeTab === 'published' ? ex.status === 'published' : true).map(ex=><div className="teacher-book-row" key={ex.id}><div><b>{ex.title}</b><small>{ex.status === 'published' ? 'Published' : 'Draft'} · {ex.questionCount} questions · {ex.assignedStudents} assigned · {ex.attemptedStudents || 0} started · {ex.submittedStudents || 0} submitted</small></div><span>{ex.durationMinutes} min</span>{ex.status === 'draft' && <button type="button" className="primary" disabled={busy} onClick={() => void publishExisting(ex)}>{busy ? <RefreshCw size={14} className="teacher-action-spin"/> : <Send size={14}/>} {busy ? 'Publishing…' : 'Publish'}</button>}</div>)}{!exams.filter(ex => activeTab === 'published' ? ex.status === 'published' : true).length&&<p className="muted">{activeTab === 'published' ? 'No published exams yet.' : 'No exams created yet.'}</p>}</div>}
+    {activeTab !== 'create' && <div className="teacher-class-picker"><h3>{activeTab === 'published' ? 'Published Exams' : 'My Exams'}</h3>{exams.filter(ex => activeTab === 'published' ? ex.status === 'published' : true).map(ex=><div className="teacher-book-row" key={ex.id}><div><b>{ex.title}</b><small>{ex.status === 'published' ? 'Published' : 'Draft'} · {ex.questionCount} questions · {ex.assignedStudents} assigned · {ex.attemptedStudents || 0} started · {ex.submittedStudents || 0} submitted</small></div><span>{ex.durationMinutes} min</span>{ex.status === 'draft' && <button type="button" className="primary" disabled={busy} onClick={() => void publishExisting(ex)}>{busy ? <RefreshCw size={14} className="teacher-action-spin"/> : <Send size={14}/>} {busy ? 'Publishing…' : 'Publish'}</button>}</div>)}{!exams.filter(ex => activeTab === 'published' ? ex.status === 'published' : true).length&&<p className="muted">{activeTab === 'published' ? 'No published exams yet.' : 'No exams created yet.'}</p>}</div>}
   </section>;
 }
