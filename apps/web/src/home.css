@@ -1308,11 +1308,19 @@
 
 
 
-/* Desktop: lift the secondary photo card so it sits beside the hero actions. */
+/* Desktop: keep the inset card on the photo side, clear of the hero actions. */
 @media (min-width: 901px) {
   .eg-reference-inset {
-    top: clamp(190px, 27vh, 270px);
+    left: 58%;
+    right: auto;
+    top: clamp(250px, 36vh, 340px);
     bottom: auto;
-    height: clamp(180px, 27vh, 240px);
+    width: 32%;
+    height: clamp(170px, 22vh, 220px);
+  }
+
+  /* Blend the image edge into the same cyan used across the hero. */
+  .eg-reference-students:before {
+    background: linear-gradient(90deg, #079FD2, rgba(7, 159, 210, 0));
   }
 }
