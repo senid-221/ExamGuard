@@ -718,7 +718,19 @@ export function StudentExamWorkspace({
                     <span>{q.points} pts</span>
                   </div>
                   <h2>{q.prompt}</h2>
-                  {Array.isArray(q.options) && q.options.length > 0 ? (
+                  {q.question_type === 'matching' && Array.isArray(q.options) ? (
+                    <div className="student-options">
+                      {q.options.map((pair: any, i: number) => (
+                        <label key={i}>
+                          <span>{String(pair.left ?? '')}</span>
+                          <select value={Array.isArray(answers[q.id]) ? String((answers[q.id] as unknown[])[i] ?? '') : ''} onChange={(e) => { const next = Array.isArray(answers[q.id]) ? [...answers[q.id] as string[]] : []; next[i] = e.target.value; saveAnswer(q.id, next); }}>
+                            <option value="">Choose a match</option>
+                            {q.options.map((choice: any, j: number) => <option key={j} value={String(choice.right ?? '')}>{String(choice.right ?? '')}</option>)}
+                          </select>
+                        </label>
+                      ))}
+                    </div>
+                  ) : Array.isArray(q.options) && q.options.length > 0 ? (
                     <div className="student-options">
                       {q.options.map((option: any, i) => {
                         const value =
@@ -733,7 +745,7 @@ export function StudentExamWorkspace({
                           <label key={value}>
                             <input
                               type={
-                                q.question_type === 'multiple_choice' ? 'checkbox' : 'radio'
+                                q.question_type === 'multiple_choice' || q.question_type === 'checkbox' ? 'checkbox' : 'radio'
                               }
                               name={q.id}
                               checked={
@@ -743,7 +755,7 @@ export function StudentExamWorkspace({
                                   : answers[q.id] === value
                               }
                               onChange={(e) => {
-                                if (q.question_type === 'multiple_choice') {
+                                if (q.question_type === 'multiple_choice' || q.question_type === 'checkbox') {
                                   const prev = Array.isArray(answers[q.id])
                                     ? (answers[q.id] as string[])
                                     : [];
