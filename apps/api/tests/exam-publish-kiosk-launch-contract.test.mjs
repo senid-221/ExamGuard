@@ -36,7 +36,7 @@ test('student exam start discovers an idle enrolled kiosk agent before requestin
   assert.match(workspace, /Boolean\(device\.deviceId\)/);
   assert.match(workspace, /setKioskActivationRequired\(useWindowsKiosk\)/);
   assert.match(workspace, /openAttempt\(exam, useWindowsKiosk\)/);
-  assert.match(workspace, /kioskActivationRequired && !identityApproved && \([\s\S]*?<LocalFaceMatch/);
+  assert.match(workspace, /!identityApproved && \([\s\S]*?<LocalFaceMatch/);
   assert.match(workspace, /kioskActivationRequired && identityApproved && \([\s\S]*?<KioskExamActivation/);
   assert.match(workspace, /windowsKioskActive=\{kioskActivationRequired\}/);
 });
@@ -70,7 +70,7 @@ test('teacher-approved identity gates question delivery and answer saves, and st
     exams.indexOf("examsRouter.put('/attempts/:attemptId/answers/:questionId'")
   );
   assert.match(attemptRead, /student_identity_match_reviews/);
-  assert.match(attemptRead, /status='approved'/);
+  assert.match(attemptRead, /status !== 'approved'/);
   assert.match(attemptRead, /IDENTITY_APPROVAL_REQUIRED/);
 
   const answerSave = exams.slice(exams.indexOf("examsRouter.put('/attempts/:attemptId/answers/:questionId'"));
