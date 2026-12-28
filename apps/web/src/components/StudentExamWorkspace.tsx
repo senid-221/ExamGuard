@@ -93,6 +93,7 @@ export function StudentExamWorkspace({
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [historyError, setHistoryError] = useState('');
   const [finished, setFinished] = useState('');
   const [teacherWarning, setTeacherWarning] = useState('');
   const seenTeacherActions = useRef<Set<string>>(new Set());
@@ -145,18 +146,32 @@ export function StudentExamWorkspace({
   const loadExams = useCallback(async (showLoading = true) => {
     if (showLoading) setLoading(true);
     setError('');
-    try {
-      const [availableData, historyData] = await Promise.all([
-        request('/exams/available'),
-        request('/exams/history')
-      ]);
-      setExams(availableData.exams || []);
-      setHistory(historyData.history || []);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not load exams.');
-    } finally {
-      if (showLoading) setLoading(false);
+    // Available exams and history are independent resources. A history API
+    // failure must never block the exam instructions or Start Exam workflow.
+    const [availableResult, historyResult] = await Promise.allSettled([
+      request('/exams/available'),
+      request('/exams/history')
+    ]);
+    if (availableResult.status === 'fulfilled') {
+      setExams(availableResult.value.exams || []);
+    } else {
+      setError(
+        availableResult.reason instanceof Error
+          ? availableResult.reason.message
+          : 'Could not load available exams.'
+      );
     }
+    if (historyResult.status === 'fulfilled') {
+      setHistory(historyResult.value.history || []);
+      setHistoryError('');
+    } else {
+      setHistoryError(
+        historyResult.reason instanceof Error
+          ? historyResult.reason.message
+          : 'Could not load exam history.'
+      );
+    }
+    if (showLoading) setLoading(false);
   }, [request]);
 
   useEffect(() => {
@@ -823,6 +838,7 @@ export function StudentExamWorkspace({
         {showHistory ? (
           <>
             <h1>History</h1>
+            {historyError && <div className="error" role="alert">{historyError}</div>}
             <label className="student-exam-search">
               <Search size={16} />
               <input value={examQuery} onChange={(e) => setExamQuery(e.target.value)} placeholder="Search exam history…" />
