@@ -18,9 +18,10 @@ test('teacher publish creates a published exam and assignments in one tenant tra
 test('student available exams are teacher-started, assigned, and not cacheable', async () => {
   const exams = await read('../src/exams.ts');
   const available = exams.slice(exams.indexOf("examsRouter.get('/available'"), exams.indexOf("examsRouter.get('/history'"));
-  assert.match(available, /e\.status='published'/);
+  assert.match(available, /e\.status='in_progress'/);
   assert.match(available, /EXISTS \(SELECT 1 FROM exam_assignments ea WHERE ea\.exam_id=e\.id AND ea\.student_id=\$1 AND ea\.institution_id=\$2\)/);
-  assert.match(available, /e\.ends_at IS NULL OR e\.ends_at > now\(\)/);
+  assert.match(available, /true AS can_start/);
+  assert.doesNotMatch(available, /starts_at|ends_at/);
   assert.match(available, /Cache-Control', 'no-store/);
   assert.match(available, /Pragma', 'no-cache/);
 
