@@ -5,7 +5,6 @@ import 'gentelella/scss/v4/main.scss';
 import './styles.css';
 import './purdue-home.css';
 import './home.css';
-import './ai-workspace.css';
 import './teacher-dashboard.css';
 import './dashboards.css';
 import './loading.css';
