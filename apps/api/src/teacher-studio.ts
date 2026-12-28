@@ -239,8 +239,9 @@ teacherStudioRouter.post('/import-exam-document', ...teacherOnly, async (req, re
   const lowerName = fileName.toLowerCase();
   const instructions = [
     `Read the examination document "${fileName}" and split it into every individual numbered question or clearly separate sub-question.`,
-    'This is a segmentation pass only. Do not solve, rewrite, classify, or omit questions. Preserve original wording, options, answer-key text, tables, diagram references, section headings and marks inside sourceText.',
-    'Return one sourceText entry per independently answerable question. Keep related lettered subparts together when they form one combined question; split clearly independent numbered sub-questions.',
+    'This is a segmentation pass only. Extract student-facing exam questions, not solutions or teacher notes. Do not include any teacher marking guide, answer key, model answers, suggested answers, scoring rubric, or answer-only numbered list as a question.',
+    'Preserve each student-facing question wording, its options, matching columns, diagram references, lettered subparts and marks inside sourceText. For a question with subparts, keep the shared instruction with its subparts so the resulting sourceText is a complete question.',
+    'Return exactly one sourceText entry per independently answerable student question. Every sourceText MUST contain the actual question instruction or statement, not only an answer, number, mark value, or section heading. Ignore page headers, page numbers, repeated document titles, answer blanks, and teacher-only marking-guide pages.',
     subject ? `Subject hint: ${subject}` : '',
     classLevel ? `Class hint: ${classLevel}` : '',
     language !== 'Auto' ? `Document language: ${language}` : 'Preserve the document language.',
