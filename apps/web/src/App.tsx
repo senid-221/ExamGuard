@@ -225,7 +225,7 @@ export default function App() {
   function logout() { localStorage.removeItem('examguard_session'); setSession(null); setTemporaryPassword(''); setError(''); }
 
   if (!session && pathname === '/') return <PublicHomePage />;
-  if (!session && pathname === '/portals') return <PortalLoginPage />;
+  if (!session && pathname === '/portals') return <><SharedSiteHeader /><PortalLoginPage /></>;
   if (pathname === '/institution/register' && !session) return <><SharedSiteHeader /><InstitutionRegistrationPage /></>;
   if (!session && !isKnownPublicRoute) return <><SharedSiteHeader /><div className="auth-shell"><div className="auth-card"><BrandLogo size="lg" tagline /><div className="auth-intro"><h1>Page not found</h1><p>The page you requested does not exist or its address has changed.</p></div><Button className="primary full" onClick={() => navigate('/')}>Go to Student Login</Button></div></div></>;
   if (!session) {
