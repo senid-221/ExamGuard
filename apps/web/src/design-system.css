@@ -1,0 +1,274 @@
+/* ExamGuard shared dashboard design system.
+   Imported last so every role dashboard uses the same visual tokens without
+   changing route, API, authentication, exam, proctoring or kiosk behavior. */
+:root {
+  --eg-brand: #102B63;
+  --eg-brand-strong: #0b2458;
+  --eg-accent: #079FD2;
+  --eg-accent-strong: #067fa9;
+  --eg-canvas: #f5f8fc;
+  --eg-surface: #ffffff;
+  --eg-surface-muted: #f8fafc;
+  --eg-border: #e3eaf3;
+  --eg-border-strong: #cbd7e6;
+  --eg-text: #17243b;
+  --eg-muted: #66758b;
+  --eg-subtle: #94a3b8;
+  --eg-success: #15803d;
+  --eg-warning: #b45309;
+  --eg-danger: #b42318;
+  --eg-radius-xs: 6px;
+  --eg-radius-sm: 9px;
+  --eg-radius-card: 12px;
+  --eg-radius-panel: 14px;
+  --eg-space-1: 4px;
+  --eg-space-2: 8px;
+  --eg-space-3: 12px;
+  --eg-space-4: 16px;
+  --eg-space-5: 20px;
+  --eg-space-6: 24px;
+  --eg-shadow-card: 0 1px 2px rgba(16, 43, 99, .04);
+  --eg-shadow-pop: 0 8px 24px rgba(16, 43, 99, .08);
+}
+
+/* Role dashboard roots share one canvas, typography and text palette. */
+.tg-shell,
+.admin-workspace,
+.it-management,
+.student-workspace,
+.edu-dashboard,
+.teacher-portal {
+  color: var(--eg-text);
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.tg-shell,
+.admin-workspace,
+.it-management,
+.student-workspace {
+  background: var(--eg-canvas) !important;
+}
+
+/* Teacher workspace: preserve its layout/navigation while aligning its tokens. */
+.tg-shell {
+  --tg-navy: var(--eg-brand);
+  --tg-navy-2: #173d82;
+  --tg-blue: var(--eg-accent);
+  --tg-blue-dark: var(--eg-accent-strong);
+  --tg-sky-soft: #eaf7fc;
+  --tg-canvas: var(--eg-canvas);
+  --tg-surface: var(--eg-surface);
+  --tg-surface-muted: var(--eg-surface-muted);
+  --tg-border: var(--eg-border);
+  --tg-border-strong: var(--eg-border-strong);
+  --tg-text: var(--eg-text);
+  --tg-text-2: #475569;
+  --tg-text-muted: var(--eg-muted);
+  --tg-radius: var(--eg-radius-card);
+  --tg-radius-sm: var(--eg-radius-sm);
+}
+.tg-shell .tg-sidebar { background: var(--eg-brand); }
+.tg-shell .tg-nav-item.active { background: var(--eg-accent); }
+.tg-shell .tg-content { padding: 24px 28px 40px; }
+.tg-shell .tg-card,
+.tg-shell .tg-kpi,
+.tg-shell .tg-q-card,
+.tg-shell .tg-list-panel,
+.tg-shell .tg-print-sheet {
+  border-radius: var(--eg-radius-card);
+  border-color: var(--eg-border);
+  box-shadow: var(--eg-shadow-card);
+}
+.tg-shell .tg-btn-primary { background: var(--eg-brand); }
+.tg-shell .tg-btn-accent { background: var(--eg-accent); }
+.tg-shell .tg-kpi-value { color: var(--eg-brand); }
+
+/* Teacher dashboard home cards and metric tiles. */
+.teacher-portal .edu-dashboard {
+  color: var(--eg-text);
+  gap: 20px;
+}
+.teacher-portal .edu-metrics {
+  gap: 14px;
+}
+.teacher-portal .edu-metric {
+  min-width: 0;
+  padding: 18px 20px;
+  gap: 8px;
+  border: 1px solid var(--eg-border);
+  border-radius: var(--eg-radius-card);
+  background: var(--eg-surface);
+  box-shadow: var(--eg-shadow-card);
+}
+.teacher-portal .edu-metric,
+.teacher-portal .edu-metric-lime {
+  background: var(--eg-surface);
+  border-color: var(--eg-border);
+}
+.teacher-portal .edu-metric > span { color: var(--eg-muted); font-size: 12px; }
+.teacher-portal .edu-metric strong { color: var(--eg-brand); font-size: 28px; }
+.teacher-portal .edu-metric small { color: var(--eg-muted); font-size: 11px; }
+.teacher-portal .edu-panel,
+.teacher-portal .edu-ai-card {
+  border: 1px solid var(--eg-border);
+  border-radius: var(--eg-radius-card);
+  background: var(--eg-surface);
+  box-shadow: var(--eg-shadow-card);
+}
+.teacher-portal .edu-panel { padding: 20px; }
+.teacher-portal .edu-panel-heading h2,
+.teacher-portal .edu-exam-copy b,
+.teacher-portal .edu-class-card b { color: var(--eg-brand); }
+.teacher-portal .edu-panel-heading p,
+.teacher-portal .edu-exam-copy small,
+.teacher-portal .edu-class-card small { color: var(--eg-muted); }
+.teacher-portal .edu-button-dark,
+.teacher-portal .edu-review-button {
+  background: var(--eg-brand);
+  border-color: var(--eg-brand);
+  border-radius: var(--eg-radius-sm);
+}
+.teacher-portal .edu-button-dark:hover,
+.teacher-portal .edu-review-button:hover { background: #173d82; }
+.teacher-portal .edu-text-action { color: var(--eg-accent-strong); }
+.teacher-portal .edu-class-card {
+  border: 1px solid var(--eg-border);
+  border-radius: var(--eg-radius-sm);
+  background: var(--eg-surface);
+}
+.teacher-portal .edu-class-symbol { background: #eaf7fc; color: var(--eg-accent-strong); }
+.teacher-portal .edu-status.ready { color: var(--eg-success); }
+.teacher-portal .edu-ai-card {
+  background: linear-gradient(145deg, #102B63, #173d82);
+  color: #fff;
+}
+.teacher-portal .edu-ai-card h2,
+.teacher-portal .edu-ai-card p { color: #fff; }
+.teacher-portal .edu-ai-card button {
+  border-radius: var(--eg-radius-sm);
+  background: var(--eg-accent);
+}
+
+/* Institution and platform administration. */
+.admin-workspace .admin-top {
+  background: var(--eg-surface);
+  border-bottom-color: var(--eg-border);
+}
+.admin-workspace .admin-content { background: var(--eg-canvas); }
+.admin-workspace .admin-stat,
+.admin-workspace .admin-panel,
+.admin-workspace .admin-card,
+.admin-workspace .admin-table-panel,
+.admin-workspace .admin-section {
+  border: 1px solid var(--eg-border);
+  border-radius: var(--eg-radius-card);
+  background: var(--eg-surface);
+  box-shadow: var(--eg-shadow-card);
+}
+.admin-workspace .admin-stat { padding: 18px 20px; }
+.admin-workspace .admin-stat > span {
+  border-radius: var(--eg-radius-sm);
+  background: #eaf7fc;
+  color: var(--eg-accent-strong);
+}
+.admin-workspace .admin-stat strong,
+.admin-workspace .admin-page-heading h1 { color: var(--eg-brand); }
+.admin-workspace .admin-logout {
+  border-radius: var(--eg-radius-sm);
+  border-color: var(--eg-border);
+  color: var(--eg-brand);
+}
+
+/* IT Teacher dashboard and management workspace. */
+.it-management .it-management-header {
+  background: var(--eg-surface);
+  border-bottom: 1px solid var(--eg-border);
+}
+.it-management .it-user { color: var(--eg-text); }
+.it-management :is(.it-card, .it-panel, .it-stat, .it-table-panel, .it-section) {
+  border: 1px solid var(--eg-border);
+  border-radius: var(--eg-radius-card);
+  background: var(--eg-surface);
+  box-shadow: var(--eg-shadow-card);
+}
+.it-management :is(button, input, select, textarea) { font-family: inherit; }
+.it-management :is(input, select, textarea) {
+  border-color: var(--eg-border-strong);
+  border-radius: var(--eg-radius-sm);
+}
+.it-management :is(input, select, textarea):focus {
+  border-color: var(--eg-accent);
+  box-shadow: 0 0 0 3px rgba(7, 159, 210, .12);
+  outline: 0;
+}
+
+/* Student portal dashboard only. The active exam/kiosk screen is intentionally
+   excluded so exam controls and fullscreen security UI retain their behavior. */
+.student-workspace .student-workspace-header {
+  border-bottom-color: var(--eg-border);
+  background: var(--eg-surface);
+}
+.student-workspace .student-workspace-content { color: var(--eg-text); }
+.student-workspace .student-workspace-content > h1,
+.student-workspace .student-exam-card-body h2 { color: var(--eg-brand); }
+.student-workspace .student-exam-card,
+.student-workspace .student-empty {
+  border-color: var(--eg-border);
+  border-radius: var(--eg-radius-card);
+  box-shadow: var(--eg-shadow-card);
+  background: var(--eg-surface);
+}
+.student-workspace .student-exam-card-icon {
+  border-radius: var(--eg-radius-sm);
+  background: #eaf7fc;
+  color: var(--eg-accent-strong);
+}
+.student-workspace .student-route-nav button.active {
+  background: #eaf7fc;
+  color: var(--eg-brand);
+}
+.student-workspace .student-user .logout {
+  border-radius: var(--eg-radius-sm);
+  border-color: var(--eg-border);
+  color: var(--eg-brand);
+}
+
+/* Common dashboard content rhythm and mobile-safe grids. */
+.tg-shell .tg-content,
+.admin-workspace .admin-content,
+.it-management .it-content,
+.student-workspace .student-workspace-content {
+  min-width: 0;
+}
+.tg-shell :is(button, input, select, textarea),
+.admin-workspace :is(button, input, select, textarea),
+.it-management :is(button, input, select, textarea),
+.student-workspace :is(button, input, select, textarea) {
+  font-family: inherit;
+}
+.tg-shell :focus-visible,
+.admin-workspace :focus-visible,
+.it-management :focus-visible,
+.student-workspace :focus-visible,
+.teacher-portal :focus-visible {
+  outline-color: var(--eg-accent);
+}
+@media (max-width: 760px) {
+  .tg-shell .tg-content { padding: 18px 14px 30px; }
+  .teacher-portal .edu-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .teacher-portal .edu-panel { padding: 15px; }
+  .admin-workspace .admin-content { padding-left: 14px; padding-right: 14px; }
+}
+@media (max-width: 420px) {
+  .teacher-portal .edu-metrics { grid-template-columns: minmax(0, 1fr); }
+  .tg-shell .tg-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tg-shell *, .admin-workspace *, .it-management *, .student-workspace *, .teacher-portal * {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}

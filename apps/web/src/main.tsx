@@ -9,4 +9,5 @@ import './ai-workspace.css';
 import './teacher-dashboard.css';
 import './dashboards.css';
 import './loading.css';
+import './design-system.css';
 createRoot(document.getElementById('root')!).render(<React.StrictMode><App /></React.StrictMode>);
