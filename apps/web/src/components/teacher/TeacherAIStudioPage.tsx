@@ -196,6 +196,7 @@ export function TeacherAIStudioPage({
           index?: number;
           exam?: Record<string, unknown>;
           question?: Record<string, unknown>;
+          sourceText?: string;
           message?: string;
         };
         if (event.type === 'error') {
@@ -209,7 +210,12 @@ export function TeacherAIStudioPage({
           setConversionProgress({ completed: 0, total: totalQuestions });
         }
         if (event.type === 'question' && event.question && examBase) {
-          const converted = normalizeRawQuestion(event.question);
+          const converted = normalizeRawQuestion({
+            ...event.question,
+            prompt: typeof event.question.prompt === 'string' && event.question.prompt.trim()
+              ? event.question.prompt
+              : event.sourceText || event.question.sourceText || event.question.question || event.question.text || ''
+          });
           convertedQuestions.push(converted);
           setResultExam({ ...examBase, questions: [...convertedQuestions] });
           setConversionProgress({ completed: convertedQuestions.length, total: totalQuestions });
