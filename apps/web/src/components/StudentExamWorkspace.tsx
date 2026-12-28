@@ -13,6 +13,7 @@ import { BrandLogo } from './BrandLogo';
 import { GentelellaStatGrid } from './GentelellaStatGrid';
 import { ExamGuardMonitor } from './ExamGuardMonitor';
 import { KioskExamActivation } from './KioskExamActivation';
+import { LocalFaceMatch } from './LocalFaceMatch';
 import { LocalProctorMonitor } from './LocalProctorMonitor';
 import { useTeacherFeedback } from './teacher/TeacherFeedbackContext';
 import {
@@ -97,6 +98,7 @@ export function StudentExamWorkspace({
   const [kioskAgentAvailable, setKioskAgentAvailable] = useState(windowsKioskRequested);
   const [kioskAgentChecked, setKioskAgentChecked] = useState(windowsKioskRequested);
   const [kioskActivationRequired, setKioskActivationRequired] = useState(windowsKioskRequested);
+  const [identityReviewPending, setIdentityReviewPending] = useState(false);
   const [cameraHealthy, setCameraHealthy] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(() => isDocumentFullscreen());
   const [fsError, setFsError] = useState('');
@@ -560,7 +562,23 @@ export function StudentExamWorkspace({
   if (active) {
     return (
       <div className="student-exam-shell">
-        {kioskActivationRequired && (
+        {kioskActivationRequired && !identityApproved && (
+          <LocalFaceMatch
+            accessToken={accessToken}
+            attemptId={active.attempt.id}
+            onReviewPending={setIdentityReviewPending}
+            onApproved={(startedAt) => {
+              setIdentityReviewPending(false);
+              setActive((current) => current ? {
+                ...current,
+                attempt: { ...current.attempt, started_at: startedAt }
+              } : current);
+              setIdentityApproved(true);
+            }}
+          />
+        )}
+
+        {kioskActivationRequired && identityApproved && (
           <KioskExamActivation
             accessToken={accessToken}
             attemptId={active.attempt.id}
