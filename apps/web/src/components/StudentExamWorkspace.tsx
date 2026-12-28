@@ -562,6 +562,10 @@ export function StudentExamWorkspace({
   if (active) {
     return (
       <div className="student-exam-shell">
+        {kioskActivationRequired && !identityApproved && identityReviewPending && (
+          <div className="notice" role="status">Identity check submitted. Waiting for your teacher to confirm.</div>
+        )}
+
         {kioskActivationRequired && !identityApproved && (
           <LocalFaceMatch
             accessToken={accessToken}
