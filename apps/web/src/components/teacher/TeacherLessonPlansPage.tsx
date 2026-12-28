@@ -251,10 +251,10 @@ export function TeacherLessonPlansPage({
             <button type="button" className="tg-btn tg-btn-outline" onClick={() => window.print()}>
               <Printer size={15} /> Print
             </button>
-            <button type="button" className="tg-btn tg-btn-outline" onClick={() => savePlan('draft')}>
+            <button type="button" className="tg-btn tg-btn-outline" disabled={busy} onClick={() => void savePlan('draft')}>
               <Save size={15} /> Save
             </button>
-            <button type="button" className="tg-btn tg-btn-accent" onClick={() => savePlan('ready')}>
+            <button type="button" className="tg-btn tg-btn-accent" disabled={busy} onClick={() => void savePlan('ready')}>
               <CheckCircle2 size={15} /> Mark Ready
             </button>
           </div>
@@ -385,7 +385,7 @@ export function TeacherLessonPlansPage({
             {plans.some((p) => p.id === draft.id) && (
               <div className="tg-row-between" style={{ paddingTop: 10, borderTop: '1px solid #f1f5f9' }}>
                 <span className="tg-meta">Status: {draft.status === 'ready' ? 'Ready' : 'Draft'}</span>
-                <button type="button" className="tg-btn tg-btn-danger" onClick={deletePlan}>
+                <button type="button" className="tg-btn tg-btn-danger" disabled={busy} onClick={() => void deletePlan()}>
                   <Trash2 size={14} /> Delete
                 </button>
               </div>
