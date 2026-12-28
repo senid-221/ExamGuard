@@ -725,7 +725,7 @@ export function StudentExamWorkspace({
                           <span>{String(pair.left ?? '')}</span>
                           <select value={Array.isArray(answers[q.id]) ? String((answers[q.id] as unknown[])[i] ?? '') : ''} onChange={(e) => { const next = Array.isArray(answers[q.id]) ? [...answers[q.id] as string[]] : []; next[i] = e.target.value; saveAnswer(q.id, next); }}>
                             <option value="">Choose a match</option>
-                            {q.options.map((choice: any, j: number) => <option key={j} value={String(choice.right ?? '')}>{String(choice.right ?? '')}</option>)}
+                            {(q.options as any[]).map((choice: any, j: number) => <option key={j} value={String(choice.right ?? '')}>{String(choice.right ?? '')}</option>)}
                           </select>
                         </label>
                       ))}
