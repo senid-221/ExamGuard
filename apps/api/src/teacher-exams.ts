@@ -6,9 +6,9 @@ import { withTenant } from './db.js';
 export const teacherExamsRouter = Router();
 const uuid = z.string().uuid();
 const questionSchema = z.object({
-  type: z.enum(['single_choice','multiple_choice','true_false','short_answer','essay']),
+  type: z.enum(['single_choice','multiple_choice','true_false','short_answer','essay','fill_blank','matching','checkbox']),
   prompt: z.string().trim().min(3).max(5000),
-  options: z.array(z.string().trim().max(1000)).max(8).default([]),
+  options: z.array(z.union([z.string().trim().max(1000), z.object({left:z.string().max(1000),right:z.string().max(1000)})])).max(40).default([]),
   answerKey: z.unknown().optional().nullable(),
   points: z.number().min(0.25).max(1000)
 });

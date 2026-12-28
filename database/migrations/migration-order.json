@@ -177,6 +177,10 @@
     {
       "version": 44,
       "file": "044_teacher_manual_exam_lifecycle.sql"
+    },
+    {
+      "version": 45,
+      "file": "045_exam_builder_import_question_types.sql"
     }
   ]
 }

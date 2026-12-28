@@ -25,7 +25,7 @@ CREATE TABLE question_banks (
 CREATE TABLE questions (
  id UUID PRIMARY KEY DEFAULT gen_random_uuid(), institution_id UUID NOT NULL REFERENCES institutions(id) ON DELETE CASCADE,
  bank_id UUID NOT NULL REFERENCES question_banks(id) ON DELETE CASCADE,
- question_type TEXT NOT NULL CHECK(question_type IN ('single_choice','multiple_choice','true_false','short_answer','essay')),
+ question_type TEXT NOT NULL CHECK(question_type IN ('single_choice','multiple_choice','true_false','short_answer','essay','checkbox','fill_blank','matching')),
  prompt TEXT NOT NULL, options JSONB NOT NULL DEFAULT '[]'::jsonb, answer_key JSONB,
  points NUMERIC(8,2) NOT NULL DEFAULT 1 CHECK(points>=0)
 );
