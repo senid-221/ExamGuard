@@ -152,13 +152,19 @@ export function TeacherAIStudioPage({
     setBusy(true);
     setError('');
     setNotice('');
+    setResultExam(null);
+    setActiveQId(null);
     setConversionProgress({ completed: 0, total: 0 });
     try {
       const base64Data = await fileToBase64(selectedFile);
-      const data = await studioPostJson<{ exam: any }>(
-        '/api/teacher-studio/import-exam-document',
-        accessToken,
-        {
+      const apiBase = (((import.meta as any).env?.VITE_API_URL) || '').replace(/\\/$/, '');
+      const response = await fetch(`${apiBase}/api/teacher-studio/import-exam-document`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${accessToken}`
+        },
+        body: JSON.stringify({
           fileName: selectedFile.name,
           mimeType: selectedFile.type || 'application/octet-stream',
           base64Data,
@@ -166,21 +172,64 @@ export function TeacherAIStudioPage({
           classLevel,
           language: importLanguage,
           notes: importNotes
-        },
-        'Could not import exam document.'
-      );
-      const normalized = normalizeImportedExam(data.exam, 'ai_import', selectedFile.name);
-      const total = normalized.questions.length;
-      setConversionProgress({ completed: 0, total });
-      setResultExam({ ...normalized, questions: [] });
-      for (let index = 0; index < total; index += 1) {
-        const convertedQuestions = normalized.questions.slice(0, index + 1);
-        setResultExam({ ...normalized, questions: convertedQuestions });
-        setConversionProgress({ completed: index + 1, total });
-        if (index < total - 1) await new Promise((resolve) => window.setTimeout(resolve, 45));
+        })
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data?.message || data?.error || 'Could not import exam document.');
       }
-      setActiveQId(normalized.questions[0]?.id ?? null);
-      const msg = `${total} questions converted from ${selectedFile.name}.`;
+      if (!response.body) throw new Error('The server did not provide a conversion stream.');
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      let examBase: ExamDraft | null = null;
+      const convertedQuestions: ExamDraft['questions'] = [];
+      let streamError = '';
+
+      const handleEvent = (line: string) => {
+        if (!line.trim()) return;
+        const event = JSON.parse(line) as {
+          type: 'start' | 'question' | 'done' | 'error';
+          total?: number;
+          index?: number;
+          exam?: Record<string, unknown>;
+          question?: Record<string, unknown>;
+          message?: string;
+        };
+        if (event.type === 'error') {
+          streamError = event.message || 'Could not convert the exam document.';
+          return;
+        }
+        if (event.type === 'start' && event.exam) {
+          examBase = normalizeImportedExam({ ...event.exam, questions: [] }, 'ai_import', selectedFile.name);
+          setResultExam(examBase);
+          setConversionProgress({ completed: 0, total: event.total || 0 });
+        }
+        if (event.type === 'question' && event.question && examBase) {
+          const converted = normalizeRawQuestion(event.question);
+          convertedQuestions.push(converted);
+          setResultExam({ ...examBase, questions: [...convertedQuestions] });
+          setConversionProgress({ completed: convertedQuestions.length, total: event.index ? Math.max(event.index, conversionProgress?.total || 0) : conversionProgress?.total || convertedQuestions.length });
+          if (convertedQuestions.length === 1) setActiveQId(converted.id);
+        }
+      };
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\\n');
+        buffer = lines.pop() || '';
+        for (const line of lines) handleEvent(line);
+        if (streamError) throw new Error(streamError);
+      }
+      buffer += decoder.decode();
+      if (buffer.trim()) handleEvent(buffer);
+      if (streamError) throw new Error(streamError);
+      if (!examBase || convertedQuestions.length === 0) throw new Error('No questions were converted from this document.');
+
+      const msg = `${convertedQuestions.length} questions converted from ${selectedFile.name}.`;
       setNotice(msg);
       notify(msg, 'success');
     } catch (e) {
@@ -480,17 +529,11 @@ export function TeacherAIStudioPage({
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', whiteSpace: 'nowrap' }}>
                 {conversionProgress?.total ? <strong>{conversionProgress.completed}/{conversionProgress.total} questions converted</strong> : <LoaderCircle size={16} className="spin" />}
               </div>
-              {conversionProgress?.total ? (
-                <div className="tg-progress-track" aria-label={`${conversionProgress.completed} of ${conversionProgress.total} questions converted`}>
-                  <div className="tg-progress-fill" style={{ width: `${(conversionProgress.completed / conversionProgress.total) * 100}%` }} />
-                </div>
-              ) : null}
             </div>
           )}
           {!busy && conversionProgress && conversionProgress.total > 0 && (
             <div className="tg-conversion-progress" role="status">
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, whiteSpace: 'nowrap' }}><strong>{conversionProgress.completed}/{conversionProgress.total} questions converted</strong></div>
-              <div className="tg-progress-track"><div className="tg-progress-fill" style={{ width: '100%' }} /></div>
             </div>
           )}
         </section>
