@@ -781,8 +781,8 @@ export function InstitutionAdminDashboard({
 
   return (
     <Shell title="Institution Admin" fullName="Institution Administrator" onLogout={onLogout}
-      navigation={[{ id: 'staff', label: 'IT Teachers & Accounts', icon: Users }]}
-      activeItem="staff" onNavigate={() => undefined}>
+      navigation={[]}
+      activeItem="" onNavigate={() => undefined}>
       <div className="admin-stat-grid">
         <div className="admin-stat">
           <span><Users size={17} /></span>

@@ -377,3 +377,48 @@
   }
   .it-management .it-dashboard-toolbar .it-primary { width: 100%; }
 }
+
+/* Consistent interaction styling across all role-specific workspaces. */
+.admin-workspace .ui-button,
+.admin-workspace .admin-submit,
+.it-management .it-primary,
+.student-workspace .primary {
+  min-height: 38px;
+  border-radius: var(--eg-radius-sm);
+  font-weight: 600;
+  transition: background-color .15s ease, border-color .15s ease, box-shadow .15s ease;
+}
+.admin-workspace .ui-button-primary,
+.admin-workspace .admin-submit,
+.it-management .it-primary,
+.student-workspace .primary {
+  background: var(--eg-brand);
+  border-color: var(--eg-brand);
+  color: #fff;
+}
+.admin-workspace .ui-button-primary:hover:not(:disabled),
+.admin-workspace .admin-submit:hover:not(:disabled),
+.it-management .it-primary:hover:not(:disabled),
+.student-workspace .primary:hover:not(:disabled) {
+  background: #173d82;
+  border-color: #173d82;
+}
+.student-workspace .secondary {
+  min-height: 38px;
+  border: 1px solid var(--eg-border-strong);
+  border-radius: var(--eg-radius-sm);
+  background: var(--eg-surface);
+  color: var(--eg-brand);
+}
+.admin-workspace :is(.institution-card, .admin-form-card, .register-card, .admin-stat),
+.it-management :is(.it-panel, .it-class-card),
+.student-workspace :is(.student-exam-card, .student-instructions-card, .student-empty) {
+  border-radius: var(--eg-radius-card);
+  border-color: var(--eg-border);
+  box-shadow: var(--eg-shadow-card);
+}
+.admin-workspace :is(.admin-credentials, .admin-alert),
+.it-management :is(.it-results, .it-alert) {
+  border-radius: var(--eg-radius-sm);
+}
+.eg-role-shell .tg-topbar-title { color: var(--eg-brand); }

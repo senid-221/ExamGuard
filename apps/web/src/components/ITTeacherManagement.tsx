@@ -119,7 +119,9 @@ export function ITTeacherManagement({
       const d = await api('/classes');
       setClasses(d.classes || []);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not load classes.');
+      const message = e instanceof Error ? e.message : 'Could not load classes.';
+      setError(message);
+      notify(message, 'error');
     } finally {
       setLoading(false);
     }
@@ -213,7 +215,9 @@ export function ITTeacherManagement({
       const d = await api('/students?classId=' + encodeURIComponent(c.id));
       setStudents(d.students || []);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not load students.');
+      const message = e instanceof Error ? e.message : 'Could not load students.';
+      setError(message);
+      notify(message, 'error');
     } finally {
       setLoading(false);
     }
