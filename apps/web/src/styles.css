@@ -4428,3 +4428,35 @@ tr:hover td{background:#f8fbff}
     justify-content: center;
   }
 }
+
+/* Tighten the Exam Builder status/history stack on narrow screens. */
+@media (max-width: 760px) {
+  .teacher-exam-builder .gform-topbar {
+    gap: 8px;
+    padding-bottom: 10px;
+  }
+  .teacher-exam-builder .gform-top-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    gap: 4px;
+    width: 100%;
+  }
+  .teacher-exam-builder .gform-top-actions .gform-save-state {
+    grid-column: 1;
+    width: 100%;
+    margin: 0;
+    line-height: 1.35;
+    text-align: center;
+  }
+  .teacher-exam-builder .gform-top-actions .text-button {
+    width: auto;
+    min-height: 34px;
+    margin: 0;
+    padding: 5px 12px;
+    justify-self: center;
+  }
+  .teacher-exam-builder .gform-intro {
+    margin: 14px 0 12px;
+  }
+}
