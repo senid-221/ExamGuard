@@ -236,7 +236,7 @@ export function TeacherExamBuilder({ accessToken, initialTab = 'create', initial
     try {
       const response = await fetch(API + '/api/teacher-exams/' + exam.id, { method: 'DELETE', headers });
       const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.message || data.error || (data.error === 'EXAM_HAS_ATTEMPTS' ? 'This exam has student attempts and cannot be deleted.' : 'Could not delete exam.'));
+      if (!response.ok) throw new Error(data.message || (data.error === 'EXAM_HAS_ATTEMPTS' ? 'This exam has student attempts or grades. It cannot be deleted.' : data.error === 'ONLY_DRAFTS_CAN_BE_DELETED' ? 'Only draft examinations can be deleted. Published exams are kept in the record.' : data.error === 'EXAM_NOT_FOUND' ? 'This exam was not found or you do not have access.' : 'Could not delete exam.'));
       notify('Draft examination deleted.', 'success');
       if (examDetails?.exam?.id === exam.id) setExamDetails(null);
       await loadExams();
