@@ -57,6 +57,7 @@ export function TeacherAIStudioPage({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [conversionProgress, setConversionProgress] = useState<{ completed: number; total: number } | null>(null);
 
   // Scratch generator state
   const [subject, setSubject] = useState('Biology');
@@ -151,6 +152,7 @@ export function TeacherAIStudioPage({
     setBusy(true);
     setError('');
     setNotice('');
+    setConversionProgress({ completed: 0, total: 0 });
     try {
       const base64Data = await fileToBase64(selectedFile);
       const data = await studioPostJson<{ exam: any }>(
@@ -168,14 +170,23 @@ export function TeacherAIStudioPage({
         'Could not import exam document.'
       );
       const normalized = normalizeImportedExam(data.exam, 'ai_import', selectedFile.name);
-      setResultExam(normalized);
+      const total = normalized.questions.length;
+      setConversionProgress({ completed: 0, total });
+      setResultExam({ ...normalized, questions: [] });
+      for (let index = 0; index < total; index += 1) {
+        const convertedQuestions = normalized.questions.slice(0, index + 1);
+        setResultExam({ ...normalized, questions: convertedQuestions });
+        setConversionProgress({ completed: index + 1, total });
+        if (index < total - 1) await new Promise((resolve) => window.setTimeout(resolve, 45));
+      }
       setActiveQId(normalized.questions[0]?.id ?? null);
-      const msg = `${normalized.questions.length} questions extracted from ${selectedFile.name}.`;
+      const msg = `${total} questions converted from ${selectedFile.name}.`;
       setNotice(msg);
       notify(msg, 'success');
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'Could not import exam document.';
       setError(msg);
+      setConversionProgress(null);
       notify(msg, 'error');
     } finally {
       setBusy(false);
@@ -460,10 +471,29 @@ export function TeacherAIStudioPage({
 
           <div className="tg-row-between">
 <button type="button" className="tg-btn tg-btn-accent" disabled={busy || !selectedFile} onClick={() => void handleImport()}>
-              {busy ? <LoaderCircle size={15} /> : <Sparkles size={15} />}
+              {busy ? <LoaderCircle size={15} className="spin" /> : <Sparkles size={15} />}
               {busy ? 'Converting…' : 'Convert to Form'}
             </button>
           </div>
+          {busy && (
+            <div className="tg-conversion-progress" role="status" aria-live="polite">
+              <div className="tg-row-between">
+                <span className="tg-meta">{conversionProgress?.total ? 'Adding converted questions to the form' : 'Reading document and converting questions with AI…'}</span>
+                {conversionProgress?.total ? <strong>{conversionProgress.completed}/{conversionProgress.total} questions converted</strong> : <LoaderCircle size={16} className="spin" />}
+              </div>
+              {conversionProgress?.total ? (
+                <div className="tg-progress-track" aria-label={`${conversionProgress.completed} of ${conversionProgress.total} questions converted`}>
+                  <div className="tg-progress-fill" style={{ width: `${(conversionProgress.completed / conversionProgress.total) * 100}%` }} />
+                </div>
+              ) : null}
+            </div>
+          )}
+          {!busy && conversionProgress && conversionProgress.total > 0 && (
+            <div className="tg-conversion-progress" role="status">
+              <strong>{conversionProgress.completed}/{conversionProgress.total} questions converted</strong>
+              <div className="tg-progress-track"><div className="tg-progress-fill" style={{ width: '100%' }} /></div>
+            </div>
+          )}
         </section>
       )}
 
