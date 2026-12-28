@@ -243,21 +243,6 @@ export function TeacherLessonPlansPage({
             <button type="button" className={view === 'edit' ? 'tg-tab active' : 'tg-tab'} onClick={() => setView('edit')}>Edit</button>
             <button type="button" className={view === 'print' ? 'tg-tab active' : 'tg-tab'} onClick={() => setView('print')}>Print View</button>
           </div>
-          <div className="tg-row">
-            <button type="button" className="tg-btn tg-btn-outline" disabled={busy} onClick={() => void generateWithAI()}>
-              {busy ? <LoaderCircle size={15} className="spin" /> : <Sparkles size={15} />}
-              {busy ? 'Drafting…' : 'Draft with AI'}
-            </button>
-            <button type="button" className="tg-btn tg-btn-outline" onClick={() => window.print()}>
-              <Printer size={15} /> Print
-            </button>
-            <button type="button" className="tg-btn tg-btn-outline" disabled={busy} onClick={() => void savePlan('draft')}>
-              <Save size={15} /> Save
-            </button>
-            <button type="button" className="tg-btn tg-btn-accent" disabled={busy} onClick={() => void savePlan('ready')}>
-              <CheckCircle2 size={15} /> Mark Ready
-            </button>
-          </div>
         </div>
 
         {feedback && (
@@ -420,6 +405,21 @@ export function TeacherLessonPlansPage({
             {draft.inclusionNotes && <div className="tg-print-section"><h3>Inclusion</h3><p>{draft.inclusionNotes}</p></div>}
           </article>
         )}
+        <div className="tg-form-actions-footer tg-no-print">
+          <button type="button" className="tg-btn tg-btn-outline" disabled={busy} onClick={() => void generateWithAI()}>
+            {busy ? <LoaderCircle size={15} className="spin" /> : <Sparkles size={15} />}
+            {busy ? 'Drafting…' : 'Draft with AI'}
+          </button>
+          <button type="button" className="tg-btn tg-btn-outline" onClick={() => window.print()}>
+            <Printer size={15} /> Print
+          </button>
+          <button type="button" className="tg-btn tg-btn-outline" disabled={busy} onClick={() => void savePlan('draft')}>
+            <Save size={15} /> Save
+          </button>
+          <button type="button" className="tg-btn tg-btn-accent" disabled={busy} onClick={() => void savePlan('ready')}>
+            <CheckCircle2 size={15} /> Mark Ready
+          </button>
+        </div>
       </div>
     </div>
   );

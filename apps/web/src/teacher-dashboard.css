@@ -1776,3 +1776,31 @@
   }
 }
 
+
+/* Keep primary save/submit/publish actions after the form content. */
+.tg-form-actions-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+  width: 100%;
+  margin-top: 4px;
+  padding: 16px 0 2px;
+  border-top: 1px solid var(--tg-border);
+}
+.tg-form-actions-footer > button {
+  min-height: 40px;
+}
+@media (max-width: 600px) {
+  .tg-form-actions-footer {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 9px;
+  }
+  .tg-form-actions-footer > button {
+    width: 100%;
+    justify-content: center;
+    min-height: 44px;
+  }
+}
