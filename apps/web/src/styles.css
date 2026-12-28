@@ -4368,3 +4368,63 @@ tr:hover td{background:#f8fbff}
     padding: 15px !important;
   }
 }
+
+
+/* Keep exam-list publishing controls below each exam's details. */
+.teacher-exam-builder .teacher-exam-list-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 10px 14px;
+}
+.teacher-exam-builder .teacher-exam-list-row > .teacher-exam-list-summary {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.teacher-exam-builder .teacher-exam-list-row > span {
+  grid-column: 1;
+  align-self: center;
+}
+.teacher-exam-builder .teacher-exam-list-row > button {
+  grid-column: 1 / -1;
+  width: 100%;
+  min-height: 42px;
+  justify-content: center;
+  margin-top: 2px;
+}
+
+/* Live-exam notes stay above the action buttons on desktop and mobile. */
+.live-exam-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.live-exam-actions input {
+  width: 100%;
+  min-width: 0;
+}
+.live-exam-action-buttons {
+  display: flex;
+  align-items: stretch;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+@media (max-width: 760px) {
+  .teacher-exam-builder .teacher-exam-list-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .teacher-exam-builder .teacher-exam-list-row > span,
+  .teacher-exam-builder .teacher-exam-list-row > button {
+    grid-column: 1;
+  }
+  .live-exam-action-buttons {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .live-exam-action-buttons button {
+    width: 100%;
+    min-height: 44px;
+    justify-content: center;
+  }
+}
