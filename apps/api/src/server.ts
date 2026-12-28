@@ -18,6 +18,7 @@ import { teacherWorkspaceRouter } from './teacher-workspace.js';
 import { teacherLibraryRouter } from './teacher-library.js';
 import { teacherTextbooksRouter } from './teacher-textbooks.js';
 import { teacherExamsRouter } from './teacher-exams.js';
+import { teacherStudioRouter } from './teacher-studio.js';
 import { bootstrapPlatformAdmin } from './platform-admin-bootstrap.js';
 import { kioskRouter } from './kiosk.js';
 
@@ -40,6 +41,7 @@ app.use('/api/teacher-workspace', teacherWorkspaceRouter);
 app.use('/api/teacher-library', teacherLibraryRouter);
 app.use('/api/teacher-library', teacherTextbooksRouter);
 app.use('/api/teacher-exams', teacherExamsRouter);
+app.use('/api/teacher-studio', teacherStudioRouter);
 app.use('/api/students', studentsRouter);
 app.use('/api/exam-security', examSecurityRouter);
 app.use('/api/exams', examsRouter);
