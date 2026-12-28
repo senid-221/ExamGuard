@@ -305,13 +305,15 @@ teacherStudioRouter.post('/import-exam-document', ...teacherOnly, async (req, re
 
     for (let index = 0; index < sourceQuestions.length; index += 1) {
       const sourceQuestion = sourceQuestions[index];
+      const sourceText = String(sourceQuestion.sourceText || '').trim();
+      if (!sourceText) throw new Error(`Question ${index + 1} has no source text to convert.`);
       const questionPrompt = [
         'Convert this ONE source exam question into a structured editable question.',
         'Preserve the exact meaning and wording, classify it into the best supported type, and retain its options, matching pairs, subparts and marks.',
         'Do not invent answers. Only include an answer key if it is explicitly present in the source text.',
         subject ? `Subject: ${subject}` : '',
         classLevel ? `Class: ${classLevel}` : '',
-        `Source question:\n${sourceQuestion.sourceText}`
+        `Source question:\n${sourceText}`
       ].filter(Boolean).join('\n\n');
       const convertedOutput = await createStructuredResponse(
         questionPrompt,
@@ -321,7 +323,7 @@ teacherStudioRouter.post('/import-exam-document', ...teacherOnly, async (req, re
       const question = parseJsonText<Record<string, unknown>>(convertedOutput);
       const promptCandidates = [question.prompt, question.question, question.questionText, question.text, question.statement, question.stem, question.instruction, question.task, question.description, question.title];
       const resolvedPrompt = promptCandidates.find(value => typeof value === 'string' && value.trim());
-      const finalPrompt = typeof resolvedPrompt === 'string' ? resolvedPrompt.trim() : sourceQuestion.sourceText.trim();
+      const finalPrompt = typeof resolvedPrompt === 'string' ? resolvedPrompt.trim() : sourceText;
       if (!finalPrompt) throw new Error(`Question ${index + 1} could not be converted because its source text is empty.`);
       send({
         type: 'question',
