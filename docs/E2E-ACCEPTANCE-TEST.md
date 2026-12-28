@@ -4,7 +4,7 @@ Run this against a staging institution and a non-production database before enab
 
 ## Environment
 
-1. Apply every SQL migration in `database/migrations` in numerical order (currently through migration 022).
+1. Apply every SQL migration in `database/migrations` in numerical order, including the current kiosk migrations 041 and 042. For an existing database, use its recorded migration history and apply only migrations that have not already run.
 2. Configure the API with `DATABASE_URL`, `JWT_SECRET`, `IDENTITY_ENCRYPTION_KEY`, and `WEB_ORIGIN`.
 3. Configure the web build with `VITE_API_URL`.
 4. Serve the web application over HTTPS (or localhost for local development) and allow camera access.
