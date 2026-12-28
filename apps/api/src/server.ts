@@ -67,11 +67,21 @@ app.use((err: unknown, _req: express.Request, res: express.Response, _next: expr
 });
 
 const port = Number(process.env.PORT ?? 4000);
-bootstrapPlatformAdmin()
-  .then(() => {
-    app.listen(port, '0.0.0.0', () => console.log(`ExamGuard listening on :${port}`));
-  })
-  .catch((error) => {
-    console.error('ExamGuard startup failed during Platform Admin bootstrap:', error);
-    process.exit(1);
+
+// Bind the HTTP port before doing database-backed bootstrap work. Hostinger expects
+// the application to listen promptly; bcrypt and the first platform DB query may
+// otherwise exceed its startup watchdog and trigger an unnecessary restart.
+const server = app.listen(port, '0.0.0.0', () => {
+  console.log(`ExamGuard listening on :${port}`);
+
+  // Bootstrap is safe to retry on the next process start. Keep the API available
+  // if the platform database is temporarily unavailable, and report the failure.
+  void bootstrapPlatformAdmin().catch((error) => {
+    console.error('ExamGuard Platform Admin bootstrap failed after server startup:', error);
   });
+});
+
+server.on('error', (error) => {
+  console.error('ExamGuard HTTP server failed:', error);
+  process.exitCode = 1;
+});
