@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
+import { BrandLogo } from './BrandLogo';
 import { RoleDashboardShell, type RoleDashboardNavItem } from './RoleDashboardShell';
 import { KioskManagementPanel } from './KioskManagementPanel';
 import { GentelellaStatGrid } from './GentelellaStatGrid';
