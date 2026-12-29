@@ -17,6 +17,7 @@ $PendingReleasePath = Join-Path $StatePath 'pending-release.json'
 $LocalPort = 17831
 $TaskScriptPath = $MyInvocation.MyCommand.Path
 $script:ActiveSessionId = $null
+$script:ActiveExamUrl = $null
 $script:ActiveStopwatch = $null
 $script:ActiveRemainingMs = 0
 $script:LastHeartbeat = [DateTimeOffset]::MinValue
@@ -309,6 +310,7 @@ function Release-ActiveSession([string]$Reason) {
   if (-not (Send-ReleaseAck $sessionId $Reason)) { Save-PendingRelease $sessionId $Reason }
   Remove-LocalReleaseTask $sessionId
   $script:ActiveSessionId = $null
+  $script:ActiveExamUrl = $null
   $script:ActiveStopwatch = $null
   $script:ActiveRemainingMs = 0
   if (Test-Path -LiteralPath $ActiveSessionPath) { Remove-Item -LiteralPath $ActiveSessionPath -Force }
@@ -334,6 +336,7 @@ function Start-KioskSession($Reply) {
   $remaining = [Math]::Max(0,[int64]$claims.deadline - $serverNow)
   if ($remaining -le 0) { throw 'No remaining lease time.' }
   $url = "$($script:Config.WebOrigin.TrimEnd('/'))/student/exams/$($claims.examId)/take?egKioskSession=$($claims.sessionId)"
+  $script:ActiveExamUrl = $url
   # Persist the authorized session and register its local deadline watchdog
   # BEFORE launching Edge. If the agent is interrupted immediately after the
   # browser process starts, the scheduled task can still identify and close the
@@ -480,6 +483,232 @@ function Invoke-SessionLeaseVerifier([string]$Lease) {
     if ([string]$reply.status -cne 'Verified' -or $reply.durable -ne $true -or -not $reply.claims) { throw 'LocalSystem did not durably accept the signed session lease.' }
     return $reply.claims
   } finally { $pipe.Dispose() }
+}
+function Request-KioskExitAuthorization {
+  if (-not $script:ActiveSessionId) { return $false }
+  try {
+    Add-Type -AssemblyName System.Windows.Forms
+    Add-Type -AssemblyName System.Drawing
+    for ($attempt=1; $attempt -le 5; $attempt++) {
+      $form = [Windows.Forms.Form]::new()
+      $form.Text = 'ExamGuard - Admin Passcode Required'
+      $form.StartPosition = 'CenterScreen'
+      $form.FormBorderStyle = 'FixedDialog'
+      $form.MaximizeBox = $false
+      $form.MinimizeBox = $false
+      $form.TopMost = $true
+      $form.Width = 390
+      $form.Height = 190
+      $label = [Windows.Forms.Label]::new()
+      $label.Text = 'Enter the institution Admin Passcode to exit this exam.'
+      $label.AutoSize = $false
+      $label.Width = 340
+      $label.Height = 38
+      $label.Location = [Drawing.Point]::new(20,18)
+      $input = [Windows.Forms.TextBox]::new()
+      $input.Location = [Drawing.Point]::new(20,62)
+      $input.Width = 330
+      $input.MaxLength = 6
+      $input.PasswordChar = [char]'*'
+      $input.Font = [Drawing.Font]::new('Segoe UI',16)
+      $input.TextAlign = 'Center'
+      $ok = [Windows.Forms.Button]::new()
+      $ok.Text = 'Verify'
+      $ok.DialogResult = [Windows.Forms.DialogResult]::OK
+      $ok.Location = [Drawing.Point]::new(190,108)
+      $cancel = [Windows.Forms.Button]::new()
+      $cancel.Text = 'Return to exam'
+      $cancel.DialogResult = [Windows.Forms.DialogResult]::Cancel
+      $cancel.Location = [Drawing.Point]::new(250,108)
+      $form.Controls.AddRange(@($label,$input,$ok,$cancel))
+      $form.AcceptButton = $ok
+      $form.CancelButton = $cancel
+      $form.Add_Shown({ $input.Focus() })
+      $dialogResult = $form.ShowDialog()
+      $passcode = [string]$input.Text
+      $input.Clear()
+      $form.Dispose()
+      if ($dialogResult -ne [Windows.Forms.DialogResult]::OK) { return $false }
+      if ($passcode -notmatch '^\d{6}
+  $bytes = [Text.Encoding]::UTF8.GetBytes($Json)
+  $Response.StatusCode = $StatusCode
+  $Response.ContentType = 'application/json; charset=utf-8'
+  $Response.ContentLength64 = $bytes.Length
+  $Response.OutputStream.Write($bytes,0,$bytes.Length)
+  $Response.Close()
+}
+function Handle-LocalRequest($Context) {
+  $request = $Context.Request
+  $response = $Context.Response
+  $origin = [string]$request.Headers['Origin']
+  if ($origin -eq $script:Config.WebOrigin) {
+    $response.Headers.Add('Access-Control-Allow-Origin',$origin)
+    $response.Headers.Add('Vary','Origin')
+    $response.Headers.Add('Access-Control-Allow-Methods','GET, POST, OPTIONS')
+    $response.Headers.Add('Access-Control-Allow-Headers','Content-Type')
+    if ($request.Headers['Access-Control-Request-Private-Network'] -eq 'true') {
+      $response.Headers.Add('Access-Control-Allow-Private-Network','true')
+    }
+  }
+  if ($request.HttpMethod -eq 'OPTIONS') {
+    if ($origin -ne $script:Config.WebOrigin) { $response.StatusCode=403 } else { $response.StatusCode=204 }
+    $response.Close()
+    return
+  }
+  if ($origin -ne $script:Config.WebOrigin) {
+    Write-LocalJsonResponse $response 403 '{"error":"ORIGIN_NOT_ALLOWED"}'
+    return
+  }
+  if ($request.HttpMethod -eq 'POST' -and $request.Url.AbsolutePath -eq '/prepare-session') {
+    try {
+      if ($request.ContentLength64 -lt 2 -or $request.ContentLength64 -gt 16384) {
+        Write-LocalJsonResponse $response 413 '{"error":"PREPARE_ENVELOPE_SIZE_INVALID"}'
+        return
+      }
+      $reader = [IO.StreamReader]::new($request.InputStream,[Text.Encoding]::UTF8,$false,4096,$true)
+      try { $envelopeJson = $reader.ReadToEnd() } finally { $reader.Dispose() }
+      $brokerResponse = Invoke-PrepareBroker $envelopeJson
+      $parsedResponse = $brokerResponse | ConvertFrom-Json
+      $status = if ($parsedResponse.status -eq 'BaselineCaptured') { 200 } else { 409 }
+      Write-LocalJsonResponse $response $status $brokerResponse
+    } catch {
+      Write-AgentLog "Prepare broker relay failed: $($_.Exception.Message)"
+      Write-LocalJsonResponse $response 503 '{"error":"PROTECTED_PREPARATION_UNAVAILABLE"}'
+    }
+    return
+  }
+  if ($request.HttpMethod -ne 'GET' -or $request.Url.AbsolutePath -ne '/status') {
+    Write-LocalJsonResponse $response 404 '{"error":"NOT_FOUND"}'
+    return
+  }
+  $challenge = [string]$request.QueryString['challenge']
+  $signature = $null
+  if ($challenge -match '^[a-f0-9]{64}$') {
+    $key = Get-DeviceHmacKey $script:DeviceToken
+    $signature = Get-HmacBase64Url $key $challenge
+  }
+  $body = @{
+    deviceId=$script:DeviceId
+    agentVersion=$AgentVersion
+    activeSessionId=$script:ActiveSessionId
+    challengeSignature=$signature
+    state=$(if($script:ActiveSessionId){'kiosk_active'}else{'idle'})
+  } | ConvertTo-Json -Compress
+  Write-LocalJsonResponse $response 200 $body
+}
+New-Item -ItemType Directory -Path $StatePath -Force | Out-Null
+try {
+  $script:Config = Get-Content -LiteralPath $ConfigPath -Raw | ConvertFrom-Json
+  Initialize-Enrollment
+  try { Register-DeviceAcknowledgementKey } catch { Write-AgentLog "Protected acknowledgement key registration unavailable: $($_.Exception.Message)" }
+  if ($ReleaseOnly) {
+    if (Test-Path -LiteralPath $ActiveSessionPath) {
+      $saved = Get-Content -LiteralPath $ActiveSessionPath -Raw | ConvertFrom-Json
+      if ([string]$saved.sessionId -eq $ReleaseSessionId) {
+        Clear-EdgeProfile
+        if (-not (Send-ReleaseAck $ReleaseSessionId 'scheduled_local_lease_watchdog')) {
+          Save-PendingRelease $ReleaseSessionId 'scheduled_local_lease_watchdog'
+        }
+        Remove-Item -LiteralPath $ActiveSessionPath -Force
+        Write-AgentLog "Scheduled watchdog released kiosk session $ReleaseSessionId."
+      }
+    }
+    Remove-LocalReleaseTask $ReleaseSessionId
+    exit 0
+  }
+  $script:EdgePath = Get-EdgePath
+  if (Test-Path -LiteralPath $ActiveSessionPath) {
+    Clear-EdgeProfile
+    Remove-Item -LiteralPath $ActiveSessionPath -Force
+    Write-AgentLog 'Interrupted session closed locally during recovery.'
+  }
+  New-Item -ItemType Directory -Path $ProfilePath -Force | Out-Null
+  $script:Listener = [Net.HttpListener]::new()
+  $script:Listener.Prefixes.Add("http://127.0.0.1:$LocalPort/")
+  $script:Listener.Start()
+  $asyncContext = $script:Listener.BeginGetContext($null,$null)
+  Write-AgentLog "Agent ready. DeviceId=$($script:DeviceId); local status port=$LocalPort"
+  while ($true) {
+    if ($script:ActiveSessionId -and $script:ActiveStopwatch -and $script:ActiveStopwatch.ElapsedMilliseconds -ge $script:ActiveRemainingMs) {
+      Release-ActiveSession 'local_monotonic_lease_expired'
+    }
+    if ($script:ActiveSessionId -and $script:ActiveExamUrl -and @(Get-ManagedKioskEdgeProcesses).Count -eq 0) {
+      if (Request-KioskExitAuthorization) {
+        Release-ActiveSession 'platform_admin_exit_passcode'
+      } else {
+        try {
+          $reopenedPid = Start-ManagedEdge $script:ActiveExamUrl $true
+          Register-ManagedEdgeProcessBinding $reopenedPid $script:ActiveSessionId | Out-Null
+          Write-AgentLog "Managed Edge was reopened after an unapproved exit attempt. EdgePID=$reopenedPid"
+        } catch {
+          Write-AgentLog "Could not restore Edge after an unapproved exit attempt: $($_.Exception.Message)"
+          Start-Sleep -Seconds 2
+        }
+      }
+    }
+    if ($asyncContext.IsCompleted) {
+      try {
+        $context = $script:Listener.EndGetContext($asyncContext)
+        Handle-LocalRequest $context
+      } catch { Write-AgentLog "Local status error: $($_.Exception.Message)" }
+      $asyncContext = $script:Listener.BeginGetContext($null,$null)
+    }
+    if (([DateTimeOffset]::UtcNow - $script:LastHeartbeat).TotalSeconds -ge 15) {
+      try {
+        Retry-PendingRelease
+        if (-not $script:AckKeyRegistered -and (Test-Path -LiteralPath (Join-Path $env:ProgramData 'ExamGuard\DeviceIdentity\ack-public.pem'))) {
+          try { Register-DeviceAcknowledgementKey } catch { Write-AgentLog "Acknowledgement key registration retry failed: $($_.Exception.Message)" }
+        }
+        $agentState = if ($script:ActiveSessionId) { 'active' } else { 'idle' }
+        $reply = Invoke-AgentApi '/agent/heartbeat' $script:DeviceToken @{ agentState=$agentState; sessionId=$script:ActiveSessionId }
+        $script:LastHeartbeat = [DateTimeOffset]::UtcNow
+        if ($reply.command -eq 'start') {
+          Start-KioskSession $reply
+        } elseif ($reply.command -eq 'release' -and $reply.session) {
+          if ($script:ActiveSessionId) {
+            Release-ActiveSession ([string]$reply.session.reason)
+          } elseif (-not (Send-ReleaseAck ([string]$reply.session.id) ([string]$reply.session.reason))) {
+            Save-PendingRelease ([string]$reply.session.id) ([string]$reply.session.reason)
+          }
+        }
+      } catch {
+        Write-AgentLog "Heartbeat/command error: $($_.Exception.Message)"
+        $script:LastHeartbeat = [DateTimeOffset]::UtcNow
+      }
+    }
+    Start-Sleep -Milliseconds 250
+  }
+} catch {
+  Write-AgentLog "Agent stopped: $($_.Exception.Message)"
+  throw
+} finally {
+  if ($script:Listener -and $script:Listener.IsListening) {
+    $script:Listener.Stop()
+    $script:Listener.Close()
+  }
+}
+) { continue }
+      try {
+        $reply = Invoke-AgentApi '/agent/verify-exit-passcode' $script:DeviceToken @{
+          sessionId=$script:ActiveSessionId; passcode=$passcode
+        }
+        if ($reply.valid -eq $true -and $reply.released -eq $true) {
+          Write-AgentLog "Institution exit passcode accepted for session $script:ActiveSessionId."
+          return $true
+        }
+        if ($reply.error -eq 'EXIT_PASSCODE_ATTEMPTS_EXCEEDED') {
+          Write-AgentLog "Exit passcode attempt limit reached for session $script:ActiveSessionId."
+          return $false
+        }
+      } catch {
+        Write-AgentLog "Exit passcode verification unavailable; keeping kiosk session active: $($_.Exception.Message)"
+        return $false
+      } finally { $passcode = $null }
+    }
+  } catch {
+    Write-AgentLog "Native exit passcode prompt unavailable; keeping kiosk session active: $($_.Exception.Message)"
+  }
+  return $false
 }
 function Write-LocalJsonResponse($Response,[int]$StatusCode,[string]$Json) {
   $bytes = [Text.Encoding]::UTF8.GetBytes($Json)
