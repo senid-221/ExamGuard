@@ -62,7 +62,7 @@ public static class RecoveryBaselineStateValidator
 
     private static void ValidateKeyboardFilter(JsonElement state)
     {
-        EnsureOnly(state, "featureEnabled", "rules");
+        EnsureOnly(state, "featureEnabled", "rules", "settings");
         if (!state.TryGetProperty("featureEnabled", out var enabled) ||
             enabled.ValueKind is not (JsonValueKind.True or JsonValueKind.False) ||
             !state.TryGetProperty("rules", out var rules) ||
