@@ -44,9 +44,9 @@ const editions = [
   { edition: 'Windows IoT Enterprise', support: 'Keyboard Filter edition support; exact OS build and recovery pilot required', level: 'Requires pilot' }
 ];
 
-async function api(path: string, token: string, body?: unknown) {
+async function api(path: string, token: string, body?: unknown, method?: 'GET' | 'POST' | 'PUT') {
   const response = await fetch(`${API}/api/kiosk${path}`, {
-    method: body ? 'POST' : 'GET',
+    method: method || (body ? 'POST' : 'GET'),
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${token}`
@@ -81,6 +81,9 @@ export function KioskManagementPanel({ accessToken }: { accessToken: string }) {
   const [enrollmentToken, setEnrollmentToken] = useState('');
   const [expires, setExpires] = useState(0);
   const [releasing, setReleasing] = useState('');
+  const [passcodeConfigured, setPasscodeConfigured] = useState(false);
+  const [passcode, setPasscode] = useState('');
+  const [savingPasscode, setSavingPasscode] = useState(false);
 
   const load = useCallback(
     async (quiet = false) => {
@@ -115,6 +118,35 @@ export function KioskManagementPanel({ accessToken }: { accessToken: string }) {
     return () => window.clearInterval(timer);
   }, [load, accessToken]);
 
+  useEffect(() => {
+    if (!institutionId) { setPasscodeConfigured(false); return; }
+    let cancelled = false;
+    api('/exit-passcode?institutionId=' + encodeURIComponent(institutionId), accessToken)
+      .then((data) => { if (!cancelled) setPasscodeConfigured(Boolean(data.configured)); })
+      .catch(() => { if (!cancelled) setPasscodeConfigured(false); });
+    return () => { cancelled = true; };
+  }, [institutionId, accessToken]);
+
+  async function saveExitPasscode() {
+    if (!institutionId || !/^\d{6}$/.test(passcode)) {
+      setError('Passcode igomba kuba imibare 6.');
+      return;
+    }
+    setSavingPasscode(true);
+    setError('');
+    setNotice('');
+    try {
+      await api('/exit-passcode', accessToken, { institutionId, passcode }, 'PUT');
+      setPasscode('');
+      setPasscodeConfigured(true);
+      setNotice('Kiosk exit Passcode yabitswe neza.');
+      notify('Kiosk exit Passcode saved', 'success');
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : 'Could not save kiosk exit Passcode.';
+      setError(msg);
+      notify(msg, 'error');
+    } finally { setSavingPasscode(false); }
+  }
   async function createToken() {
     setCreating(true);
     setError('');
@@ -209,6 +241,28 @@ export function KioskManagementPanel({ accessToken }: { accessToken: string }) {
         </div>
       </div>
 
+      <div className="kiosk-section" style={{ marginTop: 16 }}>
+        <div className="kiosk-section-head">
+          <h3>Institution Kiosk Exit Passcode</h3>
+          <span className={passcodeConfigured ? 'kiosk-status-text online' : 'kiosk-status-text offline'}>
+            {passcodeConfigured ? 'Configured' : 'Not configured'}
+          </span>
+        </div>
+        <p style={{ margin: '0 0 10px', color: '#52627a', fontSize: 13 }}>
+          Platform Admin gusa ni we ushobora gushyiraho cyangwa guhindura Passcode y'iki kigo. Passcode igizwe n'imibare 6; ntigaragazwa nyuma yo kuyibika.
+        </p>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+          <input aria-label="New kiosk exit passcode" type="password" inputMode="numeric" autoComplete="new-password" maxLength={6} value={passcode}
+            onChange={(event) => setPasscode(event.target.value.replace(/\\D/g, '').slice(0, 6))}
+            placeholder="Imibare 6" style={{ minWidth: 160, padding: '10px 12px', border: '1px solid #cbd5e1', borderRadius: 8 }} />
+          <button className="kiosk-btn" onClick={() => void saveExitPasscode()} disabled={savingPasscode || !institutionId || passcode.length !== 6}>
+            {savingPasscode ? 'Saving…' : passcodeConfigured ? 'Change Passcode' : 'Set Passcode'}
+          </button>
+        </div>
+        <small style={{ display: 'block', marginTop: 8, color: '#64748b' }}>
+          Icyitonderwa: igenamiterere rya server rirabikwa. Windows agent prompt na OS-level shortcut blocking ntibirashyirwa mu bikorwa muri iyi ntambwe.
+        </small>
+      </div>
       <div className="kiosk-stats">
         <div className="kiosk-stat">
           <div className="kiosk-stat-top">

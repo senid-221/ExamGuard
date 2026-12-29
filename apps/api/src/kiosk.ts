@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { constants, createHash, createHmac, randomBytes, randomUUID, sign as rsaSign, timingSafeEqual } from 'node:crypto';
+import { constants, createHash, createHmac, randomBytes, randomUUID, scryptSync, sign as rsaSign, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import { pool, platformPool, withTenant } from './db.js';
 import { requireAuth, requireRoles } from './auth.js';
@@ -131,6 +131,47 @@ async function finalizeExpiredAttempt(
   };
 }
 
+const EXIT_PASSCODE_LENGTH = 6;
+function deriveKioskExitPasscode(passcode: string, salt: Buffer) { return scryptSync(passcode, salt, 64); }
+kioskRouter.get('/exit-passcode', ...admin, async (req, res, next) => {
+  try {
+    const parsed = z.string().uuid().safeParse(req.query.institutionId);
+    if (!parsed.success) return res.status(400).json({ error: 'INVALID_INSTITUTION_ID' });
+    await requirePlatformInstitution(req.user!.id, parsed.data);
+    const found = await withTenant(parsed.data, (client) => client.query('SELECT 1 FROM kiosk_exit_passcodes WHERE institution_id=$1 AND revoked_at IS NULL', [parsed.data]));
+    return res.json({ configured: Boolean(found.rowCount), passcodeLength: EXIT_PASSCODE_LENGTH });
+  } catch (error) { next(error); }
+});
+kioskRouter.put('/exit-passcode', ...admin, async (req, res, next) => {
+  try {
+    const parsed = z.object({ institutionId: z.string().uuid(), passcode: z.string().regex(/^\d{6}$/) }).safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: 'INVALID_EXIT_PASSCODE' });
+    await requirePlatformInstitution(req.user!.id, parsed.data.institutionId);
+    const salt = randomBytes(32);
+    const derived = deriveKioskExitPasscode(parsed.data.passcode, salt);
+    await withTenant(parsed.data.institutionId, async (client) => {
+      await client.query('INSERT INTO kiosk_exit_passcodes(institution_id,salt,passcode_hash,updated_by,updated_at,revoked_at) VALUES($1,$2,$3,$4,now(),NULL) ON CONFLICT(institution_id) DO UPDATE SET salt=EXCLUDED.salt,passcode_hash=EXCLUDED.passcode_hash,updated_by=EXCLUDED.updated_by,updated_at=now(),revoked_at=NULL', [parsed.data.institutionId,salt,derived,req.user!.id]);
+      await client.query('INSERT INTO kiosk_audit_events(institution_id,actor_user_id,event_type,severity,description,metadata) VALUES($1,NULL,\'kiosk_exit_passcode_updated\',\'warning\',\'Institution kiosk exit passcode was changed\',$2::jsonb)', [parsed.data.institutionId,JSON.stringify({platformActorUserId: req.user!.id,passcodeLength: EXIT_PASSCODE_LENGTH})]);
+    });
+    return res.json({ configured: true, passcodeLength: EXIT_PASSCODE_LENGTH });
+  } catch (error) { next(error); }
+});
+kioskRouter.post('/agent/verify-exit-passcode', authenticateAgent, async (req: any, res, next) => {
+  try {
+    const parsed = z.object({ passcode: z.string().regex(/^\d{6}$/) }).safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: 'INVALID_EXIT_PASSCODE' });
+    const device = req.kioskDevice as KioskDevice;
+    const valid = await withTenant(device.institution_id, async (client) => {
+      const found = await client.query('SELECT salt,passcode_hash FROM kiosk_exit_passcodes WHERE institution_id=$1 AND revoked_at IS NULL', [device.institution_id]);
+      const record = found.rows[0];
+      if (!record) return false;
+      const expected = Buffer.from(record.passcode_hash);
+      const actual = deriveKioskExitPasscode(parsed.data.passcode, Buffer.from(record.salt));
+      return expected.length === actual.length && timingSafeEqual(expected, actual);
+    });
+    return res.json({ valid: valid });
+  } catch (error) { next(error); }
+});
 kioskRouter.get('/institutions', ...admin, async (req, res, next) => {
   try {
     const institutions = await listPlatformInstitutions(req.user!.id);

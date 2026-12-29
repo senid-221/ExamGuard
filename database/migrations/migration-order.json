@@ -181,6 +181,10 @@
     {
       "version": 45,
       "file": "045_exam_builder_import_question_types.sql"
+    },
+    {
+      "version": 46,
+      "file": "027_kiosk_exit_passcodes.sql"
     }
   ]
 }
