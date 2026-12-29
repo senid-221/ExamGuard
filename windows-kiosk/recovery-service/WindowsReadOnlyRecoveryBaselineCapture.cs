@@ -55,7 +55,34 @@ public sealed class WindowsReadOnlyRecoveryBaselineCapture : IWindowsReadOnlyRec
           $rules += [ordered]@{ key = $key; action = 'Enabled'; originalValue = [bool]$item.Enabled }
         }
         if ($rules.Count -gt 512) { throw 'Keyboard Filter rule count exceeds the safety limit.' }
-        $keyboard = [ordered]@{ featureEnabled = ([string]$feature.State -eq 'Enabled'); rules = @($rules) }
+
+        # Global settings are part of the original device state too. Without
+        # these values rollback could silently change administrator exemption,
+        # accessibility behavior, or the five-press service breakout key.
+        $requiredSettings = @('DisableKeyboardFilterForAdministrators','ForceOffAccessibility','BreakoutKeyScanCode')
+        $settings = @{}
+        $settingRows = @(Get-CimInstance -Namespace $namespace -ClassName 'WEKF_Settings' -ErrorAction Stop)
+        foreach ($name in $requiredSettings) {
+          $matches = @($settingRows | Where-Object { [string]$_.Name -eq $name })
+          if ($matches.Count -ne 1 -or $null -eq $matches[0].Value) {
+            throw ('Keyboard Filter global setting is missing or ambiguous: ' + $name)
+          }
+          $settings[$name] = ([string]$matches[0].Value).ToLowerInvariant()
+        }
+        if ($settings.DisableKeyboardFilterForAdministrators -notin @('true','false') -or
+            $settings.ForceOffAccessibility -notin @('true','false')) {
+          throw 'Keyboard Filter boolean global settings are not definitive.'
+        }
+        $breakoutCode = 0
+        if (-not [int]::TryParse($settings.BreakoutKeyScanCode, [ref]$breakoutCode) -or
+            $breakoutCode -lt 0 -or $breakoutCode -gt 65535) {
+          throw 'Keyboard Filter breakout scan code is invalid.'
+        }
+        $keyboard = [ordered]@{
+          featureEnabled = ([string]$feature.State -eq 'Enabled')
+          rules = @($rules)
+          settings = $settings
+        }
         [ordered]@{ assignedAccess = $assigned; keyboardFilter = $keyboard } |
           ConvertTo-Json -Compress -Depth 8
         """;
@@ -102,6 +129,8 @@ public sealed class WindowsReadOnlyRecoveryBaselineCapture : IWindowsReadOnlyRec
         var keyboard = root.GetProperty("keyboardFilter").Clone();
         RecoveryBaselineStateValidator.Validate("AssignedAccess", assigned);
         RecoveryBaselineStateValidator.Validate("KeyboardFilter", keyboard);
+        if (!keyboard.TryGetProperty("settings", out _))
+            throw new InvalidDataException("A newly captured Keyboard Filter baseline must include all global settings.");
         return new WindowsRecoveryBaselineCapture(assigned, keyboard, capturedAtUtc);
     }
 }
