@@ -49,13 +49,23 @@ public sealed class WindowsKioskCapabilityProbeTests
         Assert.ThrowsAny<Exception>(() => WindowsKioskCapabilityProbe.ParseProviderReport(json));
 
     [Fact]
-    public void ProbeScriptIsReadOnlyAndChecksExactProviderClasses()
+    public void ProbeScriptChecksAssignedAccessRegistrationWithoutRequiringPolicyInstance()
     {
         var script = WindowsKioskCapabilityProbe.BuildProbeScript();
 
-        Assert.Contains("Get-CimInstance", script, StringComparison.Ordinal);
         Assert.Contains("Get-CimClass", script, StringComparison.Ordinal);
-        Assert.Contains("Client-KeyboardFilter", script, StringComparison.Ordinal);
+        Assert.Contains("MDM_AssignedAccess", script, StringComparison.Ordinal);
+        Assert.DoesNotContain("Get-CimInstance -Namespace 'root\\cimv2\\mdm\\dmmap'", script, StringComparison.Ordinal);
+        Assert.Contains("WEKF_PredefinedKey", script, StringComparison.Ordinal);
+        Assert.Contains("WEKF_CustomKey", script, StringComparison.Ordinal);
+        Assert.Contains("WEKF_Scancode", script, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ProbeScriptIsReadOnly()
+    {
+        var script = WindowsKioskCapabilityProbe.BuildProbeScript();
+
         Assert.DoesNotContain("Set-CimInstance", script, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("Enable-WindowsOptionalFeature", script, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("Disable-WindowsOptionalFeature", script, StringComparison.OrdinalIgnoreCase);
