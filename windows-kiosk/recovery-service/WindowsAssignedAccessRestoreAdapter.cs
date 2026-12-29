@@ -29,6 +29,20 @@ public sealed class WindowsAssignedAccessRestoreAdapter : IRecoveryPolicyRestore
 
     public string AdapterId => "AssignedAccess";
 
+    /// <summary>
+    /// A fresh restore is blocked until an exact transaction-bound lockdown snapshot
+    /// exists. On crash recovery, continuation is allowed only if the live provider
+    /// already matches the captured baseline (the only provable idempotent state).
+    /// A partially restored or unknown state requires administrator review.
+    /// </summary>
+    public async Task<bool> IsSafeToContinueRestoreAsync(
+        JsonElement originalState, bool resumingInterruptedRestore, CancellationToken cancellationToken)
+    {
+        RecoveryBaselineStateValidator.Validate(AdapterId, originalState);
+        if (!resumingInterruptedRestore) return false;
+        return await VerifyBaselineAsync(originalState, cancellationToken);
+    }
+
     public async Task RestoreBaselineAsync(JsonElement originalState, CancellationToken cancellationToken)
     {
         RecoveryBaselineStateValidator.Validate(AdapterId, originalState);
