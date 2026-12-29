@@ -1,0 +1,186 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using ExamGuard.RecoveryService;
+using Xunit;
+
+namespace ExamGuard.RecoveryService.Tests;
+
+public sealed class RecoveryLockdownEvidenceCoordinatorTests : IDisposable
+{
+    private readonly RSA _rsa = RSA.Create(2048);
+    private readonly string _root = Path.Combine(Path.GetTempPath(), "ExamGuardEvidence-" + Guid.NewGuid().ToString("N"));
+    private readonly string _transactionId = Guid.NewGuid().ToString();
+    private readonly string _deviceId = Guid.NewGuid().ToString();
+    private readonly string _sessionId = Guid.NewGuid().ToString();
+    private readonly string _attemptId = Guid.NewGuid().ToString();
+    private readonly string _baselineSha;
+    private readonly DateTimeOffset _now = new(2026, 12, 29, 10, 0, 0, TimeSpan.Zero);
+    private const string PolicyId = "ExamGuard.KeyboardFilter.v1";
+    private string PolicySha => Convert.ToHexString(SHA256.HashData(PolicyBytes().Span)).ToLowerInvariant();
+
+    public RecoveryLockdownEvidenceCoordinatorTests()
+    {
+        var manifest = CreateTransactionManifest();
+        _baselineSha = manifest.BaselineSha256;
+        _transactionManifest = manifest;
+    }
+
+    private readonly RecoveryTransactionManifest _transactionManifest;
+
+    [Fact]
+    public async Task AcceptsEvidenceOnlyWhenPinnedPolicyBaselineLeaseAndAuthorizationMatch()
+    {
+        var store = await CreateBaselineStore();
+        var lease = CreateLease();
+        var coordinator = CreateCoordinator(store, new FakeLeaseStore(lease));
+
+        var result = await coordinator.VerifyAsync(
+            PolicyBytes(), PolicyId, PolicySha, CreateAuthorization(_now, _now.AddMinutes(5)),
+            _deviceId, _sessionId, _now, CancellationToken.None);
+
+        Assert.Equal(_transactionId, result.Baseline.TransactionId);
+        Assert.Equal(_attemptId, result.AcceptedLease.AttemptId);
+        Assert.Equal(PolicyId, result.Policy.PolicyId);
+        Assert.Equal(_sessionId, result.Authorization.SessionId);
+    }
+
+    [Fact]
+    public async Task RejectsWhenNoDurableAcceptedLeaseExists()
+    {
+        var store = await CreateBaselineStore();
+        var coordinator = CreateCoordinator(store, new FakeLeaseStore(null));
+
+        await Assert.ThrowsAsync<InvalidDataException>(() => coordinator.VerifyAsync(
+            PolicyBytes(), PolicyId, PolicySha, CreateAuthorization(_now, _now.AddMinutes(5)),
+            _deviceId, _sessionId, _now, CancellationToken.None));
+    }
+
+    [Theory]
+    [InlineData("transaction")]
+    [InlineData("device")]
+    [InlineData("session")]
+    [InlineData("attempt")]
+    [InlineData("baseline")]
+    public async Task RejectsLeaseThatDoesNotMatchFreshBaseline(string field)
+    {
+        var store = await CreateBaselineStore();
+        var lease = CreateLease() with
+        {
+            TransactionId = field == "transaction" ? Guid.NewGuid().ToString() : _transactionId,
+            DeviceId = field == "device" ? Guid.NewGuid().ToString() : _deviceId,
+            SessionId = field == "session" ? Guid.NewGuid().ToString() : _sessionId,
+            AttemptId = field == "attempt" ? Guid.NewGuid().ToString() : _attemptId,
+            BaselineSha256 = field == "baseline" ? new string('b', 64) : _baselineSha
+        };
+        var coordinator = CreateCoordinator(store, new FakeLeaseStore(lease));
+
+        await Assert.ThrowsAsync<InvalidDataException>(() => coordinator.VerifyAsync(
+            PolicyBytes(), PolicyId, PolicySha, CreateAuthorization(_now, _now.AddMinutes(5)),
+            _deviceId, _sessionId, _now, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task RejectsExpiredDurableLease()
+    {
+        var store = await CreateBaselineStore();
+        var lease = CreateLease() with { DeadlineUtc = _now };
+        var coordinator = CreateCoordinator(store, new FakeLeaseStore(lease));
+
+        await Assert.ThrowsAsync<InvalidDataException>(() => coordinator.VerifyAsync(
+            PolicyBytes(), PolicyId, PolicySha, CreateAuthorization(_now, _now.AddMinutes(5)),
+            _deviceId, _sessionId, _now, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task RejectsAuthorizationWhoseDeadlineExceedsAcceptedLease()
+    {
+        var store = await CreateBaselineStore();
+        var lease = CreateLease() with { DeadlineUtc = _now.AddMinutes(3) };
+        var coordinator = CreateCoordinator(store, new FakeLeaseStore(lease));
+
+        await Assert.ThrowsAsync<InvalidDataException>(() => coordinator.VerifyAsync(
+            PolicyBytes(), PolicyId, PolicySha, CreateAuthorization(_now, _now.AddMinutes(5)),
+            _deviceId, _sessionId, _now, CancellationToken.None));
+    }
+
+    private RecoveryLockdownEvidenceCoordinator CreateCoordinator(
+        IProtectedRecoveryTransactionStore store, IRecoverySessionLeaseAcceptanceStore leases) =>
+        new(new RecoveryBaselinePreLockdownVerifier(store),
+            new RecoveryLockdownAuthorizationVerifier(new FakeKeys(_rsa.ExportSubjectPublicKeyInfoPem())),
+            leases);
+
+    private async Task<IProtectedRecoveryTransactionStore> CreateBaselineStore()
+    {
+        var store = new ProtectedRecoveryTransactionStore(
+            _root, "ExamGuardEvidence-" + Guid.NewGuid().ToString("N"));
+        await store.CreateAsync(_transactionManifest, CancellationToken.None);
+        return store;
+    }
+
+    private RecoverySessionLeaseAcceptanceRecord CreateLease() =>
+        new(1, _transactionId, _deviceId, _sessionId, _attemptId,
+            Guid.NewGuid().ToString(), Guid.NewGuid().ToString(), _baselineSha,
+            new string('c', 64), _now.AddMinutes(-1), _now.AddMinutes(10), _now);
+
+    private RecoveryTransactionManifest CreateTransactionManifest()
+    {
+        var adapters = new object[]
+        {
+            new { adapter = "AssignedAccess", originalState = new { wasConfigured = false, profileXml = (string?)null } },
+            new { adapter = "KeyboardFilter", originalState = new { featureEnabled = false, rules = Array.Empty<object>() } }
+        };
+        var snapshot = JsonSerializer.Serialize(new
+        {
+            schemaVersion = 2, transactionId = _transactionId, deviceId = _deviceId,
+            sessionId = _sessionId, attemptId = _attemptId,
+            capturedAtUtc = "2026-12-29T09:00:00+00:00", adapters
+        }, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(snapshot))).ToLowerInvariant();
+        return new RecoveryTransactionManifest(2, _transactionId, _deviceId, _sessionId,
+            _now.ToString("O"), snapshot, hash, _attemptId);
+    }
+
+    private static ReadOnlyMemory<byte> PolicyBytes() => Encoding.UTF8.GetBytes("""
+    {"schemaVersion":1,"policyId":"ExamGuard.KeyboardFilter.v1","displayName":"ExamGuard reviewed baseline","platform":{"family":"WindowsClient","minimumBuild":19045,"maximumBuild":26100},"components":{"assignedAccess":{"enabled":false,"mode":"None"},"keyboardFilter":{"enabled":false,"supportedEditions":[],"blockedKeys":[]}},"recovery":{"administratorExemptionRequired":true,"preserveBreakoutKeyFromBaseline":true,"blockCtrlAltDelete":false,"rollbackRequired":true,"postRebootReadbackRequired":true}}
+    """);
+
+    private string CreateAuthorization(DateTimeOffset issued, DateTimeOffset deadline)
+    {
+        var payload = JsonSerializer.Serialize(new
+        {
+            v = 1, transactionId = _transactionId, deviceId = _deviceId,
+            sessionId = _sessionId, attemptId = _attemptId, baselineSha256 = _baselineSha,
+            policyId = PolicyId, policySha256 = PolicySha,
+            issuedAt = issued.ToUnixTimeMilliseconds(), deadline = deadline.ToUnixTimeMilliseconds()
+        });
+        var encoded = Base64Url(Encoding.UTF8.GetBytes(payload));
+        var signature = _rsa.SignData(Encoding.ASCII.GetBytes(encoded), HashAlgorithmName.SHA256, RSASignaturePadding.Pss);
+        return "test-key." + encoded + "." + Base64Url(signature);
+    }
+
+    private static string Base64Url(byte[] value) =>
+        Convert.ToBase64String(value).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+
+    public void Dispose()
+    {
+        _rsa.Dispose();
+        if (Directory.Exists(_root)) Directory.Delete(_root, recursive: true);
+    }
+
+    private sealed class FakeKeys(string pem) : ITrustedLeasePublicKeyStore
+    {
+        public string ReadPublicKeyPem(string keyId) =>
+            keyId == "test-key" ? pem : throw new InvalidDataException("Untrusted key.");
+    }
+
+    private sealed class FakeLeaseStore(RecoverySessionLeaseAcceptanceRecord? record) : IRecoverySessionLeaseAcceptanceStore
+    {
+        public Task<RecoverySessionLeaseAcceptanceRecord?> ReadAsync(CancellationToken cancellationToken) =>
+            Task.FromResult(record);
+
+        public Task<RecoverySessionLeaseAcceptanceResult> AcceptAsync(
+            RecoverySessionLeaseAcceptanceRecord value, CancellationToken cancellationToken) =>
+            throw new NotSupportedException("Coordinator tests must remain read-only.");
+    }
+}
