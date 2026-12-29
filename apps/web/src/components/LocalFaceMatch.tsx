@@ -83,9 +83,28 @@ export function LocalFaceMatch({ accessToken, attemptId, onReviewPending, onAppr
           await new Promise<void>((resolve, reject) => {
             const video = videoRef.current;
             if (!video) return reject(new Error('Camera preview unavailable.'));
-            const timeout = window.setTimeout(() => reject(new Error('Camera preview did not become ready. Check camera permission and try again.')), 10000);
-            video.addEventListener('loadeddata', () => { window.clearTimeout(timeout); resolve(); }, { once: true });
-            video.addEventListener('error', () => { window.clearTimeout(timeout); reject(new Error('The camera could not provide a live video frame.')); }, { once: true });
+            let settled = false;
+            const cleanup = () => {
+              window.clearTimeout(timeout);
+              video.removeEventListener('loadeddata', onLoaded);
+              video.removeEventListener('error', onError);
+            };
+            const finish = (error?: Error) => {
+              if (settled) return;
+              settled = true;
+              cleanup();
+              if (error) reject(error);
+              else resolve();
+            };
+            const onLoaded = () => {
+              if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) finish();
+            };
+            const onError = () => finish(new Error('The camera could not provide a live video frame.'));
+            const timeout = window.setTimeout(() => finish(new Error('Camera preview did not become ready. Check camera permission and try again.')), 10000);
+            video.addEventListener('loadeddata', onLoaded);
+            video.addEventListener('error', onError);
+            // Recheck after registering listeners to avoid missing a frame arriving between checks.
+            onLoaded();
           });
         }
         if (stopped) return;
