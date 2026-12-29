@@ -64,7 +64,7 @@ public static class RecoveryReadinessPreflight
         if (facts.BuildNumber < 19044)
         {
             blockers.Add("Windows build is older than the minimum supported Windows 10 client baseline (19044).");
-            edgeBlockers.Add("Windows build is older than the minimum supported client baseline (19045).");
+            edgeBlockers.Add("Windows build is older than the minimum supported Windows 10 client baseline (19044).");
         }
         if (string.IsNullOrWhiteSpace(facts.EditionId))
         {
@@ -78,7 +78,7 @@ public static class RecoveryReadinessPreflight
         }
         else if (!KeyboardFilterEditions.Contains(facts.EditionId))
         {
-            blockers.Add("This Windows edition is not in the verified Keyboard Filter support allowlist (Enterprise, Education, IoTEnterprise).");
+            blockers.Add("This Windows edition is not in the verified Keyboard Filter support allowlist (Enterprise, Education, Enterprise LTSC, IoT Enterprise, IoT Enterprise LTSC).");
         }
 
         if (!facts.IsAdministrator)
@@ -100,7 +100,7 @@ public static class RecoveryReadinessPreflight
             edgeBlockers.Add("Exact ExamGuard-managed Edge process binding and release recovery have not been verified.");
 
         // Windows 10 22H2 is build 19045. Do not infer ESU or LTSC entitlement.
-        if (facts.BuildNumber is 19044 or 19045 && facts.Windows10SecurityUpdatesConfirmed != true)
+        if ((facts.BuildNumber is 19044 or 19045) && facts.Windows10SecurityUpdatesConfirmed != true)
         {
             const string reason = "Windows 10 servicing coverage (ESU or applicable LTSC channel) has not been confirmed.";
             blockers.Add(reason);
