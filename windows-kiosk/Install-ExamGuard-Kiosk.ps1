@@ -24,7 +24,7 @@ $cameraOrigin = $webUri.GetLeftPart([UriPartial]::Authority).TrimEnd('/')
 if ($webUri.Scheme -ne 'https' -or [string]::IsNullOrWhiteSpace($webUri.Host)) {
   throw 'The ExamGuard camera origin must be a valid HTTPS origin.'
 }
-$edgePolicyPath = 'HKLM:\SOFTWARE\Policies\Microsoft\Edge'
+$edgePolicyPath = 'HKLM:\SOFTWARE\Policies\Microsoft\Edge\VideoCaptureAllowedUrls'
 if (-not (Test-Path -LiteralPath $edgePolicyPath)) {
   New-Item -Path $edgePolicyPath -Force | Out-Null
 }
