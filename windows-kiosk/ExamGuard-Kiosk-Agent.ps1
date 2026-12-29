@@ -515,11 +515,15 @@ function Request-KioskExitAuthorization {
       $ok = [Windows.Forms.Button]::new()
       $ok.Text = 'Verify'
       $ok.DialogResult = [Windows.Forms.DialogResult]::OK
-      $ok.Location = [Drawing.Point]::new(190,108)
+      $ok.Width = 80
+      $ok.Height = 30
+      $ok.Location = [Drawing.Point]::new(125,108)
       $cancel = [Windows.Forms.Button]::new()
       $cancel.Text = 'Return to exam'
       $cancel.DialogResult = [Windows.Forms.DialogResult]::Cancel
-      $cancel.Location = [Drawing.Point]::new(250,108)
+      $cancel.Width = 115
+      $cancel.Height = 30
+      $cancel.Location = [Drawing.Point]::new(220,108)
       $form.Controls.AddRange(@($label,$passcodeBox,$ok,$cancel))
       $form.AcceptButton = $ok
       $form.CancelButton = $cancel
