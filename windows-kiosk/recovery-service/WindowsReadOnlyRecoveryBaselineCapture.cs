@@ -67,7 +67,7 @@ public sealed class WindowsReadOnlyRecoveryBaselineCapture : IWindowsReadOnlyRec
           if ($matches.Count -ne 1 -or $null -eq $matches[0].Value) {
             throw ('Keyboard Filter global setting is missing or ambiguous: ' + $name)
           }
-          $settings[$name] = [string]$matches[0].Value
+          $settings[$name] = ([string]$matches[0].Value).ToLowerInvariant()
         }
         if ($settings.DisableKeyboardFilterForAdministrators -notin @('true','false') -or
             $settings.ForceOffAccessibility -notin @('true','false')) {
@@ -129,6 +129,8 @@ public sealed class WindowsReadOnlyRecoveryBaselineCapture : IWindowsReadOnlyRec
         var keyboard = root.GetProperty("keyboardFilter").Clone();
         RecoveryBaselineStateValidator.Validate("AssignedAccess", assigned);
         RecoveryBaselineStateValidator.Validate("KeyboardFilter", keyboard);
+        if (!keyboard.TryGetProperty("settings", out _))
+            throw new InvalidDataException("A newly captured Keyboard Filter baseline must include all global settings.");
         return new WindowsRecoveryBaselineCapture(assigned, keyboard, capturedAtUtc);
     }
 }
