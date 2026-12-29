@@ -2,27 +2,31 @@
 
 ## Purpose
 
-RecoveryReadinessPreflight is a pure, fail-closed decision layer for a future kiosk-start workflow. It evaluates explicit evidence supplied by a caller and returns blocking reasons and warnings.
+RecoveryReadinessPreflight is a pure, fail-closed decision layer. It evaluates evidence supplied by a caller and reports two distinct deployment tiers:
 
-## Required evidence
+- **WindowsSystemLockdown** — the stronger system-policy tier, requiring verified Assigned Access and Keyboard Filter providers plus a complete recovery baseline.
+- **EdgeProcessKioskOnly** — the limited tier, requiring Microsoft Edge and verified ExamGuard-managed Edge process binding/release recovery. It does not claim system-wide shortcut blocking or Assigned Access enforcement.
+- **Unavailable** — neither tier has sufficient evidence.
 
-A positive result requires all of the following:
+The evaluator does not query Windows or apply policy. A positive result is not authorization to start an exam or change device settings.
 
-- A supported Windows client build (19045 or later).
-- An edition in the conservative Keyboard Filter allowlist: Enterprise, Education, or IoTEnterprise.
-- Local administrator context.
-- Assigned Access provider availability positively verified.
-- Keyboard Filter provider availability positively verified.
-- A complete, identity-bound, hash-verified recovery baseline in the untouched Captured state.
-- For Windows 10 build 19045 (22H2), explicit confirmation of applicable security-update coverage, such as ESU or an applicable LTSC servicing channel.
+## Edition-aware decision
 
-The allowlist is intentionally conservative. Pro/Core and unrecognized edition IDs are blocked rather than treated as equivalent. Do not widen it without validating the exact Windows edition and required controls on representative devices.
+- Recognized Home/Core and Professional/Pro editions may qualify for **EdgeProcessKioskOnly** when Edge, administrator context, Windows build, servicing status, and exact process recovery evidence are verified.
+- Education, Enterprise, and IoT Enterprise may qualify for **WindowsSystemLockdown** only when both policy providers and the complete captured baseline are positively verified.
+- Unknown editions fail closed and require manual compatibility review.
+- Edition names alone do not prove a feature is installed or operational. Runtime provider checks remain mandatory.
+
+## Windows build and servicing
+
+- The minimum client build evaluated here is 19045.
+- Windows 10 build 19045 (22H2) is blocked unless applicable security-update coverage (ESU or the relevant LTSC servicing channel) is explicitly confirmed. The preflight does not infer entitlement.
+- Other Windows 10 builds below Windows 11 receive a servicing-lifecycle warning. The deployment operator must confirm current servicing coverage.
 
 ## Safety boundary
 
-- This evaluator is pure logic. It does not query the operating system or infer missing facts.
-- It does not capture or persist a baseline, create a transaction, change Windows settings, start an exam, or apply kiosk policy.
-- CanBeginLockdown means only that the supplied evidence passed this preflight. It is not a command and must not itself trigger lockdown.
+- This evaluator is pure logic. It does not query the operating system, infer missing facts, capture or persist a baseline, create a transaction, change Windows settings, start an exam, or apply kiosk policy.
+- `CanBeginLockdown` refers only to the stronger system-policy tier. `CanBeginEdgeProcessKiosk` is the limited Edge process tier; it must never be presented as full Windows lockdown.
 - The preflight is not yet wired into exam start or the kiosk coordinator.
-- A successful CI run does not replace live validation on representative Windows 10/11 editions, including restore testing and effective-state verification.
-- Keep kiosk lockdown disabled until concrete restore adapters and a tested emergency recovery path are available.
+- A successful CI run does not replace live validation on representative Windows 10/11 devices, including restore testing, reboot/sign-in behavior, and independent effective-state verification.
+- Keep system-wide lockdown disabled until concrete policy application, exact applied-state capture, safe restore, and a tested emergency recovery path are available.
