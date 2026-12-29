@@ -48,7 +48,7 @@ The preflight detects Windows 10 versus Windows 11 from the OS build and evaluat
 
 - Windows 11 Pro and Windows 10 Pro: Edge-process kiosk only with the current installer; do not claim system-wide shortcut filtering.
 - Education and Enterprise editions: Keyboard Filter may be available by edition, but it is not configured by the current installer. A separate policy deployment and recovery test is required before it can be used.
-- Windows Home: unsupported by the current managed kiosk installer.
+- Windows Home: supported for the limited ExamGuard-managed Edge-process kiosk profile only; Assigned Access and Keyboard Filter are not configured by the current installer, and system-wide shortcut filtering is not provided.
 - Windows 10 standard 22H2 reached end of support on 2025-10-14. Devices must have a verified ESU entitlement or an applicable LTSC lifecycle before being considered for a pilot. Preflight cannot infer ESU entitlement.
 - Windows 11 devices still require build-specific servicing verification.
 
