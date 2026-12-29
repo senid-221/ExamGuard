@@ -19,25 +19,37 @@ public sealed class WindowsKioskCapabilityProbeTests
     }
 
     [Fact]
-    public void ParsesPositiveProviderEvidence()
+    public void ParsesEnabledKeyboardFilterWithProviders()
     {
         var result = WindowsKioskCapabilityProbe.ParseProviderReport(
-            """{"isWindowsClient":true,"assignedAccessProviderAvailable":true,"keyboardFilterProviderAvailable":true}""");
+            """{"isWindowsClient":true,"assignedAccessProviderAvailable":true,"keyboardFilterProviderAvailable":true,"keyboardFilterFeatureAvailable":true,"keyboardFilterFeatureEnabled":true}""");
 
         Assert.True(result.IsWindowsClient);
         Assert.True(result.AssignedAccessProviderAvailable);
         Assert.True(result.KeyboardFilterProviderAvailable);
+        Assert.True(result.KeyboardFilterFeatureAvailable);
+        Assert.True(result.KeyboardFilterFeatureEnabled);
     }
 
     [Fact]
-    public void ParsesUnavailableProvidersAsFalse()
+    public void ParsesDisabledButAvailableKeyboardFilterWithoutProviders()
     {
         var result = WindowsKioskCapabilityProbe.ParseProviderReport(
-            """{"isWindowsClient":true,"assignedAccessProviderAvailable":false,"keyboardFilterProviderAvailable":false}""");
+            """{"isWindowsClient":true,"assignedAccessProviderAvailable":true,"keyboardFilterProviderAvailable":false,"keyboardFilterFeatureAvailable":true,"keyboardFilterFeatureEnabled":false}""");
 
-        Assert.True(result.IsWindowsClient);
-        Assert.False(result.AssignedAccessProviderAvailable);
+        Assert.True(result.KeyboardFilterFeatureAvailable);
+        Assert.False(result.KeyboardFilterFeatureEnabled);
         Assert.False(result.KeyboardFilterProviderAvailable);
+    }
+
+    [Fact]
+    public void ParsesUnavailableKeyboardFilterFeature()
+    {
+        var result = WindowsKioskCapabilityProbe.ParseProviderReport(
+            """{"isWindowsClient":true,"assignedAccessProviderAvailable":true,"keyboardFilterProviderAvailable":false,"keyboardFilterFeatureAvailable":false,"keyboardFilterFeatureEnabled":false}""");
+
+        Assert.False(result.KeyboardFilterFeatureAvailable);
+        Assert.False(result.KeyboardFilterFeatureEnabled);
     }
 
     [Theory]
@@ -59,6 +71,16 @@ public sealed class WindowsKioskCapabilityProbeTests
         Assert.Contains("WEKF_PredefinedKey", script, StringComparison.Ordinal);
         Assert.Contains("WEKF_CustomKey", script, StringComparison.Ordinal);
         Assert.Contains("WEKF_Scancode", script, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ProbeScriptTreatsDisabledFeatureAsAvailableWithoutClaimingProviders()
+    {
+        var script = WindowsKioskCapabilityProbe.BuildProbeScript();
+
+        Assert.Contains("$featureState -in @('Enabled', 'Disabled')", script, StringComparison.Ordinal);
+        Assert.Contains("if ($keyboardFilterFeatureEnabled)", script, StringComparison.Ordinal);
+        Assert.DoesNotContain("Enable-WindowsOptionalFeature", script, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
