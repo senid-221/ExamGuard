@@ -34,7 +34,7 @@ public sealed class RecoveryLockdownEvidenceCoordinatorTests : IDisposable
     public async Task RejectsLeaseWithMismatchedBaselineBinding(string mismatch)
     {
         var setup = await CreateBaselineAsync();
-        var lease = ValidLease(setup.BaselineSha) with
+        var lease = ValidLease(setup.BaselineSha, setup.TransactionId) with
         {
             TransactionId = mismatch == "transaction" ? Guid.NewGuid().ToString() : setup.TransactionId,
             DeviceId = mismatch == "device" ? Guid.NewGuid().ToString() : _deviceId,
@@ -54,7 +54,7 @@ public sealed class RecoveryLockdownEvidenceCoordinatorTests : IDisposable
     {
         var setup = await CreateBaselineAsync();
         var now = DateTimeOffset.UtcNow;
-        var lease = ValidLease(setup.BaselineSha) with
+        var lease = ValidLease(setup.BaselineSha, setup.TransactionId) with
         {
             IssuedAtUtc = now.AddMinutes(-20),
             DeadlineUtc = now.AddSeconds(-1)
@@ -71,7 +71,7 @@ public sealed class RecoveryLockdownEvidenceCoordinatorTests : IDisposable
     {
         var setup = await CreateBaselineAsync();
         var now = DateTimeOffset.UtcNow;
-        var lease = ValidLease(setup.BaselineSha) with
+        var lease = ValidLease(setup.BaselineSha, setup.TransactionId) with
         {
             IssuedAtUtc = now.AddMinutes(1),
             DeadlineUtc = now.AddMinutes(5)
@@ -142,11 +142,11 @@ public sealed class RecoveryLockdownEvidenceCoordinatorTests : IDisposable
         return new BaselineSetup(store, transactionId, baselineSha, policyBytes, policySha);
     }
 
-    private RecoverySessionLeaseAcceptanceRecord ValidLease(string baselineSha)
+    private RecoverySessionLeaseAcceptanceRecord ValidLease(string baselineSha, string transactionId)
     {
         var now = DateTimeOffset.UtcNow;
         return new RecoverySessionLeaseAcceptanceRecord(
-            1, Guid.NewGuid().ToString(), _deviceId, _sessionId, _attemptId,
+            1, transactionId, _deviceId, _sessionId, _attemptId,
             Guid.NewGuid().ToString(), Guid.NewGuid().ToString(), baselineSha, new string('d', 64),
             now.AddMinutes(-1), now.AddMinutes(10), now);
     }
