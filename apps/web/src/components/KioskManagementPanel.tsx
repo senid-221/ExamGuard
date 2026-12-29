@@ -35,12 +35,12 @@ type Device = {
 type Institution = { id: string; name: string };
 
 const editions = [
-  { edition: 'Windows 11 Pro', support: 'Assigned Access', level: 'Limited' },
-  { edition: 'Windows 11 Pro Education', support: 'Assigned Access', level: 'Limited' },
-  { edition: 'Windows 11 Education / Enterprise', support: 'Assigned Access + Keyboard Filter', level: 'Pilot' },
-  { edition: 'Windows 10 Pro / Pro Education', support: 'Assigned Access', level: 'Legacy' },
-  { edition: 'Windows 10 Education / Enterprise', support: 'Assigned Access + Keyboard Filter', level: 'Legacy' },
-  { edition: 'Windows Home', support: 'Not supported', level: 'Unsupported' }
+  { edition: 'Windows 11 Pro', support: 'Current installer: Edge-process kiosk only', level: 'Limited' },
+  { edition: 'Windows 11 Pro Education', support: 'Current installer: Edge-process kiosk only', level: 'Limited' },
+  { edition: 'Windows 11 Education / Enterprise', support: 'Keyboard Filter edition support; not configured by current installer', level: 'Requires pilot' },
+  { edition: 'Windows 10 Pro / Pro Education', support: 'Edge-process kiosk only; verify ESU / LTSC lifecycle', level: 'Legacy review' },
+  { edition: 'Windows 10 Education / Enterprise', support: 'Keyboard Filter edition support; verify ESU / LTSC lifecycle', level: 'Legacy review' },
+  { edition: 'Windows Home', support: 'Not supported by current installer', level: 'Unsupported' }
 ];
 
 async function api(path: string, token: string, body?: unknown) {
