@@ -7,13 +7,13 @@ namespace ExamGuard.RecoveryService.Tests;
 
 public sealed class WindowsKeyboardFilterRestoreAdapterTests
 {
-    private const string State = """{"featureEnabled":false,"rules":[{"key":"Predefined:Ctrl+Alt+Del","action":"Enabled","originalValue":false}]}""";
+    private const string State = """{"featureEnabled":false,"rules":[{"key":"Predefined:Ctrl+Alt+Del","action":"Enabled","originalValue":false}],"settings":{"DisableKeyboardFilterForAdministrators":"true","ForceOffAccessibility":"false","BreakoutKeyScanCode":"91"}}""";
 
     [Fact]
     public async Task FreshRestoreIsBlockedUntilExactLockdownStateIsAvailable()
     {
         using var state = JsonDocument.Parse(State);
-        var runner = new RecordingRunner("""{"featureEnabled":false,"rules":[{"key":"Predefined:Ctrl+Alt+Del","action":"Enabled","originalValue":false}]}""");
+        var runner = new RecordingRunner("""{"featureEnabled":false,"rules":[{"key":"Predefined:Ctrl+Alt+Del","action":"Enabled","originalValue":false}],"settings":{"DisableKeyboardFilterForAdministrators":"true","ForceOffAccessibility":"false","BreakoutKeyScanCode":"91"}}""");
         var adapter = new WindowsKeyboardFilterRestoreAdapter(runner, new TestExecutionContext());
 
         Assert.False(await adapter.IsSafeToContinueRestoreAsync(state.RootElement, false, CancellationToken.None));
@@ -24,7 +24,7 @@ public sealed class WindowsKeyboardFilterRestoreAdapterTests
     public async Task InterruptedRestoreResumesOnlyWhenProviderAlreadyMatchesBaseline()
     {
         using var state = JsonDocument.Parse(State);
-        var runner = new RecordingRunner("""{"featureEnabled":false,"rules":[{"key":"Predefined:Ctrl+Alt+Del","action":"Enabled","originalValue":false}]}""");
+        var runner = new RecordingRunner("""{"featureEnabled":false,"rules":[{"key":"Predefined:Ctrl+Alt+Del","action":"Enabled","originalValue":false}],"settings":{"DisableKeyboardFilterForAdministrators":"true","ForceOffAccessibility":"false","BreakoutKeyScanCode":"91"}}""");
         var adapter = new WindowsKeyboardFilterRestoreAdapter(runner, new TestExecutionContext());
 
         Assert.True(await adapter.IsSafeToContinueRestoreAsync(state.RootElement, true, CancellationToken.None));
@@ -34,7 +34,7 @@ public sealed class WindowsKeyboardFilterRestoreAdapterTests
     public async Task InterruptedRestoreBlocksWhenProviderIsNotAtCapturedBaseline()
     {
         using var state = JsonDocument.Parse(State);
-        var runner = new RecordingRunner("""{"featureEnabled":true,"rules":[]}""");
+        var runner = new RecordingRunner("""{"featureEnabled":true,"rules":[],"settings":{"DisableKeyboardFilterForAdministrators":"true","ForceOffAccessibility":"false","BreakoutKeyScanCode":"91"}}""");
         var adapter = new WindowsKeyboardFilterRestoreAdapter(runner, new TestExecutionContext());
 
         Assert.False(await adapter.IsSafeToContinueRestoreAsync(state.RootElement, true, CancellationToken.None));
@@ -52,6 +52,8 @@ public sealed class WindowsKeyboardFilterRestoreAdapterTests
         Assert.Contains(payload, restore, StringComparison.Ordinal);
         Assert.Contains("WEKF_CustomKey", restore, StringComparison.Ordinal);
         Assert.Contains("WEKF_Scancode", restore, StringComparison.Ordinal);
+        Assert.Contains("WEKF_Settings", restore, StringComparison.Ordinal);
+        Assert.Contains("BreakoutKeyScanCode", restore, StringComparison.Ordinal);
         Assert.Contains("feature changes require a separately approved reboot workflow", restore, StringComparison.Ordinal);
     }
 
@@ -63,6 +65,9 @@ public sealed class WindowsKeyboardFilterRestoreAdapterTests
 
         using var duplicate = JsonDocument.Parse("""{"featureEnabled":false,"rules":[{"key":"Custom:X","action":"Enabled","originalValue":true},{"key":"Custom:X","action":"Enabled","originalValue":false}]}""");
         Assert.Throws<InvalidDataException>(() => RecoveryBaselineStateValidator.Validate("KeyboardFilter", duplicate.RootElement));
+
+        using var incompleteSettings = JsonDocument.Parse("""{"featureEnabled":false,"rules":[],"settings":{"DisableKeyboardFilterForAdministrators":"false","ForceOffAccessibility":"false"}}""");
+        Assert.Throws<InvalidDataException>(() => RecoveryBaselineStateValidator.Validate("KeyboardFilter", incompleteSettings.RootElement));
     }
 
     [Fact]
@@ -75,7 +80,7 @@ public sealed class WindowsKeyboardFilterRestoreAdapterTests
     public async Task VerifiesCompleteReadBackInventory()
     {
         using var state = JsonDocument.Parse(State);
-        var runner = new RecordingRunner("""{"featureEnabled":false,"rules":[{"key":"Predefined:Ctrl+Alt+Del","action":"Enabled","originalValue":false}]}""");
+        var runner = new RecordingRunner("""{"featureEnabled":false,"rules":[{"key":"Predefined:Ctrl+Alt+Del","action":"Enabled","originalValue":false}],"settings":{"DisableKeyboardFilterForAdministrators":"true","ForceOffAccessibility":"false","BreakoutKeyScanCode":"91"}}""");
         var adapter = new WindowsKeyboardFilterRestoreAdapter(runner, new TestExecutionContext());
 
         Assert.True(await adapter.VerifyBaselineAsync(state.RootElement, CancellationToken.None));
