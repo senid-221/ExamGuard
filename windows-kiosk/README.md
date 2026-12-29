@@ -42,6 +42,18 @@ To choose another report path:
 .\ExamGuard-Kiosk-Preflight.ps1 -OutputPath C:\ExamGuard\preflight.json
 ```
 
+## Windows 10 and Windows 11 support policy
+
+The preflight detects Windows 10 versus Windows 11 from the OS build and evaluates the installed edition independently. The supported profile is selected from the actual edition, not from the institution's preferred Windows label.
+
+- Windows 11 Pro and Windows 10 Pro: Edge-process kiosk only with the current installer; do not claim system-wide shortcut filtering.
+- Education and Enterprise editions: Keyboard Filter may be available by edition, but it is not configured by the current installer. A separate policy deployment and recovery test is required before it can be used.
+- Windows Home: unsupported by the current managed kiosk installer.
+- Windows 10 standard 22H2 reached end of support on 2025-10-14. Devices must have a verified ESU entitlement or an applicable LTSC lifecycle before being considered for a pilot. Preflight cannot infer ESU entitlement.
+- Windows 11 devices still require build-specific servicing verification.
+
+A positive preflight result is not production approval. The report must be reviewed and the exact device must pass release and recovery tests.
+
 ## Windows 11 Pro pilot acceptance
 1. Use a disposable Windows 11 Pro VM or non-production test PC; keep a separate local administrator account.
 2. Run preflight and confirm `deploymentProfile=WindowsPro_ExamGuardEdgeProcessKiosk`, `keyboardFilterEditionSupported=false`, and `productionApproved=false`.
