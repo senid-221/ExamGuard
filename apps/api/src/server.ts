@@ -5,7 +5,7 @@ import cors from 'cors';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { authRouter } from './routes/auth.js';
-import { studentsRouter } from './students.js';
+import { studentsRouter, logIdentityPhotoEncryptionConfiguration } from './students.js';
 import { examSecurityRouter } from './exam-security.js';
 import { examsRouter } from './exams.js';
 import { identityRouter } from './identity.js';
@@ -73,6 +73,7 @@ const port = Number(process.env.PORT ?? 4000);
 // otherwise exceed its startup watchdog and trigger an unnecessary restart.
 const server = app.listen(port, '0.0.0.0', () => {
   console.log(`ExamGuard listening on :${port}`);
+  logIdentityPhotoEncryptionConfiguration();
 
   // Bootstrap is safe to retry on the next process start. Keep the API available
   // if the platform database is temporarily unavailable, and report the failure.

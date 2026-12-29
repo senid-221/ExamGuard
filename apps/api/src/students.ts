@@ -21,23 +21,38 @@ function generateTemporaryPassword() {
   while (second === first) second = words[randomInt(words.length)];
   return `${first}${second}${randomInt(1000, 10000)}`;
 }
+/**
+ * Returns a normalized 32-byte AES-256 key only when the configured value is
+ * exactly 64 hexadecimal characters. Whitespace around a copied value is
+ * ignored; the secret is never included in logs or API responses.
+ */
+function getIdentityEncryptionKey(): string | null {
+  const raw = process.env.IDENTITY_ENCRYPTION_KEY;
+  const normalized = typeof raw === 'string' ? raw.trim() : '';
+  return /^[a-fA-F0-9]{64}$/.test(normalized) ? normalized : null;
+}
+
+/** Safe startup diagnostic: reports configuration metadata, never the key. */
+export function logIdentityPhotoEncryptionConfiguration(): void {
+  const raw = process.env.IDENTITY_ENCRYPTION_KEY;
+  const normalized = typeof raw === 'string' ? raw.trim() : '';
+  const present = normalized.length > 0;
+  const valid = /^[a-fA-F0-9]{64}$/.test(normalized);
+  console.log('[students/identity-photo] encryption configuration', {
+    keyPresent: present,
+    keyLength: normalized.length,
+    keyFormatValid: valid
+  });
+}
+
 function encryptPhoto(dataUrl: string) {
   const match = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/]+=*)$/.exec(dataUrl);
   if (!match) throw Object.assign(new Error('Upload a JPEG, PNG or WebP student photo.'), { status: 400 });
   const photo = Buffer.from(match[2], 'base64');
   if (photo.length < 1_000 || photo.length > 1_400_000) throw Object.assign(new Error('Photo must be between 1 KB and 1.4 MB.'), { status: 413 });
-  const encryptionKey = process.env.IDENTITY_ENCRYPTION_KEY;
-  const keyPresent = typeof encryptionKey === 'string' && encryptionKey.length > 0;
-  const keyFormatValid = keyPresent && /^[a-fA-F0-9]{64}$/.test(encryptionKey);
-  if (!keyFormatValid) {
-    // Never log the secret itself; these metadata fields are sufficient to
-    // distinguish a missing runtime variable from an invalidly formatted key.
-    console.error('[students/identity-photo] encryption key configuration check failed', {
-      keyPresent,
-      keyLength: keyPresent ? encryptionKey.length : 0,
-      keyFormatValid: false
-    });
-    throw Object.assign(new Error('Student identity-photo storage is not configured. Ask the platform administrator to configure IDENTITY_ENCRYPTION_KEY.'), { status: 503 });
+  const encryptionKey = getIdentityEncryptionKey();
+  if (!encryptionKey) {
+    throw Object.assign(new Error('Student identity-photo storage is not configured. Ask the platform administrator to verify IDENTITY_ENCRYPTION_KEY in the running API environment.'), { status: 503 });
   }
   const iv = randomBytes(12);
   const cipher = createCipheriv('aes-256-gcm', Buffer.from(encryptionKey, 'hex'), iv);
