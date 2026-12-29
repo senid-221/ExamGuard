@@ -117,8 +117,10 @@ public sealed class RecoveryLockdownAppliedStateSnapshotStore : IRecoveryLockdow
         RecoveryLockdownActivationIntent intent, JsonElement appliedState, DateTimeOffset appliedAtUtc)
     {
         ArgumentNullException.ThrowIfNull(intent);
-        RecoveryLockdownActivationIntentStore.ValidateForSnapshot(intent);
+        ValidateIntent(intent);
         ValidateAppliedState(appliedState);
+        EnsureSnapshotBinding(appliedState, intent.TransactionId, intent.DeviceId, intent.SessionId,
+            intent.AttemptId, intent.PolicyId, intent.PolicySha256, intent.BaselineSha256);
 
         var stateJson = appliedState.GetRawText();
         var stateHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(stateJson))).ToLowerInvariant();
@@ -156,6 +158,8 @@ public sealed class RecoveryLockdownAppliedStateSnapshotStore : IRecoveryLockdow
 
         using var document = JsonDocument.Parse(snapshot.AppliedStateJson);
         ValidateAppliedState(document.RootElement);
+        EnsureSnapshotBinding(document.RootElement, snapshot.TransactionId, snapshot.DeviceId,
+            snapshot.SessionId, snapshot.AttemptId, snapshot.PolicyId, snapshot.PolicySha256, snapshot.BaselineSha256);
         var actual = SHA256.HashData(Encoding.UTF8.GetBytes(snapshot.AppliedStateJson));
         byte[] expected;
         try { expected = Convert.FromHexString(snapshot.AppliedStateSha256); }
@@ -171,8 +175,10 @@ public sealed class RecoveryLockdownAppliedStateSnapshotStore : IRecoveryLockdow
         EnsureOnly(state, "schemaVersion", "transactionId", "deviceId", "sessionId", "attemptId",
             "policyId", "policySha256", "baselineSha256", "adapters");
 
-        if (!state.TryGetProperty("schemaVersion", out var schema) || schema.GetInt32() != 1 ||
-            !Matches(state, "transactionId", state.GetProperty("transactionId").GetString()) ||
+        if (!state.TryGetProperty("schemaVersion", out var schema) || schema.ValueKind != JsonValueKind.Number ||
+            !schema.TryGetInt32(out var schemaVersion) || schemaVersion != 1 ||
+            !state.TryGetProperty("transactionId", out var transaction) || transaction.ValueKind != JsonValueKind.String ||
+            !Guid.TryParse(transaction.GetString(), out _) ||
             !state.TryGetProperty("deviceId", out var device) || device.ValueKind != JsonValueKind.String ||
             !Guid.TryParse(device.GetString(), out _) ||
             !state.TryGetProperty("sessionId", out var session) || session.ValueKind != JsonValueKind.String ||
@@ -207,6 +213,34 @@ public sealed class RecoveryLockdownAppliedStateSnapshotStore : IRecoveryLockdow
 
         if (!seen.SetEquals(new[] { "AssignedAccess", "KeyboardFilter" }))
             throw new InvalidDataException("Applied-state snapshot must contain both supported adapter states.");
+    }
+
+    private static void ValidateIntent(RecoveryLockdownActivationIntent intent)
+    {
+        if (intent.SchemaVersion != 1 || !Guid.TryParse(intent.TransactionId, out _) ||
+            !Guid.TryParse(intent.DeviceId, out _) || !Guid.TryParse(intent.SessionId, out _) ||
+            !Guid.TryParse(intent.AttemptId, out _) || string.IsNullOrWhiteSpace(intent.PolicyId) ||
+            !IsSha256(intent.PolicySha256) || !IsSha256(intent.BaselineSha256) ||
+            intent.RecordedAtUtc.Offset != TimeSpan.Zero ||
+            intent.AuthorizationDeadlineUtc.Offset != TimeSpan.Zero ||
+            intent.AcceptedLeaseDeadlineUtc.Offset != TimeSpan.Zero ||
+            intent.AuthorizationDeadlineUtc <= intent.RecordedAtUtc ||
+            intent.AuthorizationDeadlineUtc > intent.AcceptedLeaseDeadlineUtc)
+            throw new InvalidDataException("Activation intent is invalid for applied-state snapshot creation.");
+    }
+
+    private static void EnsureSnapshotBinding(
+        JsonElement state, string transactionId, string deviceId, string sessionId,
+        string attemptId, string policyId, string policySha256, string baselineSha256)
+    {
+        if (!Matches(state, "transactionId", transactionId) ||
+            !Matches(state, "deviceId", deviceId) ||
+            !Matches(state, "sessionId", sessionId) ||
+            !Matches(state, "attemptId", attemptId) ||
+            !Matches(state, "policyId", policyId) ||
+            !Matches(state, "policySha256", policySha256) ||
+            !Matches(state, "baselineSha256", baselineSha256))
+            throw new InvalidDataException("Applied-state payload does not match its authorized transaction, device, session, attempt, policy, or baseline.");
     }
 
     private static bool Matches(JsonElement root, string property, string? expected) =>
