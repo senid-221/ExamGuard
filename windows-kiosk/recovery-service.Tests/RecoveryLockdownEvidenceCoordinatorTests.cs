@@ -104,6 +104,40 @@ public sealed class RecoveryLockdownEvidenceCoordinatorTests : IDisposable
             _deviceId, _sessionId, _now, CancellationToken.None));
     }
 
+
+    [Fact]
+    public async Task RejectsLeaseIssuedTooFarInTheFuture()
+    {
+        var store = await CreateBaselineStore();
+        var lease = CreateLease() with { IssuedAtUtc = _now.AddSeconds(31), DeadlineUtc = _now.AddMinutes(10) };
+        var coordinator = CreateCoordinator(store, new FakeLeaseStore(lease));
+        await Assert.ThrowsAsync<InvalidDataException>(() => coordinator.VerifyAsync(
+            PolicyBytes(), PolicyId, PolicySha, CreateAuthorization(_now, _now.AddMinutes(5)),
+            _deviceId, _sessionId, _now, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task RejectsLeaseWhoseDeadlineIsNotAfterItsIssueTime()
+    {
+        var store = await CreateBaselineStore();
+        var lease = CreateLease() with { IssuedAtUtc = _now.AddMinutes(2), DeadlineUtc = _now.AddMinutes(2) };
+        var coordinator = CreateCoordinator(store, new FakeLeaseStore(lease));
+        await Assert.ThrowsAsync<InvalidDataException>(() => coordinator.VerifyAsync(
+            PolicyBytes(), PolicyId, PolicySha, CreateAuthorization(_now, _now.AddMinutes(5)),
+            _deviceId, _sessionId, _now, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task RejectsSignedAuthorizationBoundToAnotherSession()
+    {
+        var store = await CreateBaselineStore();
+        var coordinator = CreateCoordinator(store, new FakeLeaseStore(CreateLease()));
+        await Assert.ThrowsAsync<InvalidDataException>(() => coordinator.VerifyAsync(
+            PolicyBytes(), PolicyId, PolicySha,
+            CreateAuthorization(_now, _now.AddMinutes(5), sessionId: Guid.NewGuid().ToString()),
+            _deviceId, _sessionId, _now, CancellationToken.None));
+    }
+
     private RecoveryLockdownEvidenceCoordinator CreateCoordinator(
         IProtectedRecoveryTransactionStore store, IRecoverySessionLeaseAcceptanceStore leases) =>
         new(new RecoveryBaselinePreLockdownVerifier(store),
@@ -145,12 +179,12 @@ public sealed class RecoveryLockdownEvidenceCoordinatorTests : IDisposable
     {"schemaVersion":1,"policyId":"ExamGuard.KeyboardFilter.v1","displayName":"ExamGuard reviewed baseline","platform":{"family":"WindowsClient","minimumBuild":19045,"maximumBuild":26100},"components":{"assignedAccess":{"enabled":false,"mode":"None"},"keyboardFilter":{"enabled":false,"supportedEditions":[],"blockedKeys":[]}},"recovery":{"administratorExemptionRequired":true,"preserveBreakoutKeyFromBaseline":true,"blockCtrlAltDelete":false,"rollbackRequired":true,"postRebootReadbackRequired":true}}
     """);
 
-    private string CreateAuthorization(DateTimeOffset issued, DateTimeOffset deadline)
+    private string CreateAuthorization(DateTimeOffset issued, DateTimeOffset deadline, string? sessionId = null)
     {
         var payload = JsonSerializer.Serialize(new
         {
             v = 1, transactionId = _transactionId, deviceId = _deviceId,
-            sessionId = _sessionId, attemptId = _attemptId, baselineSha256 = _baselineSha,
+            sessionId = sessionId ?? _sessionId, attemptId = _attemptId, baselineSha256 = _baselineSha,
             policyId = PolicyId, policySha256 = PolicySha,
             issuedAt = issued.ToUnixTimeMilliseconds(), deadline = deadline.ToUnixTimeMilliseconds()
         });
