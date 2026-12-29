@@ -385,9 +385,9 @@ public sealed class RecoveryTransactionRestoreExecutorTests
 
         Assert.True(result.RestoredAndVerified);
         Assert.Equal(new[] { "KeyboardFilter", "AssignedAccess" }, result.RestoredAdapters);
-        Assert.ThrowsAsync<InvalidDataException>(() =>
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
             executor.RestoreAsync(Request(snapshot), CancellationToken.None));
-        Assert.ThrowsAsync<InvalidDataException>(() =>
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
             executor.RestoreAsync(Request(snapshot) with { AttemptId = Guid.NewGuid().ToString() }, CancellationToken.None));
     }
 
