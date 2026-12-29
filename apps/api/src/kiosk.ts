@@ -151,7 +151,7 @@ kioskRouter.put('/exit-passcode', ...admin, async (req, res, next) => {
     const derived = deriveKioskExitPasscode(parsed.data.passcode, salt);
     await withTenant(parsed.data.institutionId, async (client) => {
       await client.query('INSERT INTO kiosk_exit_passcodes(institution_id,salt,passcode_hash,updated_by,updated_at,revoked_at) VALUES($1,$2,$3,$4,now(),NULL) ON CONFLICT(institution_id) DO UPDATE SET salt=EXCLUDED.salt,passcode_hash=EXCLUDED.passcode_hash,updated_by=EXCLUDED.updated_by,updated_at=now(),revoked_at=NULL', [parsed.data.institutionId,salt,derived,req.user!.id]);
-      await client.query('INSERT INTO kiosk_audit_events(institution_id,actor_user_id,event_type,severity,description,metadata) VALUES($1,$2,\'kiosk_exit_passcode_updated\',\'warning\',\'Institution kiosk exit passcode was changed\',$3::jsonb)', [parsed.data.institutionId,JSON.stringify({platformActorUserId: req.user!.id,passcodeLength: EXIT_PASSCODE_LENGTH})]);
+      await client.query('INSERT INTO kiosk_audit_events(institution_id,actor_user_id,event_type,severity,description,metadata) VALUES($1,NULL,\'kiosk_exit_passcode_updated\',\'warning\',\'Institution kiosk exit passcode was changed\',$2::jsonb)', [parsed.data.institutionId,JSON.stringify({platformActorUserId: req.user!.id,passcodeLength: EXIT_PASSCODE_LENGTH})]);
     });
     return res.json({ configured: true, passcodeLength: EXIT_PASSCODE_LENGTH });
   } catch (error) { next(error); }
