@@ -48,8 +48,14 @@ public static class RecoveryLockdownActivationPreflight
 
         if (policy.KeyboardFilterEnabled)
         {
-            if (!facts.KeyboardFilterProviderAvailable)
-                blockers.Add("The Keyboard Filter feature and required WMI providers are unavailable or unverified.");
+            // A Disabled optional feature is still an available capability for a
+            // future staged activation. Providers are required immediately only
+            // when Windows reports the feature as already Enabled.
+            if (!facts.KeyboardFilterFeatureAvailable)
+                blockers.Add("The Keyboard Filter optional feature is unavailable or its state could not be verified.");
+
+            if (facts.KeyboardFilterFeatureEnabled && !facts.KeyboardFilterProviderAvailable)
+                blockers.Add("Keyboard Filter is enabled but its required WMI providers are unavailable or unverified.");
 
             if (!policy.SupportedEditions.Contains(facts.EditionId, StringComparer.Ordinal))
                 blockers.Add("The current Windows edition is not explicitly supported by the pinned Keyboard Filter policy.");

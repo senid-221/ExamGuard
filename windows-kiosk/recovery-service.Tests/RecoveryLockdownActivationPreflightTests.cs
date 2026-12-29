@@ -30,12 +30,30 @@ public sealed class RecoveryLockdownActivationPreflightTests
         Assert.Empty(result.BlockingReasons);
     }
 
+    [Fact]
+    public void AllowsDisabledButAvailableKeyboardFilterForFutureStagedActivation()
+    {
+        var facts = ReadyFacts() with
+        {
+            KeyboardFilterFeatureAvailable = true,
+            KeyboardFilterFeatureEnabled = false,
+            KeyboardFilterProviderAvailable = false
+        };
+
+        var result = RecoveryLockdownActivationPreflight.Evaluate(
+            Evidence(assignedEnabled: true, keyboardEnabled: true), facts, Now);
+
+        Assert.True(result.CanBeginPolicyActivation);
+        Assert.Empty(result.BlockingReasons);
+    }
+
     [Theory]
     [InlineData("not-windows")]
     [InlineData("build")]
     [InlineData("not-admin")]
     [InlineData("baseline")]
     [InlineData("assigned-provider")]
+    [InlineData("keyboard-feature")]
     [InlineData("keyboard-provider")]
     [InlineData("edition")]
     [InlineData("expired")]
@@ -48,6 +66,8 @@ public sealed class RecoveryLockdownActivationPreflightTests
             IsAdministrator = missing != "not-admin",
             BaselineVerified = missing != "baseline",
             AssignedAccessProviderAvailable = missing != "assigned-provider",
+            KeyboardFilterFeatureAvailable = missing != "keyboard-feature",
+            KeyboardFilterFeatureEnabled = missing == "keyboard-provider",
             KeyboardFilterProviderAvailable = missing != "keyboard-provider",
             EditionId = missing == "edition" ? "Professional" : "Enterprise"
         };
@@ -75,7 +95,9 @@ public sealed class RecoveryLockdownActivationPreflightTests
         BaselineVerified: true,
         Windows10SecurityUpdatesConfirmed: null,
         EdgeAvailable: true,
-        EdgeProcessRecoveryVerified: true);
+        EdgeProcessRecoveryVerified: true,
+        KeyboardFilterFeatureAvailable: true,
+        KeyboardFilterFeatureEnabled: true);
 
     private static VerifiedLockdownActivationEvidence Evidence(bool assignedEnabled, bool keyboardEnabled)
     {
