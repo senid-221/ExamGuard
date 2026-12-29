@@ -44,9 +44,9 @@ const editions = [
   { edition: 'Windows IoT Enterprise', support: 'Keyboard Filter edition support; exact OS build and recovery pilot required', level: 'Requires pilot' }
 ];
 
-async function api(path: string, token: string, body?: unknown) {
+async function api(path: string, token: string, body?: unknown, method?: 'GET' | 'POST' | 'PUT') {
   const response = await fetch(`${API}/api/kiosk${path}`, {
-    method: body ? 'POST' : 'GET',
+    method: method || (body ? 'POST' : 'GET'),
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${token}`
@@ -136,7 +136,7 @@ export function KioskManagementPanel({ accessToken }: { accessToken: string }) {
     setError('');
     setNotice('');
     try {
-      await api('/exit-passcode', accessToken, { institutionId, passcode });
+      await api('/exit-passcode', accessToken, { institutionId, passcode }, 'PUT');
       setPasscode('');
       setPasscodeConfigured(true);
       setNotice('Kiosk exit Passcode yabitswe neza.');
