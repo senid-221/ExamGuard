@@ -1,0 +1,71 @@
+using ExamGuard.RecoveryService;
+using Xunit;
+
+namespace ExamGuard.RecoveryService.Tests;
+
+public sealed class WindowsKioskCapabilityProbeTests
+{
+    [Fact]
+    public void RequiresCommandRunner() =>
+        Assert.Throws<ArgumentNullException>(() => new WindowsKioskCapabilityProbe(null!));
+
+    [Fact]
+    public void RefusesToProbeOutsideWindows()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        var probe = new WindowsKioskCapabilityProbe(new FakeRunner());
+        Assert.ThrowsAsync<PlatformNotSupportedException>(() =>
+            probe.ProbeAsync(cancellationToken: CancellationToken.None));
+    }
+
+    [Fact]
+    public void ParsesPositiveProviderEvidence()
+    {
+        var result = WindowsKioskCapabilityProbe.ParseProviderReport(
+            """{"isWindowsClient":true,"assignedAccessProviderAvailable":true,"keyboardFilterProviderAvailable":true}""");
+
+        Assert.True(result.IsWindowsClient);
+        Assert.True(result.AssignedAccessProviderAvailable);
+        Assert.True(result.KeyboardFilterProviderAvailable);
+    }
+
+    [Fact]
+    public void ParsesUnavailableProvidersAsFalse()
+    {
+        var result = WindowsKioskCapabilityProbe.ParseProviderReport(
+            """{"isWindowsClient":true,"assignedAccessProviderAvailable":false,"keyboardFilterProviderAvailable":false}""");
+
+        Assert.True(result.IsWindowsClient);
+        Assert.False(result.AssignedAccessProviderAvailable);
+        Assert.False(result.KeyboardFilterProviderAvailable);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("{}")]
+    [InlineData("""{"isWindowsClient":"true","assignedAccessProviderAvailable":true,"keyboardFilterProviderAvailable":true}""")]
+    [InlineData("""{"isWindowsClient":true,"assignedAccessProviderAvailable":true}""")]
+    public void RejectsIncompleteOrMalformedProviderEvidence(string json) =>
+        Assert.ThrowsAny<Exception>(() => WindowsKioskCapabilityProbe.ParseProviderReport(json));
+
+    [Fact]
+    public void ProbeScriptIsReadOnlyAndChecksExactProviderClasses()
+    {
+        var script = WindowsKioskCapabilityProbe.BuildProbeScript();
+
+        Assert.Contains("Get-CimInstance", script, StringComparison.Ordinal);
+        Assert.Contains("Get-CimClass", script, StringComparison.Ordinal);
+        Assert.Contains("Client-KeyboardFilter", script, StringComparison.Ordinal);
+        Assert.DoesNotContain("Set-CimInstance", script, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Enable-WindowsOptionalFeature", script, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Disable-WindowsOptionalFeature", script, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Remove-CimInstance", script, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Set-ItemProperty", script, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private sealed class FakeRunner : IReadOnlyCommandRunner
+    {
+        public Task<CommandResult> RunAsync(string fileName, string arguments, CancellationToken cancellationToken) =>
+            Task.FromResult(new CommandResult(0, "{}", string.Empty));
+    }
+}
