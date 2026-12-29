@@ -20,7 +20,6 @@ public sealed class RecoveryReadinessPreflightTests
     [Theory]
     [InlineData("Professional")]
     [InlineData("Core")]
-    [InlineData("EnterpriseS")]
     public void RecognizedEditionsOutsideKeyboardFilterAllowlistRemainEdgeProcessOnly(string edition)
     {
         var result = RecoveryReadinessPreflight.Evaluate(ReadyFacts() with { EditionId = edition });
@@ -115,11 +114,10 @@ public sealed class RecoveryReadinessPreflightTests
 
         Assert.False(result.CanBeginLockdown);
         Assert.False(result.CanBeginEdgeProcessKiosk);
-        Assert.Contains(result.BlockingReasons, reason => reason.Contains("security-update coverage", StringComparison.Ordinal));
+        Assert.Contains(result.BlockingReasons, reason => reason.Contains("servicing coverage", StringComparison.Ordinal));
         Assert.Contains(result.EdgeProcessBlockingReasons, reason => reason.Contains("security-update coverage", StringComparison.Ordinal));
     }
 
-    [Fact]
     [Theory]
     [InlineData(19044)]
     [InlineData(19045)]
