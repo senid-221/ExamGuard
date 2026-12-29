@@ -532,7 +532,7 @@ function Request-KioskExitAuthorization {
       $passcodeBox.Clear()
       $form.Dispose()
       if ($dialogResult -ne [Windows.Forms.DialogResult]::OK) { return $false }
-      if ($passcode.Length -ne 6 -or $passcode -notmatch '^\d{6}') { continue }
+      if ($passcode.Length -ne 6 -or $passcode -notmatch '^\d{6}$') { continue }
       try {
         $reply = Invoke-AgentApi '/agent/verify-exit-passcode' $script:DeviceToken @{
           sessionId=$script:ActiveSessionId; passcode=$passcode
