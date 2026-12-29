@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ClipboardList, Plus, Trash2, Save, Send, RefreshCw, Eye, X } from 'lucide-react';
 import { BrandLogo } from './BrandLogo.js';
 import type { ExamDraft } from '../teacher/types';
@@ -28,6 +28,7 @@ export function TeacherExamBuilder({ accessToken, initialTab = 'create', initial
   const [questions, setQuestions] = useState<Question[]>([blankQuestion()]);
   const [showDocumentImporter, setShowDocumentImporter] = useState(false);
   const [importedDraft, setImportedDraft] = useState<ExamDraft | null>(null);
+  const importedDraftApplied = useRef(false);
   const [exams, setExams] = useState<any[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -55,6 +56,7 @@ export function TeacherExamBuilder({ accessToken, initialTab = 'create', initial
   useEffect(() => {
     const draftToLoad = importedDraft || initialDraft;
     if (!draftToLoad) return;
+    if (importedDraft) importedDraftApplied.current = true;
     setTitle(draftToLoad.title || '');
     setInstructions(draftToLoad.instructions || '');
     setDurationMinutes(draftToLoad.settings?.durationMinutes || 60);
@@ -118,7 +120,7 @@ export function TeacherExamBuilder({ accessToken, initialTab = 'create', initial
   }, [accessToken]);
 
   useEffect(() => {
-    if (!optionsLoaded || initialDraft) return;
+    if (!optionsLoaded || initialDraft || importedDraftApplied.current) return;
     let cancelled = false;
     fetch(API + '/api/teacher-exams/drafts', { headers })
       .then(async response => {
@@ -147,7 +149,7 @@ export function TeacherExamBuilder({ accessToken, initialTab = 'create', initial
         if (!cancelled) setError(error instanceof Error ? error.message : 'Could not restore saved draft.');
       });
     return () => { cancelled = true; };
-  }, [accessToken, draftId, initialDraft, optionsLoaded]);
+  }, [accessToken, draftId, initialDraft, importedDraft, optionsLoaded]);
 
   async function loadVersions() {
     const r = await fetch(API + '/api/teacher-exams/drafts/' + draftId + '/versions', { headers });
