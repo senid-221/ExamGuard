@@ -21,7 +21,7 @@ public sealed class RecoveryLockdownAuthorizationVerifierTests : IDisposable
     {
         var now = DateTimeOffset.UtcNow;
         var verifier = NewVerifier();
-        var result = verifier.Verify(CreateEnvelope(now), Baseline(), now);
+        var result = verifier.Verify(CreateEnvelope(now), Baseline(), "ExamGuard.KeyboardFilter.v1", _policySha, now);
 
         Assert.Equal(_transactionId, result.TransactionId);
         Assert.Equal(_deviceId, result.DeviceId);
@@ -39,7 +39,7 @@ public sealed class RecoveryLockdownAuthorizationVerifierTests : IDisposable
         var other = Baseline() with { DeviceId = Guid.NewGuid().ToString() };
 
         Assert.Throws<InvalidDataException>(() =>
-            NewVerifier().Verify(CreateEnvelope(now), other, now));
+            NewVerifier().Verify(CreateEnvelope(now), other, "ExamGuard.KeyboardFilter.v1", _policySha, now));
     }
 
     [Fact]
@@ -47,7 +47,7 @@ public sealed class RecoveryLockdownAuthorizationVerifierTests : IDisposable
     {
         var now = DateTimeOffset.UtcNow;
         Assert.Throws<InvalidDataException>(() =>
-            NewVerifier().Verify(CreateEnvelope(now.AddMinutes(-20)), Baseline(), now));
+            NewVerifier().Verify(CreateEnvelope(now.AddMinutes(-20)), Baseline(), "ExamGuard.KeyboardFilter.v1", _policySha, now));
     }
 
     [Fact]
@@ -58,7 +58,15 @@ public sealed class RecoveryLockdownAuthorizationVerifierTests : IDisposable
         var parts = envelope.Split('.');
         var altered = Base64Url(Encoding.UTF8.GetBytes(Payload(now).Replace(_policySha, new string('c', 64))));
         Assert.Throws<CryptographicException>(() =>
-            NewVerifier().Verify(parts[0] + "." + altered + "." + parts[2], Baseline(), now));
+            NewVerifier().Verify(parts[0] + "." + altered + "." + parts[2], Baseline(), "ExamGuard.KeyboardFilter.v1", _policySha, now));
+    }
+
+    [Fact]
+    public void RejectsAuthorizationForDifferentLocalPolicyDigest()
+    {
+        var now = DateTimeOffset.UtcNow;
+        Assert.Throws<InvalidDataException>(() =>
+            NewVerifier().Verify(CreateEnvelope(now), Baseline(), "ExamGuard.KeyboardFilter.v1", new string('c', 64), now));
     }
 
     [Fact]
@@ -68,7 +76,7 @@ public sealed class RecoveryLockdownAuthorizationVerifierTests : IDisposable
         var invalid = Payload(now).Replace("\"v\":1,", "\"v\":1,\"v\":1,");
         var envelope = Sign(invalid);
         Assert.Throws<InvalidDataException>(() =>
-            NewVerifier().Verify(envelope, Baseline(), now));
+            NewVerifier().Verify(envelope, Baseline(), "ExamGuard.KeyboardFilter.v1", _policySha, now));
     }
 
     private RecoveryLockdownAuthorizationVerifier NewVerifier() =>
