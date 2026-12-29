@@ -25,6 +25,18 @@ public sealed record RecoveryRestoreResult(
     IReadOnlyList<string> RestoredAdapters);
 
 
+/// <summary>
+/// Crash-aware orchestration core invoked by the protected recovery worker after
+/// the signed release intent passes the independent production readiness gate.
+/// It validates the immutable baseline and durable adapter progress, requires every
+/// pending adapter to pass a read-only live-state preflight before the first mutation,
+/// restores in reverse order, and journals provider-level verification. Production
+/// readiness remains fail-closed until the exact applied lockdown state and independent
+/// post-reboot effective Windows behavior are implemented and accepted.
+/// </summary>
+public sealed class RecoveryTransactionRestoreExecutor
+{
+
     private static readonly HashSet<string> AllowedAdapters = new(StringComparer.Ordinal)
     {
         "AssignedAccess",
