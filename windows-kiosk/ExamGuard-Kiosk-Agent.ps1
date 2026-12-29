@@ -528,8 +528,8 @@ function Request-KioskExitAuthorization {
       # Only the explicit Verify and Return to exam buttons may close this dialog.
       # In particular, Alt+F4 must not dismiss the passcode gate.
       $form.Tag = 'block-close'
-      $ok.Add_Click({ $form.Tag = 'allow-close' })
-      $cancel.Add_Click({ $form.Tag = 'allow-close' })
+      $ok.Add_Click({ param($sender, $eventArgs) $sender.FindForm().Tag = 'allow-close' })
+      $cancel.Add_Click({ param($sender, $eventArgs) $sender.FindForm().Tag = 'allow-close' })
       $form.Add_FormClosing({
         param($sender, $eventArgs)
         if ([string]$sender.Tag -cne 'allow-close') {
