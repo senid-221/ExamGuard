@@ -145,7 +145,7 @@ export function TeacherShell({
         <nav className="tg-nav-scroll">
           {NAV_GROUPS.map((group) => (
             <div key={group.label}>
-              <div className="tg-nav-group-label">{group.label}</div>
+              {group.label !== 'Workspace' && <div className="tg-nav-group-label">{group.label}</div>}
               {group.items.map((item) => {
                 const Icon = item.icon;
                 const active = activePage === item.id;
