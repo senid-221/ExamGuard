@@ -169,7 +169,8 @@ public sealed class RecoveryWorker : BackgroundService
                             manifest.DeviceId,
                             manifest.SessionId,
                             manifest.BaselineSnapshotJson,
-                            manifest.BaselineSha256),
+                            manifest.BaselineSha256,
+                            manifest.AttemptId),
                         cancellationToken);
                     if (!result.RestoredAndVerified ||
                         RequiredAdapters.Any(adapter => !result.RestoredAdapters.Contains(adapter, StringComparer.Ordinal)))
