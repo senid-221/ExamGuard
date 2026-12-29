@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
 test('Windows kiosk exit requires server-verified institution passcode', async () => {
-  const agent = await readFile(new URL('../../windows-kiosk/ExamGuard-Kiosk-Agent.ps1', import.meta.url), 'utf8');
+  const agent = await readFile(new URL('../../../windows-kiosk/ExamGuard-Kiosk-Agent.ps1', import.meta.url), 'utf8');
   const api = await readFile(new URL('../src/kiosk.ts', import.meta.url), 'utf8');
 
   assert.match(agent, /Request-KioskExitAuthorization/);
