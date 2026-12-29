@@ -29,7 +29,15 @@ type PreflightReport = {
     microsoftEdgeVersion?: string | null;
     cameraDevicesDetected?: number;
   };
-  deploymentDecision?: { reasons?: string[] };
+  deploymentDecision?: {
+    deploymentProfile?: string;
+    eligibleForPilot?: boolean;
+    fullShortcutFilteringAvailableByEdition?: boolean;
+    systemWideShortcutFilteringConfigured?: boolean;
+    productionApproved?: boolean;
+    requiresManualLifecycleVerification?: boolean;
+    reasons?: string[];
+  };
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -91,6 +99,7 @@ export function KioskReadinessReport() {
   const os = report?.operatingSystem;
   const windows = report?.windowsCapabilities;
   const capabilities = report?.capabilities;
+  const decision = report?.deploymentDecision;
   const checks = report
     ? [
         {
@@ -159,6 +168,22 @@ export function KioskReadinessReport() {
             <span>Edition<b>{os?.editionId}</b></span>
             <span>File<b>{fileName}</b></span>
           </div>
+          <div className="kiosk-notice info" style={{ marginBottom: 12, alignItems: 'flex-start' }}>
+            <AlertTriangle size={16} />
+            <span>
+              <b>{decision?.deploymentProfile || 'Profile not specified'}</b>
+              <small style={{ display: 'block', marginTop: 4 }}>
+                {decision?.productionApproved
+                  ? 'Production approval recorded in this report.'
+                  : 'Not approved for production. This diagnostic report does not apply Windows lockdown policies.'}
+              </small>
+              {os?.servicingAssessment && (
+                <small style={{ display: 'block', marginTop: 4 }}>
+                  Windows lifecycle: {os.servicingAssessment}
+                </small>
+              )}
+            </span>
+          </div>
           <div style={{ display: 'grid', gap: 8 }}>
             {checks.map((check) => (
               <div key={check.label} className="kiosk-check-row">
@@ -177,6 +202,14 @@ export function KioskReadinessReport() {
               </div>
             ))}
           </div>
+          {!!decision?.reasons?.length && (
+            <details style={{ marginTop: 12 }}>
+              <summary style={{ cursor: 'pointer', fontWeight: 600 }}>Review requirements</summary>
+              <ul style={{ margin: '8px 0 0', paddingLeft: 20 }}>
+                {decision.reasons.map((reason, index) => <li key={index}>{reason}</li>)}
+              </ul>
+            </details>
+          )}
         </div>
       ) : (
         !error && (
