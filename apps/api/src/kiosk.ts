@@ -158,18 +158,65 @@ kioskRouter.put('/exit-passcode', ...admin, async (req, res, next) => {
 });
 kioskRouter.post('/agent/verify-exit-passcode', authenticateAgent, async (req: any, res, next) => {
   try {
-    const parsed = z.object({ passcode: z.string().regex(/^\d{6}$/) }).safeParse(req.body);
-    if (!parsed.success) return res.status(400).json({ error: 'INVALID_EXIT_PASSCODE' });
+    const parsed = z.object({
+      sessionId: z.string().uuid(),
+      passcode: z.string().regex(/^\d{6}$/)
+    }).safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: 'INVALID_EXIT_PASSCODE_REQUEST' });
     const device = req.kioskDevice as KioskDevice;
-    const valid = await withTenant(device.institution_id, async (client) => {
-      const found = await client.query('SELECT salt,passcode_hash FROM kiosk_exit_passcodes WHERE institution_id=$1 AND revoked_at IS NULL', [device.institution_id]);
+    const result = await withTenant(device.institution_id, async (client) => {
+      const session = await client.query(
+        `SELECT id FROM kiosk_sessions
+         WHERE id=$1 AND device_id=$2 AND institution_id=$3 AND status='active'
+         FOR UPDATE`,
+        [parsed.data.sessionId, device.id, device.institution_id]
+      );
+      if (!session.rowCount) return { kind: 'session_unavailable' as const };
+      const attempts = await client.query(
+        `SELECT count(*)::int AS count FROM kiosk_audit_events
+         WHERE institution_id=$1 AND device_id=$2 AND session_id=$3
+           AND event_type='kiosk_exit_passcode_rejected'
+           AND created_at > now()-interval '15 minutes'`,
+        [device.institution_id, device.id, parsed.data.sessionId]
+      );
+      if (Number(attempts.rows[0]?.count ?? 0) >= 5) return { kind: 'rate_limited' as const };
+      const found = await client.query(
+        'SELECT salt,passcode_hash FROM kiosk_exit_passcodes WHERE institution_id=$1 AND revoked_at IS NULL',
+        [device.institution_id]
+      );
       const record = found.rows[0];
-      if (!record) return false;
-      const expected = Buffer.from(record.passcode_hash);
-      const actual = deriveKioskExitPasscode(parsed.data.passcode, Buffer.from(record.salt));
-      return expected.length === actual.length && timingSafeEqual(expected, actual);
+      const expected = record ? Buffer.from(record.passcode_hash) : Buffer.alloc(0);
+      const actual = record
+        ? deriveKioskExitPasscode(parsed.data.passcode, Buffer.from(record.salt))
+        : Buffer.alloc(64);
+      const valid = expected.length === actual.length && timingSafeEqual(expected, actual);
+      if (!valid) {
+        await client.query(
+          `INSERT INTO kiosk_audit_events(institution_id,device_id,session_id,event_type,severity,description)
+           VALUES($1,$2,$3,'kiosk_exit_passcode_rejected','warning',
+                  'Invalid kiosk exit passcode attempt')`,
+          [device.institution_id, device.id, parsed.data.sessionId]
+        );
+        return { kind: 'invalid' as const };
+      }
+      await client.query(
+        `UPDATE kiosk_sessions
+         SET status='released',ended_at=COALESCE(ended_at,now()),
+             release_reason='platform_admin_exit_passcode'
+         WHERE id=$1 AND institution_id=$2 AND device_id=$3 AND status='active'`,
+        [parsed.data.sessionId, device.institution_id, device.id]
+      );
+      await client.query(
+        `INSERT INTO kiosk_audit_events(institution_id,device_id,session_id,event_type,severity,description)
+         VALUES($1,$2,$3,'kiosk_exit_passcode_accepted','warning',
+                'Kiosk exit authorized with institution passcode')`,
+        [device.institution_id, device.id, parsed.data.sessionId]
+      );
+      return { kind: 'valid' as const };
     });
-    return res.json({ valid: valid });
+    if (result.kind === 'session_unavailable') return res.status(409).json({ valid: false, error: 'KIOSK_SESSION_NOT_ACTIVE' });
+    if (result.kind === 'rate_limited') return res.status(429).json({ valid: false, error: 'EXIT_PASSCODE_ATTEMPTS_EXCEEDED' });
+    return res.json({ valid: result.kind === 'valid', released: result.kind === 'valid' });
   } catch (error) { next(error); }
 });
 kioskRouter.get('/institutions', ...admin, async (req, res, next) => {
