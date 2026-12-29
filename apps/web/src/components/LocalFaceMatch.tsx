@@ -23,7 +23,13 @@ export function LocalFaceMatch({ accessToken, attemptId, onReviewPending, onAppr
           headers: { Authorization: `Bearer ${accessToken}` },
           cache: 'no-store'
         });
-        if (!response.ok) throw new Error('Your SDMS reference photo is unavailable. Ask the school IT Teacher.');
+        if (!response.ok) {
+          const data = await response.json().catch(() => ({}));
+          onReviewPending(false);
+          if (response.status === 404) throw new Error(data.message || 'Your SDMS reference photo has not been registered. Ask the school IT Teacher to add the photo before starting the exam.');
+          if (response.status === 503) throw new Error(data.message || 'The school identity-photo service is not configured. Contact the platform administrator.');
+          throw new Error(data.message || 'Could not retrieve your SDMS reference photo. Ask the school IT Teacher to check your student record.');
+        }
         const data = await response.json();
         const image = await faceapi.fetchImage(data.dataUrl);
         if (stopped) return;
@@ -60,7 +66,10 @@ export function LocalFaceMatch({ accessToken, attemptId, onReviewPending, onAppr
         await videoRef.current.play();
         setStatus('Ready. Center your face and select Verify identity.');
       } catch (error) {
-        if (!stopped) setStatus(error instanceof Error ? error.message : 'Identity check could not start.');
+        if (!stopped) {
+          onReviewPending(false);
+          setStatus(error instanceof Error ? error.message : 'Identity check could not start.');
+        }
       }
     }
     void setup();
