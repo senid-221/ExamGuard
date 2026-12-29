@@ -27,7 +27,16 @@ function encryptPhoto(dataUrl: string) {
   const photo = Buffer.from(match[2], 'base64');
   if (photo.length < 1_000 || photo.length > 1_400_000) throw Object.assign(new Error('Photo must be between 1 KB and 1.4 MB.'), { status: 413 });
   const encryptionKey = process.env.IDENTITY_ENCRYPTION_KEY;
-  if (!encryptionKey || !/^[a-fA-F0-9]{64}$/.test(encryptionKey)) {
+  const keyPresent = typeof encryptionKey === 'string' && encryptionKey.length > 0;
+  const keyFormatValid = keyPresent && /^[a-fA-F0-9]{64}$/.test(encryptionKey);
+  if (!keyFormatValid) {
+    // Never log the secret itself; these metadata fields are sufficient to
+    // distinguish a missing runtime variable from an invalidly formatted key.
+    console.error('[students/identity-photo] encryption key configuration check failed', {
+      keyPresent,
+      keyLength: keyPresent ? encryptionKey.length : 0,
+      keyFormatValid: false
+    });
     throw Object.assign(new Error('Student identity-photo storage is not configured. Ask the platform administrator to configure IDENTITY_ENCRYPTION_KEY.'), { status: 503 });
   }
   const iv = randomBytes(12);
