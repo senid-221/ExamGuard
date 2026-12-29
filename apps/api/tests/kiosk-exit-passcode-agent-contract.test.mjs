@@ -9,6 +9,14 @@ test('Windows kiosk exit requires server-verified institution passcode', async (
   assert.match(agent, /Request-KioskExitAuthorization/);
   assert.match(agent, /\/agent\/verify-exit-passcode/);
   assert.match(agent, /platform_admin_exit_passcode/);
+  assert.match(agent, /passcode -notmatch '\^\\d\{6\}\
+  assert.match(agent, /keeping kiosk session active/);
+  assert.match(api, /kiosk_exit_passcodes WHERE institution_id=\$1 AND revoked_at IS NULL/);
+  assert.match(api, /kiosk_exit_passcode_rejected/);
+  assert.match(api, /EXIT_PASSCODE_ATTEMPTS_EXCEEDED/);
+  assert.match(api, /release_reason='platform_admin_exit_passcode'/);
+});
+/);
   assert.match(agent, /keeping kiosk session active/);
   assert.match(api, /kiosk_exit_passcodes WHERE institution_id=\$1 AND revoked_at IS NULL/);
   assert.match(api, /kiosk_exit_passcode_rejected/);
