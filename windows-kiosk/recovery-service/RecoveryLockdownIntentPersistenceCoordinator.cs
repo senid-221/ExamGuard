@@ -5,22 +5,24 @@ public sealed record RecoveryLockdownIntentPersistenceResult(
     bool IntentPersisted);
 
 /// <summary>
-/// Re-verifies the signed manifest, authorization, protected baseline, accepted
-/// lease and live Windows capabilities immediately before persisting immutable
-/// intent. It does not dispatch policy adapters, enable optional features,
-/// advance the recovery journal, or reboot Windows.
+/// Re-verifies authorization, baseline, accepted lease and live capabilities,
+/// then checks the real current time again before persisting immutable intent.
+/// It never applies Windows policy, enables features, advances the journal, or reboots.
 /// </summary>
 public sealed class RecoveryLockdownIntentPersistenceCoordinator
 {
     private readonly IRecoveryLockdownActivationAssessor _assessor;
     private readonly IRecoveryLockdownActivationIntentStore _intentStore;
+    private readonly TimeProvider _timeProvider;
 
     public RecoveryLockdownIntentPersistenceCoordinator(
         IRecoveryLockdownActivationAssessor assessor,
-        IRecoveryLockdownActivationIntentStore intentStore)
+        IRecoveryLockdownActivationIntentStore intentStore,
+        TimeProvider? timeProvider = null)
     {
         _assessor = assessor ?? throw new ArgumentNullException(nameof(assessor));
         _intentStore = intentStore ?? throw new ArgumentNullException(nameof(intentStore));
+        _timeProvider = timeProvider ?? TimeProvider.System;
     }
 
     public async Task<RecoveryLockdownIntentPersistenceResult> PersistAsync(
@@ -30,28 +32,30 @@ public sealed class RecoveryLockdownIntentPersistenceCoordinator
         string signedAuthorizationEnvelope,
         string expectedDeviceId,
         string expectedSessionId,
-        DateTimeOffset nowUtc,
         bool? windows10SecurityUpdatesConfirmed = null,
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        var assessmentTimeUtc = _timeProvider.GetUtcNow();
 
-        // Do not accept caller-constructed evidence. Re-run cryptographic,
-        // durable-lease, baseline and live capability checks at persistence time.
+        // The caller cannot backdate this check to keep an expired lease alive.
         var assessment = await _assessor.AssessAsync(
             manifestBytes, locallyPinnedPolicyId, locallyPinnedPolicySha256,
             signedAuthorizationEnvelope, expectedDeviceId, expectedSessionId,
-            nowUtc, windows10SecurityUpdatesConfirmed, cancellationToken);
+            assessmentTimeUtc, windows10SecurityUpdatesConfirmed, cancellationToken);
 
+        // Capability probing can take time. Re-evaluate all deadlines against the
+        // clock after the probe, immediately before constructing/persisting intent.
+        var persistenceTimeUtc = _timeProvider.GetUtcNow();
         var plan = RecoveryLockdownActivationPlan.Build(
-            assessment.Evidence, assessment.Capabilities.Facts, nowUtc);
+            assessment.Evidence, assessment.Capabilities.Facts, persistenceTimeUtc);
 
         if (plan.Status != "PlanOnly" || plan.ExecutionEnabled ||
             plan.BlockingReasons.Count != 0)
             return new RecoveryLockdownIntentPersistenceResult(plan, false);
 
         var intent = RecoveryLockdownActivationIntentStore.FromVerifiedEvidence(
-            assessment.Evidence, signedAuthorizationEnvelope, nowUtc.ToUniversalTime());
+            assessment.Evidence, signedAuthorizationEnvelope, persistenceTimeUtc.ToUniversalTime());
 
         await _intentStore.CreateAsync(intent, cancellationToken);
         return new RecoveryLockdownIntentPersistenceResult(plan, true);
