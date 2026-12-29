@@ -18,7 +18,8 @@ public sealed record RecoveryRestoreRequest(
     string DeviceId,
     string SessionId,
     string BaselineSnapshotJson,
-    string ExpectedBaselineSha256);
+    string ExpectedBaselineSha256,
+    string? AttemptId = null);
 
 public sealed record RecoveryRestoreResult(
     bool RestoredAndVerified,
@@ -92,10 +93,29 @@ public sealed class RecoveryTransactionRestoreExecutor
         });
         var root = document.RootElement;
         RequireObject(root, "baseline");
-        EnsureOnly(root, "schemaVersion", "transactionId", "deviceId", "sessionId", "capturedAtUtc", "adapters");
+        if (!root.TryGetProperty("schemaVersion", out var schemaElement) ||
+            schemaElement.ValueKind != JsonValueKind.Number ||
+            !schemaElement.TryGetInt32(out var schemaVersion))
+            throw new InvalidDataException("Baseline schema version is missing or invalid.");
 
-        if (root.GetProperty("schemaVersion").GetInt32() != 1 ||
-            !Matches(root, "transactionId", request.TransactionId) ||
+        if (schemaVersion == 1)
+        {
+            EnsureOnly(root, "schemaVersion", "transactionId", "deviceId", "sessionId", "capturedAtUtc", "adapters");
+            if (request.AttemptId is not null)
+                throw new InvalidDataException("Legacy v1 baseline cannot be bound to an attempt.");
+        }
+        else if (schemaVersion == 2)
+        {
+            EnsureOnly(root, "schemaVersion", "transactionId", "deviceId", "sessionId", "attemptId", "capturedAtUtc", "adapters");
+            if (string.IsNullOrWhiteSpace(request.AttemptId) ||
+                !Guid.TryParse(request.AttemptId, out _) ||
+                !Matches(root, "attemptId", request.AttemptId))
+                throw new InvalidDataException("Baseline attempt identity does not match the active recovery transaction.");
+        }
+        else
+            throw new InvalidDataException("Baseline schema version is not supported.");
+
+        if (!Matches(root, "transactionId", request.TransactionId) ||
             !Matches(root, "deviceId", request.DeviceId) ||
             !Matches(root, "sessionId", request.SessionId))
             throw new InvalidDataException("Baseline identity does not match the active recovery transaction.");
