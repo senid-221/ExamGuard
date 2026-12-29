@@ -34,6 +34,8 @@ public sealed class RecoveryLockdownAuthorizationVerifier
     public VerifiedRecoveryLockdownAuthorization Verify(
         string envelope,
         VerifiedRecoveryBaseline baseline,
+        string expectedPolicyId,
+        string expectedPolicySha256,
         DateTimeOffset nowUtc)
     {
         ArgumentNullException.ThrowIfNull(baseline);
@@ -91,6 +93,13 @@ public sealed class RecoveryLockdownAuthorizationVerifier
         var policySha = RequiredSha256(root, "policySha256");
         var issuedAt = FromUnixMilliseconds(RequiredLong(root, "issuedAt"));
         var deadline = FromUnixMilliseconds(RequiredLong(root, "deadline"));
+        if (string.IsNullOrWhiteSpace(expectedPolicyId) || expectedPolicyId.Length > 128 ||
+            !IsLowercaseSha256(expectedPolicySha256))
+            throw new InvalidDataException("Installed lockdown policy identity or digest is invalid.");
+        if (!string.Equals(policyId, expectedPolicyId, StringComparison.Ordinal) ||
+            !string.Equals(policySha, expectedPolicySha256, StringComparison.Ordinal))
+            throw new InvalidDataException("Signed authorization does not match the locally approved policy manifest.");
+
         var now = nowUtc.ToUniversalTime();
 
         if (transactionId != baseline.TransactionId || deviceId != baseline.DeviceId ||
@@ -169,6 +178,9 @@ public sealed class RecoveryLockdownAuthorizationVerifier
         try { return DateTimeOffset.FromUnixTimeMilliseconds(value); }
         catch (ArgumentOutOfRangeException ex) { throw new InvalidDataException("Authorization timestamp is out of range.", ex); }
     }
+
+    private static bool IsLowercaseSha256(string value) =>
+        value is { Length: 64 } && value.All(c => c is >= '0' and <= '9' or >= 'a' and <= 'f');
 
     private static bool IsSafeKeyId(string value) =>
         !string.IsNullOrWhiteSpace(value) && value.Length <= 128 &&
