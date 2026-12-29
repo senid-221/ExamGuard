@@ -33,7 +33,8 @@ public static class RecoveryReadinessPreflight
         {
             "Enterprise",
             "Education",
-            "IoTEnterprise"
+            "IoTEnterprise",
+            "EnterpriseS", "IoTEnterpriseS"
         };
 
     private static readonly HashSet<string> KnownClientEditions =
@@ -60,9 +61,9 @@ public static class RecoveryReadinessPreflight
             blockers.Add("The device is not positively identified as a supported Windows client.");
             edgeBlockers.Add("The device is not positively identified as a supported Windows client.");
         }
-        if (facts.BuildNumber < 19045)
+        if (facts.BuildNumber < 19044)
         {
-            blockers.Add("Windows build is older than the minimum supported client baseline (19045).");
+            blockers.Add("Windows build is older than the minimum supported Windows 10 client baseline (19044).");
             edgeBlockers.Add("Windows build is older than the minimum supported client baseline (19045).");
         }
         if (string.IsNullOrWhiteSpace(facts.EditionId))
@@ -99,9 +100,9 @@ public static class RecoveryReadinessPreflight
             edgeBlockers.Add("Exact ExamGuard-managed Edge process binding and release recovery have not been verified.");
 
         // Windows 10 22H2 is build 19045. Do not infer ESU or LTSC entitlement.
-        if (facts.BuildNumber == 19045 && facts.Windows10SecurityUpdatesConfirmed != true)
+        if (facts.BuildNumber is 19044 or 19045 && facts.Windows10SecurityUpdatesConfirmed != true)
         {
-            const string reason = "Windows 10 22H2 security-update coverage (ESU or applicable LTSC servicing) has not been confirmed.";
+            const string reason = "Windows 10 servicing coverage (ESU or applicable LTSC channel) has not been confirmed.";
             blockers.Add(reason);
             edgeBlockers.Add(reason);
         }
