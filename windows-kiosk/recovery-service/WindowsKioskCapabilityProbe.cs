@@ -147,9 +147,12 @@ public sealed class WindowsKioskCapabilityProbe
     private static bool TryReadBoolean(JsonElement root, string property, out bool value)
     {
         value = false;
-        return root.TryGetProperty(property, out var element) &&
-            element.ValueKind is JsonValueKind.True or JsonValueKind.False &&
-            (value = element.GetBoolean()) == element.GetBoolean();
+        if (!root.TryGetProperty(property, out var element) ||
+            element.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+            return false;
+
+        value = element.GetBoolean();
+        return true;
     }
 
     private static string FindEdgeExecutable()
