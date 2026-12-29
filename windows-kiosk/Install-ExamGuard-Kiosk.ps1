@@ -29,7 +29,9 @@ $installPath=Join-Path $env:ProgramFiles 'ExamGuard'
 $account="$env:COMPUTERNAME\$KioskUserName"
 $os=Get-CimInstance Win32_OperatingSystem
 $edition=(Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion').EditionID
-if($edition -match '^(Core|CoreN|CoreSingleLanguage)$'){throw 'Windows Home has limited managed kiosk support. Use Windows Pro, Education, or Enterprise for this school deployment.'}
+# The current installer manages an ExamGuard-bound Edge process only. Windows Home
+# can use this limited browser kiosk profile; it must never be represented as
+# Assigned Access or system-wide shortcut lockdown.
 if ($KioskUserName -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]{0,19}$') {
   throw 'Kiosk account name must be 1-20 characters and use only letters, numbers, dot, underscore, or hyphen.'
 }
