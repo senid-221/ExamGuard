@@ -13,6 +13,7 @@ builder.Services.AddSingleton<IRecoverySessionLeaseAcceptanceStore, RecoverySess
 builder.Services.AddSingleton<IManagedEdgeProcessBindingStore, ManagedEdgeProcessBindingStore>();
 builder.Services.AddSingleton<RecoveryBaselinePreLockdownVerifier>();
 builder.Services.AddSingleton<RecoveryLockdownAuthorizationVerifier>();
+builder.Services.AddSingleton<RecoveryLockdownEvidenceCoordinator>();
 builder.Services.AddSingleton<ITrustedLeasePublicKeyStore>(_ =>
     new TrustedLeasePublicKeyStore(Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "ExamGuard", "Keys")));
