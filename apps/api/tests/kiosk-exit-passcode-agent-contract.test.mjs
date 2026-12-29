@@ -7,6 +7,10 @@ test('Windows kiosk exit requires server-verified institution passcode', async (
   const api = await readFile(new URL('../src/kiosk.ts', import.meta.url), 'utf8');
 
   assert.match(agent, /Request-KioskExitAuthorization/);
+  assert.match(agent, /\$form\.ControlBox = \$false/);
+  assert.match(agent, /Alt\+F4 must not dismiss the passcode gate/);
+  assert.match(agent, /\$eventArgs\.Cancel = \$true/);
+  assert.match(agent, /\$sender\.Tag -cne 'allow-close'/);
   assert.match(agent, /\/agent\/verify-exit-passcode/);
   assert.match(agent, /platform_admin_exit_passcode/);
   assert.match(agent, /passcode -notmatch '\^\\d\{6\}\$'/);
