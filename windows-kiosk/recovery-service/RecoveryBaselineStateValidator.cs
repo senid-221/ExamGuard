@@ -84,6 +84,27 @@ public static class RecoveryBaselineStateValidator
                 original.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
                 throw new InvalidDataException("Keyboard Filter rule must have a unique key, Enabled action, and boolean originalValue.");
         }
+
+        // Older signed snapshots remain readable for recovery compatibility.
+        // Every newly captured baseline includes the full global-settings object.
+        if (state.TryGetProperty("settings", out var settings))
+        {
+            if (settings.ValueKind != JsonValueKind.Object)
+                throw new InvalidDataException("Keyboard Filter global settings must be an object.");
+            EnsureOnly(settings, "DisableKeyboardFilterForAdministrators", "ForceOffAccessibility", "BreakoutKeyScanCode");
+            foreach (var name in new[] { "DisableKeyboardFilterForAdministrators", "ForceOffAccessibility" })
+            {
+                if (!settings.TryGetProperty(name, out var value) ||
+                    value.ValueKind != JsonValueKind.String ||
+                    value.GetString() is not ("true" or "false"))
+                    throw new InvalidDataException($"Keyboard Filter global setting '{name}' must be the string true or false.");
+            }
+            if (!settings.TryGetProperty("BreakoutKeyScanCode", out var breakout) ||
+                breakout.ValueKind != JsonValueKind.String ||
+                !ushort.TryParse(breakout.GetString(), System.Globalization.NumberStyles.None,
+                    System.Globalization.CultureInfo.InvariantCulture, out _))
+                throw new InvalidDataException("Keyboard Filter breakout scan code must be a decimal UInt16 string.");
+        }
     }
 
     private static void EnsureOnly(JsonElement element, params string[] allowed)
