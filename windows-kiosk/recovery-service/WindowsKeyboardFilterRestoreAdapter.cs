@@ -69,8 +69,26 @@ public sealed class WindowsKeyboardFilterRestoreAdapter : IRecoveryPolicyRestore
 
         var expected = ReadRules(originalState.GetProperty("rules"));
         var actual = ReadRules(rules);
-        return expected.Count == actual.Count &&
-            expected.All(pair => actual.TryGetValue(pair.Key, out var value) && value == pair.Value);
+        if (expected.Count != actual.Count ||
+            !expected.All(pair => actual.TryGetValue(pair.Key, out var value) && value == pair.Value))
+            return false;
+
+        // Legacy snapshots did not include WEKF_Settings. New captures do, and
+        // must prove all three global settings match before recovery can continue.
+        if (originalState.TryGetProperty("settings", out var expectedSettings))
+        {
+            if (!observed.TryGetProperty("settings", out var actualSettings) ||
+                actualSettings.ValueKind != JsonValueKind.Object)
+                return false;
+            foreach (var property in expectedSettings.EnumerateObject())
+            {
+                if (!actualSettings.TryGetProperty(property.Name, out var actualValue) ||
+                    actualValue.ValueKind != JsonValueKind.String ||
+                    !string.Equals(property.Value.GetString(), actualValue.GetString(), StringComparison.OrdinalIgnoreCase))
+                    return false;
+            }
+        }
+        return true;
     }
 
     private async Task<CommandResult> RunAsync(JsonElement originalState, bool apply, CancellationToken cancellationToken)
@@ -113,6 +131,21 @@ public sealed class WindowsKeyboardFilterRestoreAdapter : IRecoveryPolicyRestore
               $expected[[string]$rule.key] = [bool]$rule.originalValue
             }
 
+            $globalSettings = @{}
+            foreach ($item in @(Get-WmiObject -Namespace $namespace -Class WEKF_Settings -ErrorAction Stop)) {
+              $globalSettings[[string]$item.Name] = $item
+            }
+            $requiredSettingNames = @('DisableKeyboardFilterForAdministrators','ForceOffAccessibility','BreakoutKeyScanCode')
+            foreach ($name in $requiredSettingNames) {
+              if (!$globalSettings.ContainsKey($name)) { throw ('Missing Keyboard Filter global setting: ' + $name) }
+            }
+            $expectedSettings = $baseline.settings
+            if ($null -ne $expectedSettings) {
+              foreach ($name in $requiredSettingNames) {
+                if ($null -eq $expectedSettings.$name) { throw ('Baseline global setting is missing: ' + $name) }
+              }
+            }
+
             $predefined = @(Get-WmiObject -Namespace $namespace -Class WEKF_PredefinedKey -ErrorAction Stop)
             $custom = @(Get-WmiObject -Namespace $namespace -Class WEKF_CustomKey -ErrorAction Stop)
             $scancodes = @(Get-WmiObject -Namespace $namespace -Class WEKF_Scancode -ErrorAction Stop)
@@ -134,6 +167,13 @@ public sealed class WindowsKeyboardFilterRestoreAdapter : IRecoveryPolicyRestore
             }
 
             if ($apply) {
+              if ($null -ne $expectedSettings) {
+                foreach ($name in $requiredSettingNames) {
+                  $setting = $globalSettings[$name]
+                  $setting.Value = [string]$expectedSettings.$name
+                  $setting.Put() | Out-Null
+                }
+              }
               foreach ($key in @($currentCustom.Keys)) {
                 if (!$expected.ContainsKey($key)) {
                   $id = $key.Substring(7)
@@ -207,8 +247,18 @@ public sealed class WindowsKeyboardFilterRestoreAdapter : IRecoveryPolicyRestore
               $key = 'Scancode:' + [string]$item.Modifiers + ':' + ([int]$item.Scancode).ToString('X4')
               $outputRules += [ordered]@{ key = $key; action = 'Enabled'; originalValue = [bool]$item.Enabled }
             }
-            [ordered]@{ featureEnabled = $featureEnabled; rules = @($outputRules | Sort-Object key) } |
-              ConvertTo-Json -Compress -Depth 6
+            $outputSettings = @{}
+            foreach ($name in $requiredSettingNames) {
+              $fresh = Get-WmiObject -Namespace $namespace -Class WEKF_Settings -ErrorAction Stop |
+                Where-Object { [string]$_.Name -eq $name }
+              if (@($fresh).Count -ne 1) { throw ('Could not read back Keyboard Filter global setting: ' + $name) }
+              $outputSettings[$name] = [string]$fresh.Value
+            }
+            [ordered]@{
+              featureEnabled = $featureEnabled
+              rules = @($outputRules | Sort-Object key)
+              settings = $outputSettings
+            } | ConvertTo-Json -Compress -Depth 6
             """.Replace("__APPLY__", mode, StringComparison.Ordinal)
                .Replace("__BASELINE__", stateBase64, StringComparison.Ordinal);
     }
