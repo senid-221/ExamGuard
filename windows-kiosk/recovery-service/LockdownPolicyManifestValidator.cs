@@ -27,6 +27,11 @@ public static class LockdownPolicyManifestValidator
         "Education", "Enterprise", "IoTEnterprise", "IoTEnterpriseLTSC"
     };
 
+    // No keyboard shortcut mapping has completed platform-specific review yet.
+    // Keep this allowlist empty until a documented Microsoft-supported mapping
+    // and disposable-VM verification are added with their own tests.
+    private static readonly HashSet<string> ReviewedKeyIdentifiers = new(StringComparer.Ordinal);
+
     public static VerifiedLockdownPolicyManifest Validate(
         ReadOnlyMemory<byte> manifestBytes,
         string expectedPolicyId,
@@ -192,7 +197,7 @@ public static class LockdownPolicyManifestValidator
     }
 
     private static bool IsSafeKeyIdentifier(string value) =>
-        value.Length <= 64 && value.All(c => char.IsAsciiLetterOrDigit(c) || c is '+' or '-' or '_');
+        value.Length <= 64 && ReviewedKeyIdentifiers.Contains(value);
 
     private static bool IsSha256(string value) =>
         value is { Length: 64 } && value.All(c => c is >= '0' and <= '9' or >= 'a' and <= 'f');
