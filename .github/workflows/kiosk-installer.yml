@@ -40,6 +40,9 @@ jobs:
       - name: Verify kiosk preflight safety contract
         shell: pwsh
         run: .\\windows-kiosk\\tests\\Test-KioskPreflightSafetyContract.ps1
+      - name: Verify Windows kiosk policy activation safety contract
+        shell: pwsh
+        run: .\\windows-kiosk\\tests\\Test-KioskPolicyActivationSafetyContract.ps1
       - name: Build and test Protected Recovery Service
         shell: pwsh
         run: |
