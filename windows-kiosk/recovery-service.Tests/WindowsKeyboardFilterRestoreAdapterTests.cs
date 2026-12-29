@@ -99,6 +99,16 @@ public sealed class WindowsKeyboardFilterRestoreAdapterTests
     }
 
     [Fact]
+    public async Task VerificationFailsWhenGlobalRecoverySettingDiffers()
+    {
+        using var state = JsonDocument.Parse(State);
+        var runner = new RecordingRunner("""{"featureEnabled":false,"rules":[{"key":"Predefined:Ctrl+Alt+Del","action":"Enabled","originalValue":false}],"settings":{"DisableKeyboardFilterForAdministrators":"false","ForceOffAccessibility":"false","BreakoutKeyScanCode":"91"}}""");
+        var adapter = new WindowsKeyboardFilterRestoreAdapter(runner, new TestExecutionContext());
+
+        Assert.False(await adapter.VerifyBaselineAsync(state.RootElement, CancellationToken.None));
+    }
+
+    [Fact]
     public async Task RestoreInvokesOnlyEncodedPowerShellAfterBaselineValidation()
     {
         using var state = JsonDocument.Parse(State);
