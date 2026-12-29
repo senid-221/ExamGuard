@@ -72,7 +72,7 @@ public sealed class LockdownPolicyManifestValidatorTests
     {
         var bytes = Encoding.UTF8.GetBytes(json);
         var digest = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
-        Assert.ThrowsAny<Exception>(() =>
+        Assert.Throws<InvalidDataException>(() =>
             LockdownPolicyManifestValidator.Validate(bytes, PolicyId, digest));
     }
 
