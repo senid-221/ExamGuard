@@ -351,6 +351,10 @@ export function ITTeacherManagement({
   async function addSingleStudent(e: FormEvent) {
     e.preventDefault();
     if (!chosen) return;
+    if (!photo || !consent) {
+      setError('Add the student’s clear face photo and confirm school authorization before creating the account.');
+      return;
+    }
     setBusy(true);
     setError('');
     setNotice('');
@@ -359,7 +363,9 @@ export function ITTeacherManagement({
       const d = await api('/students', 'POST', {
         classId: chosen.id,
         sdmsCode: manualCode.trim(),
-        fullName: manualName.trim()
+        fullName: manualName.trim(),
+        identityPhotoDataUrl: photo,
+        identityConsent: true
       });
       setSingleCredential({
         sdmsCode: d.credentials.sdmsCode,
@@ -368,9 +374,11 @@ export function ITTeacherManagement({
       });
       setManualCode('');
       setManualName('');
+      setPhoto('');
+      setConsent(false);
       await loadStudents(chosen);
-      setNotice('Student created.');
-      notify('Student account created', 'success');
+      setNotice('Student account and identity photo saved successfully.');
+      notify('Student account and identity photo saved', 'success');
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Could not create student.';
       setError(msg);
@@ -386,22 +394,27 @@ export function ITTeacherManagement({
       setError('Use JPEG, PNG or WebP.');
       return;
     }
+    if (f.size > 12_000_000) {
+      setError('Choose a photo smaller than 12 MB.');
+      return;
+    }
     try {
-      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
-        const i = new Image();
-        i.onload = () => resolve(i);
-        i.onerror = () => reject(new Error('Invalid photo.'));
-        i.src = URL.createObjectURL(f);
-      });
-      const scale = Math.min(1, 640 / Math.max(img.width, img.height));
+      const bitmap = await createImageBitmap(f);
+      const scale = Math.min(1, 640 / Math.max(bitmap.width, bitmap.height));
       const canvas = document.createElement('canvas');
-      canvas.width = Math.max(1, Math.round(img.width * scale));
-      canvas.height = Math.max(1, Math.round(img.height * scale));
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
       const ctx = canvas.getContext('2d');
-      if (!ctx) throw new Error('Photo processing failed.');
-      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-      URL.revokeObjectURL(img.src);
-      setPhoto(canvas.toDataURL('image/jpeg', 0.82));
+      if (!ctx) {
+        bitmap.close();
+        throw new Error('Photo processing failed.');
+      }
+      ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      bitmap.close();
+      let dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+      if (dataUrl.length > 1_900_000) dataUrl = canvas.toDataURL('image/jpeg', 0.68);
+      if (dataUrl.length > 1_900_000) throw new Error('Photo is still too large after compression. Choose another photo.');
+      setPhoto(dataUrl);
       setError('');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not process photo.');
@@ -827,9 +840,33 @@ export function ITTeacherManagement({
                       placeholder="Full name"
                     />
                   </label>
+                  <label>
+                    Student identity photo
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      capture="user"
+                      onChange={(e) => void readPhoto(e.target.files?.[0])}
+                      required
+                    />
+                    <small>Use a clear, front-facing photo. This encrypted photo is the reference used during exam identity verification.</small>
+                  </label>
+                  {photo && (
+                    <div className="it-photo-upload">
+                      <div className="it-photo-placeholder"><img src={photo} alt="Student identity photo preview" /></div>
+                      <label className="it-consent">
+                        <input
+                          type="checkbox"
+                          checked={consent}
+                          onChange={(e) => setConsent(e.target.checked)}
+                        />
+                        I confirm the school is authorized to use this photo for exam identity verification.
+                      </label>
+                    </div>
+                  )}
                   <button
                     className="it-primary"
-                    disabled={busy || !manualCode.trim() || !manualName.trim()}
+                    disabled={busy || !manualCode.trim() || !manualName.trim() || !photo || !consent}
                   >
                     {busy ? (
                       <LoaderCircle className="spin" size={16} />
