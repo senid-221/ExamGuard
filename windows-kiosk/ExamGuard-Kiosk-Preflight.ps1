@@ -23,10 +23,7 @@ $isWindows11 = [int]$os.Version.Split('.')[0] -eq 10 -and $buildNumber -ge 22000
 # Standard Professional (Windows Pro) supports Assigned Access but not Keyboard Filter.
 $keyboardFilterSupported = $editionId -match '^(Education|EducationN|Enterprise|EnterpriseN|EnterpriseS|IoTEnterprise|IoTEnterpriseS)$'
 $assignedAccessSupported = $editionId -match '^(Professional|ProfessionalN|ProfessionalEducation|ProfessionalEducationN|Education|EducationN|Enterprise|EnterpriseN|EnterpriseS|IoTEnterprise|IoTEnterpriseS)$'
-$isWindowsPro = $editionId -match '^Professional(N)?$'
-$isWindowsHome = $editionId -match '^(Core|CoreN|CoreSingleLanguage)$'
-$isKnownClientEdition = $editionId -match '^(Core|CoreN|CoreSingleLanguage|Professional|ProfessionalN|ProfessionalEducation|ProfessionalEducationN|Education|EducationN|Enterprise|EnterpriseN|EnterpriseS|IoTEnterprise|IoTEnterpriseS)$'
-$windows10StandardServicing = $isWindows10 -and $editionId -notmatch '(EnterpriseS|IoTEnterpriseS)'
+$isWindowsPro = $editionId -match '^Professional(N)?$windows10StandardServicing = $isWindows10 -and $editionId -notmatch '(EnterpriseS|IoTEnterpriseS)'
 $windows10SupportWarning = $windows10StandardServicing -and $buildNumber -ge 19045
 
 $programFilesX86 = [Environment]::GetFolderPath('ProgramFilesX86')
