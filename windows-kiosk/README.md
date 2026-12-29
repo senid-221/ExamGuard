@@ -21,6 +21,12 @@ On Windows 11 Pro, this means **Edge-process kiosk mode only**, not full operati
 
 Windows 11 Pro supports Assigned Access, but the current installer does not configure it. Keyboard Filter is not a supported feature on standard Windows 11 Pro. Do not infer feature availability from a provider/CSP query or from the presence of a similarly named setting.
 
+## Institution kiosk exit passcode
+
+During an active managed Edge exam session, the Windows agent detects when the managed kiosk Edge process has exited and displays a native Windows passcode dialog. The six-digit passcode is verified by the API against the enrolled device's institution record. A successful verification authorizes release of that kiosk session and is audit logged. Invalid attempts are audit logged and limited to five per session in a rolling 15-minute window.
+
+If the API is unavailable, the dialog cannot be displayed, or verification fails, the agent does not release the session and attempts to reopen the managed Edge exam. This is an exit/reopen safeguard; it does not by itself block Windows system shortcuts or guarantee that every OS-level exit path is intercepted. Full system-wide shortcut filtering still requires a separately deployed and tested supported Windows Keyboard Filter policy.
+
 ## What this preflight does not do
 - It does not enable Assigned Access or Edge kiosk mode.
 - It does not create or modify Windows accounts.

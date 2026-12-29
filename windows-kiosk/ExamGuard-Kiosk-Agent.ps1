@@ -17,6 +17,7 @@ $PendingReleasePath = Join-Path $StatePath 'pending-release.json'
 $LocalPort = 17831
 $TaskScriptPath = $MyInvocation.MyCommand.Path
 $script:ActiveSessionId = $null
+$script:ActiveExamUrl = $null
 $script:ActiveStopwatch = $null
 $script:ActiveRemainingMs = 0
 $script:LastHeartbeat = [DateTimeOffset]::MinValue
@@ -309,6 +310,7 @@ function Release-ActiveSession([string]$Reason) {
   if (-not (Send-ReleaseAck $sessionId $Reason)) { Save-PendingRelease $sessionId $Reason }
   Remove-LocalReleaseTask $sessionId
   $script:ActiveSessionId = $null
+  $script:ActiveExamUrl = $null
   $script:ActiveStopwatch = $null
   $script:ActiveRemainingMs = 0
   if (Test-Path -LiteralPath $ActiveSessionPath) { Remove-Item -LiteralPath $ActiveSessionPath -Force }
@@ -334,6 +336,7 @@ function Start-KioskSession($Reply) {
   $remaining = [Math]::Max(0,[int64]$claims.deadline - $serverNow)
   if ($remaining -le 0) { throw 'No remaining lease time.' }
   $url = "$($script:Config.WebOrigin.TrimEnd('/'))/student/exams/$($claims.examId)/take?egKioskSession=$($claims.sessionId)"
+  $script:ActiveExamUrl = $url
   # Persist the authorized session and register its local deadline watchdog
   # BEFORE launching Edge. If the agent is interrupted immediately after the
   # browser process starts, the scheduled task can still identify and close the
@@ -481,6 +484,77 @@ function Invoke-SessionLeaseVerifier([string]$Lease) {
     return $reply.claims
   } finally { $pipe.Dispose() }
 }
+function Request-KioskExitAuthorization {
+  if (-not $script:ActiveSessionId) { return $false }
+  try {
+    Add-Type -AssemblyName System.Windows.Forms
+    Add-Type -AssemblyName System.Drawing
+    for ($attempt=1; $attempt -le 5; $attempt++) {
+      $form = [Windows.Forms.Form]::new()
+      $form.Text = 'ExamGuard - Admin Passcode Required'
+      $form.StartPosition = 'CenterScreen'
+      $form.FormBorderStyle = 'FixedDialog'
+      $form.MaximizeBox = $false
+      $form.MinimizeBox = $false
+      $form.TopMost = $true
+      $form.Width = 390
+      $form.Height = 190
+      $label = [Windows.Forms.Label]::new()
+      $label.Text = 'Enter the institution Admin Passcode to exit this exam.'
+      $label.AutoSize = $false
+      $label.Width = 340
+      $label.Height = 38
+      $label.Location = [Drawing.Point]::new(20,18)
+      $passcodeBox = [Windows.Forms.TextBox]::new()
+      $passcodeBox.Location = [Drawing.Point]::new(20,62)
+      $passcodeBox.Width = 330
+      $passcodeBox.MaxLength = 6
+      $passcodeBox.PasswordChar = [char]'*'
+      $passcodeBox.Font = [Drawing.Font]::new('Segoe UI',16)
+      $passcodeBox.TextAlign = 'Center'
+      $ok = [Windows.Forms.Button]::new()
+      $ok.Text = 'Verify'
+      $ok.DialogResult = [Windows.Forms.DialogResult]::OK
+      $ok.Width = 80
+      $ok.Height = 30
+      $ok.Location = [Drawing.Point]::new(125,108)
+      $cancel = [Windows.Forms.Button]::new()
+      $cancel.Text = 'Return to exam'
+      $cancel.DialogResult = [Windows.Forms.DialogResult]::Cancel
+      $cancel.Width = 115
+      $cancel.Height = 30
+      $cancel.Location = [Drawing.Point]::new(220,108)
+      $form.Controls.AddRange(@($label,$passcodeBox,$ok,$cancel))
+      $form.AcceptButton = $ok
+      $form.CancelButton = $cancel
+      $dialogResult = $form.ShowDialog()
+      $passcode = [string]$passcodeBox.Text
+      $passcodeBox.Clear()
+      $form.Dispose()
+      if ($dialogResult -ne [Windows.Forms.DialogResult]::OK) { return $false }
+      if ($passcode.Length -ne 6 -or $passcode -notmatch '^\d{6}') { continue }
+      try {
+        $reply = Invoke-AgentApi '/agent/verify-exit-passcode' $script:DeviceToken @{
+          sessionId=$script:ActiveSessionId; passcode=$passcode
+        }
+        if ($reply.valid -eq $true -and $reply.released -eq $true) {
+          Write-AgentLog "Institution exit passcode accepted for session $script:ActiveSessionId."
+          return $true
+        }
+        if ($reply.error -eq 'EXIT_PASSCODE_ATTEMPTS_EXCEEDED') {
+          Write-AgentLog "Exit passcode attempt limit reached for session $script:ActiveSessionId."
+          return $false
+        }
+      } catch {
+        Write-AgentLog "Exit passcode verification unavailable; keeping kiosk session active: $($_.Exception.Message)"
+        return $false
+      } finally { $passcode = $null }
+    }
+  } catch {
+    Write-AgentLog "Native exit passcode prompt unavailable; keeping kiosk session active: $($_.Exception.Message)"
+  }
+  return $false
+}
 function Write-LocalJsonResponse($Response,[int]$StatusCode,[string]$Json) {
   $bytes = [Text.Encoding]::UTF8.GetBytes($Json)
   $Response.StatusCode = $StatusCode
@@ -583,6 +657,20 @@ try {
   while ($true) {
     if ($script:ActiveSessionId -and $script:ActiveStopwatch -and $script:ActiveStopwatch.ElapsedMilliseconds -ge $script:ActiveRemainingMs) {
       Release-ActiveSession 'local_monotonic_lease_expired'
+    }
+    if ($script:ActiveSessionId -and $script:ActiveExamUrl -and @(Get-ManagedKioskEdgeProcesses).Count -eq 0) {
+      if (Request-KioskExitAuthorization) {
+        Release-ActiveSession 'platform_admin_exit_passcode'
+      } else {
+        try {
+          $reopenedPid = Start-ManagedEdge $script:ActiveExamUrl $true
+          Register-ManagedEdgeProcessBinding $reopenedPid $script:ActiveSessionId | Out-Null
+          Write-AgentLog "Managed Edge was reopened after an unapproved exit attempt. EdgePID=$reopenedPid"
+        } catch {
+          Write-AgentLog "Could not restore Edge after an unapproved exit attempt: $($_.Exception.Message)"
+          Start-Sleep -Seconds 2
+        }
+      }
     }
     if ($asyncContext.IsCompleted) {
       try {
