@@ -18,7 +18,9 @@ export function LocalFaceMatch({ accessToken, attemptId, onReviewPending, onAppr
     let stopped = false;
     let stream: MediaStream | null = null;
     async function setup() {
+      let stage = 'Connecting to the SDMS identity service';
       try {
+        setStatus('Loading your registered SDMS photo…');
         const response = await fetch(`${API}/api/identity/my-reference-photo`, {
           headers: { Authorization: `Bearer ${accessToken}` },
           cache: 'no-store'
@@ -31,9 +33,15 @@ export function LocalFaceMatch({ accessToken, attemptId, onReviewPending, onAppr
           throw new Error(data.message || 'Could not retrieve your SDMS reference photo. Ask the school IT Teacher to check your student record.');
         }
         const data = await response.json();
+        if (typeof data.dataUrl !== 'string' || !data.dataUrl.startsWith('data:image/')) {
+          throw new Error('The SDMS reference photo response is invalid. Ask the school IT Teacher to check the registered photo.');
+        }
+        stage = 'Opening the registered SDMS photo';
         const image = await faceapi.fetchImage(data.dataUrl);
         if (stopped) return;
         setReference(image);
+        stage = 'Downloading face verification models';
+        setStatus('Loading secure face verification models…');
         await Promise.all([
           faceapi.nets.ssdMobilenetv1.loadFromUri(MODEL_URL),
           faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
@@ -53,6 +61,11 @@ export function LocalFaceMatch({ accessToken, attemptId, onReviewPending, onAppr
             return;
           }
         }
+        stage = 'Opening the camera';
+        setStatus('Requesting camera permission…');
+        if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+          throw new Error('Camera access requires HTTPS and a browser that supports camera access. Open ExamGuard using its secure HTTPS address.');
+        }
         stream = await navigator.mediaDevices.getUserMedia({
           audio: false,
           video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }
@@ -68,7 +81,8 @@ export function LocalFaceMatch({ accessToken, attemptId, onReviewPending, onAppr
       } catch (error) {
         if (!stopped) {
           onReviewPending(false);
-          setStatus(error instanceof Error ? error.message : 'Identity check could not start.');
+          const message = error instanceof Error ? error.message : 'Unknown browser error.';
+          setStatus(`${stage}: ${message}`);
         }
       }
     }
@@ -79,7 +93,7 @@ export function LocalFaceMatch({ accessToken, attemptId, onReviewPending, onAppr
       if (videoRef.current) videoRef.current.srcObject = null;
       if (reviewPollRef.current !== null) window.clearInterval(reviewPollRef.current);
     };
-  }, [accessToken]);
+  }, [accessToken, attemptId, onApproved, onReviewPending]);
 
   async function verify() {
     if (!reference || !videoRef.current || busy || result) return;
