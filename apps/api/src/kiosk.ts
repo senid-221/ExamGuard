@@ -144,7 +144,7 @@ kioskRouter.get('/exit-passcode', ...admin, async (req, res, next) => {
 });
 kioskRouter.put('/exit-passcode', ...admin, async (req, res, next) => {
   try {
-    const parsed = z.object({ institutionId: z.string().uuid(), passcode: z.string().regex(/^\\d{6}$/) }).safeParse(req.body);
+    const parsed = z.object({ institutionId: z.string().uuid(), passcode: z.string().regex(/^\d{6}$/) }).safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: 'INVALID_EXIT_PASSCODE' });
     await requirePlatformInstitution(req.user!.id, parsed.data.institutionId);
     const salt = randomBytes(32);
@@ -158,7 +158,7 @@ kioskRouter.put('/exit-passcode', ...admin, async (req, res, next) => {
 });
 kioskRouter.post('/agent/verify-exit-passcode', authenticateAgent, async (req: any, res, next) => {
   try {
-    const parsed = z.object({ passcode: z.string().regex(/^\\d{6}$/) }).safeParse(req.body);
+    const parsed = z.object({ passcode: z.string().regex(/^\d{6}$/) }).safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: 'INVALID_EXIT_PASSCODE' });
     const device = req.kioskDevice as KioskDevice;
     const valid = await withTenant(device.institution_id, async (client) => {
