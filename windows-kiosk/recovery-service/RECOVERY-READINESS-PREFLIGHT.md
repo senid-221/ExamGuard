@@ -19,8 +19,8 @@ The evaluator does not query Windows or apply policy. `WindowsKioskCapabilityPro
 
 ## Windows build and servicing
 
-- The minimum client build evaluated here is 19045.
-- Windows 10 build 19045 (22H2) is blocked unless applicable security-update coverage (ESU or the relevant LTSC servicing channel) is explicitly confirmed. The preflight does not infer entitlement.
+- The minimum Windows 10 client build evaluated here is 19044; Windows 11 client builds are also evaluated.
+- Windows 10 builds 19044 (including LTSC 2021) and 19045 (22H2) are blocked unless applicable servicing coverage (ESU or the relevant LTSC channel) is explicitly confirmed. The preflight does not infer entitlement.
 - Other Windows 10 builds below Windows 11 receive a servicing-lifecycle warning. The deployment operator must confirm current servicing coverage.
 
 ## Safety boundary
