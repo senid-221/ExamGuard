@@ -496,6 +496,7 @@ function Request-KioskExitAuthorization {
       $form.FormBorderStyle = 'FixedDialog'
       $form.MaximizeBox = $false
       $form.MinimizeBox = $false
+      $form.ControlBox = $false
       $form.TopMost = $true
       $form.Width = 390
       $form.Height = 190
