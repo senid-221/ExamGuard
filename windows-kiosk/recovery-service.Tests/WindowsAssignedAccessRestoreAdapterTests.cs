@@ -10,6 +10,38 @@ public sealed class WindowsAssignedAccessRestoreAdapterTests
     private const string Config = """<?xml version="1.0" encoding="utf-8"?><AssignedAccessConfiguration xmlns="http://schemas.microsoft.com/AssignedAccess/2017/config"><Profiles /></AssignedAccessConfiguration>""";
 
     [Fact]
+    public async Task FreshRestoreIsBlockedUntilExactLockdownStateIsAvailable()
+    {
+        using var state = JsonDocument.Parse("""{"wasConfigured":false,"profileXml":null}""");
+        var runner = new RecordingRunner("""{"wasConfigured":false,"profileXml":null}""");
+        var adapter = new WindowsAssignedAccessRestoreAdapter(runner, new TestExecutionContext());
+
+        Assert.False(await adapter.IsSafeToContinueRestoreAsync(state.RootElement, false, CancellationToken.None));
+        Assert.Null(runner.FileName);
+    }
+
+    [Fact]
+    public async Task InterruptedRestoreResumesOnlyWhenProviderAlreadyMatchesBaseline()
+    {
+        using var state = JsonDocument.Parse("""{"wasConfigured":false,"profileXml":null}""");
+        var runner = new RecordingRunner("""{"wasConfigured":false,"profileXml":null}""");
+        var adapter = new WindowsAssignedAccessRestoreAdapter(runner, new TestExecutionContext());
+
+        Assert.True(await adapter.IsSafeToContinueRestoreAsync(state.RootElement, true, CancellationToken.None));
+        Assert.Equal("powershell.exe", runner.FileName);
+    }
+
+    [Fact]
+    public async Task InterruptedRestoreBlocksWhenProviderIsNotAtCapturedBaseline()
+    {
+        using var state = JsonDocument.Parse("""{"wasConfigured":false,"profileXml":null}""");
+        var runner = new RecordingRunner("""{"wasConfigured":true,"profileXml":"<AssignedAccessConfiguration xmlns='http://schemas.microsoft.com/AssignedAccess/2017/config'><Profiles /></AssignedAccessConfiguration>"}""");
+        var adapter = new WindowsAssignedAccessRestoreAdapter(runner, new TestExecutionContext());
+
+        Assert.False(await adapter.IsSafeToContinueRestoreAsync(state.RootElement, true, CancellationToken.None));
+    }
+
+    [Fact]
     public void BuildsEncodedRestoreAndReadOnlyScriptsForConfiguredAndUnconfiguredBaselines()
     {
         var configured = Convert.ToBase64String(Encoding.UTF8.GetBytes(
@@ -77,6 +109,21 @@ public sealed class WindowsAssignedAccessRestoreAdapterTests
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
             adapter.VerifyBaselineAsync(state.RootElement, CancellationToken.None));
         Assert.False(runner.WasCalled);
+    }
+
+    private sealed class TestExecutionContext : IWindowsRecoveryExecutionContext
+    {
+        public void EnsureLocalSystem() { }
+    }
+
+    private sealed class RecordingRunner(string output) : IReadOnlyCommandRunner
+    {
+        public string? FileName { get; private set; }
+        public Task<CommandResult> RunAsync(string fileName, string arguments, CancellationToken cancellationToken)
+        {
+            FileName = fileName;
+            return Task.FromResult(new CommandResult(0, output, string.Empty));
+        }
     }
 
     private sealed class NonSystemExecutionContext : IWindowsRecoveryExecutionContext
