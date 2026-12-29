@@ -8,7 +8,7 @@ RecoveryReadinessPreflight is a pure, fail-closed decision layer. It evaluates e
 - **EdgeProcessKioskOnly** — the limited tier, requiring Microsoft Edge and verified ExamGuard-managed Edge process binding/release recovery. It does not claim system-wide shortcut blocking or Assigned Access enforcement.
 - **Unavailable** — neither tier has sufficient evidence.
 
-The evaluator does not query Windows or apply policy. A positive result is not authorization to start an exam or change device settings.
+The evaluator does not query Windows or apply policy. `WindowsKioskCapabilityProbe` separately performs read-only runtime queries for the Windows client identity, Assigned Access provider instance, Keyboard Filter optional feature and WMI classes, administrator context, and Microsoft Edge executable. It supplies no assumed baseline or managed-process recovery proof: those must come from their independent verifiers. A positive result is not authorization to start an exam or change device settings.
 
 ## Edition-aware decision
 
