@@ -35,8 +35,10 @@ identityRouter.get('/my-reference-photo', requireAuth, requireRoles('student'), 
       [req.user!.id, req.user!.institutionId]
     ));
     if (!result.rowCount) return res.status(404).json({ error: 'REFERENCE_PHOTO_NOT_FOUND', message: 'No SDMS reference photo is registered for this student. Ask the school IT Teacher to add or update the student photo before the exam.' });
-    const key = process.env.IDENTITY_ENCRYPTION_KEY;
-    if (!key || !/^[a-fA-F0-9]{64}$/.test(key)) return res.status(503).json({ error: 'IDENTITY_PHOTO_SERVICE_NOT_CONFIGURED', message: 'The school identity-photo service is not configured. Contact the platform administrator.' });
+    const key = typeof process.env.IDENTITY_ENCRYPTION_KEY === 'string'
+      ? process.env.IDENTITY_ENCRYPTION_KEY.trim()
+      : '';
+    if (!/^[a-fA-F0-9]{64}$/.test(key)) return res.status(503).json({ error: 'IDENTITY_PHOTO_SERVICE_NOT_CONFIGURED', message: 'The school identity-photo service is not configured. Contact the platform administrator.' });
     const photo = decryptPhoto(result.rows[0]);
     res.setHeader('Cache-Control', 'no-store, private');
     res.setHeader('Pragma', 'no-cache');
