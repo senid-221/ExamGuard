@@ -523,171 +523,12 @@ function Request-KioskExitAuthorization {
       $form.Controls.AddRange(@($label,$passcodeBox,$ok,$cancel))
       $form.AcceptButton = $ok
       $form.CancelButton = $cancel
-      $passcodeBox.Focus() | Out-Null
       $dialogResult = $form.ShowDialog()
       $passcode = [string]$passcodeBox.Text
       $passcodeBox.Clear()
       $form.Dispose()
       if ($dialogResult -ne [Windows.Forms.DialogResult]::OK) { return $false }
-      if ($passcode -notmatch '^\d{6}' + '
-  $bytes = [Text.Encoding]::UTF8.GetBytes($Json)
-  $Response.StatusCode = $StatusCode
-  $Response.ContentType = 'application/json; charset=utf-8'
-  $Response.ContentLength64 = $bytes.Length
-  $Response.OutputStream.Write($bytes,0,$bytes.Length)
-  $Response.Close()
-}
-function Handle-LocalRequest($Context) {
-  $request = $Context.Request
-  $response = $Context.Response
-  $origin = [string]$request.Headers['Origin']
-  if ($origin -eq $script:Config.WebOrigin) {
-    $response.Headers.Add('Access-Control-Allow-Origin',$origin)
-    $response.Headers.Add('Vary','Origin')
-    $response.Headers.Add('Access-Control-Allow-Methods','GET, POST, OPTIONS')
-    $response.Headers.Add('Access-Control-Allow-Headers','Content-Type')
-    if ($request.Headers['Access-Control-Request-Private-Network'] -eq 'true') {
-      $response.Headers.Add('Access-Control-Allow-Private-Network','true')
-    }
-  }
-  if ($request.HttpMethod -eq 'OPTIONS') {
-    if ($origin -ne $script:Config.WebOrigin) { $response.StatusCode=403 } else { $response.StatusCode=204 }
-    $response.Close()
-    return
-  }
-  if ($origin -ne $script:Config.WebOrigin) {
-    Write-LocalJsonResponse $response 403 '{"error":"ORIGIN_NOT_ALLOWED"}'
-    return
-  }
-  if ($request.HttpMethod -eq 'POST' -and $request.Url.AbsolutePath -eq '/prepare-session') {
-    try {
-      if ($request.ContentLength64 -lt 2 -or $request.ContentLength64 -gt 16384) {
-        Write-LocalJsonResponse $response 413 '{"error":"PREPARE_ENVELOPE_SIZE_INVALID"}'
-        return
-      }
-      $reader = [IO.StreamReader]::new($request.InputStream,[Text.Encoding]::UTF8,$false,4096,$true)
-      try { $envelopeJson = $reader.ReadToEnd() } finally { $reader.Dispose() }
-      $brokerResponse = Invoke-PrepareBroker $envelopeJson
-      $parsedResponse = $brokerResponse | ConvertFrom-Json
-      $status = if ($parsedResponse.status -eq 'BaselineCaptured') { 200 } else { 409 }
-      Write-LocalJsonResponse $response $status $brokerResponse
-    } catch {
-      Write-AgentLog "Prepare broker relay failed: $($_.Exception.Message)"
-      Write-LocalJsonResponse $response 503 '{"error":"PROTECTED_PREPARATION_UNAVAILABLE"}'
-    }
-    return
-  }
-  if ($request.HttpMethod -ne 'GET' -or $request.Url.AbsolutePath -ne '/status') {
-    Write-LocalJsonResponse $response 404 '{"error":"NOT_FOUND"}'
-    return
-  }
-  $challenge = [string]$request.QueryString['challenge']
-  $signature = $null
-  if ($challenge -match '^[a-f0-9]{64}$') {
-    $key = Get-DeviceHmacKey $script:DeviceToken
-    $signature = Get-HmacBase64Url $key $challenge
-  }
-  $body = @{
-    deviceId=$script:DeviceId
-    agentVersion=$AgentVersion
-    activeSessionId=$script:ActiveSessionId
-    challengeSignature=$signature
-    state=$(if($script:ActiveSessionId){'kiosk_active'}else{'idle'})
-  } | ConvertTo-Json -Compress
-  Write-LocalJsonResponse $response 200 $body
-}
-New-Item -ItemType Directory -Path $StatePath -Force | Out-Null
-try {
-  $script:Config = Get-Content -LiteralPath $ConfigPath -Raw | ConvertFrom-Json
-  Initialize-Enrollment
-  try { Register-DeviceAcknowledgementKey } catch { Write-AgentLog "Protected acknowledgement key registration unavailable: $($_.Exception.Message)" }
-  if ($ReleaseOnly) {
-    if (Test-Path -LiteralPath $ActiveSessionPath) {
-      $saved = Get-Content -LiteralPath $ActiveSessionPath -Raw | ConvertFrom-Json
-      if ([string]$saved.sessionId -eq $ReleaseSessionId) {
-        Clear-EdgeProfile
-        if (-not (Send-ReleaseAck $ReleaseSessionId 'scheduled_local_lease_watchdog')) {
-          Save-PendingRelease $ReleaseSessionId 'scheduled_local_lease_watchdog'
-        }
-        Remove-Item -LiteralPath $ActiveSessionPath -Force
-        Write-AgentLog "Scheduled watchdog released kiosk session $ReleaseSessionId."
-      }
-    }
-    Remove-LocalReleaseTask $ReleaseSessionId
-    exit 0
-  }
-  $script:EdgePath = Get-EdgePath
-  if (Test-Path -LiteralPath $ActiveSessionPath) {
-    Clear-EdgeProfile
-    Remove-Item -LiteralPath $ActiveSessionPath -Force
-    Write-AgentLog 'Interrupted session closed locally during recovery.'
-  }
-  New-Item -ItemType Directory -Path $ProfilePath -Force | Out-Null
-  $script:Listener = [Net.HttpListener]::new()
-  $script:Listener.Prefixes.Add("http://127.0.0.1:$LocalPort/")
-  $script:Listener.Start()
-  $asyncContext = $script:Listener.BeginGetContext($null,$null)
-  Write-AgentLog "Agent ready. DeviceId=$($script:DeviceId); local status port=$LocalPort"
-  while ($true) {
-    if ($script:ActiveSessionId -and $script:ActiveStopwatch -and $script:ActiveStopwatch.ElapsedMilliseconds -ge $script:ActiveRemainingMs) {
-      Release-ActiveSession 'local_monotonic_lease_expired'
-    }
-    if ($script:ActiveSessionId -and $script:ActiveExamUrl -and @(Get-ManagedKioskEdgeProcesses).Count -eq 0) {
-      if (Request-KioskExitAuthorization) {
-        Release-ActiveSession 'platform_admin_exit_passcode'
-      } else {
-        try {
-          $reopenedPid = Start-ManagedEdge $script:ActiveExamUrl $true
-          Register-ManagedEdgeProcessBinding $reopenedPid $script:ActiveSessionId | Out-Null
-          Write-AgentLog "Managed Edge was reopened after an unapproved exit attempt. EdgePID=$reopenedPid"
-        } catch {
-          Write-AgentLog "Could not restore Edge after an unapproved exit attempt: $($_.Exception.Message)"
-          Start-Sleep -Seconds 2
-        }
-      }
-    }
-    if ($asyncContext.IsCompleted) {
-      try {
-        $context = $script:Listener.EndGetContext($asyncContext)
-        Handle-LocalRequest $context
-      } catch { Write-AgentLog "Local status error: $($_.Exception.Message)" }
-      $asyncContext = $script:Listener.BeginGetContext($null,$null)
-    }
-    if (([DateTimeOffset]::UtcNow - $script:LastHeartbeat).TotalSeconds -ge 15) {
-      try {
-        Retry-PendingRelease
-        if (-not $script:AckKeyRegistered -and (Test-Path -LiteralPath (Join-Path $env:ProgramData 'ExamGuard\DeviceIdentity\ack-public.pem'))) {
-          try { Register-DeviceAcknowledgementKey } catch { Write-AgentLog "Acknowledgement key registration retry failed: $($_.Exception.Message)" }
-        }
-        $agentState = if ($script:ActiveSessionId) { 'active' } else { 'idle' }
-        $reply = Invoke-AgentApi '/agent/heartbeat' $script:DeviceToken @{ agentState=$agentState; sessionId=$script:ActiveSessionId }
-        $script:LastHeartbeat = [DateTimeOffset]::UtcNow
-        if ($reply.command -eq 'start') {
-          Start-KioskSession $reply
-        } elseif ($reply.command -eq 'release' -and $reply.session) {
-          if ($script:ActiveSessionId) {
-            Release-ActiveSession ([string]$reply.session.reason)
-          } elseif (-not (Send-ReleaseAck ([string]$reply.session.id) ([string]$reply.session.reason))) {
-            Save-PendingRelease ([string]$reply.session.id) ([string]$reply.session.reason)
-          }
-        }
-      } catch {
-        Write-AgentLog "Heartbeat/command error: $($_.Exception.Message)"
-        $script:LastHeartbeat = [DateTimeOffset]::UtcNow
-      }
-    }
-    Start-Sleep -Milliseconds 250
-  }
-} catch {
-  Write-AgentLog "Agent stopped: $($_.Exception.Message)"
-  throw
-} finally {
-  if ($script:Listener -and $script:Listener.IsListening) {
-    $script:Listener.Stop()
-    $script:Listener.Close()
-  }
-}
-) { continue }
+      if ($passcode.Length -ne 6 -or $passcode -notmatch '^\d{6}') { continue }
       try {
         $reply = Invoke-AgentApi '/agent/verify-exit-passcode' $script:DeviceToken @{
           sessionId=$script:ActiveSessionId; passcode=$passcode
@@ -812,6 +653,20 @@ try {
   while ($true) {
     if ($script:ActiveSessionId -and $script:ActiveStopwatch -and $script:ActiveStopwatch.ElapsedMilliseconds -ge $script:ActiveRemainingMs) {
       Release-ActiveSession 'local_monotonic_lease_expired'
+    }
+    if ($script:ActiveSessionId -and $script:ActiveExamUrl -and @(Get-ManagedKioskEdgeProcesses).Count -eq 0) {
+      if (Request-KioskExitAuthorization) {
+        Release-ActiveSession 'platform_admin_exit_passcode'
+      } else {
+        try {
+          $reopenedPid = Start-ManagedEdge $script:ActiveExamUrl $true
+          Register-ManagedEdgeProcessBinding $reopenedPid $script:ActiveSessionId | Out-Null
+          Write-AgentLog "Managed Edge was reopened after an unapproved exit attempt. EdgePID=$reopenedPid"
+        } catch {
+          Write-AgentLog "Could not restore Edge after an unapproved exit attempt: $($_.Exception.Message)"
+          Start-Sleep -Seconds 2
+        }
+      }
     }
     if ($asyncContext.IsCompleted) {
       try {
