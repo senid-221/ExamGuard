@@ -10,11 +10,11 @@ public sealed class WindowsKioskCapabilityProbeTests
         Assert.Throws<ArgumentNullException>(() => new WindowsKioskCapabilityProbe(null!));
 
     [Fact]
-    public void RefusesToProbeOutsideWindows()
+    public async Task RefusesToProbeOutsideWindows()
     {
         if (OperatingSystem.IsWindows()) return;
         var probe = new WindowsKioskCapabilityProbe(new FakeRunner());
-        Assert.ThrowsAsync<PlatformNotSupportedException>(() =>
+        await Assert.ThrowsAsync<PlatformNotSupportedException>(() =>
             probe.ProbeAsync(cancellationToken: CancellationToken.None));
     }
 
