@@ -112,11 +112,15 @@ public sealed class RecoveryLockdownActivationIntentStore : IRecoveryLockdownAct
             auth.BaselineSha256, auth.KeyId, envelopeHash, auth.IssuedAtUtc, auth.DeadlineUtc,
             lease.DeadlineUtc, recordedAtUtc.ToUniversalTime());
         Validate(intent);
-        if (baseline.TransactionId != intent.TransactionId || baseline.DeviceId != intent.DeviceId ||
+        if (auth.PolicyId != evidence.Policy.PolicyId || auth.PolicySha256 != evidence.Policy.Sha256 ||
+            lease.TransactionId != intent.TransactionId || lease.DeviceId != intent.DeviceId ||
+            lease.SessionId != intent.SessionId || lease.AttemptId != intent.AttemptId ||
+            lease.BaselineSha256 != intent.BaselineSha256 ||
+            baseline.TransactionId != intent.TransactionId || baseline.DeviceId != intent.DeviceId ||
             baseline.SessionId != intent.SessionId || baseline.AttemptId != intent.AttemptId ||
             baseline.BaselineSha256 != intent.BaselineSha256 ||
             auth.DeadlineUtc > lease.DeadlineUtc)
-            throw new InvalidDataException("Verified activation evidence is not consistently bound to one transaction, device, session, attempt, baseline, and lease.");
+            throw new InvalidDataException("Verified activation evidence is not consistently bound to one transaction, device, session, attempt, policy, baseline, and lease.");
         return intent;
     }
 
