@@ -13,12 +13,14 @@ export function LocalFaceMatch({ accessToken, attemptId, onReviewPending, onAppr
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
   const [reference, setReference] = useState<HTMLImageElement | null>(null);
+  const [cameraReady, setCameraReady] = useState(false);
 
   useEffect(() => {
     let stopped = false;
     let stream: MediaStream | null = null;
     async function setup() {
       let stage = 'Connecting to the SDMS identity service';
+      setCameraReady(false);
       try {
         setStatus('Loading your registered SDMS photo…');
         const response = await fetch(`${API}/api/identity/my-reference-photo`, {
@@ -77,9 +79,21 @@ export function LocalFaceMatch({ accessToken, attemptId, onReviewPending, onAppr
         if (!videoRef.current) throw new Error('Camera preview unavailable.');
         videoRef.current.srcObject = stream;
         await videoRef.current.play();
-        setStatus('Ready. Center your face and select Verify identity.');
+        if (videoRef.current.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
+          await new Promise<void>((resolve, reject) => {
+            const video = videoRef.current;
+            if (!video) return reject(new Error('Camera preview unavailable.'));
+            const timeout = window.setTimeout(() => reject(new Error('Camera preview did not become ready. Check camera permission and try again.')), 10000);
+            video.addEventListener('loadeddata', () => { window.clearTimeout(timeout); resolve(); }, { once: true });
+            video.addEventListener('error', () => { window.clearTimeout(timeout); reject(new Error('The camera could not provide a live video frame.')); }, { once: true });
+          });
+        }
+        if (stopped) return;
+        setCameraReady(true);
+        setStatus('Camera ready. Center your face and select Verify identity.');
       } catch (error) {
         if (!stopped) {
+          setCameraReady(false);
           onReviewPending(false);
           const message = error instanceof Error ? error.message : 'Unknown browser error.';
           setStatus(`${stage}: ${message}`);
@@ -89,6 +103,7 @@ export function LocalFaceMatch({ accessToken, attemptId, onReviewPending, onAppr
     void setup();
     return () => {
       stopped = true;
+      setCameraReady(false);
       stream?.getTracks().forEach(track => track.stop());
       if (videoRef.current) videoRef.current.srcObject = null;
       if (reviewPollRef.current !== null) window.clearInterval(reviewPollRef.current);
@@ -96,7 +111,7 @@ export function LocalFaceMatch({ accessToken, attemptId, onReviewPending, onAppr
   }, [accessToken, attemptId, onApproved, onReviewPending]);
 
   async function verify() {
-    if (!reference || !videoRef.current || busy || result) return;
+    if (!reference || !cameraReady || !videoRef.current || videoRef.current.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || busy || result) return;
     setBusy(true);
     setStatus('Comparing locally on this device…');
     let outcome: Result = 'model_error';
@@ -170,7 +185,7 @@ export function LocalFaceMatch({ accessToken, attemptId, onReviewPending, onAppr
       <strong>SDMS identity check</strong>
       <p>{status}</p>
       <small>Reference photo and camera frames are compared in this browser. No camera image or face descriptor is uploaded. Only the result category is sent for teacher review.</small>
-      <button className="primary" onClick={() => void verify()} disabled={busy || !reference || Boolean(result)}>
+      <button className="primary" onClick={() => void verify()} disabled={busy || !reference || !cameraReady || Boolean(result)}>
         {busy ? 'Checking…' : result ? 'Sent for teacher review' : 'Verify identity'}
       </button>
     </div>
