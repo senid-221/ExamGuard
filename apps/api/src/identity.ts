@@ -16,8 +16,12 @@ const decisionBody = z.object({
 });
 
 function decryptPhoto(row: any): Buffer {
-  const key = process.env.IDENTITY_ENCRYPTION_KEY;
-  if (!key || !/^[a-fA-F0-9]{64}$/.test(key)) throw new Error('IDENTITY_ENCRYPTION_KEY is not configured.');
+  // Match the write path: Hostinger environment values may contain copied
+  // whitespace/newlines, so normalize before validating and deriving the key.
+  const key = typeof process.env.IDENTITY_ENCRYPTION_KEY === 'string'
+    ? process.env.IDENTITY_ENCRYPTION_KEY.trim()
+    : '';
+  if (!/^[a-fA-F0-9]{64}$/.test(key)) throw new Error('IDENTITY_ENCRYPTION_KEY is not configured.');
   const decipher = createDecipheriv('aes-256-gcm', Buffer.from(key, 'hex'), row.iv);
   decipher.setAuthTag(row.auth_tag);
   return Buffer.concat([decipher.update(row.encrypted_photo), decipher.final()]);
