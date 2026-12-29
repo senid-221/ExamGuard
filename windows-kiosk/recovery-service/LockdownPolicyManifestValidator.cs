@@ -28,7 +28,7 @@ public static class LockdownPolicyManifestValidator
     };
 
     public static VerifiedLockdownPolicyManifest Validate(
-        ReadOnlySpan<byte> manifestBytes,
+        ReadOnlyMemory<byte> manifestBytes,
         string expectedPolicyId,
         string expectedSha256)
     {
@@ -38,7 +38,7 @@ public static class LockdownPolicyManifestValidator
             !IsSha256(expectedSha256))
             throw new InvalidDataException("Locally pinned policy identity or digest is invalid.");
 
-        var actualDigest = Convert.ToHexString(SHA256.HashData(manifestBytes)).ToLowerInvariant();
+        var actualDigest = Convert.ToHexString(SHA256.HashData(manifestBytes.Span)).ToLowerInvariant();
         var expectedBytes = Convert.FromHexString(expectedSha256);
         var actualBytes = Convert.FromHexString(actualDigest);
         if (!CryptographicOperations.FixedTimeEquals(actualBytes, expectedBytes))
