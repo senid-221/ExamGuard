@@ -128,7 +128,7 @@ export function KioskManagementPanel({ accessToken }: { accessToken: string }) {
   }, [institutionId, accessToken]);
 
   async function saveExitPasscode() {
-    if (!institutionId || !/^\\d{6}$/.test(passcode)) {
+    if (!institutionId || !/^\d{6}$/.test(passcode)) {
       setError('Passcode igomba kuba imibare 6.');
       return;
     }
