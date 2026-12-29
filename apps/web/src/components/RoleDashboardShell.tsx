@@ -52,7 +52,6 @@ export function RoleDashboardShell({
           </button>
         </div>
         <nav className="tg-nav-scroll">
-          <div className="tg-nav-group-label">WORKSPACE</div>
           {navigation.map(item => {
             const Icon = item.icon;
             const active = activeItem === item.id;
