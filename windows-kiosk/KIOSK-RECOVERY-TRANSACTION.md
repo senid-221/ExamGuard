@@ -106,7 +106,7 @@ The browser and interactive agent may request actions, but must not be able to d
 - Keyboard Filter may affect other standard accounts. A dedicated student account and measured impact on every other standard account are mandatory.
 - Pro and Pro Education are limited tier: Assigned Access/Edge only. Clearly disclose unsupported shortcut suppression.
 - Windows 10 22H2 standard servicing ended on 2025-10-14; require documented applicable ESU coverage or reject. LTSC requires checking its exact product lifecycle.
-- Windows Home is rejected for managed ExamGuard kiosk.
+- Windows Home may use the limited Edge-process kiosk tier only. It must not be represented as Assigned Access or full operating-system lockdown; policy adapters requiring unsupported Windows features must be skipped and the exam's required security tier must be rejected if unavailable.
 - Shell Launcher is not a substitute for Keyboard Filter and is not part of this transaction until separately evaluated.
 
 ## Emergency release
