@@ -5,32 +5,44 @@ public sealed record RecoveryLockdownIntentPersistenceResult(
     bool IntentPersisted);
 
 /// <summary>
-/// Persists the immutable authorization intent only after a fresh plan-only
-/// assessment passes. This is the final durable preparation step; it does not
-/// dispatch policy adapters, enable optional features, advance the recovery
-/// journal, or reboot Windows.
+/// Re-verifies the signed manifest, authorization, protected baseline, accepted
+/// lease and live Windows capabilities immediately before persisting immutable
+/// intent. It does not dispatch policy adapters, enable optional features,
+/// advance the recovery journal, or reboot Windows.
 /// </summary>
 public sealed class RecoveryLockdownIntentPersistenceCoordinator
 {
+    private readonly IRecoveryLockdownActivationAssessor _assessor;
     private readonly IRecoveryLockdownActivationIntentStore _intentStore;
 
     public RecoveryLockdownIntentPersistenceCoordinator(
+        IRecoveryLockdownActivationAssessor assessor,
         IRecoveryLockdownActivationIntentStore intentStore)
     {
+        _assessor = assessor ?? throw new ArgumentNullException(nameof(assessor));
         _intentStore = intentStore ?? throw new ArgumentNullException(nameof(intentStore));
     }
 
     public async Task<RecoveryLockdownIntentPersistenceResult> PersistAsync(
-        RecoveryLockdownActivationAssessment assessment,
+        ReadOnlyMemory<byte> manifestBytes,
+        string locallyPinnedPolicyId,
+        string locallyPinnedPolicySha256,
         string signedAuthorizationEnvelope,
+        string expectedDeviceId,
+        string expectedSessionId,
         DateTimeOffset nowUtc,
+        bool? windows10SecurityUpdatesConfirmed = null,
         CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(assessment);
         cancellationToken.ThrowIfCancellationRequested();
 
-        // Re-evaluate using the supplied fresh capability facts and current time;
-        // never trust a previously serialized or stale positive decision.
+        // Do not accept caller-constructed evidence. Re-run cryptographic,
+        // durable-lease, baseline and live capability checks at persistence time.
+        var assessment = await _assessor.AssessAsync(
+            manifestBytes, locallyPinnedPolicyId, locallyPinnedPolicySha256,
+            signedAuthorizationEnvelope, expectedDeviceId, expectedSessionId,
+            nowUtc, windows10SecurityUpdatesConfirmed, cancellationToken);
+
         var plan = RecoveryLockdownActivationPlan.Build(
             assessment.Evidence, assessment.Capabilities.Facts, nowUtc);
 
