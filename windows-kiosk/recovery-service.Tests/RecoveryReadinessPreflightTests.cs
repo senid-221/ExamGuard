@@ -115,7 +115,7 @@ public sealed class RecoveryReadinessPreflightTests
         Assert.False(result.CanBeginLockdown);
         Assert.False(result.CanBeginEdgeProcessKiosk);
         Assert.Contains(result.BlockingReasons, reason => reason.Contains("servicing coverage", StringComparison.Ordinal));
-        Assert.Contains(result.EdgeProcessBlockingReasons, reason => reason.Contains("security-update coverage", StringComparison.Ordinal));
+        Assert.Contains(result.EdgeProcessBlockingReasons, reason => reason.Contains("servicing coverage", StringComparison.Ordinal));
     }
 
     [Theory]
