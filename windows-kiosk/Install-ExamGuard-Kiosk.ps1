@@ -17,6 +17,34 @@ if ([string]::IsNullOrWhiteSpace($WebOrigin)) {
   $WebOrigin = Read-Host 'Enter the HTTPS ExamGuard web application URL'
 }
 if ($WebOrigin -notmatch '^https://[^\s]+$') { throw 'A valid HTTPS web application URL is required.' }
+# Edge grants camera access without prompting only to this exact HTTPS origin.
+# URL paths are intentionally removed because browser permissions are origin-scoped.
+$webUri = [Uri]$WebOrigin
+$cameraOrigin = $webUri.GetLeftPart([UriPartial]::Authority).TrimEnd('/')
+if ($webUri.Scheme -ne 'https' -or [string]::IsNullOrWhiteSpace($webUri.Host)) {
+  throw 'The ExamGuard camera origin must be a valid HTTPS origin.'
+}
+$edgePolicyPath = 'HKLM:\SOFTWARE\Policies\Microsoft\Edge\VideoCaptureAllowedUrls'
+if (-not (Test-Path -LiteralPath $edgePolicyPath)) {
+  New-Item -Path $edgePolicyPath -Force | Out-Null
+}
+$cameraPolicy = Get-ItemProperty -LiteralPath $edgePolicyPath
+$cameraOriginExists = $false
+$usedCameraSlots = @()
+foreach ($property in $cameraPolicy.PSObject.Properties) {
+  if ($property.Name -match '^\d+$') {
+    $usedCameraSlots += [int]$property.Name
+    if ([string]::Equals([string]$property.Value, $cameraOrigin, [StringComparison]::OrdinalIgnoreCase)) {
+      $cameraOriginExists = $true
+    }
+  }
+}
+if (-not $cameraOriginExists) {
+  $cameraSlot = 1
+  while ($usedCameraSlots -contains $cameraSlot) { $cameraSlot++ }
+  New-ItemProperty -LiteralPath $edgePolicyPath -Name ([string]$cameraSlot) -PropertyType String -Value $cameraOrigin -Force | Out-Null
+}
+Write-Host "Microsoft Edge camera auto-allow is scoped to: $cameraOrigin" -ForegroundColor Cyan
 if ([string]::IsNullOrWhiteSpace($EnrollmentToken)) {
   $secureToken = Read-Host 'Paste the one-time device enrollment token (input is hidden)' -AsSecureString
   $tokenPointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secureToken)
