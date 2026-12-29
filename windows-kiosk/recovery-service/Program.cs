@@ -36,6 +36,8 @@ builder.Services.AddSingleton<IRecoveryCommandDispatcher, RecoveryCommandDispatc
 builder.Services.AddSingleton<IReadOnlyCommandRunner, WindowsPowerShellCommandRunner>();
 builder.Services.AddSingleton<WindowsKioskCapabilityProbe>();
 builder.Services.AddSingleton<RecoveryLockdownActivationAssessmentCoordinator>();
+builder.Services.AddSingleton<IRecoveryLockdownActivationAssessor>(services =>
+    services.GetRequiredService<RecoveryLockdownActivationAssessmentCoordinator>());
 builder.Services.AddSingleton<IRecoveryLockdownActivationIntentStore, RecoveryLockdownActivationIntentStore>();
 builder.Services.AddSingleton<RecoveryLockdownIntentPersistenceCoordinator>();
 builder.Services.AddSingleton<IManagedEdgeReleaseGate, VerifiedManagedEdgeReleaseGate>();
