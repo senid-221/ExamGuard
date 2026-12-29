@@ -30,7 +30,7 @@ public sealed class WindowsKioskCapabilityProbe
         try {
           # Provider registration is the capability signal. Do not require an
           # MDM_AssignedAccess instance: it may not exist before policy setup.
-          $assignedClass = Get-CimClass -Namespace 'root\\cimv2\\mdm\\dmmap' -ClassName 'MDM_AssignedAccess' -ErrorAction Stop
+          $assignedClass = Get-CimClass -Namespace 'root\cimv2\mdm\dmmap' -ClassName 'MDM_AssignedAccess' -ErrorAction Stop
           $assignedAccessAvailable = ($null -ne $assignedClass -and $assignedClass.CimClassName -eq 'MDM_AssignedAccess')
         } catch { $assignedAccessAvailable = $false }
 
@@ -38,9 +38,9 @@ public sealed class WindowsKioskCapabilityProbe
         try {
           $feature = Get-WindowsOptionalFeature -Online -FeatureName 'Client-KeyboardFilter' -ErrorAction Stop
           $classes = @(
-            Get-CimClass -Namespace 'root\\standardcimv2\\embedded' -ClassName 'WEKF_PredefinedKey' -ErrorAction Stop
-            Get-CimClass -Namespace 'root\\standardcimv2\\embedded' -ClassName 'WEKF_CustomKey' -ErrorAction Stop
-            Get-CimClass -Namespace 'root\\standardcimv2\\embedded' -ClassName 'WEKF_Scancode' -ErrorAction Stop
+            Get-CimClass -Namespace 'root\standardcimv2\embedded' -ClassName 'WEKF_PredefinedKey' -ErrorAction Stop
+            Get-CimClass -Namespace 'root\standardcimv2\embedded' -ClassName 'WEKF_CustomKey' -ErrorAction Stop
+            Get-CimClass -Namespace 'root\standardcimv2\embedded' -ClassName 'WEKF_Scancode' -ErrorAction Stop
           )
           $keyboardFilterAvailable = ([string]$feature.State -eq 'Enabled' -and $classes.Count -eq 3)
         } catch { $keyboardFilterAvailable = $false }
@@ -68,7 +68,7 @@ public sealed class WindowsKioskCapabilityProbe
 
         cancellationToken.ThrowIfCancellationRequested();
 
-        using var key = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion");
+        using var key = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion");
         if (key is null)
             throw new InvalidDataException("Windows edition metadata could not be read.");
 
