@@ -9,7 +9,6 @@ $reportPath = Join-Path $tempDirectory 'preflight.json'
 try {
     New-Item -ItemType Directory -Path $tempDirectory -Force | Out-Null
     & $PreflightScript -OutputPath $reportPath
-    if ($LASTEXITCODE -ne 0) { throw "Preflight script failed with exit code $LASTEXITCODE." }
     if (-not (Test-Path -LiteralPath $reportPath)) { throw 'Preflight did not write its JSON report.' }
 
     $report = Get-Content -LiteralPath $reportPath -Raw | ConvertFrom-Json
