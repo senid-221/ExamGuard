@@ -5,7 +5,7 @@ CREATE TABLE IF NOT EXISTS public.kiosk_exit_passcodes (
   institution_id uuid PRIMARY KEY REFERENCES public.institutions(id) ON DELETE CASCADE,
   salt bytea NOT NULL CHECK (octet_length(salt)=32),
   passcode_hash bytea NOT NULL CHECK (octet_length(passcode_hash)=64),
-  updated_by uuid NOT NULL REFERENCES public.users(id) ON DELETE RESTRICT,
+  updated_by uuid NOT NULL,
   updated_at timestamptz NOT NULL DEFAULT now(),
   revoked_at timestamptz
 );
