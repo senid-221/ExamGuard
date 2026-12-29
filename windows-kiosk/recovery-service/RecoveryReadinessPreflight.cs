@@ -10,7 +10,9 @@ public sealed record RecoveryReadinessFacts(
     bool BaselineVerified,
     bool? Windows10SecurityUpdatesConfirmed,
     bool EdgeAvailable = false,
-    bool EdgeProcessRecoveryVerified = false);
+    bool EdgeProcessRecoveryVerified = false,
+    bool KeyboardFilterFeatureAvailable = false,
+    bool KeyboardFilterFeatureEnabled = false);
 
 public sealed record RecoveryReadinessAssessment(
     bool CanBeginLockdown,
