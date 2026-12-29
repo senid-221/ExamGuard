@@ -30,7 +30,9 @@ identityRouter.get('/my-reference-photo', requireAuth, requireRoles('student'), 
       'SELECT encrypted_photo, iv, auth_tag, mime_type FROM student_identity_photos WHERE student_id=$1 AND institution_id=$2',
       [req.user!.id, req.user!.institutionId]
     ));
-    if (!result.rowCount) return res.status(404).json({ error: 'REFERENCE_PHOTO_NOT_FOUND' });
+    if (!result.rowCount) return res.status(404).json({ error: 'REFERENCE_PHOTO_NOT_FOUND', message: 'No SDMS reference photo is registered for this student. Ask the school IT Teacher to add or update the student photo before the exam.' });
+    const key = process.env.IDENTITY_ENCRYPTION_KEY;
+    if (!key || !/^[a-fA-F0-9]{64}$/.test(key)) return res.status(503).json({ error: 'IDENTITY_PHOTO_SERVICE_NOT_CONFIGURED', message: 'The school identity-photo service is not configured. Contact the platform administrator.' });
     const photo = decryptPhoto(result.rows[0]);
     res.setHeader('Cache-Control', 'no-store, private');
     res.setHeader('Pragma', 'no-cache');
@@ -78,7 +80,7 @@ identityRouter.get('/match-reviews/attempt/:attemptId', requireAuth, requireRole
   } catch (error) { next(error); }
 });
 
-identityRouter.get('/match-reviews', requireAuth, requireRoles('it_teacher','teacher','institution_admin'), async (req, res, next) => {
+identityRouter.get('/match-reviews', requireAuth, requireRoles('teacher'), async (req, res, next) => {
   try {
     const result = await withTenant(req.user!.institutionId!, client => client.query(
       `SELECT r.id,r.match_result,r.status,r.teacher_note,r.created_at,r.reviewed_at,
@@ -96,7 +98,7 @@ identityRouter.get('/match-reviews', requireAuth, requireRoles('it_teacher','tea
   } catch (error) { next(error); }
 });
 
-identityRouter.get('/match-reviews/:reviewId/reference-photo', requireAuth, requireRoles('it_teacher','teacher','institution_admin'), async (req, res, next) => {
+identityRouter.get('/match-reviews/:reviewId/reference-photo', requireAuth, requireRoles('teacher'), async (req, res, next) => {
   try {
     const id = uuid.safeParse(req.params.reviewId);
     if (!id.success) return res.status(400).json({ error: 'INVALID_REVIEW_ID' });
@@ -123,7 +125,7 @@ identityRouter.get('/match-reviews/:reviewId/reference-photo', requireAuth, requ
     res.send(photo);
   } catch (error) { next(error); }
 });
-identityRouter.patch('/match-reviews/:reviewId', requireAuth, requireRoles('it_teacher','teacher','institution_admin'), async (req, res, next) => {
+identityRouter.patch('/match-reviews/:reviewId', requireAuth, requireRoles('teacher'), async (req, res, next) => {
   try {
     const id = uuid.safeParse(req.params.reviewId);
     const body = decisionBody.safeParse(req.body);
