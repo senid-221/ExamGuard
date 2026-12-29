@@ -11,7 +11,7 @@ public sealed record RecoveryLockdownActivationAssessment(
 /// only: it never invokes policy adapters, advances the recovery journal,
 /// enables optional features, or reboots the device.
 /// </summary>
-public sealed class RecoveryLockdownActivationAssessmentCoordinator
+public sealed class RecoveryLockdownActivationAssessmentCoordinator : IRecoveryLockdownActivationAssessor
 {
     private readonly RecoveryLockdownEvidenceCoordinator _evidenceCoordinator;
     private readonly WindowsKioskCapabilityProbe _capabilityProbe;
