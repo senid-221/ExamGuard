@@ -9,12 +9,18 @@ public sealed class RecoveryLockdownIntentPersistenceCoordinatorTests
     private static readonly DateTimeOffset Now = new(2026, 12, 29, 10, 0, 0, TimeSpan.Zero);
 
     [Fact]
-    public async Task PersistsIntentOnlyAfterFreshPlanOnlyAssessmentPasses()
+    public async Task PersistsIntentOnlyAfterTrustedFreshAssessmentPasses()
     {
+        var assessment = Assessment();
+        var assessor = new FakeAssessor(assessment);
         var store = new FakeIntentStore();
-        var coordinator = new RecoveryLockdownIntentPersistenceCoordinator(store);
-        var result = await coordinator.PersistAsync(Assessment(), "signed-envelope", Now);
+        var coordinator = new RecoveryLockdownIntentPersistenceCoordinator(assessor, store);
 
+        var result = await coordinator.PersistAsync(
+            Array.Empty<byte>(), "policy", new string('b', 64), "signed-envelope",
+            assessment.Evidence.Baseline.DeviceId, assessment.Evidence.Baseline.SessionId, Now);
+
+        Assert.Equal(1, assessor.Calls);
         Assert.True(result.IntentPersisted);
         Assert.Equal("PlanOnly", result.Plan.Status);
         Assert.False(result.Plan.ExecutionEnabled);
@@ -22,12 +28,18 @@ public sealed class RecoveryLockdownIntentPersistenceCoordinatorTests
     }
 
     [Fact]
-    public async Task DoesNotPersistWhenLeaseHasExpiredSinceAssessment()
+    public async Task DoesNotPersistWhenLeaseHasExpiredAtReverificationTime()
     {
+        var assessment = Assessment();
+        var assessor = new FakeAssessor(assessment);
         var store = new FakeIntentStore();
-        var coordinator = new RecoveryLockdownIntentPersistenceCoordinator(store);
-        var result = await coordinator.PersistAsync(Assessment(), "signed-envelope", Now.AddMinutes(11));
+        var coordinator = new RecoveryLockdownIntentPersistenceCoordinator(assessor, store);
 
+        var result = await coordinator.PersistAsync(
+            Array.Empty<byte>(), "policy", new string('b', 64), "signed-envelope",
+            assessment.Evidence.Baseline.DeviceId, assessment.Evidence.Baseline.SessionId, Now.AddMinutes(11));
+
+        Assert.Equal(1, assessor.Calls);
         Assert.False(result.IntentPersisted);
         Assert.Equal("Blocked", result.Plan.Status);
         Assert.Null(store.Created);
@@ -35,22 +47,25 @@ public sealed class RecoveryLockdownIntentPersistenceCoordinatorTests
     }
 
     [Fact]
-    public async Task DoesNotPersistWhenAssessmentHasNoEnforcementComponent()
+    public async Task DoesNotPersistWhenPolicyHasNoEnforcementComponent()
     {
-        var store = new FakeIntentStore();
-        var coordinator = new RecoveryLockdownIntentPersistenceCoordinator(store);
-        var assessment = Assessment();
-        var evidence = assessment.Evidence with
+        var original = Assessment();
+        var evidence = original.Evidence with
         {
-            Policy = assessment.Evidence.Policy with
+            Policy = original.Evidence.Policy with
             {
                 AssignedAccessEnabled = false,
                 AssignedAccessMode = "None",
                 KeyboardFilterEnabled = false
             }
         };
+        var assessor = new FakeAssessor(original with { Evidence = evidence });
+        var store = new FakeIntentStore();
+        var coordinator = new RecoveryLockdownIntentPersistenceCoordinator(assessor, store);
+
         var result = await coordinator.PersistAsync(
-            assessment with { Evidence = evidence }, "signed-envelope", Now);
+            Array.Empty<byte>(), "policy", new string('b', 64), "signed-envelope",
+            evidence.Baseline.DeviceId, evidence.Baseline.SessionId, Now);
 
         Assert.False(result.IntentPersisted);
         Assert.Equal("Blocked", result.Plan.Status);
@@ -83,6 +98,28 @@ public sealed class RecoveryLockdownIntentPersistenceCoordinatorTests
             Array.Empty<string>());
         var decision = RecoveryLockdownActivationPreflight.Evaluate(evidence, facts, Now);
         return new RecoveryLockdownActivationAssessment(evidence, capabilities, decision);
+    }
+
+    private sealed class FakeAssessor(RecoveryLockdownActivationAssessment assessment)
+        : IRecoveryLockdownActivationAssessor
+    {
+        public int Calls { get; private set; }
+
+        public Task<RecoveryLockdownActivationAssessment> AssessAsync(
+            ReadOnlyMemory<byte> manifestBytes,
+            string locallyPinnedPolicyId,
+            string locallyPinnedPolicySha256,
+            string signedAuthorizationEnvelope,
+            string expectedDeviceId,
+            string expectedSessionId,
+            DateTimeOffset nowUtc,
+            bool? windows10SecurityUpdatesConfirmed = null,
+            CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            Calls++;
+            return Task.FromResult(assessment);
+        }
     }
 
     private sealed class FakeIntentStore : IRecoveryLockdownActivationIntentStore
