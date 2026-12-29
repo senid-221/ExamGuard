@@ -40,6 +40,7 @@ public sealed class WindowsReadOnlyRecoveryBaselineCaptureTests
     [InlineData("""{"assignedAccess":{"wasConfigured":true,"profileXml":null},"keyboardFilter":{"featureEnabled":false,"rules":[],"settings":{"DisableKeyboardFilterForAdministrators":"true","ForceOffAccessibility":"false","BreakoutKeyScanCode":"91"}}}""")]
     [InlineData("""{"assignedAccess":{"wasConfigured":false,"profileXml":"unexpected"},"keyboardFilter":{"featureEnabled":false,"rules":[]}}""")]
     [InlineData("""{"assignedAccess":{"wasConfigured":false,"profileXml":null},"keyboardFilter":{"featureEnabled":false,"rules":[{"key":"x","action":"Enabled","originalValue":null}]}}""")]
+    [InlineData("""{"assignedAccess":{"wasConfigured":false,"profileXml":null},"keyboardFilter":{"featureEnabled":false,"rules":[]}}""")]
     [InlineData("""{"assignedAccess":{"wasConfigured":false,"profileXml":null},"keyboardFilter":{"featureEnabled":false,"rules":[],"settings":{"DisableKeyboardFilterForAdministrators":"false","ForceOffAccessibility":"false"}}}""")]
     public void ParseAndValidate_RejectsIncompleteOrMalformedCandidate(string json)
     {
