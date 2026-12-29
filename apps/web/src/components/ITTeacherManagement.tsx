@@ -405,8 +405,8 @@ export function ITTeacherManagement({
       return;
     }
     if (f.size === 0 || f.size > 20_000_000) {
-      setPhoto('');
-      setConsent(false);
+      target === 'new' ? setNewStudentPhoto('') : setUpdateStudentPhoto('');
+      target === 'new' ? setNewStudentConsent(false) : setUpdateStudentConsent(false);
       setError('Choose a valid photo smaller than 20 MB.');
       return;
     }
@@ -491,7 +491,7 @@ export function ITTeacherManagement({
       notify('Photo saved', 'success');
       setUpdateStudentPhoto('');
       setUpdateStudentConsent(false);
-      const d = await api('/students?classId= + encodeURIComponent(chosen!.id));
+      const d = await api('/students?classId=' + encodeURIComponent(chosen!.id));
       setStudents(d.students || []);
       const detail = await api('/students/' + selected.id);
       setSelected(detail.student);
