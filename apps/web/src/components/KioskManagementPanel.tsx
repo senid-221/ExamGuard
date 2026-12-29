@@ -40,7 +40,8 @@ const editions = [
   { edition: 'Windows 11 Education / Enterprise', support: 'Keyboard Filter edition support; not configured by current installer', level: 'Requires pilot' },
   { edition: 'Windows 10 Pro / Pro Education', support: 'Edge-process kiosk only; verify ESU / LTSC lifecycle', level: 'Legacy review' },
   { edition: 'Windows 10 Education / Enterprise', support: 'Keyboard Filter edition support; verify ESU / LTSC lifecycle', level: 'Legacy review' },
-  { edition: 'Windows Home', support: 'Not supported by current installer', level: 'Unsupported' }
+  { edition: 'Windows Home', support: 'Limited Edge-process kiosk only; no system-wide shortcut filtering', level: 'Limited' },
+  { edition: 'Windows IoT Enterprise', support: 'Keyboard Filter edition support; exact OS build and recovery pilot required', level: 'Requires pilot' }
 ];
 
 async function api(path: string, token: string, body?: unknown) {
