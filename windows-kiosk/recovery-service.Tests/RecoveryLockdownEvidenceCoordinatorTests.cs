@@ -17,7 +17,7 @@ public sealed class RecoveryLockdownEvidenceCoordinatorTests : IDisposable
     private readonly string _baselineSha;
     private readonly DateTimeOffset _now = new(2026, 12, 29, 10, 0, 0, TimeSpan.Zero);
     private const string PolicyId = "ExamGuard.KeyboardFilter.v1";
-    private const string PolicySha = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    private string PolicySha => Convert.ToHexString(SHA256.HashData(PolicyBytes().Span)).ToLowerInvariant();
 
     public RecoveryLockdownEvidenceCoordinatorTests()
     {
