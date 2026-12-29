@@ -101,13 +101,15 @@ public sealed class RecoveryReadinessPreflightTests
     }
 
     [Theory]
-    [InlineData(null)]
-    [InlineData(false)]
-    public void BlocksWindows10TwentyTwoH2WhenSecurityUpdateCoverageIsNotConfirmed(bool? confirmed)
+    [InlineData(19044, null)]
+    [InlineData(19044, false)]
+    [InlineData(19045, null)]
+    [InlineData(19045, false)]
+    public void BlocksWindows10BuildsWhenServicingCoverageIsNotConfirmed(int build, bool? confirmed)
     {
         var result = RecoveryReadinessPreflight.Evaluate(ReadyFacts() with
         {
-            BuildNumber = 19045,
+            BuildNumber = build,
             Windows10SecurityUpdatesConfirmed = confirmed
         });
 
@@ -118,11 +120,14 @@ public sealed class RecoveryReadinessPreflightTests
     }
 
     [Fact]
-    public void AllowsWindows10TwentyTwoH2OnlyWhenServicingCoverageIsConfirmed()
+    [Theory]
+    [InlineData(19044)]
+    [InlineData(19045)]
+    public void AllowsWindows10BuildsOnlyWhenServicingCoverageIsConfirmed(int build)
     {
         var result = RecoveryReadinessPreflight.Evaluate(ReadyFacts() with
         {
-            BuildNumber = 19045,
+            BuildNumber = build,
             Windows10SecurityUpdatesConfirmed = true
         });
 
