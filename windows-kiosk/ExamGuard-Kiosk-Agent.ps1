@@ -529,7 +529,7 @@ function Request-KioskExitAuthorization {
       $passcodeBox.Clear()
       $form.Dispose()
       if ($dialogResult -ne [Windows.Forms.DialogResult]::OK) { return $false }
-      if ($passcode -notmatch '^\d{6}
+      if ($passcode -notmatch '^\d{6}' + '
   $bytes = [Text.Encoding]::UTF8.GetBytes($Json)
   $Response.StatusCode = $StatusCode
   $Response.ContentType = 'application/json; charset=utf-8'
