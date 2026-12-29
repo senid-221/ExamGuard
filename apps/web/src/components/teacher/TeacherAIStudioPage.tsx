@@ -235,9 +235,10 @@ export function TeacherAIStudioPage({
       buffer += decoder.decode();
       if (buffer.trim()) handleEvent(buffer);
       if (streamError) throw new Error(streamError);
-      if (!examBase || convertedQuestions.length === 0) throw new Error('No questions were converted from this document.');
+      const completedBase = examBase as ExamDraft | null;
+      if (!completedBase || convertedQuestions.length === 0) throw new Error('No questions were converted from this document.');
 
-      const completedExam: ExamDraft = { ...examBase, questions: convertedQuestions };
+      const completedExam: ExamDraft = { ...completedBase, questions: convertedQuestions };
       setResultExam(completedExam);
       if (importOnly) onOpenInBuilder(completedExam);
 
