@@ -505,13 +505,13 @@ function Request-KioskExitAuthorization {
       $label.Width = 340
       $label.Height = 38
       $label.Location = [Drawing.Point]::new(20,18)
-      $input = [Windows.Forms.TextBox]::new()
-      $input.Location = [Drawing.Point]::new(20,62)
-      $input.Width = 330
-      $input.MaxLength = 6
-      $input.PasswordChar = [char]'*'
-      $input.Font = [Drawing.Font]::new('Segoe UI',16)
-      $input.TextAlign = 'Center'
+      $passcodeBox = [Windows.Forms.TextBox]::new()
+      $passcodeBox.Location = [Drawing.Point]::new(20,62)
+      $passcodeBox.Width = 330
+      $passcodeBox.MaxLength = 6
+      $passcodeBox.PasswordChar = [char]'*'
+      $passcodeBox.Font = [Drawing.Font]::new('Segoe UI',16)
+      $passcodeBox.TextAlign = 'Center'
       $ok = [Windows.Forms.Button]::new()
       $ok.Text = 'Verify'
       $ok.DialogResult = [Windows.Forms.DialogResult]::OK
@@ -520,13 +520,13 @@ function Request-KioskExitAuthorization {
       $cancel.Text = 'Return to exam'
       $cancel.DialogResult = [Windows.Forms.DialogResult]::Cancel
       $cancel.Location = [Drawing.Point]::new(250,108)
-      $form.Controls.AddRange(@($label,$input,$ok,$cancel))
+      $form.Controls.AddRange(@($label,$passcodeBox,$ok,$cancel))
       $form.AcceptButton = $ok
       $form.CancelButton = $cancel
-      $form.Add_Shown({ $input.Focus() })
+      $form.Add_Shown({ $passcodeBox.Focus() })
       $dialogResult = $form.ShowDialog()
-      $passcode = [string]$input.Text
-      $input.Clear()
+      $passcode = [string]$passcodeBox.Text
+      $passcodeBox.Clear()
       $form.Dispose()
       if ($dialogResult -ne [Windows.Forms.DialogResult]::OK) { return $false }
       if ($passcode -notmatch '^\d{6}
