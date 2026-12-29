@@ -523,7 +523,7 @@ function Request-KioskExitAuthorization {
       $form.Controls.AddRange(@($label,$passcodeBox,$ok,$cancel))
       $form.AcceptButton = $ok
       $form.CancelButton = $cancel
-      $form.Add_Shown({ $passcodeBox.Focus() })
+      $passcodeBox.Focus() | Out-Null
       $dialogResult = $form.ShowDialog()
       $passcode = [string]$passcodeBox.Text
       $passcodeBox.Clear()
