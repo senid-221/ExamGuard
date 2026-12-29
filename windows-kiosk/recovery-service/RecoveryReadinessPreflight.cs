@@ -75,6 +75,10 @@ public static class RecoveryReadinessPreflight
             blockers.Add("Windows edition is not in the recognized client-edition allowlist; manual compatibility review is required.");
             edgeBlockers.Add("Windows edition is not in the recognized client-edition allowlist; manual compatibility review is required.");
         }
+        else if (!KeyboardFilterEditions.Contains(facts.EditionId))
+        {
+            blockers.Add("This Windows edition is not in the verified Keyboard Filter support allowlist (Enterprise, Education, IoTEnterprise).");
+        }
 
         if (!facts.IsAdministrator)
         {
