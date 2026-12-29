@@ -412,8 +412,8 @@ export function ITTeacherManagement({
       ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
       bitmap.close();
       let dataUrl = canvas.toDataURL('image/jpeg', 0.82);
-      if (dataUrl.length > 1_900_000) dataUrl = canvas.toDataURL('image/jpeg', 0.68);
-      if (dataUrl.length > 1_900_000) throw new Error('Photo is still too large after compression. Choose another photo.');
+      if (dataUrl.length > 1_866_000) dataUrl = canvas.toDataURL('image/jpeg', 0.68);
+      if (dataUrl.length > 1_866_000) throw new Error('Photo is still too large after compression. Choose another photo.');
       setPhoto(dataUrl);
       setError('');
     } catch (e) {
