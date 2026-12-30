@@ -20,6 +20,7 @@ public sealed class RecoveryWorker : BackgroundService
     private readonly IRecoverySessionLeaseAcceptanceStore? _leaseAcceptanceStore;
     private readonly IManagedEdgeProcessBindingStore? _edgeBindingStore;
     private readonly ManagedEdgeProcessReleaseCoordinator? _edgeReleaseCoordinator;
+    private readonly RecoveryLockdownActivationJournalInspectionService? _activationJournalInspectionService;
 
     public RecoveryWorker(
         ILogger<RecoveryWorker> logger,
@@ -64,7 +65,8 @@ public sealed class RecoveryWorker : BackgroundService
         RecoveryTransactionRestoreExecutor? restoreExecutor,
         IRecoverySessionLeaseAcceptanceStore? leaseAcceptanceStore,
         IManagedEdgeProcessBindingStore? edgeBindingStore,
-        ManagedEdgeProcessReleaseCoordinator? edgeReleaseCoordinator)
+        ManagedEdgeProcessReleaseCoordinator? edgeReleaseCoordinator,
+        RecoveryLockdownActivationJournalInspectionService? activationJournalInspectionService = null)
     {
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _transactionStore = transactionStore ?? throw new ArgumentNullException(nameof(transactionStore));
@@ -75,6 +77,7 @@ public sealed class RecoveryWorker : BackgroundService
         _leaseAcceptanceStore = leaseAcceptanceStore;
         _edgeBindingStore = edgeBindingStore;
         _edgeReleaseCoordinator = edgeReleaseCoordinator;
+        _activationJournalInspectionService = activationJournalInspectionService;
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -109,6 +112,34 @@ public sealed class RecoveryWorker : BackgroundService
 
         await InspectAcceptedLeaseDeadlineAsync(manifest, cancellationToken);
         await TryReleaseManagedEdgeAsync(manifest, cancellationToken);
+
+        // Reconcile activation evidence after service restart. This path is deliberately
+        // read-only: it detects an interrupted lockdown attempt but never resumes policy
+        // activation or changes Assigned Access / Keyboard Filter configuration.
+        if (_activationJournalInspectionService is not null)
+        {
+            var activationEntries = await _activationJournalInspectionService.InspectAsync(
+                manifest.TransactionId, manifest.DeviceId, manifest.SessionId,
+                manifest.AttemptId, cancellationToken);
+            if (activationEntries.Count > 0)
+            {
+                var activationLatest = activationEntries[^1];
+                var terminal = activationLatest.Stage is "ActivationCompleted" or
+                    "ActivationFailed" or "RollbackCompleted";
+                if (!terminal)
+                {
+                    _logger.LogCritical(
+                        "An incomplete Windows lockdown activation journal was found after recovery service inspection. No activation was resumed and no Windows policy was changed. TransactionId={TransactionId}; Stage={Stage}; Sequence={Sequence}.",
+                        manifest.TransactionId, activationLatest.Stage, activationLatest.Sequence);
+                }
+                else
+                {
+                    _logger.LogInformation(
+                        "A terminal Windows lockdown activation journal was inspected and identity-verified. TransactionId={TransactionId}; Stage={Stage}; Sequence={Sequence}.",
+                        manifest.TransactionId, activationLatest.Stage, activationLatest.Sequence);
+                }
+            }
+        }
 
         var journal = await _transactionStore.ReadJournalAsync(manifest.TransactionId, cancellationToken);
         if (journal.Count == 0)
