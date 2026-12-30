@@ -20,6 +20,7 @@ public sealed class RecoveryWorker : BackgroundService
     private readonly IRecoverySessionLeaseAcceptanceStore? _leaseAcceptanceStore;
     private readonly IManagedEdgeProcessBindingStore? _edgeBindingStore;
     private readonly ManagedEdgeProcessReleaseCoordinator? _edgeReleaseCoordinator;
+    private readonly RecoveryLockdownActivationJournalInspectionService? _activationJournalInspectionService;
 
     public RecoveryWorker(
         ILogger<RecoveryWorker> logger,
@@ -27,7 +28,7 @@ public sealed class RecoveryWorker : BackgroundService
         IWindowsBootTimeProvider bootTimeProvider,
         RecoveryEffectiveStateVerifier effectiveStateVerifier)
         : this(logger, transactionStore, bootTimeProvider, effectiveStateVerifier,
-            null, null, null, null, null)
+            null, null, null, null, null, null)
     {
     }
 
@@ -38,7 +39,7 @@ public sealed class RecoveryWorker : BackgroundService
         RecoveryEffectiveStateVerifier effectiveStateVerifier,
         IRecoverySessionLeaseAcceptanceStore? leaseAcceptanceStore)
         : this(logger, transactionStore, bootTimeProvider, effectiveStateVerifier,
-            null, null, leaseAcceptanceStore, null, null)
+            null, null, leaseAcceptanceStore, null, null, null)
     {
     }
 
@@ -49,9 +50,10 @@ public sealed class RecoveryWorker : BackgroundService
         RecoveryEffectiveStateVerifier effectiveStateVerifier,
         IRecoverySessionLeaseAcceptanceStore? leaseAcceptanceStore,
         IManagedEdgeProcessBindingStore? edgeBindingStore,
-        ManagedEdgeProcessReleaseCoordinator? edgeReleaseCoordinator)
+        ManagedEdgeProcessReleaseCoordinator? edgeReleaseCoordinator,
+        RecoveryLockdownActivationJournalInspectionService? activationJournalInspectionService = null)
         : this(logger, transactionStore, bootTimeProvider, effectiveStateVerifier,
-            null, null, leaseAcceptanceStore, edgeBindingStore, edgeReleaseCoordinator)
+            null, null, leaseAcceptanceStore, edgeBindingStore, edgeReleaseCoordinator, activationJournalInspectionService)
     {
     }
 
@@ -64,7 +66,8 @@ public sealed class RecoveryWorker : BackgroundService
         RecoveryTransactionRestoreExecutor? restoreExecutor,
         IRecoverySessionLeaseAcceptanceStore? leaseAcceptanceStore,
         IManagedEdgeProcessBindingStore? edgeBindingStore,
-        ManagedEdgeProcessReleaseCoordinator? edgeReleaseCoordinator)
+        ManagedEdgeProcessReleaseCoordinator? edgeReleaseCoordinator,
+        RecoveryLockdownActivationJournalInspectionService? activationJournalInspectionService = null)
     {
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _transactionStore = transactionStore ?? throw new ArgumentNullException(nameof(transactionStore));
@@ -75,6 +78,7 @@ public sealed class RecoveryWorker : BackgroundService
         _leaseAcceptanceStore = leaseAcceptanceStore;
         _edgeBindingStore = edgeBindingStore;
         _edgeReleaseCoordinator = edgeReleaseCoordinator;
+        _activationJournalInspectionService = activationJournalInspectionService;
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -107,6 +111,7 @@ public sealed class RecoveryWorker : BackgroundService
             return;
         }
 
+        await InspectActivationJournalAsync(manifest, cancellationToken);
         await InspectAcceptedLeaseDeadlineAsync(manifest, cancellationToken);
         await TryReleaseManagedEdgeAsync(manifest, cancellationToken);
 
@@ -221,6 +226,46 @@ public sealed class RecoveryWorker : BackgroundService
         _logger.LogWarning(
             "Unresolved kiosk recovery transaction observed. TransactionId={TransactionId}; DeviceId={DeviceId}; SessionId={SessionId}; State={State}; JournalSequence={Sequence}. No terminal release was declared.",
             manifest.TransactionId, manifest.DeviceId, manifest.SessionId, latest.State, latest.Sequence);
+    }
+
+
+    private async Task InspectActivationJournalAsync(
+        RecoveryTransactionManifest manifest, CancellationToken cancellationToken)
+    {
+        if (_activationJournalInspectionService is null)
+            return;
+
+        var entries = await _activationJournalInspectionService.InspectAsync(
+            manifest.TransactionId, manifest.DeviceId, manifest.SessionId,
+            manifest.AttemptId, cancellationToken);
+        if (entries.Count == 0)
+            return;
+
+        var disposition = RecoveryLockdownActivationJournalDispositionEvaluator.Evaluate(entries[^1].Stage);
+        switch (disposition)
+        {
+            case RecoveryLockdownActivationJournalDisposition.ActivationVerified:
+                _logger.LogInformation(
+                    "Windows lockdown activation journal records verified effective behavior. TransactionId={TransactionId}; Stage={Stage}.",
+                    manifest.TransactionId, entries[^1].Stage);
+                break;
+            case RecoveryLockdownActivationJournalDisposition.RollbackVerified:
+                _logger.LogInformation(
+                    "Windows lockdown activation journal records a completed rollback. TransactionId={TransactionId}.",
+                    manifest.TransactionId);
+                break;
+            case RecoveryLockdownActivationJournalDisposition.RollbackRequired:
+            case RecoveryLockdownActivationJournalDisposition.RollbackInProgress:
+            case RecoveryLockdownActivationJournalDisposition.RollbackFailed:
+            case RecoveryLockdownActivationJournalDisposition.ActivationFailedNeedsReview:
+            case RecoveryLockdownActivationJournalDisposition.ActivationInProgress:
+                _logger.LogCritical(
+                    "Windows lockdown activation is not proven safe and requires recovery review. TransactionId={TransactionId}; Stage={Stage}; Disposition={Disposition}. No Windows policy mutation was attempted by journal inspection.",
+                    manifest.TransactionId, entries[^1].Stage, disposition);
+                break;
+            default:
+                throw new InvalidDataException("Unknown activation journal disposition.");
+        }
     }
 
     private async Task TryReleaseManagedEdgeAsync(
