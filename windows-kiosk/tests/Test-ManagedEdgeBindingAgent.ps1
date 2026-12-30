@@ -57,4 +57,16 @@ if ($source -notmatch '\$started\s*=\s*Start-Process[^\r\n]*-PassThru' -or
     $source -notmatch 'Get-CimInstance Win32_Process -Filter "ProcessId=\$\(\[int\]\$started\.Id\)"') {
   throw 'Agent must bind the exact process returned by Start-Process, not an arbitrary Edge child.'
 }
+
+if ($source -notmatch '\$script:AllowedOrigin\s*=\s*\$configuredWebUri\.GetLeftPart\(\[UriPartial\]::Authority\)') {
+  throw 'Agent must normalize the configured Web URL to an origin-only value for browser CORS checks.'
+}
+if ($source -notmatch 'if \(\$origin -eq \$script:AllowedOrigin\)' -or
+    $source -notmatch 'if \(\$origin -ne \$script:AllowedOrigin\)') {
+  throw 'Agent local HTTP listener must compare browser Origin against the normalized origin, not a URL containing a path.'
+}
+if ($source -match '\$origin\s+-n?e\s+\$script:Config\.WebOrigin') {
+  throw 'Agent must not compare the browser Origin header with the configured Web URL including a path.'
+}
+
 Write-Host 'Managed Edge Agent binding acknowledgement tests passed.'
