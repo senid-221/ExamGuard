@@ -44,6 +44,10 @@ Source: "{#PackageDir}\\ExamGuard-Kiosk-Preflight.ps1"; DestDir: "{app}"; Flags:
 Source: "{#PackageDir}\\README.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#PackageDir}\\INSTALLATION-GUIDE.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#PackageDir}\\logo.png"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#PackageDir}\\templates\\README.md"; DestDir: "{app}\\templates"; Flags: ignoreversion
+Source: "{#PackageDir}\\templates\\profile-matrix.json"; DestDir: "{app}\\templates"; Flags: ignoreversion
+Source: "{#PackageDir}\\templates\\assigned-access\\windows10-edge-kiosk.xml"; DestDir: "{app}\\templates\\assigned-access"; Flags: ignoreversion
+Source: "{#PackageDir}\\templates\\assigned-access\\windows11-edge-kiosk.xml"; DestDir: "{app}\\templates\\assigned-access"; Flags: ignoreversion
 
 [Run]
 Filename: "{sys}\\WindowsPowerShell\\v1.0\\powershell.exe"; Parameters: "-NoLogo -NoProfile -ExecutionPolicy Bypass -File ""{app}\\Install-ExamGuard-Kiosk.ps1"""; StatusMsg: "Configuring ExamGuard. A secure PowerShell window will ask for your server details and one-time token..."; Flags: runascurrentuser waituntilterminated

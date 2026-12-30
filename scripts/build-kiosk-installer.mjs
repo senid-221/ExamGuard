@@ -25,4 +25,17 @@ await Promise.all([
   copyFile(path.join(sourceDir, 'INSTALLATION-GUIDE.txt'), path.join(outputDir, 'INSTALLATION-GUIDE.txt')),
   copyFile(path.join(root, 'apps', 'web', 'public', 'logo .png'), path.join(outputDir, 'logo.png'))
 ]);
+
+// Ship the edition-aware Assigned Access examples as documentation/reference
+// assets only. The installer does not apply these policies.
+const templateSource = path.join(sourceDir, 'templates');
+const templateOutput = path.join(outputDir, 'templates');
+await mkdir(templateOutput, { recursive: true });
+await mkdir(path.join(templateOutput, 'assigned-access'), { recursive: true });
+await Promise.all([
+  copyFile(path.join(templateSource, 'README.md'), path.join(templateOutput, 'README.md')),
+  copyFile(path.join(templateSource, 'profile-matrix.json'), path.join(templateOutput, 'profile-matrix.json')),
+  copyFile(path.join(templateSource, 'assigned-access', 'windows10-edge-kiosk.xml'), path.join(templateOutput, 'assigned-access', 'windows10-edge-kiosk.xml')),
+  copyFile(path.join(templateSource, 'assigned-access', 'windows11-edge-kiosk.xml'), path.join(templateOutput, 'assigned-access', 'windows11-edge-kiosk.xml'))
+]);
 console.log('Generated the branded, self-contained ExamGuard Windows kiosk package.');

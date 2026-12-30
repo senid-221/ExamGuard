@@ -37,6 +37,9 @@ jobs:
       - name: Assemble self-contained kiosk package
         shell: pwsh
         run: node scripts/build-kiosk-installer.mjs
+      - name: Verify packaged kiosk reference templates
+        shell: pwsh
+        run: .\\windows-kiosk\\tests\\Test-KioskTemplatePackage.ps1
       - name: Verify kiosk preflight safety contract
         shell: pwsh
         run: .\\windows-kiosk\\tests\\Test-KioskPreflightSafetyContract.ps1
