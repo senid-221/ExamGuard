@@ -69,6 +69,17 @@ if ($source -match '\$origin\s+-n?e\s+\$script:Config\.WebOrigin') {
   throw 'Agent must not compare the browser Origin header with the configured Web URL including a path.'
 }
 
+$enrollmentCall = $source.IndexOf("Invoke-AgentApi '/agent/enroll'")
+$enrollmentTokenRemoval = $source.IndexOf("Remove-Item -LiteralPath $EnrollmentPath -Force")
+if ($enrollmentCall -lt 0 -or $enrollmentTokenRemoval -le $enrollmentCall) {
+  throw 'Agent must retain the protected one-time enrollment token until the API confirms enrollment.'
+}
+if ($source -notmatch 'while \(\$true\)' -or
+    $source -notmatch '\$statusCode -notin @\(408,429\)' -or
+    $source -notmatch 'Start-Sleep -Seconds \$delaySeconds') {
+  throw 'Agent must retry transient enrollment/network failures with backoff and fail fast for permanent 4xx responses.'
+}
+
 $installerPath = Join-Path $PSScriptRoot '..\Install-ExamGuard-Kiosk.ps1'
 $installerSource = Get-Content -LiteralPath (Resolve-Path $installerPath) -Raw
 if ($installerSource -notmatch 'New-ScheduledTaskSettingsSet[^\r\n]*-RestartCount 3[^\r\n]*-RestartInterval') {
@@ -93,4 +104,6 @@ if ($installerSource -notmatch 'New-ScheduledTaskTrigger -AtLogOn -User \$accoun
   throw 'Installer must retain the dedicated account interactive logon trigger.'
 }
 
-Write-Host 'Managed Edge Agent binding acknowledgement tests passed.'
+if ($installerSource -notmatch '\$attempt -lt 45' -or $installerSource -notmatch 'Start-Sleep -Seconds 2') { throw 'Installer must allow enough time for transient enrollment retry before declaring Agent startup unhealthy.' }
+
+Write-Host 'Managed Edge Agent binding and enrollment resilience tests passed.'
