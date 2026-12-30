@@ -185,6 +185,10 @@
     {
       "version": 46,
       "file": "027_kiosk_exit_passcodes.sql"
+    },
+    {
+      "version": 47,
+      "file": "047_kiosk_admin_enrollment_passcode_grants.sql"
     }
   ]
 }

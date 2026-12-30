@@ -220,7 +220,7 @@ export function KioskManagementPanel({ accessToken }: { accessToken: string }) {
           <select
             aria-label="Institution"
             value={institutionId}
-            onChange={(e) => setInstitutionId(e.target.value)}
+            onChange={(e) => { setInstitutionId(e.target.value); setPasscode(''); setError(''); setNotice(''); }}
             disabled={!institutions.length || creating}
           >
             <option value="">Select institution</option>
@@ -253,7 +253,7 @@ export function KioskManagementPanel({ accessToken }: { accessToken: string }) {
         </p>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
           <input aria-label="New kiosk exit passcode" type="password" inputMode="numeric" autoComplete="new-password" maxLength={6} value={passcode}
-            onChange={(event) => setPasscode(event.target.value.replace(/\\D/g, '').slice(0, 6))}
+            onChange={(event) => setPasscode(event.target.value.replace(/\D/g, '').slice(0, 6))}
             placeholder="Imibare 6" style={{ minWidth: 160, padding: '10px 12px', border: '1px solid #cbd5e1', borderRadius: 8 }} />
           <button className="kiosk-btn" onClick={() => void saveExitPasscode()} disabled={savingPasscode || !institutionId || passcode.length !== 6}>
             {savingPasscode ? 'Saving…' : passcodeConfigured ? 'Change Passcode' : 'Set Passcode'}
