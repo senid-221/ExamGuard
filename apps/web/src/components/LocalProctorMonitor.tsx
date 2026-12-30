@@ -150,10 +150,43 @@ export function LocalProctorMonitor({ attemptId, accessToken, onCameraState }: P
         if (!video) throw new Error('Camera preview is unavailable.');
         video.srcObject = stream;
         await video.play();
+
+        // Do not report a healthy camera until the browser has delivered an actual
+        // video frame. getUserMedia() can resolve while the preview is still black.
+        if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || !video.videoWidth || !video.videoHeight) {
+          await new Promise<void>((resolve, reject) => {
+            let settled = false;
+            const cleanup = () => {
+              window.clearTimeout(timeout);
+              video.removeEventListener('loadeddata', onFrame);
+              video.removeEventListener('playing', onFrame);
+              video.removeEventListener('resize', onFrame);
+              video.removeEventListener('error', onError);
+            };
+            const finish = (error?: Error) => {
+              if (settled) return;
+              settled = true;
+              cleanup();
+              if (error) reject(error);
+              else resolve();
+            };
+            const onFrame = () => {
+              if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && video.videoWidth > 0 && video.videoHeight > 0) finish();
+            };
+            const onError = () => finish(new Error('The camera opened but did not deliver a usable preview frame.'));
+            const timeout = window.setTimeout(() => finish(new Error('Camera preview stayed black. Check that the camera is not being used by another app, then ask your supervisor to reconnect it.')), 12000);
+            video.addEventListener('loadeddata', onFrame);
+            video.addEventListener('playing', onFrame);
+            video.addEventListener('resize', onFrame);
+            video.addEventListener('error', onError);
+            onFrame();
+          });
+        }
         const track = stream.getVideoTracks()[0];
         const checkHealth = () => Boolean(
           track && track.readyState === 'live' && !track.muted &&
-          video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA
+          video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA &&
+          video.videoWidth > 0 && video.videoHeight > 0
         );
         markCamera(checkHealth());
         void sendHeartbeat();
