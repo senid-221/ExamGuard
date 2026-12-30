@@ -7,7 +7,9 @@ param(
 )
 $ErrorActionPreference='Stop'
 
-# Fail-closed, read-only OS compatibility gate. Current installer deploys managed Edge only.
+# Compatibility gate is based on Windows client family, not Edition or a pilot build floor.
+# ExamGuard accepts Windows 10/11 editions and builds; capability-specific lockdown is
+# selected separately and must never be inferred from the OS label alone.
 $osInfo = Get-CimInstance -ClassName Win32_OperatingSystem
 $osVersion = [version]$osInfo.Version
 $osBuild = [int]$osInfo.BuildNumber
@@ -16,21 +18,15 @@ $osArchitecture = [string]$osInfo.OSArchitecture
 $isWin10 = $osVersion.Major -eq 10 -and $osBuild -ge 10240 -and $osBuild -lt 22000
 $isWin11 = $osVersion.Major -eq 10 -and $osBuild -ge 22000
 $isClient = [int]$osInfo.ProductType -eq 1
-$knownEdition = $osEdition -match '^(Core|CoreN|CoreSingleLanguage|Professional|ProfessionalN|ProfessionalEducation|ProfessionalEducationN|Education|EducationN|Enterprise|EnterpriseN|EnterpriseS|IoTEnterprise|IoTEnterpriseS)$'
-if (-not $isClient -or (-not $isWin10 -and -not $isWin11)) { throw "Unsupported Windows release '$($osInfo.Caption)' build $osBuild. Windows 10/11 client only." }
-if (-not $knownEdition) { throw "Unknown Windows edition '$osEdition'; compatibility review required." }
-if ($isWin11 -and $osBuild -lt 26100) { throw "Windows 11 build $osBuild is outside the supported pilot baseline. Update Windows before installing ExamGuard." }
-if ($isWin11 -and $osBuild -eq 26100 -and $osEdition -match '^(Core|CoreN|CoreSingleLanguage|Professional|ProfessionalN)$') { throw 'Windows 11 24H2 Home/Pro servicing has ended. Update to a currently serviced Windows release before installing ExamGuard.' }
+if (-not $isClient -or (-not $isWin10 -and -not $isWin11)) { throw "Unsupported Windows release '$($osInfo.Caption)' build $osBuild. ExamGuard supports Windows 10/11 client editions." }
 if ($osArchitecture -notmatch '64') { throw "Unsupported architecture '$osArchitecture'; Recovery Service is win-x64." }
+$deploymentProfile = 'Windows10Or11_ExamGuardManagedEdgeCapabilityChecked'
 if ($isWin10 -and $osBuild -eq 19045) {
-  Write-Warning 'Windows 10 22H2 standard servicing ended 2025-10-14. Continue only with verified ESU or applicable LTSC coverage.'
-  if ((Read-Host 'Type VERIFIED-ESU-OR-LTSC after verifying servicing') -cne 'VERIFIED-ESU-OR-LTSC') { throw 'Windows 10 servicing coverage was not confirmed; installation stopped.' }
+  Write-Warning 'Windows 10 22H2 standard servicing ended 2025-10-14. Installation may continue, but the school must maintain applicable ESU/LTSC security updates.'
 }
-$keyboardFilterEdition = $osEdition -match '^(Education|EducationN|Enterprise|EnterpriseN|EnterpriseS|IoTEnterprise|IoTEnterpriseS)$'
-$deploymentProfile = if ($osEdition -match '^(Core|CoreN|CoreSingleLanguage)$') { 'WindowsHome_ExamGuardEdgeProcessKiosk' } elseif ($osEdition -match '^Professional(N)?$') { 'WindowsPro_ExamGuardEdgeProcessKiosk' } elseif ($keyboardFilterEdition) { 'EducationEnterprise_ExamGuardEdgeProcessKiosk_KeyboardFilterNotConfigured' } else { 'OtherSupportedEdition_ExamGuardEdgeProcessKiosk' }
 Write-Host "Detected: $($osInfo.Caption), EditionID=$osEdition, build=$osBuild, architecture=$osArchitecture" -ForegroundColor Cyan
 Write-Host "Selected profile: $deploymentProfile" -ForegroundColor Cyan
-Write-Host 'Managed Edge process only. Assigned Access and Keyboard Filter are not configured; Full Lockdown is not enabled.' -ForegroundColor Yellow
+Write-Host 'Managed Edge process only. Native Assigned Access and Keyboard Filter are not configured; Full Lockdown is not enabled.' -ForegroundColor Yellow
 
 # The EXE wrapper intentionally leaves these values out of process arguments.
 # Prompt interactively so enrollment tokens are not exposed in command history.
@@ -80,10 +76,8 @@ if ([string]::IsNullOrWhiteSpace($EnrollmentToken)) { throw 'A one-time enrollme
 $statePath=Join-Path $env:ProgramData 'ExamGuard\Agent'
 $installPath=Join-Path $env:ProgramFiles 'ExamGuard'
 $account="$env:COMPUTERNAME\$KioskUserName"
-$os=Get-CimInstance Win32_OperatingSystem
-$edition=(Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion').EditionID
-# The current installer manages an ExamGuard-bound Edge process only. Windows Home
-# can use this limited browser kiosk profile; it must never be represented as
+# The current installer manages an ExamGuard-bound Edge process only on all
+# supported Windows 10/11 editions. It must never be represented as native
 # Assigned Access or system-wide shortcut lockdown.
 if ($KioskUserName -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]{0,19}$') {
   throw 'Kiosk account name must be 1-20 characters and use only letters, numbers, dot, underscore, or hyphen.'
