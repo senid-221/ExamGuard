@@ -115,6 +115,34 @@ public sealed class RecoveryWorker : BackgroundService
         await InspectAcceptedLeaseDeadlineAsync(manifest, cancellationToken);
         await TryReleaseManagedEdgeAsync(manifest, cancellationToken);
 
+        // Reconcile activation evidence after service restart. This path is deliberately
+        // read-only: it detects an interrupted lockdown attempt but never resumes policy
+        // activation or changes Assigned Access / Keyboard Filter configuration.
+        if (_activationJournalInspectionService is not null)
+        {
+            var activationEntries = await _activationJournalInspectionService.InspectAsync(
+                manifest.TransactionId, manifest.DeviceId, manifest.SessionId,
+                manifest.AttemptId, cancellationToken);
+            if (activationEntries.Count > 0)
+            {
+                var activationLatest = activationEntries[^1];
+                var terminal = activationLatest.Stage is "ActivationCompleted" or
+                    "ActivationFailed" or "RollbackCompleted";
+                if (!terminal)
+                {
+                    _logger.LogCritical(
+                        "An incomplete Windows lockdown activation journal was found after recovery service inspection. No activation was resumed and no Windows policy was changed. TransactionId={TransactionId}; Stage={Stage}; Sequence={Sequence}.",
+                        manifest.TransactionId, activationLatest.Stage, activationLatest.Sequence);
+                }
+                else
+                {
+                    _logger.LogInformation(
+                        "A terminal Windows lockdown activation journal was inspected and identity-verified. TransactionId={TransactionId}; Stage={Stage}; Sequence={Sequence}.",
+                        manifest.TransactionId, activationLatest.Stage, activationLatest.Sequence);
+                }
+            }
+        }
+
         var journal = await _transactionStore.ReadJournalAsync(manifest.TransactionId, cancellationToken);
         if (journal.Count == 0)
             throw new InvalidDataException("Active recovery transaction has no verified journal history.");
