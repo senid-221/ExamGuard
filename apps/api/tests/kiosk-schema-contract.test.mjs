@@ -158,7 +158,7 @@ test('Windows agent relays only bounded signed prepare envelopes to the restrict
   assert.ok(agent.includes("'ExamGuard.PrepareSession.v1'"), 'agent must target the dedicated prepare pipe');
   assert.ok(agent.includes("'/prepare-session'"), 'agent must expose the browser relay route');
   assert.ok(agent.includes('$request.ContentLength64 -gt 16384'), 'agent must bound incoming envelope size');
-  assert.ok(agent.includes("$origin -ne $script:Config.WebOrigin"), 'agent must enforce the configured web origin');
+  assert.ok(agent.includes("$origin -ne $script:AllowedOrigin"), 'agent must enforce the configured web origin');
   assert.ok(agent.includes('$pipe.Write($envelopeBytes,0,$envelopeBytes.Length)'), 'agent must forward the original signed envelope bytes');
   assert.ok(agent.includes("$parsedResponse.status -eq 'BaselineCaptured'"), 'agent must not treat an unexecuted broker response as successful preparation');
 });
