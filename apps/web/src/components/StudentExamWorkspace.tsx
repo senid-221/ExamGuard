@@ -470,12 +470,24 @@ export function StudentExamWorkspace({
           useWindowsKiosk = false;
         }
       }
+      const isWindowsDevice =
+        /Windows/i.test(navigator.userAgent) ||
+        (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData?.platform === 'Windows';
+
       setKioskAgentAvailable(useWindowsKiosk);
       setKioskAgentChecked(true);
       setKioskActivationRequired(useWindowsKiosk);
 
+      // Windows exams must use the enrolled local agent. Browser fullscreen is
+      // not an acceptable fallback because it cannot enforce the exit passcode.
+      if (isWindowsDevice && !useWindowsKiosk) {
+        throw new Error(
+          'ExamGuard Windows Kiosk Agent ntiboneka. Shyiraho ExamGuard_Setup.exe, urangize device enrollment, winjire muri Windows ukoresheje ExamGuardStudent, hanyuma wongere ugerageze. Exam ntiyatangiye.'
+        );
+      }
+
       if (!useWindowsKiosk) {
-        // Request browser fullscreen directly inside the user click gesture.
+        // Non-Windows devices may use the browser Fullscreen API.
         const fsResult = await enterExamFullscreen();
         if (fsResult.entered) {
           setIsFullscreen(true);
