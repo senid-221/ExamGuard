@@ -185,7 +185,7 @@ if ([string]::Equals($currentInteractiveUser,$account,[StringComparison]::Ordina
   # enrollment or opened the loopback listener. Verify the real local status
   # endpoint before reporting installation as successful.
   $agentReady=$false
-  for ($attempt=0; $attempt -lt 15; $attempt++) {
+  for ($attempt=0; $attempt -lt 45; $attempt++) {
     try {
       $agentStatus=Invoke-RestMethod -Method Get -Uri 'http://127.0.0.1:17831/status' -TimeoutSec 2
       if (-not [string]::IsNullOrWhiteSpace([string]$agentStatus.deviceId)) {
@@ -193,7 +193,7 @@ if ([string]::Equals($currentInteractiveUser,$account,[StringComparison]::Ordina
         break
       }
     } catch { }
-    Start-Sleep -Seconds 1
+    Start-Sleep -Seconds 2
   }
   if (-not $agentReady) {
     $taskInfo=Get-ScheduledTaskInfo -TaskName 'ExamGuard Windows Kiosk Agent' -ErrorAction SilentlyContinue
