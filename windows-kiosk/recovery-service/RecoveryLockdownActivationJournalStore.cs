@@ -116,19 +116,18 @@ public sealed class RecoveryLockdownActivationJournalStore : IRecoveryLockdownAc
     private async Task<T> WithLockAsync<T>(Func<Task<T>> action, CancellationToken cancellationToken)
     {
         Directory.CreateDirectory(_root);
-        using var gate = new Mutex(false, _mutexName);
+        using var gate = new Semaphore(1, 1, _mutexName);
         var acquired = false;
         try
         {
-            try { acquired = gate.WaitOne(TimeSpan.FromSeconds(15)); }
-            catch (AbandonedMutexException) { acquired = true; }
+            acquired = gate.WaitOne(TimeSpan.FromSeconds(15));
             if (!acquired) throw new IOException("Timed out acquiring activation journal lock.");
             cancellationToken.ThrowIfCancellationRequested();
             return await action();
         }
         finally
         {
-            if (acquired) gate.ReleaseMutex();
+            if (acquired) gate.Release();
         }
     }
 
