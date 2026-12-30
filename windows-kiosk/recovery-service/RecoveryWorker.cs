@@ -53,7 +53,7 @@ public sealed class RecoveryWorker : BackgroundService
         ManagedEdgeProcessReleaseCoordinator? edgeReleaseCoordinator,
         RecoveryLockdownActivationJournalInspectionService? activationJournalInspectionService = null)
         : this(logger, transactionStore, bootTimeProvider, effectiveStateVerifier,
-            null, null, leaseAcceptanceStore, edgeBindingStore, edgeReleaseCoordinator, null)
+            null, null, leaseAcceptanceStore, edgeBindingStore, edgeReleaseCoordinator, activationJournalInspectionService)
     {
     }
 
@@ -66,7 +66,8 @@ public sealed class RecoveryWorker : BackgroundService
         RecoveryTransactionRestoreExecutor? restoreExecutor,
         IRecoverySessionLeaseAcceptanceStore? leaseAcceptanceStore,
         IManagedEdgeProcessBindingStore? edgeBindingStore,
-        ManagedEdgeProcessReleaseCoordinator? edgeReleaseCoordinator)
+        ManagedEdgeProcessReleaseCoordinator? edgeReleaseCoordinator,
+        RecoveryLockdownActivationJournalInspectionService? activationJournalInspectionService = null)
     {
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _transactionStore = transactionStore ?? throw new ArgumentNullException(nameof(transactionStore));
