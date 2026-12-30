@@ -4,7 +4,7 @@ import * as faceapi from '@vladmandic/face-api';
 type Result = 'possible_match' | 'uncertain' | 'possible_mismatch' | 'no_face' | 'multiple_faces' | 'model_error';
 type Props = { accessToken: string; attemptId: string; onReviewPending: (pending: boolean) => void; onApproved: (startedAt: string) => void };
 const API = (import.meta.env.VITE_API_URL || window.location.origin).replace(/\/+$/, '');
-const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/model/';
+const MODEL_URL = '/face-models';
 
 function loadReferenceImage(dataUrl: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
