@@ -166,7 +166,23 @@ $arguments='-NoProfile -ExecutionPolicy Bypass -File "'+$agentPath+'" -StatePath
 $action=New-ScheduledTaskAction -Execute 'powershell.exe' -Argument $arguments
 $trigger=New-ScheduledTaskTrigger -AtLogOn -User $account
 $principal=New-ScheduledTaskPrincipal -UserId $account -LogonType Interactive -RunLevel Limited
-Register-ScheduledTask -TaskName 'ExamGuard Windows Kiosk Agent' -Action $action -Trigger $trigger -Principal $principal -Description 'Starts the ExamGuard school-owned Windows kiosk agent in the dedicated student desktop session.' -Force|Out-Null
+# Keep the agent alive in the dedicated interactive desktop session. A bounded
+# restart policy recovers transient PowerShell/API failures without creating an
+# unbounded restart loop when configuration or enrollment is invalid.
+$taskSettings=New-ScheduledTaskSettingsSet -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew
+Register-ScheduledTask -TaskName 'ExamGuard Windows Kiosk Agent' -Action $action -Trigger $trigger -Principal $principal -Settings $taskSettings -Description 'Starts and supervises the ExamGuard school-owned Windows kiosk agent in the dedicated student desktop session.' -Force|Out-Null
+# If the dedicated account is already signed in, start now; otherwise the
+# AtLogOn trigger starts it at its next interactive sign-in.
+$currentInteractiveUser=[string](Get-CimInstance Win32_ComputerSystem).UserName
+if ([string]::Equals($currentInteractiveUser,$account,[StringComparison]::OrdinalIgnoreCase)) {
+  Start-ScheduledTask -TaskName 'ExamGuard Windows Kiosk Agent'
+  Start-Sleep -Seconds 2
+  $agentTask=Get-ScheduledTask -TaskName 'ExamGuard Windows Kiosk Agent' -ErrorAction Stop
+  Write-Host "Agent task state after startup request: $($agentTask.State)" -ForegroundColor Cyan
+  if ($agentTask.State -eq 'Disabled') { throw 'ExamGuard Agent scheduled task is disabled after registration.' }
+} else {
+  Write-Host "Agent is registered for interactive sign-in as $account; sign in to that account to start it." -ForegroundColor Yellow
+}
 $wsh=New-Object -ComObject WScript.Shell
 $shortcut=$wsh.CreateShortcut((Join-Path $env:PUBLIC 'Desktop\ExamGuard.lnk'))
 $shortcut.TargetPath=($edgeCandidates|Where-Object {Test-Path -LiteralPath $_}|Select-Object -First 1)
