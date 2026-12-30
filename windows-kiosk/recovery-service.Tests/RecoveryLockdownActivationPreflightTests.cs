@@ -16,7 +16,7 @@ public sealed class RecoveryLockdownActivationPreflightTests
             ReadyFacts(), Now);
 
         Assert.False(result.CanBeginPolicyActivation);
-        Assert.Contains(result.BlockingReasons, reason => reason.Contains("no enforcement component", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(result.BlockingReasons, reason => reason.Contains("requires an explicitly pinned", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]
@@ -45,6 +45,47 @@ public sealed class RecoveryLockdownActivationPreflightTests
 
         Assert.True(result.CanBeginPolicyActivation);
         Assert.Empty(result.BlockingReasons);
+    }
+
+
+    [Fact]
+    public void BlocksAssignedAccessOnlyBecauseItIsLimitedKiosk()
+    {
+        var result = RecoveryLockdownActivationPreflight.Evaluate(
+            Evidence(assignedEnabled: true, keyboardEnabled: false),
+            ReadyFacts(), Now);
+
+        Assert.False(result.CanBeginPolicyActivation);
+        Assert.Contains(result.BlockingReasons, reason => reason.Contains("Keyboard Filter", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void BlocksKeyboardFilterOnlyBecauseItIsNotACompleteShellLockdown()
+    {
+        var result = RecoveryLockdownActivationPreflight.Evaluate(
+            Evidence(assignedEnabled: false, keyboardEnabled: true),
+            ReadyFacts(), Now);
+
+        Assert.False(result.CanBeginPolicyActivation);
+        Assert.Contains(result.BlockingReasons, reason => reason.Contains("Assigned Access", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("edge")]
+    [InlineData("edge-recovery")]
+    public void BlocksWhenTrustedEdgeOrExactProcessRecoveryIsMissing(string missing)
+    {
+        var facts = ReadyFacts() with
+        {
+            EdgeAvailable = missing != "edge",
+            EdgeProcessRecoveryVerified = missing != "edge-recovery"
+        };
+
+        var result = RecoveryLockdownActivationPreflight.Evaluate(
+            Evidence(assignedEnabled: true, keyboardEnabled: true), facts, Now);
+
+        Assert.False(result.CanBeginPolicyActivation);
+        Assert.NotEmpty(result.BlockingReasons);
     }
 
     [Theory]
