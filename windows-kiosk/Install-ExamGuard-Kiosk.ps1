@@ -7,9 +7,7 @@ param(
 )
 $ErrorActionPreference='Stop'
 
-# Fail-closed, read-only OS compatibility gate. The current installer deploys
-# an ExamGuard-managed Edge process only; it never enables Assigned Access or
-# Keyboard Filter and must not be described as full OS lockdown.
+# Fail-closed, read-only OS compatibility gate. Current installer deploys managed Edge only.
 $osInfo = Get-CimInstance -ClassName Win32_OperatingSystem
 $osVersion = [version]$osInfo.Version
 $osBuild = [int]$osInfo.BuildNumber
@@ -169,21 +167,12 @@ Write-Host "Agent program: $installPath`nAgent data: $statePath"
 Write-Host 'The agent will enroll and start when the dedicated kiosk account next signs in. Use the ExamGuard desktop shortcut to open the student workspace.'
 Write-Host 'This bootstrap does not configure Windows Assigned Access or Keyboard Filter; it manages an Edge kiosk process only.'
 
-if (-not $isClient -or (-not $isWin10 -and -not $isWin11)) {
-  throw "Unsupported Windows release '$($osInfo.Caption)' build $osBuild. ExamGuard installer supports validated Windows 10/11 client builds only."
-}
-if (-not $knownEdition) {
-  throw "Windows edition '$osEdition' is not in the ExamGuard compatibility matrix. Stop and request a compatibility review."
-}
-if ($osArchitecture -notmatch '64') {
-  throw "Unsupported Windows architecture '$osArchitecture'. The current ExamGuard Recovery Service package is win-x64."
-}
+if (-not $isClient -or (-not $isWin10 -and -not $isWin11)) { throw "Unsupported Windows release '$($osInfo.Caption)' build $osBuild. Windows 10/11 client only." }
+if (-not $knownEdition) { throw "Unknown Windows edition '$osEdition'; compatibility review required." }
+if ($osArchitecture -notmatch '64') { throw "Unsupported architecture '$osArchitecture'; Recovery Service is win-x64." }
 if ($isWin10 -and $osBuild -eq 19045) {
-  Write-Warning 'Windows 10 22H2 standard servicing ended on 2025-10-14. Continue only if this device has verified ESU entitlement or an applicable LTSC lifecycle.'
-  $servicingProof = Read-Host 'Type VERIFIED-ESU-OR-LTSC only after confirming the device lifecycle'
-  if ($servicingProof -cne 'VERIFIED-ESU-OR-LTSC') {
-    throw 'Windows 10 22H2 servicing coverage was not confirmed. Installation stopped without changing device settings.'
-  }
+  Write-Warning 'Windows 10 22H2 standard servicing ended 2025-10-14. Continue only with verified ESU or applicable LTSC coverage.'
+  if ((Read-Host 'Type VERIFIED-ESU-OR-LTSC after verifying servicing') -cne 'VERIFIED-ESU-OR-LTSC') { throw 'Windows 10 servicing coverage was not confirmed; installation stopped.' }
 }
 $keyboardFilterEdition = $osEdition -match '^(Education|EducationN|Enterprise|EnterpriseN|EnterpriseS|IoTEnterprise|IoTEnterpriseS)
 # The EXE wrapper intentionally leaves these values out of process arguments.
@@ -486,9 +475,7 @@ Write-Host "Kiosk account: $account (standard user)"
 Write-Host "Agent program: $installPath`nAgent data: $statePath"
 Write-Host 'The agent will enroll and start when the dedicated kiosk account next signs in. Use the ExamGuard desktop shortcut to open the student workspace.'
 Write-Host 'This bootstrap does not configure Windows Assigned Access or Keyboard Filter; it manages an Edge kiosk process only.'
-) {
-  'WindowsHome_ExamGuardEdgeProcessKiosk'
-} elseif ($osEdition -match '^Professional(N)?
+) { 'WindowsHome_ExamGuardEdgeProcessKiosk' } elseif ($osEdition -match '^Professional(N)?
 # The EXE wrapper intentionally leaves these values out of process arguments.
 # Prompt interactively so enrollment tokens are not exposed in command history.
 if ([string]::IsNullOrWhiteSpace($ApiBaseUrl)) {
@@ -638,16 +625,10 @@ Write-Host "Kiosk account: $account (standard user)"
 Write-Host "Agent program: $installPath`nAgent data: $statePath"
 Write-Host 'The agent will enroll and start when the dedicated kiosk account next signs in. Use the ExamGuard desktop shortcut to open the student workspace.'
 Write-Host 'This bootstrap does not configure Windows Assigned Access or Keyboard Filter; it manages an Edge kiosk process only.'
-) {
-  'WindowsPro_ExamGuardEdgeProcessKiosk'
-} elseif ($keyboardFilterEdition) {
-  'EducationEnterprise_ExamGuardEdgeProcessKiosk_KeyboardFilterNotConfigured'
-} else {
-  'OtherSupportedEdition_ExamGuardEdgeProcessKiosk'
-}
+) { 'WindowsPro_ExamGuardEdgeProcessKiosk' } elseif ($keyboardFilterEdition) { 'EducationEnterprise_ExamGuardEdgeProcessKiosk_KeyboardFilterNotConfigured' } else { 'OtherSupportedEdition_ExamGuardEdgeProcessKiosk' }
 Write-Host "Detected: $($osInfo.Caption), EditionID=$osEdition, build=$osBuild, architecture=$osArchitecture" -ForegroundColor Cyan
 Write-Host "Selected profile: $deploymentProfile" -ForegroundColor Cyan
-Write-Host 'Safety boundary: this installer configures the managed Edge process only; system-wide Windows shortcut filtering is NOT enabled.' -ForegroundColor Yellow
+Write-Host 'Managed Edge process only. Assigned Access and Keyboard Filter are not configured; Full Lockdown is not enabled.' -ForegroundColor Yellow
 
 # The EXE wrapper intentionally leaves these values out of process arguments.
 # Prompt interactively so enrollment tokens are not exposed in command history.
