@@ -10,7 +10,8 @@ import {
   Maximize2,
   RefreshCw,
   Search,
-  ShieldCheck
+  ShieldCheck,
+  X
 } from 'lucide-react';
 import { RoleDashboardShell } from './RoleDashboardShell';
 import { GentelellaStatGrid } from './GentelellaStatGrid';
@@ -91,6 +92,8 @@ export function StudentExamWorkspace({
   const [answers, setAnswers] = useState<Record<string, unknown>>({});
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [kioskExitPending, setKioskExitPending] = useState(false);
+  const [kioskExitError, setKioskExitError] = useState('');
   const [error, setError] = useState('');
   const [historyError, setHistoryError] = useState('');
   const [finished, setFinished] = useState('');
@@ -121,6 +124,33 @@ export function StudentExamWorkspace({
     setIsFullscreen(activeFs);
     if (activeFs) setFsError('');
   }, []);
+
+  const requestKioskExit = useCallback(async () => {
+    const sessionId = new URLSearchParams(window.location.search).get('egKioskSession');
+    if (!sessionId || !windowsKioskRequested || kioskExitPending) return;
+    setKioskExitPending(true);
+    setKioskExitError('');
+    try {
+      const response = await fetch('http://127.0.0.1:17831/exit-request', {
+        method: 'POST',
+        mode: 'cors',
+        cache: 'no-store',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sessionId })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(data.message || data.error || 'Could not verify the kiosk exit request.');
+      }
+      if (data.authorized !== true) {
+        notify('Exit cancelled. You are still in the exam.', 'info');
+      }
+    } catch (e) {
+      setKioskExitError(e instanceof Error ? e.message : 'Kiosk exit authorization is unavailable.');
+    } finally {
+      setKioskExitPending(false);
+    }
+  }, [kioskExitPending, notify, windowsKioskRequested]);
 
   const request = useCallback(
     async (path: string, method = 'GET', body?: unknown) => {
@@ -573,6 +603,20 @@ export function StudentExamWorkspace({
   if (active) {
     return (
       <div className="student-exam-shell">
+        {windowsKioskRequested && kioskActivationRequired && identityApproved && kioskSessionVerified && kioskQuestionsLoaded && (
+          <div className="eg-kiosk-exit-control">
+            <button
+              type="button"
+              aria-label="Request permission to exit the exam"
+              title="Request exam exit"
+              onClick={() => void requestKioskExit()}
+              disabled={kioskExitPending}
+            >
+              <X size={18} strokeWidth={2.5} />
+            </button>
+            {kioskExitError && <span role="alert">{kioskExitError}</span>}
+          </div>
+        )}
         {!identityApproved && identityReviewPending && (
           <div className="notice" role="status">Identity check submitted. Waiting for your teacher to confirm.</div>
         )}
