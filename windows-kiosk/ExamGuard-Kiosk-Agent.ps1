@@ -544,6 +544,10 @@ function Request-KioskExitAuthorization {
       $passcodeBox.Clear()
       $form.Dispose()
       if ($dialogResult -ne [Windows.Forms.DialogResult]::OK) { return $false }
+      if ($script:ActiveStopwatch -and $script:ActiveStopwatch.ElapsedMilliseconds -ge $script:ActiveRemainingMs) {
+        Write-AgentLog "Exit prompt closed after the local exam lease expired for session $script:ActiveSessionId."
+        return $false
+      }
       if ($passcode.Length -ne 6 -or $passcode -notmatch '^\d{6}$') { continue }
       try {
         $reply = Invoke-AgentApi '/agent/verify-exit-passcode' $script:DeviceToken @{
@@ -595,6 +599,44 @@ function Handle-LocalRequest($Context) {
   }
   if ($origin -ne $script:Config.WebOrigin) {
     Write-LocalJsonResponse $response 403 '{"error":"ORIGIN_NOT_ALLOWED"}'
+    return
+  }
+  if ($request.HttpMethod -eq 'POST' -and $request.Url.AbsolutePath -eq '/exit-request') {
+    if (-not $script:ActiveSessionId -or -not $script:ActiveExamUrl) {
+      Write-LocalJsonResponse $response 409 '{"error":"NO_ACTIVE_KIOSK_SESSION"}'
+      return
+    }
+    if ($request.ContentLength64 -lt 2 -or $request.ContentLength64 -gt 2048) {
+      Write-LocalJsonResponse $response 413 '{"error":"EXIT_REQUEST_SIZE_INVALID"}'
+      return
+    }
+    try {
+      $reader = [IO.StreamReader]::new($request.InputStream,[Text.Encoding]::UTF8,$false,1024,$true)
+      try { $exitRequest = $reader.ReadToEnd() | ConvertFrom-Json -ErrorAction Stop } finally { $reader.Dispose() }
+      if ([string]$exitRequest.sessionId -cne [string]$script:ActiveSessionId) {
+        Write-LocalJsonResponse $response 409 '{"error":"KIOSK_SESSION_MISMATCH"}'
+        return
+      }
+      if (@(Get-ManagedKioskEdgeProcesses).Count -eq 0) {
+        Write-LocalJsonResponse $response 409 '{"error":"MANAGED_EXAM_WINDOW_NOT_RUNNING"}'
+        return
+      }
+      $authorized = Request-KioskExitAuthorization
+      if ($authorized) {
+        Write-LocalJsonResponse $response 200 '{"authorized":true}'
+        Release-ActiveSession 'platform_admin_exit_passcode'
+        return
+      }
+      if ($script:ActiveStopwatch -and $script:ActiveStopwatch.ElapsedMilliseconds -ge $script:ActiveRemainingMs) {
+        Write-LocalJsonResponse $response 410 '{"error":"KIOSK_LEASE_EXPIRED"}'
+        Release-ActiveSession 'local_monotonic_lease_expired'
+        return
+      }
+      Write-LocalJsonResponse $response 200 '{"authorized":false}'
+    } catch {
+      Write-AgentLog "Kiosk exit request failed closed: $($_.Exception.Message)"
+      Write-LocalJsonResponse $response 503 '{"error":"EXIT_AUTHORIZATION_UNAVAILABLE"}'
+    }
     return
   }
   if ($request.HttpMethod -eq 'POST' -and $request.Url.AbsolutePath -eq '/prepare-session') {
