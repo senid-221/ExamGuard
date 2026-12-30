@@ -24,6 +24,7 @@ $script:LastHeartbeat = [DateTimeOffset]::MinValue
 $script:DeviceToken = $null
 $script:DeviceId = $null
 $script:Config = $null
+$script:AllowedOrigin = $null
 $script:Listener = $null
 $script:EdgePath = $null
 $script:AckKeyRegistered = $false
@@ -583,7 +584,7 @@ function Handle-LocalRequest($Context) {
   $request = $Context.Request
   $response = $Context.Response
   $origin = [string]$request.Headers['Origin']
-  if ($origin -eq $script:Config.WebOrigin) {
+  if ($origin -eq $script:AllowedOrigin) {
     $response.Headers.Add('Access-Control-Allow-Origin',$origin)
     $response.Headers.Add('Vary','Origin')
     $response.Headers.Add('Access-Control-Allow-Methods','GET, POST, OPTIONS')
@@ -593,11 +594,11 @@ function Handle-LocalRequest($Context) {
     }
   }
   if ($request.HttpMethod -eq 'OPTIONS') {
-    if ($origin -ne $script:Config.WebOrigin) { $response.StatusCode=403 } else { $response.StatusCode=204 }
+    if ($origin -ne $script:AllowedOrigin) { $response.StatusCode=403 } else { $response.StatusCode=204 }
     $response.Close()
     return
   }
-  if ($origin -ne $script:Config.WebOrigin) {
+  if ($origin -ne $script:AllowedOrigin) {
     Write-LocalJsonResponse $response 403 '{"error":"ORIGIN_NOT_ALLOWED"}'
     return
   }
@@ -679,6 +680,13 @@ function Handle-LocalRequest($Context) {
 New-Item -ItemType Directory -Path $StatePath -Force | Out-Null
 try {
   $script:Config = Get-Content -LiteralPath $ConfigPath -Raw | ConvertFrom-Json
+  $configuredWebUri = [Uri]$script:Config.WebOrigin
+  if (-not $configuredWebUri.IsAbsoluteUri -or $configuredWebUri.Scheme -ne 'https' -or [string]::IsNullOrWhiteSpace($configuredWebUri.Host)) {
+    throw 'Configured ExamGuard web URL must be a valid HTTPS URL.'
+  }
+  # Keep the configured base path for exam navigation, but CORS Origin is
+  # scheme + host + port only and never contains a path.
+  $script:AllowedOrigin = $configuredWebUri.GetLeftPart([UriPartial]::Authority).TrimEnd('/')
   Initialize-Enrollment
   try { Register-DeviceAcknowledgementKey } catch { Write-AgentLog "Protected acknowledgement key registration unavailable: $($_.Exception.Message)" }
   if ($ReleaseOnly) {
