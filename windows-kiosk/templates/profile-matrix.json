@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "profiles": [
+    {
+      "id": "windows-pro-edge-process",
+      "osFamilies": ["Windows 10", "Windows 11"],
+      "editions": ["Professional", "ProfessionalN"],
+      "mode": "examguard-managed-edge-process",
+      "assignedAccessTemplate": null,
+      "keyboardFilterSupported": false,
+      "fullLockdownClaimAllowed": false,
+      "status": "current-limited-profile"
+    },
+    {
+      "id": "windows-education-assigned-access-candidate",
+      "osFamilies": ["Windows 10", "Windows 11"],
+      "editions": ["Education", "EducationN"],
+      "mode": "assigned-access-candidate",
+      "assignedAccessTemplate": "assigned-access/windows11-edge-kiosk.xml",
+      "keyboardFilterSupported": true,
+      "fullLockdownClaimAllowed": false,
+      "status": "reference-only-not-implemented"
+    },
+    {
+      "id": "windows-enterprise-assigned-access-candidate",
+      "osFamilies": ["Windows 10", "Windows 11"],
+      "editions": ["Enterprise", "EnterpriseN", "EnterpriseS", "IoTEnterprise", "IoTEnterpriseS"],
+      "mode": "assigned-access-candidate",
+      "assignedAccessTemplate": "assigned-access/windows11-edge-kiosk.xml",
+      "keyboardFilterSupported": true,
+      "fullLockdownClaimAllowed": false,
+      "status": "reference-only-not-implemented"
+    },
+    {
+      "id": "windows-home-edge-process-only",
+      "osFamilies": ["Windows 10", "Windows 11"],
+      "editions": ["Core", "CoreN", "CoreSingleLanguage"],
+      "mode": "examguard-managed-edge-process",
+      "assignedAccessTemplate": null,
+      "keyboardFilterSupported": false,
+      "fullLockdownClaimAllowed": false,
+      "status": "limited-profile-only"
+    }
+  ],
+  "globalSafetyRules": [
+    "Reference templates are not automatically applied.",
+    "Never equate Edge fullscreen with full Windows lockdown.",
+    "Never claim Ctrl+Alt+Delete is blocked.",
+    "Keep a separate local administrator recovery account.",
+    "Do not enable production use until timed exit and rollback pass on the exact target build.",
+    "Assigned Access and Shell Launcher are mutually exclusive on one device."
+  ]
+}
