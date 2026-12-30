@@ -5,8 +5,15 @@ import { readFile } from 'node:fs/promises';
 test('Windows kiosk exit requires server-verified institution passcode', async () => {
   const agent = await readFile(new URL('../../../windows-kiosk/ExamGuard-Kiosk-Agent.ps1', import.meta.url), 'utf8');
   const api = await readFile(new URL('../src/kiosk.ts', import.meta.url), 'utf8');
+  const workspace = await readFile(new URL('../../web/src/components/StudentExamWorkspace.tsx', import.meta.url), 'utf8');
+  const styles = await readFile(new URL('../../web/src/styles.css', import.meta.url), 'utf8');
 
   assert.match(agent, /Request-KioskExitAuthorization/);
+  assert.match(agent, /AbsolutePath -eq '\/exit-request'/);
+  assert.match(agent, /KIOSK_SESSION_MISMATCH/);
+  assert.match(workspace, /127\.0\.0\.1:17831\/exit-request/);
+  assert.match(workspace, /Request permission to exit the exam/);
+  assert.match(styles, /\.eg-kiosk-exit-control/);
   assert.match(agent, /\$form\.ControlBox = \$false/);
   assert.match(agent, /Alt\+F4 must not dismiss the passcode gate/);
   assert.match(agent, /\$eventArgs\.Cancel = \$true/);
