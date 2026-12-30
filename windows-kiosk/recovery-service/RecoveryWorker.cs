@@ -111,37 +111,15 @@ public sealed class RecoveryWorker : BackgroundService
             return;
         }
 
-        await InspectActivationJournalAsync(manifest, cancellationToken);
+        // An interrupted or failed Full Lockdown activation must be reconciled before
+        // any Managed Edge release. Keep the student session intact for administrator
+        // recovery; do not mistake an expired lease or passcode release for proof that
+        // partially applied Windows policies have been rolled back.
+        if (!await InspectActivationJournalAsync(manifest, cancellationToken))
+            return;
+
         await InspectAcceptedLeaseDeadlineAsync(manifest, cancellationToken);
         await TryReleaseManagedEdgeAsync(manifest, cancellationToken);
-
-        // Reconcile activation evidence after service restart. This path is deliberately
-        // read-only: it detects an interrupted lockdown attempt but never resumes policy
-        // activation or changes Assigned Access / Keyboard Filter configuration.
-        if (_activationJournalInspectionService is not null)
-        {
-            var activationEntries = await _activationJournalInspectionService.InspectAsync(
-                manifest.TransactionId, manifest.DeviceId, manifest.SessionId,
-                manifest.AttemptId, cancellationToken);
-            if (activationEntries.Count > 0)
-            {
-                var activationLatest = activationEntries[^1];
-                var terminal = activationLatest.Stage is "ActivationCompleted" or
-                    "ActivationFailed" or "RollbackCompleted";
-                if (!terminal)
-                {
-                    _logger.LogCritical(
-                        "An incomplete Windows lockdown activation journal was found after recovery service inspection. No activation was resumed and no Windows policy was changed. TransactionId={TransactionId}; Stage={Stage}; Sequence={Sequence}.",
-                        manifest.TransactionId, activationLatest.Stage, activationLatest.Sequence);
-                }
-                else
-                {
-                    _logger.LogInformation(
-                        "A terminal Windows lockdown activation journal was inspected and identity-verified. TransactionId={TransactionId}; Stage={Stage}; Sequence={Sequence}.",
-                        manifest.TransactionId, activationLatest.Stage, activationLatest.Sequence);
-                }
-            }
-        }
 
         var journal = await _transactionStore.ReadJournalAsync(manifest.TransactionId, cancellationToken);
         if (journal.Count == 0)
@@ -257,17 +235,17 @@ public sealed class RecoveryWorker : BackgroundService
     }
 
 
-    private async Task InspectActivationJournalAsync(
+    private async Task<bool> InspectActivationJournalAsync(
         RecoveryTransactionManifest manifest, CancellationToken cancellationToken)
     {
         if (_activationJournalInspectionService is null)
-            return;
+            return true;
 
         var entries = await _activationJournalInspectionService.InspectAsync(
             manifest.TransactionId, manifest.DeviceId, manifest.SessionId,
             manifest.AttemptId, cancellationToken);
         if (entries.Count == 0)
-            return;
+            return true;
 
         var disposition = RecoveryLockdownActivationJournalDispositionEvaluator.Evaluate(entries[^1].Stage);
         switch (disposition)
@@ -276,21 +254,21 @@ public sealed class RecoveryWorker : BackgroundService
                 _logger.LogInformation(
                     "Windows lockdown activation journal records verified effective behavior. TransactionId={TransactionId}; Stage={Stage}.",
                     manifest.TransactionId, entries[^1].Stage);
-                break;
+                return true;
             case RecoveryLockdownActivationJournalDisposition.RollbackVerified:
                 _logger.LogInformation(
                     "Windows lockdown activation journal records a completed rollback. TransactionId={TransactionId}.",
                     manifest.TransactionId);
-                break;
+                return true;
             case RecoveryLockdownActivationJournalDisposition.RollbackRequired:
             case RecoveryLockdownActivationJournalDisposition.RollbackInProgress:
             case RecoveryLockdownActivationJournalDisposition.RollbackFailed:
             case RecoveryLockdownActivationJournalDisposition.ActivationFailedNeedsReview:
             case RecoveryLockdownActivationJournalDisposition.ActivationInProgress:
                 _logger.LogCritical(
-                    "Windows lockdown activation is not proven safe and requires recovery review. TransactionId={TransactionId}; Stage={Stage}; Disposition={Disposition}. No Windows policy mutation was attempted by journal inspection.",
+                    "Windows lockdown activation is not proven safe; Managed Edge release is blocked pending administrator recovery review. TransactionId={TransactionId}; Stage={Stage}; Disposition={Disposition}. No Windows policy mutation was attempted by journal inspection.",
                     manifest.TransactionId, entries[^1].Stage, disposition);
-                break;
+                return false;
             default:
                 throw new InvalidDataException("Unknown activation journal disposition.");
         }
