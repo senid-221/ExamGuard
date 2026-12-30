@@ -95,6 +95,91 @@ public sealed class RecoveryLockdownIntentPersistenceCoordinatorTests
         Assert.Null(store.Created);
     }
 
+    [Theory]
+    [InlineData("Professional")]
+    [InlineData("Core")]
+    public async Task DoesNotPersistFullLockdownIntentForProOrHomeEvenWhenManifestListsEdition(string edition)
+    {
+        var original = Assessment();
+        var evidence = original.Evidence with
+        {
+            Policy = original.Evidence.Policy with { SupportedEditions = new[] { edition } }
+        };
+        var facts = original.Capabilities.Facts with { EditionId = edition };
+        var assessment = original with
+        {
+            Evidence = evidence,
+            Capabilities = original.Capabilities with { Facts = facts }
+        };
+        var store = new FakeIntentStore();
+        var coordinator = new RecoveryLockdownIntentPersistenceCoordinator(
+            new FakeAssessor(assessment), store, new TestTimeProvider(Now));
+
+        var result = await coordinator.PersistAsync(
+            Array.Empty<byte>(), "policy", new string('b', 64), "signed-envelope",
+            evidence.Baseline.DeviceId, evidence.Baseline.SessionId);
+
+        Assert.False(result.IntentPersisted);
+        Assert.Equal("Blocked", result.Plan.Status);
+        Assert.Null(store.Created);
+        Assert.Contains(result.Plan.BlockingReasons, reason =>
+            reason.Contains("not supported on this Windows edition", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task DoesNotPersistIntentWhenEitherFullLockdownEnforcementLayerIsMissing(
+        bool assignedAccessEnabled, bool keyboardFilterEnabled)
+    {
+        var original = Assessment();
+        var evidence = original.Evidence with
+        {
+            Policy = original.Evidence.Policy with
+            {
+                AssignedAccessEnabled = assignedAccessEnabled,
+                AssignedAccessMode = assignedAccessEnabled ? "SingleApp" : "None",
+                KeyboardFilterEnabled = keyboardFilterEnabled,
+                SupportedEditions = keyboardFilterEnabled ? new[] { "Enterprise" } : Array.Empty<string>()
+            }
+        };
+        var assessor = new FakeAssessor(original with { Evidence = evidence });
+        var store = new FakeIntentStore();
+        var coordinator = new RecoveryLockdownIntentPersistenceCoordinator(
+            assessor, store, new TestTimeProvider(Now));
+
+        var result = await coordinator.PersistAsync(
+            Array.Empty<byte>(), "policy", new string('b', 64), "signed-envelope",
+            evidence.Baseline.DeviceId, evidence.Baseline.SessionId);
+
+        Assert.False(result.IntentPersisted);
+        Assert.Equal("Blocked", result.Plan.Status);
+        Assert.Null(store.Created);
+        Assert.NotEmpty(result.Plan.BlockingReasons);
+    }
+
+    [Fact]
+    public async Task DoesNotPersistIntentWhenManagedEdgeRecoveryEvidenceIsMissing()
+    {
+        var original = Assessment();
+        var facts = original.Capabilities.Facts with { EdgeProcessRecoveryVerified = false };
+        var assessment = original with
+        {
+            Capabilities = original.Capabilities with { Facts = facts }
+        };
+        var store = new FakeIntentStore();
+        var coordinator = new RecoveryLockdownIntentPersistenceCoordinator(
+            new FakeAssessor(assessment), store, new TestTimeProvider(Now));
+
+        var result = await coordinator.PersistAsync(
+            Array.Empty<byte>(), "policy", new string('b', 64), "signed-envelope",
+            assessment.Evidence.Baseline.DeviceId, assessment.Evidence.Baseline.SessionId);
+
+        Assert.False(result.IntentPersisted);
+        Assert.Equal("Blocked", result.Plan.Status);
+        Assert.Null(store.Created);
+    }
+
     private static RecoveryLockdownActivationAssessment Assessment()
     {
         var transaction = Guid.NewGuid().ToString();
