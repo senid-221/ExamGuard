@@ -26,4 +26,18 @@ test('Windows kiosk exit requires server-verified institution passcode', async (
   assert.match(api, /kiosk_exit_passcode_rejected/);
   assert.match(api, /EXIT_PASSCODE_ATTEMPTS_EXCEEDED/);
   assert.match(api, /release_reason='platform_admin_exit_passcode'/);
+
+  // Keep the browser -> loopback Agent -> authenticated API contract aligned.
+  assert.match(workspace, /method: 'POST'/);
+  assert.match(workspace, /mode: 'cors'/);
+  assert.match(workspace, /body: JSON\.stringify\(\{ sessionId \}\)/);
+  assert.match(agent, /\$origin -ne \$script:AllowedOrigin/);
+  assert.match(agent, /MANAGED_EXAM_WINDOW_NOT_RUNNING/);
+  assert.match(agent, /sessionId=\$script:ActiveSessionId; passcode=\$passcode/);
+  assert.match(agent, /if \(\$reply\.valid -eq \$true -and \$reply\.released -eq \$true\)/);
+  assert.match(agent, /EXIT_AUTHORIZATION_UNAVAILABLE/);
+  assert.match(api, /sessionId: z\.string\(\)\.uuid\(\)/);
+  assert.match(api, /passcode: z\.string\(\)\.regex\(\/\^\\d\{6\}\$\/\)/);
+  assert.match(api, /WHERE id=\$1 AND device_id=\$2 AND institution_id=\$3 AND status='active'/);
+  assert.match(api, /Number\(attempts\.rows\[0\]\?\.count \?\? 0\) >= 5/);
 });
