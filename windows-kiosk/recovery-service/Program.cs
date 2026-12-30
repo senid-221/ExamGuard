@@ -35,7 +35,32 @@ builder.Services.AddSingleton<RecoveryStatusDiagnosticCoordinator>();
 builder.Services.AddSingleton<IRecoveryCommandDispatcher, RecoveryCommandDispatcher>();
 builder.Services.AddSingleton<IReadOnlyCommandRunner, WindowsPowerShellCommandRunner>();
 builder.Services.AddSingleton<WindowsKioskCapabilityProbe>();
-builder.Services.AddSingleton<RecoveryLockdownActivationAssessmentCoordinator>();
+builder.Services.AddSingleton<IManagedEdgeProcessController, WindowsManagedEdgeProcessController>();
+builder.Services.AddSingleton<RecoveryLockdownActivationAssessmentCoordinator>(services =>
+{
+    var common = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
+    var trustedEdgePaths = (Environment.GetEnvironmentVariable("EXAMGUARD_TRUSTED_EDGE_PATHS") ?? "")
+        .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+    if (trustedEdgePaths.Length == 0)
+    {
+        trustedEdgePaths = new[]
+        {
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),
+                "Microsoft", "Edge", "Application", "msedge.exe"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+                "Microsoft", "Edge", "Application", "msedge.exe")
+        };
+    }
+
+    return new RecoveryLockdownActivationAssessmentCoordinator(
+        services.GetRequiredService<RecoveryLockdownEvidenceCoordinator>(),
+        services.GetRequiredService<WindowsKioskCapabilityProbe>(),
+        services.GetRequiredService<IManagedEdgeProcessBindingStore>(),
+        services.GetRequiredService<IManagedEdgeProcessController>(),
+        Environment.GetEnvironmentVariable("EXAMGUARD_STUDENT_SID")?.Trim() ?? "",
+        Environment.GetEnvironmentVariable("EXAMGUARD_DEVICE_ID")?.Trim() ?? "",
+        trustedEdgePaths);
+});
 builder.Services.AddSingleton<IRecoveryLockdownActivationAssessor>(services =>
     services.GetRequiredService<RecoveryLockdownActivationAssessmentCoordinator>());
 builder.Services.AddSingleton<IRecoveryLockdownActivationIntentStore, RecoveryLockdownActivationIntentStore>();
@@ -44,7 +69,6 @@ builder.Services.AddSingleton<RecoveryLockdownActivationJournalInspectionService
 builder.Services.AddSingleton<TimeProvider>(TimeProvider.System);
 builder.Services.AddSingleton<RecoveryLockdownIntentPersistenceCoordinator>();
 builder.Services.AddSingleton<IManagedEdgeReleaseGate, VerifiedManagedEdgeReleaseGate>();
-builder.Services.AddSingleton<IManagedEdgeProcessController, WindowsManagedEdgeProcessController>();
 builder.Services.AddSingleton<ManagedEdgeProcessBindingAcceptanceService>(services =>
 {
     var common = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
