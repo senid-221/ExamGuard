@@ -69,7 +69,6 @@ builder.Services.AddSingleton<RecoveryLockdownActivationJournalInspectionService
 builder.Services.AddSingleton<TimeProvider>(TimeProvider.System);
 builder.Services.AddSingleton<RecoveryLockdownIntentPersistenceCoordinator>();
 builder.Services.AddSingleton<IManagedEdgeReleaseGate, VerifiedManagedEdgeReleaseGate>();
-builder.Services.AddSingleton<IManagedEdgeProcessController, WindowsManagedEdgeProcessController>();
 builder.Services.AddSingleton<ManagedEdgeProcessBindingAcceptanceService>(services =>
 {
     var common = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
