@@ -220,7 +220,7 @@ export function KioskManagementPanel({ accessToken }: { accessToken: string }) {
           <select
             aria-label="Institution"
             value={institutionId}
-            onChange={(e) => setInstitutionId(e.target.value)}
+            onChange={(e) => { setInstitutionId(e.target.value); setPasscode(''); setError(''); setNotice(''); }}
             disabled={!institutions.length || creating}
           >
             <option value="">Select institution</option>
