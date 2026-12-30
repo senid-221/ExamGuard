@@ -249,18 +249,18 @@ export function KioskManagementPanel({ accessToken }: { accessToken: string }) {
           </span>
         </div>
         <p style={{ margin: '0 0 10px', color: '#52627a', fontSize: 13 }}>
-          Platform Admin gusa ni we ushobora gushyiraho cyangwa guhindura Passcode y'iki kigo. Passcode igizwe n'imibare 6; ntigaragazwa nyuma yo kuyibika.
+          Only the Platform Admin can set or change this institution's Passcode.
         </p>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
           <input aria-label="New kiosk exit passcode" type="password" inputMode="numeric" autoComplete="new-password" maxLength={6} value={passcode}
             onChange={(event) => setPasscode(event.target.value.replace(/\D/g, '').slice(0, 6))}
-            placeholder="Imibare 6" style={{ minWidth: 160, padding: '10px 12px', border: '1px solid #cbd5e1', borderRadius: 8 }} />
+            placeholder="6-digit Passcode" style={{ minWidth: 160, padding: '10px 12px', border: '1px solid #cbd5e1', borderRadius: 8 }} />
           <button className="kiosk-btn" onClick={() => void saveExitPasscode()} disabled={savingPasscode || !institutionId || passcode.length !== 6}>
             {savingPasscode ? 'Saving…' : passcodeConfigured ? 'Change Passcode' : 'Set Passcode'}
           </button>
         </div>
         <small style={{ display: 'block', marginTop: 8, color: '#64748b' }}>
-          Icyitonderwa: igenamiterere rya server rirabikwa. Windows agent prompt na OS-level shortcut blocking ntibirashyirwa mu bikorwa muri iyi ntambwe.
+          For security, the Passcode will not be displayed after saving.
         </small>
       </div>
       <div className="kiosk-stats">
