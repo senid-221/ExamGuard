@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Reference template only. Verify Windows 10 edition/build and Edge AppUserModelId. Not applied by current ExamGuard installer. -->
+<AssignedAccessConfiguration xmlns="http://schemas.microsoft.com/AssignedAccess/2017/config">
+  <Profiles>
+    <Profile Id="{A1C2E3F4-5678-4ABC-9DEF-0123456789AB}">
+      <KioskModeApp AppUserModelId="Microsoft.MicrosoftEdge.Stable_8wekyb3d8bbwe!App" />
+    </Profile>
+  </Profiles>
+  <Configs>
+    <Config>
+      <Account>ExamGuardStudent</Account>
+      <DefaultProfile Id="{A1C2E3F4-5678-4ABC-9DEF-0123456789AB}" />
+    </Config>
+  </Configs>
+</AssignedAccessConfiguration>
