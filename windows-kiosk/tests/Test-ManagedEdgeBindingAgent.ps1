@@ -69,4 +69,19 @@ if ($source -match '\$origin\s+-n?e\s+\$script:Config\.WebOrigin') {
   throw 'Agent must not compare the browser Origin header with the configured Web URL including a path.'
 }
 
+$installerPath = Join-Path $PSScriptRoot '..\Install-ExamGuard-Kiosk.ps1'
+$installerSource = Get-Content -LiteralPath (Resolve-Path $installerPath) -Raw
+if ($installerSource -notmatch 'New-ScheduledTaskSettingsSet[^\r\n]*-RestartCount 3[^\r\n]*-RestartInterval') {
+  throw 'Installer must configure bounded scheduled-task restart recovery for the interactive agent.'
+}
+if ($installerSource -notmatch 'Register-ScheduledTask[^\r\n]*-Settings \$taskSettings') {
+  throw 'Installer must apply agent restart settings to the registered scheduled task.'
+}
+if ($installerSource -notmatch 'Start-ScheduledTask -TaskName ''ExamGuard Windows Kiosk Agent''') {
+  throw 'Installer must start the agent immediately when the dedicated kiosk account is already signed in.'
+}
+if ($installerSource -notmatch 'New-ScheduledTaskTrigger -AtLogOn -User \$account') {
+  throw 'Installer must retain the dedicated account interactive logon trigger.'
+}
+
 Write-Host 'Managed Edge Agent binding acknowledgement tests passed.'
