@@ -180,6 +180,28 @@ if ([string]::Equals($currentInteractiveUser,$account,[StringComparison]::Ordina
   $agentTask=Get-ScheduledTask -TaskName 'ExamGuard Windows Kiosk Agent' -ErrorAction Stop
   Write-Host "Agent task state after startup request: $($agentTask.State)" -ForegroundColor Cyan
   if ($agentTask.State -eq 'Disabled') { throw 'ExamGuard Agent scheduled task is disabled after registration.' }
+
+  # A Running Task Scheduler state does not prove the Agent initialized its
+  # enrollment or opened the loopback listener. Verify the real local status
+  # endpoint before reporting installation as successful.
+  $agentReady=$false
+  for ($attempt=0; $attempt -lt 15; $attempt++) {
+    try {
+      $agentStatus=Invoke-RestMethod -Method Get -Uri 'http://127.0.0.1:17831/status' -TimeoutSec 2
+      if (-not [string]::IsNullOrWhiteSpace([string]$agentStatus.deviceId)) {
+        $agentReady=$true
+        break
+      }
+    } catch { }
+    Start-Sleep -Seconds 1
+  }
+  if (-not $agentReady) {
+    $taskInfo=Get-ScheduledTaskInfo -TaskName 'ExamGuard Windows Kiosk Agent' -ErrorAction SilentlyContinue
+    $agentLog=Join-Path $statePath 'agent.log'
+    $logTail=if (Test-Path -LiteralPath $agentLog) { (Get-Content -LiteralPath $agentLog -Tail 12) -join [Environment]::NewLine } else { 'Agent log has not been created.' }
+    throw "ExamGuard Agent did not become healthy on 127.0.0.1:17831. Task last result: $($taskInfo.LastTaskResult). Check $agentLog. Recent log:`n$logTail"
+  }
+  Write-Host "ExamGuard Agent health check passed. DeviceId=$($agentStatus.deviceId); local listener=127.0.0.1:17831" -ForegroundColor Green
 } else {
   Write-Host "Agent is registered for interactive sign-in as $account; sign in to that account to start it." -ForegroundColor Yellow
 }
