@@ -115,7 +115,7 @@ public sealed class RecoveryLockdownIntentPersistenceCoordinatorTests
             true, "SingleApp", true, Array.Empty<string>(), Array.Empty<string>(), policyHash);
         var evidence = new VerifiedLockdownActivationEvidence(policy, authorization, lease, baseline);
         var facts = new RecoveryReadinessFacts(true, 26100, "Enterprise", true,
-            true, true, true, null, true, false, true, false);
+            true, true, true, null, true, true, true, false);
         var capabilities = new WindowsKioskCapabilityReport(
             facts, "Windows", "24H2", "26100", "C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe",
             Array.Empty<string>());
