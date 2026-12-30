@@ -19,6 +19,8 @@ $isClient = [int]$osInfo.ProductType -eq 1
 $knownEdition = $osEdition -match '^(Core|CoreN|CoreSingleLanguage|Professional|ProfessionalN|ProfessionalEducation|ProfessionalEducationN|Education|EducationN|Enterprise|EnterpriseN|EnterpriseS|IoTEnterprise|IoTEnterpriseS)$'
 if (-not $isClient -or (-not $isWin10 -and -not $isWin11)) { throw "Unsupported Windows release '$($osInfo.Caption)' build $osBuild. Windows 10/11 client only." }
 if (-not $knownEdition) { throw "Unknown Windows edition '$osEdition'; compatibility review required." }
+if ($isWin11 -and $osBuild -lt 26100) { throw "Windows 11 build $osBuild is outside the supported pilot baseline. Update Windows before installing ExamGuard." }
+if ($isWin11 -and $osBuild -eq 26100 -and $osEdition -match '^(Core|CoreN|CoreSingleLanguage|Professional|ProfessionalN)$') { throw 'Windows 11 24H2 Home/Pro servicing has ended. Update to a currently serviced Windows release before installing ExamGuard.' }
 if ($osArchitecture -notmatch '64') { throw "Unsupported architecture '$osArchitecture'; Recovery Service is win-x64." }
 if ($isWin10 -and $osBuild -eq 19045) {
   Write-Warning 'Windows 10 22H2 standard servicing ended 2025-10-14. Continue only with verified ESU or applicable LTSC coverage.'
