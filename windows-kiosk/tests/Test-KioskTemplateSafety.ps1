@@ -37,4 +37,18 @@ foreach ($profile in $matrix.profiles) {
 if (@($matrix.profiles | Where-Object { $_.id -eq 'windows-pro-edge-process' -and $_.keyboardFilterSupported -eq $false }).Count -ne 1) {
     throw 'Windows Pro must remain marked as no Keyboard Filter.'
 }
+
+# Windows 10/11 acceptance must not be gated by edition or an arbitrary build floor.
+$installerPath = Join-Path $PSScriptRoot '..\Install-ExamGuard-Kiosk.ps1'
+$installerSource = Get-Content -LiteralPath $installerPath -Raw
+if ($installerSource -match '\$knownEdition|Unknown Windows edition|pilot baseline|servicing has ended.*installation stopped') {
+    throw 'Installer must not reject Windows 10/11 based on Edition or a build/servicing gate.'
+}
+if ($installerSource -notmatch '\$isWin10\s*=.*10240.*22000' -or $installerSource -notmatch '\$isWin11\s*=.*22000') {
+    throw 'Installer must identify Windows 10 and Windows 11 families without a newer build floor.'
+}
+if ($installerSource -notmatch 'Windows10Or11_ExamGuardManagedEdgeCapabilityChecked') {
+    throw 'Installer must select the shared Windows 10/11 capability-checked profile.'
+}
+
 Write-Host 'ExamGuard kiosk template safety checks passed.' -ForegroundColor Green
