@@ -12,6 +12,16 @@ public sealed record RecoveryLockdownActivationPreflightResult(
 /// </summary>
 public static class RecoveryLockdownActivationPreflight
 {
+    // These are the only editions admitted to the Full Lockdown candidate tier.
+    // Windows Pro remains on the managed Edge-process profile even if a signed
+    // policy manifest accidentally lists Professional as supported.
+    private static readonly HashSet<string> FullLockdownEligibleEditions = new(StringComparer.Ordinal)
+    {
+        "Education",
+        "Enterprise",
+        "IoTEnterprise"
+    };
+
     public static RecoveryLockdownActivationPreflightResult Evaluate(
         VerifiedLockdownActivationEvidence evidence,
         RecoveryReadinessFacts facts,
@@ -40,8 +50,20 @@ public static class RecoveryLockdownActivationPreflight
         if (!facts.BaselineVerified)
             blockers.Add("A fresh identity-bound, hash-verified recovery baseline is not available.");
 
-        if (!policy.AssignedAccessEnabled && !policy.KeyboardFilterEnabled)
-            blockers.Add("The pinned policy enables no enforcement component; there is nothing to activate.");
+        // Full lockdown is a two-layer policy: Assigned Access constrains the
+        // student shell to the exam app, while Keyboard Filter blocks supported
+        // system shortcuts. Either layer alone is limited kiosk, not Full Lockdown.
+        if (!policy.AssignedAccessEnabled)
+            blockers.Add("Full Lockdown requires an explicitly pinned Assigned Access profile; Keyboard Filter alone is not sufficient.");
+
+        if (!policy.KeyboardFilterEnabled)
+            blockers.Add("Full Lockdown requires an explicitly pinned Keyboard Filter policy; Assigned Access alone is limited kiosk mode.");
+
+        if (!facts.EdgeAvailable)
+            blockers.Add("A trusted Microsoft Edge executable is not available.");
+
+        if (!facts.EdgeProcessRecoveryVerified)
+            blockers.Add("Exact managed Edge process recovery has not been independently verified.");
 
         if (policy.AssignedAccessEnabled && !facts.AssignedAccessProviderAvailable)
             blockers.Add("The Assigned Access provider is unavailable or unverified.");
@@ -56,6 +78,9 @@ public static class RecoveryLockdownActivationPreflight
 
             if (facts.KeyboardFilterFeatureEnabled && !facts.KeyboardFilterProviderAvailable)
                 blockers.Add("Keyboard Filter is enabled but its required WMI providers are unavailable or unverified.");
+
+            if (!FullLockdownEligibleEditions.Contains(facts.EditionId))
+                blockers.Add("Full Lockdown is not supported on this Windows edition; use the managed Edge-process kiosk profile.");
 
             if (!policy.SupportedEditions.Contains(facts.EditionId, StringComparer.Ordinal))
                 blockers.Add("The current Windows edition is not explicitly supported by the pinned Keyboard Filter policy.");

@@ -40,7 +40,7 @@ public sealed class RecoveryLockdownActivationPlanTests
     public void AlreadyEnabledKeyboardFilterDoesNotPlanFeatureReboot()
     {
         var result = RecoveryLockdownActivationPlan.Build(
-            Evidence(assignedEnabled: false, keyboardEnabled: true),
+            Evidence(assignedEnabled: true, keyboardEnabled: true),
             ReadyFacts(),
             Now);
 
@@ -48,6 +48,7 @@ public sealed class RecoveryLockdownActivationPlanTests
         Assert.False(result.ExecutionEnabled);
         Assert.DoesNotContain("EnableKeyboardFilterOptionalFeature", result.RequiredStages);
         Assert.DoesNotContain("RebootAndReacquireRecoveryService", result.RequiredStages);
+        Assert.Contains("ApplyPinnedAssignedAccessConfiguration", result.RequiredStages);
         Assert.Contains("ApplyPinnedKeyboardFilterRules", result.RequiredStages);
     }
 
@@ -59,11 +60,10 @@ public sealed class RecoveryLockdownActivationPlanTests
             ReadyFacts(),
             Now);
 
-        Assert.Equal("PlanOnly", result.Status);
+        Assert.Equal("Blocked", result.Status);
         Assert.False(result.ExecutionEnabled);
-        Assert.Contains("ApplyPinnedAssignedAccessConfiguration", result.RequiredStages);
-        Assert.DoesNotContain(result.RequiredStages, stage => stage.Contains("KeyboardFilter", StringComparison.Ordinal));
-        Assert.DoesNotContain("EnableKeyboardFilterOptionalFeature", result.RequiredStages);
+        Assert.Empty(result.RequiredStages);
+        Assert.Contains(result.BlockingReasons, reason => reason.Contains("Keyboard Filter", StringComparison.Ordinal));
     }
 
     [Fact]
