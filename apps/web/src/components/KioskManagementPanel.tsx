@@ -302,7 +302,8 @@ export function KioskManagementPanel({ accessToken }: { accessToken: string }) {
       {enrollmentToken && (
         <div className="kiosk-token">
           <small>Expires in {expires} min</small>
-          <code>{enrollmentToken}</code>
+          <code aria-label="Enrollment token">{enrollmentToken}</code>
+          <small>Enter this code on the Windows installer. Hyphens are optional.</small>
           <div className="kiosk-token-row">
             <span>Shown once</span>
             <button

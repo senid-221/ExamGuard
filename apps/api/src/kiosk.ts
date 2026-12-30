@@ -132,6 +132,21 @@ async function finalizeExpiredAttempt(
 }
 
 const EXIT_PASSCODE_LENGTH = 6;
+const ENROLLMENT_TOKEN_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+function createEnrollmentToken() {
+  const random = randomBytes(10);
+  const value = Array.from(random, (byte) => ENROLLMENT_TOKEN_ALPHABET[byte & 31]).join('');
+  return `EG-${value.slice(0, 5)}-${value.slice(5)}`;
+}
+
+function normalizeEnrollmentToken(value: string) {
+  const normalized = value.trim().toUpperCase().replace(/^EG-?/, '').replace(/[\s-]/g, '');
+  return /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{10}$/.test(normalized)
+    ? normalized
+    : null;
+}
+
 function deriveKioskExitPasscode(passcode: string, salt: Buffer) { return scryptSync(passcode, salt, 64); }
 kioskRouter.get('/exit-passcode', ...admin, async (req, res, next) => {
   try {
@@ -284,14 +299,14 @@ kioskRouter.post('/enrollment-tokens', ...admin, async (req, res, next) => {
     if (!parsed.success) return res.status(400).json({ error: 'INVALID_ENROLLMENT_REQUEST' });
 
     await requirePlatformInstitution(req.user!.id, parsed.data.institutionId);
-    const token = randomBytes(32).toString('base64url');
+    const token = createEnrollmentToken();
     const inserted = await withTenant(parsed.data.institutionId, async (client) => {
       const result = await client.query(
         `INSERT INTO kiosk_enrollment_tokens(
            institution_id,token_hash,created_by,expires_at
          ) VALUES($1,$2,$3,now()+($4::text || ' minutes')::interval)
          RETURNING id,expires_at`,
-        [parsed.data.institutionId, hash(token), req.user!.id, parsed.data.ttlMinutes]
+        [parsed.data.institutionId, hash(normalizeEnrollmentToken(token)!), req.user!.id, parsed.data.ttlMinutes]
       );
       await client.query(
         `INSERT INTO kiosk_audit_events(
@@ -319,7 +334,7 @@ kioskRouter.post('/enrollment-tokens', ...admin, async (req, res, next) => {
 });
 
 const enrollmentSchema = z.object({
-  token: z.string().min(20).max(200),
+  token: z.string().trim().min(10).max(32),
   fingerprint: z.string().min(16).max(256),
   deviceName: z.string().min(1).max(160),
   operatingSystem: z.string().min(1).max(120).optional(),
@@ -336,6 +351,11 @@ kioskRouter.post('/agent/enroll', async (req, res, next) => {
     const parsed = enrollmentSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: 'INVALID_ENROLLMENT_DATA' });
 
+    const normalizedEnrollmentToken = normalizeEnrollmentToken(parsed.data.token);
+    if (!normalizedEnrollmentToken) {
+      return res.status(400).json({ error: 'INVALID_ENROLLMENT_TOKEN_FORMAT' });
+    }
+
     const deviceToken = randomBytes(48).toString('base64url');
     const operatingSystem = parsed.data.operatingSystem
       ?? [
@@ -346,7 +366,7 @@ kioskRouter.post('/agent/enroll', async (req, res, next) => {
     const enrolled = await pool.query(
       `SELECT * FROM examguard_kiosk_enroll_device($1,$2,$3,$4,$5)`,
       [
-        hash(parsed.data.token),
+        hash(normalizedEnrollmentToken),
         parsed.data.fingerprint,
         parsed.data.deviceName,
         operatingSystem,
