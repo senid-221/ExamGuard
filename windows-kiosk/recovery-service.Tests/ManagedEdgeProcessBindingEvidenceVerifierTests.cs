@@ -36,7 +36,7 @@ public sealed class ManagedEdgeProcessBindingEvidenceVerifierTests
         var created = Now.AddSeconds(-10);
         var profile = Path.Combine(_root, Session);
         var snapshot = new ManagedEdgeProcessSnapshot(4820, created, 4, Edge,
-            $"\\"{Edge}\\" --user-data-dir=\\"{profile}\\" --kiosk https://examguard.example")
+            $"\"{Edge}\" --user-data-dir=\"{profile}\" --kiosk https://examguard.example")
             { OwnerSid = Sid };
         var binding = new ManagedEdgeProcessBinding(4820, created, 4, Edge, profile) { OwnerSid = Sid };
         return (new(1, Transaction, Device, Session, Attempt, new string('a', 64), binding, Now.AddSeconds(-5)), snapshot);
