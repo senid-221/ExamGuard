@@ -4805,3 +4805,43 @@ tr:hover td{background:#f8fbff}
     justify-content:space-between !important;
   }
 }
+
+
+/* ExamGuard managed Windows kiosk: the centered X requests a server-verified exit. */
+.eg-kiosk-exit-control {
+  position: fixed;
+  z-index: 10000;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+}
+.eg-kiosk-exit-control > button {
+  pointer-events: auto;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 1px solid rgba(255,255,255,.35);
+  border-radius: 50%;
+  color: #fff;
+  background: #102B63;
+  box-shadow: 0 4px 16px rgba(16,43,99,.28);
+  cursor: pointer;
+}
+.eg-kiosk-exit-control > button:hover:not(:disabled) { background: #079FD2; }
+.eg-kiosk-exit-control > button:disabled { opacity: .65; cursor: wait; }
+.eg-kiosk-exit-control > span {
+  max-width: min(90vw, 420px);
+  padding: 6px 10px;
+  border-radius: 7px;
+  color: #fff;
+  background: #102B63;
+  font-size: 11px;
+  text-align: center;
+}
