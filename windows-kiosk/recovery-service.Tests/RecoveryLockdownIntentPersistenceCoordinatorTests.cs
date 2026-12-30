@@ -112,7 +112,7 @@ public sealed class RecoveryLockdownIntentPersistenceCoordinatorTests
         var authorization = new VerifiedRecoveryLockdownAuthorization("auth-key", transaction, device,
             session, attempt, baselineHash, "policy", policyHash, Now.AddMinutes(-1), Now.AddMinutes(5));
         var policy = new VerifiedLockdownPolicyManifest("policy", "Test policy", 19045, 26100,
-            true, "SingleApp", false, Array.Empty<string>(), Array.Empty<string>(), policyHash);
+            true, "SingleApp", true, Array.Empty<string>(), Array.Empty<string>(), policyHash);
         var evidence = new VerifiedLockdownActivationEvidence(policy, authorization, lease, baseline);
         var facts = new RecoveryReadinessFacts(true, 26100, "Enterprise", true,
             true, true, true, null, true, false, true, false);
