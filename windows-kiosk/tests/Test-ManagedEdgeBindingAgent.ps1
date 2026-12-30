@@ -80,6 +80,15 @@ if ($installerSource -notmatch 'Register-ScheduledTask[^\r\n]*-Settings \$taskSe
 if ($installerSource -notmatch 'Start-ScheduledTask -TaskName ''ExamGuard Windows Kiosk Agent''') {
   throw 'Installer must start the agent immediately when the dedicated kiosk account is already signed in.'
 }
+if ($installerSource -notmatch 'Invoke-RestMethod -Method Get -Uri ''http://127\.0\.0\.1:17831/status''') {
+  throw 'Installer must verify the live Agent loopback status endpoint after starting the interactive task.'
+}
+if ($installerSource -notmatch 'Agent did not become healthy on 127\.0\.0\.1:17831') {
+  throw 'Installer must fail with actionable Agent startup diagnostics when the local listener is unavailable.'
+}
+if ($installerSource -notmatch 'Get-ScheduledTaskInfo -TaskName ''ExamGuard Windows Kiosk Agent''') {
+  throw 'Installer must include the scheduled task last-result code in Agent startup diagnostics.'
+}
 if ($installerSource -notmatch 'New-ScheduledTaskTrigger -AtLogOn -User \$account') {
   throw 'Installer must retain the dedicated account interactive logon trigger.'
 }
