@@ -350,21 +350,80 @@ export default function App() {
   }
 
   async function handleIdentityPhoto(file?: File) {
-    if (!file) { setIdentityPhotoDataUrl(''); return; }
-    if (!['image/jpeg','image/png','image/webp'].includes(file.type)) { setError('Use a JPEG, PNG or WebP photo.'); return; }
+    if (!file) { setIdentityPhotoDataUrl(''); setIdentityConsent(false); return; }
+    setError('');
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type.toLowerCase())) {
+      setIdentityPhotoDataUrl('');
+      setIdentityConsent(false);
+      setError('Choose a JPEG, PNG or WebP image. If your phone saves HEIC, choose “Most compatible” in camera settings or convert it to JPEG.');
+      return;
+    }
+    if (file.size === 0 || file.size > 20_000_000) {
+      setIdentityPhotoDataUrl('');
+      setIdentityConsent(false);
+      setError('Choose a valid photo smaller than 20 MB.');
+      return;
+    }
+
+    let bitmap: ImageBitmap | null = null;
+    let objectUrl = '';
     try {
-      const bitmap = await createImageBitmap(file);
-      const scale = Math.min(1, 640 / Math.max(bitmap.width, bitmap.height));
+      let width = 0;
+      let height = 0;
+      try {
+        if (typeof createImageBitmap === 'function') {
+          bitmap = await createImageBitmap(file);
+          width = bitmap.width;
+          height = bitmap.height;
+        }
+      } catch {
+        bitmap = null;
+      }
+
       const canvas = document.createElement('canvas');
-      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-      const context = canvas.getContext('2d');
-      if (!context) throw new Error('Could not process this photo.');
-      context.drawImage(bitmap, 0, 0, canvas.width, canvas.height); bitmap.close();
-      const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
-      if (dataUrl.length > 1_900_000) throw new Error('Photo is too large. Choose a smaller image.');
-      setIdentityPhotoDataUrl(dataUrl); setError('');
-    } catch (e) { setError(e instanceof Error ? e.message : 'Could not process photo.'); }
+      const maxDimension = 640;
+      if (bitmap) {
+        const scale = Math.min(1, maxDimension / Math.max(width, height));
+        canvas.width = Math.max(1, Math.round(width * scale));
+        canvas.height = Math.max(1, Math.round(height * scale));
+        const context = canvas.getContext('2d');
+        if (!context) throw new Error('Photo processing is unavailable in this browser.');
+        context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      } else {
+        objectUrl = URL.createObjectURL(file);
+        const image = await new Promise<HTMLImageElement>((resolve, reject) => {
+          const element = new Image();
+          element.onload = () => resolve(element);
+          element.onerror = () => reject(new Error('The selected image could not be opened. Choose another JPEG, PNG or WebP photo.'));
+          element.src = objectUrl;
+        });
+        width = image.naturalWidth;
+        height = image.naturalHeight;
+        if (!width || !height) throw new Error('The selected photo has no readable image dimensions.');
+        const scale = Math.min(1, maxDimension / Math.max(width, height));
+        canvas.width = Math.max(1, Math.round(width * scale));
+        canvas.height = Math.max(1, Math.round(height * scale));
+        const context = canvas.getContext('2d');
+        if (!context) throw new Error('Photo processing is unavailable in this browser.');
+        context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      }
+
+      let dataUrl = '';
+      for (const quality of [0.82, 0.72, 0.62, 0.52]) {
+        dataUrl = canvas.toDataURL('image/jpeg', quality);
+        if (dataUrl.length <= 1_900_000) break;
+      }
+      if (!dataUrl || dataUrl.length > 1_900_000) throw new Error('Photo is still too large after compression. Choose another photo.');
+      setIdentityPhotoDataUrl(dataUrl);
+      setIdentityConsent(false);
+    } catch (e) {
+      setIdentityPhotoDataUrl('');
+      setIdentityConsent(false);
+      setError(e instanceof Error ? e.message : 'Could not process photo. Please choose another image.');
+    } finally {
+      bitmap?.close();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    }
   }
 
   async function createStudent(event: FormEvent) {

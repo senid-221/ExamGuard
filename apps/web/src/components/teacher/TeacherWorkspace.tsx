@@ -256,7 +256,10 @@ function TeacherWorkspaceInner({
       headerAction={headerAction}
     >
       {activePage === 'dashboard' && (
-        <TeacherOverviewPage exams={exams} plans={plans} quizzes={quizzes} reports={reports} onNavigate={onNavigate} onOpenExam={() => onNavigate('/teacher/my-exams')} onNewExam={() => onNavigate('/teacher/exams')} />
+        <>
+          <TeacherOverviewPage exams={exams} plans={plans} quizzes={quizzes} reports={reports} onNavigate={onNavigate} onOpenExam={() => onNavigate('/teacher/my-exams')} onNewExam={() => onNavigate('/teacher/exams')} />
+          <IdentityReviewPanel accessToken={accessToken} />
+        </>
       )}
 
       {activePage === 'ai-studio' && (

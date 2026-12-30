@@ -496,6 +496,7 @@ function Request-KioskExitAuthorization {
       $form.FormBorderStyle = 'FixedDialog'
       $form.MaximizeBox = $false
       $form.MinimizeBox = $false
+      $form.ControlBox = $false
       $form.TopMost = $true
       $form.Width = 390
       $form.Height = 190
@@ -524,6 +525,17 @@ function Request-KioskExitAuthorization {
       $cancel.Width = 115
       $cancel.Height = 30
       $cancel.Location = [Drawing.Point]::new(220,108)
+      # Only the explicit Verify and Return to exam buttons may close this dialog.
+      # In particular, Alt+F4 must not dismiss the passcode gate.
+      $form.Tag = 'block-close'
+      $ok.Add_Click({ param($sender, $eventArgs) $sender.FindForm().Tag = 'allow-close' })
+      $cancel.Add_Click({ param($sender, $eventArgs) $sender.FindForm().Tag = 'allow-close' })
+      $form.Add_FormClosing({
+        param($sender, $eventArgs)
+        if ([string]$sender.Tag -cne 'allow-close') {
+          $eventArgs.Cancel = $true
+        }
+      })
       $form.Controls.AddRange(@($label,$passcodeBox,$ok,$cancel))
       $form.AcceptButton = $ok
       $form.CancelButton = $cancel
@@ -532,7 +544,7 @@ function Request-KioskExitAuthorization {
       $passcodeBox.Clear()
       $form.Dispose()
       if ($dialogResult -ne [Windows.Forms.DialogResult]::OK) { return $false }
-      if ($passcode.Length -ne 6 -or $passcode -notmatch '^\d{6}') { continue }
+      if ($passcode.Length -ne 6 -or $passcode -notmatch '^\d{6}$') { continue }
       try {
         $reply = Invoke-AgentApi '/agent/verify-exit-passcode' $script:DeviceToken @{
           sessionId=$script:ActiveSessionId; passcode=$passcode

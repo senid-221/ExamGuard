@@ -21,13 +21,39 @@ function generateTemporaryPassword() {
   while (second === first) second = words[randomInt(words.length)];
   return `${first}${second}${randomInt(1000, 10000)}`;
 }
+/**
+ * Returns a normalized 32-byte AES-256 key only when the configured value is
+ * exactly 64 hexadecimal characters. Whitespace around a copied value is
+ * ignored; the secret is never included in logs or API responses.
+ */
+function getIdentityEncryptionKey(): string | null {
+  const raw = process.env.IDENTITY_ENCRYPTION_KEY;
+  const normalized = typeof raw === 'string' ? raw.trim() : '';
+  return /^[a-fA-F0-9]{64}$/.test(normalized) ? normalized : null;
+}
+
+/** Safe startup diagnostic: reports configuration metadata, never the key. */
+export function logIdentityPhotoEncryptionConfiguration(): void {
+  const raw = process.env.IDENTITY_ENCRYPTION_KEY;
+  const normalized = typeof raw === 'string' ? raw.trim() : '';
+  const present = normalized.length > 0;
+  const valid = /^[a-fA-F0-9]{64}$/.test(normalized);
+  console.log('[students/identity-photo] encryption configuration', {
+    keyPresent: present,
+    keyLength: normalized.length,
+    keyFormatValid: valid
+  });
+}
+
 function encryptPhoto(dataUrl: string) {
   const match = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/]+=*)$/.exec(dataUrl);
   if (!match) throw Object.assign(new Error('Upload a JPEG, PNG or WebP student photo.'), { status: 400 });
   const photo = Buffer.from(match[2], 'base64');
   if (photo.length < 1_000 || photo.length > 1_400_000) throw Object.assign(new Error('Photo must be between 1 KB and 1.4 MB.'), { status: 413 });
-  const encryptionKey = process.env.IDENTITY_ENCRYPTION_KEY;
-  if (!encryptionKey || !/^[a-fA-F0-9]{64}$/.test(encryptionKey)) throw new Error('IDENTITY_ENCRYPTION_KEY must be configured as 64 hexadecimal characters.');
+  const encryptionKey = getIdentityEncryptionKey();
+  if (!encryptionKey) {
+    throw Object.assign(new Error('Student identity-photo storage is not configured. Ask the platform administrator to verify IDENTITY_ENCRYPTION_KEY in the running API environment.'), { status: 503 });
+  }
   const iv = randomBytes(12);
   const cipher = createCipheriv('aes-256-gcm', Buffer.from(encryptionKey, 'hex'), iv);
   const encryptedPhoto = Buffer.concat([cipher.update(photo), cipher.final()]);
@@ -198,7 +224,13 @@ studentsRouter.post('/:studentId/identity-photo',requireAuth,requireRoles('it_te
     });
     if(!photoHash)return res.status(404).json({error:'STUDENT_NOT_FOUND'});
     res.status(200).json({message:'Student identity photo saved securely.',photoSha256:photoHash});
-  }catch(e:any){if(e?.status)return res.status(e.status).json({error:'INVALID_PHOTO',message:e.message});next(e);}
+  }catch(e:any){
+    if(e?.status)return res.status(e.status).json({
+      error:e.status===503?'IDENTITY_PHOTO_SERVICE_NOT_CONFIGURED':'INVALID_PHOTO',
+      message:e.message
+    });
+    next(e);
+  }
 });
 
 studentsRouter.post('/',requireAuth,requireRoles('it_teacher'),async(req,res,next)=>{
@@ -212,5 +244,12 @@ studentsRouter.post('/',requireAuth,requireRoles('it_teacher'),async(req,res,nex
       return createStudent(client,institutionId,req.user!.id,parsed.data.classId,parsed.data.sdmsCode,parsed.data.fullName,parsed.data.identityPhotoDataUrl);
     });
     res.status(201).json({message:'Student account created. Copy the temporary password now.',student:result.student,credentials:{sdmsCode:result.student.sdms_code,temporaryPassword:result.temporaryPassword},passwordShownOnce:true});
-  }catch(e:any){if(e?.status)return res.status(e.status).json({error:'INVALID_INPUT',message:e.message});if(e?.code==='23505')return res.status(409).json({error:'SDMS_CODE_ALREADY_EXISTS'});next(e);}
+  }catch(e:any){
+    if(e?.status)return res.status(e.status).json({
+      error:e.status===503?'IDENTITY_PHOTO_SERVICE_NOT_CONFIGURED':'INVALID_INPUT',
+      message:e.message
+    });
+    if(e?.code==='23505')return res.status(409).json({error:'SDMS_CODE_ALREADY_EXISTS',message:'This SDMS Code is already registered.'});
+    next(e);
+  }
 });

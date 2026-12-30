@@ -1326,6 +1326,22 @@
 
 
 
+ fix/homepage-card-no-button-overlap-unified-cyan
+/* Desktop: keep the inset card on the photo side, clear of the hero actions. */
+@media (min-width: 901px) {
+  .eg-reference-inset {
+    left: 58%;
+    right: auto;
+    top: clamp(250px, 36vh, 340px);
+    bottom: auto;
+    width: 32%;
+    height: clamp(170px, 22vh, 220px);
+  }
+
+  /* Blend the image edge into the same cyan used across the hero. */
+  .eg-reference-students:before {
+    background: linear-gradient(90deg, #079FD2, rgba(7, 159, 210, 0));
+=======
 /* Desktop: place the smaller inset photo card on the LEFT side of the
    student-photo panel, low enough to stay clear of the Start Exam / Login
    controls in the separate copy panel. */
@@ -1337,5 +1353,6 @@
     bottom: 34px;
     width: 34%;
     height: clamp(160px, 19vh, 195px);
+ main
   }
 }

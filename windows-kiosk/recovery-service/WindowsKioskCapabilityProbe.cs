@@ -34,21 +34,35 @@ public sealed class WindowsKioskCapabilityProbe
           $assignedAccessAvailable = ($null -ne $assignedClass -and $assignedClass.CimClassName -eq 'MDM_AssignedAccess')
         } catch { $assignedAccessAvailable = $false }
 
-        $keyboardFilterAvailable = $false
+        $keyboardFilterFeatureAvailable = $false
+        $keyboardFilterFeatureEnabled = $false
+        $keyboardFilterProviderAvailable = $false
         try {
+          # Disabled is still an available capability for a separately staged activation.
           $feature = Get-WindowsOptionalFeature -Online -FeatureName 'Client-KeyboardFilter' -ErrorAction Stop
-          $classes = @(
-            Get-CimClass -Namespace 'root\standardcimv2\embedded' -ClassName 'WEKF_PredefinedKey' -ErrorAction Stop
-            Get-CimClass -Namespace 'root\standardcimv2\embedded' -ClassName 'WEKF_CustomKey' -ErrorAction Stop
-            Get-CimClass -Namespace 'root\standardcimv2\embedded' -ClassName 'WEKF_Scancode' -ErrorAction Stop
-          )
-          $keyboardFilterAvailable = ([string]$feature.State -eq 'Enabled' -and $classes.Count -eq 3)
-        } catch { $keyboardFilterAvailable = $false }
+          $featureState = [string]$feature.State
+          $keyboardFilterFeatureAvailable = ($featureState -in @('Enabled', 'Disabled'))
+          $keyboardFilterFeatureEnabled = ($featureState -eq 'Enabled')
+          if ($keyboardFilterFeatureEnabled) {
+            $classes = @(
+              Get-CimClass -Namespace 'root\standardcimv2\embedded' -ClassName 'WEKF_PredefinedKey' -ErrorAction Stop
+              Get-CimClass -Namespace 'root\standardcimv2\embedded' -ClassName 'WEKF_CustomKey' -ErrorAction Stop
+              Get-CimClass -Namespace 'root\standardcimv2\embedded' -ClassName 'WEKF_Scancode' -ErrorAction Stop
+            )
+            $keyboardFilterProviderAvailable = ($classes.Count -eq 3)
+          }
+        } catch {
+          $keyboardFilterFeatureAvailable = $false
+          $keyboardFilterFeatureEnabled = $false
+          $keyboardFilterProviderAvailable = $false
+        }
 
         [ordered]@{
           isWindowsClient = $isWindowsClient
           assignedAccessProviderAvailable = $assignedAccessAvailable
-          keyboardFilterProviderAvailable = $keyboardFilterAvailable
+          keyboardFilterProviderAvailable = $keyboardFilterProviderAvailable
+          keyboardFilterFeatureAvailable = $keyboardFilterFeatureAvailable
+          keyboardFilterFeatureEnabled = $keyboardFilterFeatureEnabled
         } | ConvertTo-Json -Compress -Depth 3
         """;
 
@@ -102,7 +116,9 @@ public sealed class WindowsKioskCapabilityProbe
             BaselineVerified: baselineVerified,
             Windows10SecurityUpdatesConfirmed: windows10SecurityUpdatesConfirmed,
             EdgeAvailable: edgeAvailable,
-            EdgeProcessRecoveryVerified: edgeProcessRecoveryVerified);
+            EdgeProcessRecoveryVerified: edgeProcessRecoveryVerified,
+            KeyboardFilterFeatureAvailable: provider.KeyboardFilterFeatureAvailable,
+            KeyboardFilterFeatureEnabled: provider.KeyboardFilterFeatureEnabled);
 
         var observations = new List<string>
         {
@@ -122,8 +138,8 @@ public sealed class WindowsKioskCapabilityProbe
             facts, productName, displayVersion, buildText!, edgePath, observations.AsReadOnly());
     }
 
-    internal static (bool IsWindowsClient, bool AssignedAccessProviderAvailable, bool KeyboardFilterProviderAvailable)
-        ParseProviderReport(string json)
+    internal static (bool IsWindowsClient, bool AssignedAccessProviderAvailable, bool KeyboardFilterProviderAvailable,
+        bool KeyboardFilterFeatureAvailable, bool KeyboardFilterFeatureEnabled) ParseProviderReport(string json)
     {
         if (string.IsNullOrWhiteSpace(json) || json.Length > 16_384)
             throw new InvalidDataException("Windows capability report is empty or oversized.");
@@ -138,10 +154,13 @@ public sealed class WindowsKioskCapabilityProbe
         if (root.ValueKind != JsonValueKind.Object ||
             !TryReadBoolean(root, "isWindowsClient", out var isClient) ||
             !TryReadBoolean(root, "assignedAccessProviderAvailable", out var assigned) ||
-            !TryReadBoolean(root, "keyboardFilterProviderAvailable", out var keyboard))
+            !TryReadBoolean(root, "keyboardFilterProviderAvailable", out var keyboard) ||
+            !TryReadBoolean(root, "keyboardFilterFeatureAvailable", out var featureAvailable) ||
+            !TryReadBoolean(root, "keyboardFilterFeatureEnabled", out var featureEnabled) ||
+            (featureEnabled && (!featureAvailable || !keyboard)))
             throw new InvalidDataException("Windows capability report is incomplete or invalid.");
 
-        return (isClient, assigned, keyboard);
+        return (isClient, assigned, keyboard, featureAvailable, featureEnabled);
     }
 
     internal static string BuildProbeScript() => ProviderProbeScript;
