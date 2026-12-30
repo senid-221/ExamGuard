@@ -382,9 +382,36 @@ function Initialize-Enrollment {
   $enrollmentToken = Unprotect-Machine (Get-Content -LiteralPath $EnrollmentPath -Raw)
   $os = Get-CimInstance Win32_OperatingSystem
   $edition = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion').EditionID
-  $result = Invoke-AgentApi '/agent/enroll' $null @{
+  $enrollmentBody = @{
     token=$enrollmentToken; fingerprint=(Get-Fingerprint); deviceName=$env:COMPUTERNAME
     windowsEdition="$edition ($($os.Caption))"; windowsBuild="$($os.Version).$($os.BuildNumber)"; agentVersion=$AgentVersion
+  }
+  # The first student sign-in can happen before the school network, DNS, or API
+  # is ready. Keep the one-time token safely on disk and retry transient
+  # transport/server failures instead of letting Task Scheduler exhaust its
+  # bounded restart count and leave the Agent stopped until the next sign-in.
+  $enrollmentAttempt = 0
+  while ($true) {
+    try {
+      $result = Invoke-AgentApi '/agent/enroll' $null $enrollmentBody
+      break
+    } catch {
+      $statusCode = $null
+      try {
+        if ($_.Exception.Response -and $_.Exception.Response.StatusCode) {
+          $statusCode = [int]$_.Exception.Response.StatusCode
+        }
+      } catch { }
+      # Invalid/expired tokens and authorization/configuration failures are
+      # permanent until an administrator issues a new token. Do not retry them.
+      if ($statusCode -ge 400 -and $statusCode -lt 500 -and $statusCode -notin @(408,429)) {
+        throw "ExamGuard enrollment was rejected (HTTP $statusCode). Generate a new one-time token in Platform Admin and reinstall the Agent."
+      }
+      $enrollmentAttempt++
+      $delaySeconds = [int][Math]::Min(60, [Math]::Pow(2,[Math]::Min($enrollmentAttempt,6)))
+      Write-AgentLog "Enrollment attempt $enrollmentAttempt could not reach or complete the API (HTTP $statusCode). Retrying in $delaySeconds seconds. $($_.Exception.Message)"
+      Start-Sleep -Seconds $delaySeconds
+    }
   }
   $script:DeviceToken = [string]$result.deviceToken
   $script:DeviceId = [string]$result.deviceId
