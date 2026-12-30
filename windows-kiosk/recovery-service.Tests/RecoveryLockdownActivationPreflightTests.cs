@@ -89,6 +89,27 @@ public sealed class RecoveryLockdownActivationPreflightTests
     }
 
     [Theory]
+    [InlineData("Professional")]
+    [InlineData("Core")]
+    public void BlocksFullLockdownOnProOrHomeEvenIfSignedPolicyListsTheEdition(string edition)
+    {
+        var evidence = Evidence(assignedEnabled: true, keyboardEnabled: true) with
+        {
+            Policy = Evidence(assignedEnabled: true, keyboardEnabled: true).Policy with
+            {
+                SupportedEditions = new[] { edition }
+            }
+        };
+        var facts = ReadyFacts() with { EditionId = edition };
+
+        var result = RecoveryLockdownActivationPreflight.Evaluate(evidence, facts, Now);
+
+        Assert.False(result.CanBeginPolicyActivation);
+        Assert.Contains(result.BlockingReasons, reason =>
+            reason.Contains("not supported on this Windows edition", StringComparison.Ordinal));
+    }
+
+    [Theory]
     [InlineData("not-windows")]
     [InlineData("build")]
     [InlineData("not-admin")]
