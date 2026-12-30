@@ -40,8 +40,20 @@ public static class RecoveryLockdownActivationPreflight
         if (!facts.BaselineVerified)
             blockers.Add("A fresh identity-bound, hash-verified recovery baseline is not available.");
 
-        if (!policy.AssignedAccessEnabled && !policy.KeyboardFilterEnabled)
-            blockers.Add("The pinned policy enables no enforcement component; there is nothing to activate.");
+        // Full lockdown is a two-layer policy: Assigned Access constrains the
+        // student shell to the exam app, while Keyboard Filter blocks supported
+        // system shortcuts. Either layer alone is limited kiosk, not Full Lockdown.
+        if (!policy.AssignedAccessEnabled)
+            blockers.Add("Full Lockdown requires an explicitly pinned Assigned Access profile; Keyboard Filter alone is not sufficient.");
+
+        if (!policy.KeyboardFilterEnabled)
+            blockers.Add("Full Lockdown requires an explicitly pinned Keyboard Filter policy; Assigned Access alone is limited kiosk mode.");
+
+        if (!facts.EdgeAvailable)
+            blockers.Add("A trusted Microsoft Edge executable is not available.");
+
+        if (!facts.EdgeProcessRecoveryVerified)
+            blockers.Add("Exact managed Edge process recovery has not been independently verified.");
 
         if (policy.AssignedAccessEnabled && !facts.AssignedAccessProviderAvailable)
             blockers.Add("The Assigned Access provider is unavailable or unverified.");
