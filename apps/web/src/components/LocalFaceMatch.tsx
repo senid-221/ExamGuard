@@ -6,6 +6,17 @@ type Props = { accessToken: string; attemptId: string; onReviewPending: (pending
 const API = (import.meta.env.VITE_API_URL || window.location.origin).replace(/\/+$/, '');
 const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/model/';
 
+function loadReferenceImage(dataUrl: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => image.naturalWidth > 0 && image.naturalHeight > 0
+      ? resolve(image)
+      : reject(new Error('The registered SDMS photo is empty or cannot be decoded. Ask the school IT Teacher to replace the student photo with a clear JPEG, PNG or WebP image.'));
+    image.onerror = () => reject(new Error('The registered SDMS photo could not be decoded by this browser. Ask the school IT Teacher to replace the student photo with a clear JPEG, PNG or WebP image.'));
+    image.src = dataUrl;
+  });
+}
+
 export function LocalFaceMatch({ accessToken, attemptId, onReviewPending, onApproved }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const reviewPollRef = useRef<number | null>(null);
@@ -44,7 +55,7 @@ export function LocalFaceMatch({ accessToken, attemptId, onReviewPending, onAppr
           throw new Error('The SDMS reference photo response is invalid. Ask the school IT Teacher to check the registered photo.');
         }
         stage = 'Opening the registered SDMS photo';
-        const image = await faceapi.fetchImage(data.dataUrl);
+        const image = await loadReferenceImage(data.dataUrl);
         if (stopped) return;
         setReference(image);
         stage = 'Downloading face verification models';
@@ -84,7 +95,7 @@ export function LocalFaceMatch({ accessToken, attemptId, onReviewPending, onAppr
         if (!videoRef.current) throw new Error('Camera preview unavailable.');
         videoRef.current.srcObject = stream;
         await videoRef.current.play();
-        if (videoRef.current.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
+        if (videoRef.current.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || !videoRef.current.videoWidth || !videoRef.current.videoHeight) {
           await new Promise<void>((resolve, reject) => {
             const video = videoRef.current;
             if (!video) return reject(new Error('Camera preview unavailable.'));
@@ -92,6 +103,8 @@ export function LocalFaceMatch({ accessToken, attemptId, onReviewPending, onAppr
             const cleanup = () => {
               window.clearTimeout(timeout);
               video.removeEventListener('loadeddata', onLoaded);
+              video.removeEventListener('playing', onLoaded);
+              video.removeEventListener('resize', onLoaded);
               video.removeEventListener('error', onError);
             };
             const finish = (error?: Error) => {
@@ -102,18 +115,19 @@ export function LocalFaceMatch({ accessToken, attemptId, onReviewPending, onAppr
               else resolve();
             };
             const onLoaded = () => {
-              if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) finish();
+              if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && video.videoWidth > 0 && video.videoHeight > 0) finish();
             };
-            const onError = () => finish(new Error('The camera could not provide a live video frame.'));
-            const timeout = window.setTimeout(() => finish(new Error('Camera preview did not become ready. Check camera permission and try again.')), 10000);
+            const onError = () => finish(new Error('The camera opened but could not provide a usable live video frame.'));
+            const timeout = window.setTimeout(() => finish(new Error('Camera preview stayed black. Check Windows camera privacy settings and the ExamGuard camera permission, then reconnect the camera.')), 12000);
             video.addEventListener('loadeddata', onLoaded);
+            video.addEventListener('playing', onLoaded);
+            video.addEventListener('resize', onLoaded);
             video.addEventListener('error', onError);
-            // Recheck after registering listeners to avoid missing a frame arriving between checks.
             onLoaded();
           });
         }
         if (stopped) return;
-        setCameraReady(true);
+        setCameraReady(videoRef.current.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && videoRef.current.videoWidth > 0 && videoRef.current.videoHeight > 0);
         setStatus('Camera ready. Center your face and select Verify identity.');
       } catch (error) {
         if (!stopped) {
