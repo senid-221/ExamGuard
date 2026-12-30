@@ -130,11 +130,28 @@ public sealed class RecoveryEffectiveStateVerifier
         var root = document.RootElement;
         RequireObject(root);
         RejectDuplicates(root);
-        EnsureOnly(root, "schemaVersion", "transactionId", "deviceId", "sessionId", "capturedAtUtc", "adapters");
-
         if (!root.TryGetProperty("schemaVersion", out var version) ||
-            version.ValueKind != JsonValueKind.Number || !version.TryGetInt32(out var schema) || schema != 1 ||
-            !Matches(root, "transactionId", manifest.TransactionId) ||
+            version.ValueKind != JsonValueKind.Number || !version.TryGetInt32(out var schema))
+            throw new InvalidDataException("Protected baseline schema version is missing or invalid.");
+
+        if (schema == 1)
+        {
+            EnsureOnly(root, "schemaVersion", "transactionId", "deviceId", "sessionId", "capturedAtUtc", "adapters");
+            if (manifest.AttemptId is not null)
+                throw new InvalidDataException("Legacy v1 baseline cannot contain an attempt binding.");
+        }
+        else if (schema == 2)
+        {
+            EnsureOnly(root, "schemaVersion", "transactionId", "deviceId", "sessionId", "attemptId", "capturedAtUtc", "adapters");
+            if (string.IsNullOrWhiteSpace(manifest.AttemptId) ||
+                !Guid.TryParse(manifest.AttemptId, out _) ||
+                !Matches(root, "attemptId", manifest.AttemptId))
+                throw new InvalidDataException("Protected baseline attempt identity is invalid.");
+        }
+        else
+            throw new InvalidDataException("Protected baseline schema version is not supported.");
+
+        if (!Matches(root, "transactionId", manifest.TransactionId) ||
             !Matches(root, "deviceId", manifest.DeviceId) ||
             !Matches(root, "sessionId", manifest.SessionId) ||
             !root.TryGetProperty("capturedAtUtc", out var captured) ||

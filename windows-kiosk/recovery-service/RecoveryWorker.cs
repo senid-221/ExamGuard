@@ -3,17 +3,20 @@ using Microsoft.Extensions.Hosting;
 namespace ExamGuard.RecoveryService;
 
 /// <summary>
-/// Protected boot-time observer. It observes durable kiosk lease deadlines and,
-/// for Restoring transactions, performs read-only post-reboot effective-state
-/// verification. It never closes Edge or mutates Windows policy.
+/// Protected recovery orchestrator. It consumes only signed, durably recorded release
+/// intents, applies the independent acceptance gate, resumes idempotent adapter restore
+/// progress, and completes a transaction only after a later-boot effective-state check.
 /// </summary>
 public sealed class RecoveryWorker : BackgroundService
 {
     private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(15);
+    private static readonly string[] RequiredAdapters = ["AssignedAccess", "KeyboardFilter"];
     private readonly ILogger<RecoveryWorker> _logger;
     private readonly IProtectedRecoveryTransactionStore _transactionStore;
     private readonly IWindowsBootTimeProvider _bootTimeProvider;
     private readonly RecoveryEffectiveStateVerifier _effectiveStateVerifier;
+    private readonly RecoveryReleaseReadinessCoordinator? _readinessCoordinator;
+    private readonly RecoveryTransactionRestoreExecutor? _restoreExecutor;
     private readonly IRecoverySessionLeaseAcceptanceStore? _leaseAcceptanceStore;
     private readonly IManagedEdgeProcessBindingStore? _edgeBindingStore;
     private readonly ManagedEdgeProcessReleaseCoordinator? _edgeReleaseCoordinator;
@@ -23,7 +26,8 @@ public sealed class RecoveryWorker : BackgroundService
         IProtectedRecoveryTransactionStore transactionStore,
         IWindowsBootTimeProvider bootTimeProvider,
         RecoveryEffectiveStateVerifier effectiveStateVerifier)
-        : this(logger, transactionStore, bootTimeProvider, effectiveStateVerifier, null)
+        : this(logger, transactionStore, bootTimeProvider, effectiveStateVerifier,
+            null, null, null, null, null)
     {
     }
 
@@ -34,7 +38,7 @@ public sealed class RecoveryWorker : BackgroundService
         RecoveryEffectiveStateVerifier effectiveStateVerifier,
         IRecoverySessionLeaseAcceptanceStore? leaseAcceptanceStore)
         : this(logger, transactionStore, bootTimeProvider, effectiveStateVerifier,
-            leaseAcceptanceStore, null, null)
+            null, null, leaseAcceptanceStore, null, null)
     {
     }
 
@@ -46,11 +50,28 @@ public sealed class RecoveryWorker : BackgroundService
         IRecoverySessionLeaseAcceptanceStore? leaseAcceptanceStore,
         IManagedEdgeProcessBindingStore? edgeBindingStore,
         ManagedEdgeProcessReleaseCoordinator? edgeReleaseCoordinator)
+        : this(logger, transactionStore, bootTimeProvider, effectiveStateVerifier,
+            null, null, leaseAcceptanceStore, edgeBindingStore, edgeReleaseCoordinator)
     {
-        _logger = logger;
-        _transactionStore = transactionStore;
-        _bootTimeProvider = bootTimeProvider;
-        _effectiveStateVerifier = effectiveStateVerifier;
+    }
+
+    public RecoveryWorker(
+        ILogger<RecoveryWorker> logger,
+        IProtectedRecoveryTransactionStore transactionStore,
+        IWindowsBootTimeProvider bootTimeProvider,
+        RecoveryEffectiveStateVerifier effectiveStateVerifier,
+        RecoveryReleaseReadinessCoordinator? readinessCoordinator,
+        RecoveryTransactionRestoreExecutor? restoreExecutor,
+        IRecoverySessionLeaseAcceptanceStore? leaseAcceptanceStore,
+        IManagedEdgeProcessBindingStore? edgeBindingStore,
+        ManagedEdgeProcessReleaseCoordinator? edgeReleaseCoordinator)
+    {
+        _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _transactionStore = transactionStore ?? throw new ArgumentNullException(nameof(transactionStore));
+        _bootTimeProvider = bootTimeProvider ?? throw new ArgumentNullException(nameof(bootTimeProvider));
+        _effectiveStateVerifier = effectiveStateVerifier ?? throw new ArgumentNullException(nameof(effectiveStateVerifier));
+        _readinessCoordinator = readinessCoordinator;
+        _restoreExecutor = restoreExecutor;
         _leaseAcceptanceStore = leaseAcceptanceStore;
         _edgeBindingStore = edgeBindingStore;
         _edgeReleaseCoordinator = edgeReleaseCoordinator;
@@ -61,7 +82,7 @@ public sealed class RecoveryWorker : BackgroundService
         if (!OperatingSystem.IsWindows())
             throw new PlatformNotSupportedException("ExamGuard Protected Recovery runs only on Windows.");
 
-        _logger.LogInformation("ExamGuard Protected Recovery journal and offline lease-deadline observer started.");
+        _logger.LogInformation("ExamGuard Protected Recovery orchestration worker started.");
 
         while (!stoppingToken.IsCancellationRequested)
         {
@@ -69,7 +90,7 @@ public sealed class RecoveryWorker : BackgroundService
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
             catch (Exception ex)
             {
-                _logger.LogCritical(ex, "Recovery inspection failed closed; no policy mutation was attempted.");
+                _logger.LogCritical(ex, "Recovery inspection failed closed; no unverified release was declared.");
             }
 
             try { await Task.Delay(PollInterval, stoppingToken); }
@@ -94,32 +115,113 @@ public sealed class RecoveryWorker : BackgroundService
             throw new InvalidDataException("Active recovery transaction has no verified journal history.");
 
         var latest = journal[^1];
-        if (string.Equals(latest.State, "Restoring", StringComparison.Ordinal))
+        if (latest.State is "ReleaseRequested" or "EmergencyReleaseRequested")
         {
+            if (_readinessCoordinator is null || _restoreExecutor is null)
+            {
+                _logger.LogCritical(
+                    "Signed release intent is recorded but the recovery execution pipeline is not configured. TransactionId={TransactionId}.",
+                    manifest.TransactionId);
+                return;
+            }
+
+            var readiness = await _readinessCoordinator.AssessAsync(manifest, journal, cancellationToken);
+            if (!readiness.IsReady)
+            {
+                _logger.LogWarning(
+                    "Release restoration remains blocked by independent acceptance gates. TransactionId={TransactionId}; Reasons={Reasons}.",
+                    manifest.TransactionId, string.Join(" | ", readiness.BlockingReasons));
+                return;
+            }
+
+            var restoring = await _transactionStore.TransitionAsync(
+                manifest.TransactionId, "Restoring", cancellationToken);
+            journal = await _transactionStore.ReadJournalAsync(manifest.TransactionId, cancellationToken);
+            latest = restoring;
+            _logger.LogInformation(
+                "Signed release intent passed readiness and entered durable restoration. TransactionId={TransactionId}; JournalSequence={Sequence}.",
+                manifest.TransactionId, latest.Sequence);
+        }
+
+        if (latest.State == "Restoring")
+        {
+            if (_restoreExecutor is null)
+            {
+                _logger.LogCritical(
+                    "Transaction is Restoring but the restore executor is unavailable. TransactionId={TransactionId}.",
+                    manifest.TransactionId);
+                return;
+            }
+
+            var progress = await _transactionStore.ReadAdapterProgressAsync(manifest.TransactionId, cancellationToken);
+            var verified = progress
+                .Where(entry => entry.Stage == "VerificationPassed")
+                .Select(entry => entry.AdapterId)
+                .ToHashSet(StringComparer.Ordinal);
+
+            if (RequiredAdapters.Any(adapter => !verified.Contains(adapter)))
+            {
+                try
+                {
+                    var result = await _restoreExecutor.RestoreAsync(
+                        new RecoveryRestoreRequest(
+                            manifest.TransactionId,
+                            manifest.DeviceId,
+                            manifest.SessionId,
+                            manifest.BaselineSnapshotJson,
+                            manifest.BaselineSha256,
+                            manifest.AttemptId),
+                        cancellationToken);
+                    if (!result.RestoredAndVerified ||
+                        RequiredAdapters.Any(adapter => !result.RestoredAdapters.Contains(adapter, StringComparer.Ordinal)))
+                        throw new InvalidOperationException("Restore executor did not verify every required adapter.");
+
+                    _logger.LogInformation(
+                        "Captured Windows baseline was restored and provider-verified. A reboot/sign-in boundary is still required before effective-state verification. TransactionId={TransactionId}; Adapters={Adapters}.",
+                        manifest.TransactionId, string.Join(",", result.RestoredAdapters));
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    // Keep the durable RestoreStarted progress so the idempotent executor
+                    // can safely reconcile it after the service restarts.
+                    throw;
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogCritical(ex,
+                        "Windows baseline restoration failed; transaction is being moved to administrator review. TransactionId={TransactionId}.",
+                        manifest.TransactionId);
+                    await _transactionStore.TransitionAsync(
+                        manifest.TransactionId, "RecoveryRequired", CancellationToken.None);
+                }
+                return;
+            }
+
+            // The adapters have only confirmed provider-level state. Completion is
+            // forbidden until a subsequent boot and independent behavior evidence.
             var bootTime = await _bootTimeProvider.GetBootTimeUtcAsync(cancellationToken);
-            var result = await _effectiveStateVerifier.VerifyAsync(manifest, journal, bootTime, cancellationToken);
-            if (result.Status == "Verified")
+            var effective = await _effectiveStateVerifier.VerifyAsync(manifest, journal, bootTime, cancellationToken);
+            if (effective.Status == "Verified")
             {
                 var completed = await _transactionStore.CompleteVerifiedRestorationAsync(
                     manifest.TransactionId, latest.Sequence, latest.EntrySha256, cancellationToken);
                 _logger.LogInformation(
                     "Post-reboot effective Windows state verified and transaction completed. TransactionId={TransactionId}; Adapters={Adapters}; JournalSequence={Sequence}.",
-                    manifest.TransactionId, string.Join(",", result.VerifiedAdapters), completed.Sequence);
+                    manifest.TransactionId, string.Join(",", effective.VerifiedAdapters), completed.Sequence);
             }
             else
             {
-                _logger.LogCritical(
-                    "Post-reboot recovery remains unresolved. TransactionId={TransactionId}; Status={Status}; Reasons={Reasons}.",
-                    manifest.TransactionId, result.Status, string.Join(" | ", result.BlockingReasons));
+                _logger.LogWarning(
+                    "Recovery remains active until independent post-reboot evidence is available. TransactionId={TransactionId}; Reasons={Reasons}.",
+                    manifest.TransactionId, string.Join(" | ", effective.BlockingReasons));
             }
             return;
         }
 
         _logger.LogWarning(
-            "Unresolved kiosk recovery transaction observed. TransactionId={TransactionId}; DeviceId={DeviceId}; SessionId={SessionId}; State={State}; JournalSequence={Sequence}. No Windows policy changes were made.",
+            "Unresolved kiosk recovery transaction observed. TransactionId={TransactionId}; DeviceId={DeviceId}; SessionId={SessionId}; State={State}; JournalSequence={Sequence}. No terminal release was declared.",
             manifest.TransactionId, manifest.DeviceId, manifest.SessionId, latest.State, latest.Sequence);
     }
-
 
     private async Task TryReleaseManagedEdgeAsync(
         RecoveryTransactionManifest manifest, CancellationToken cancellationToken)

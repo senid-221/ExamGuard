@@ -10,6 +10,37 @@ public sealed class WindowsKeyboardFilterRestoreAdapterTests
     private const string State = """{"featureEnabled":false,"rules":[{"key":"Predefined:Ctrl+Alt+Del","action":"Enabled","originalValue":false}]}""";
 
     [Fact]
+    public async Task FreshRestoreIsBlockedUntilExactLockdownStateIsAvailable()
+    {
+        using var state = JsonDocument.Parse(State);
+        var runner = new RecordingRunner("""{"featureEnabled":false,"rules":[{"key":"Predefined:Ctrl+Alt+Del","action":"Enabled","originalValue":false}]}""");
+        var adapter = new WindowsKeyboardFilterRestoreAdapter(runner, new TestExecutionContext());
+
+        Assert.False(await adapter.IsSafeToContinueRestoreAsync(state.RootElement, false, CancellationToken.None));
+        Assert.Null(runner.FileName);
+    }
+
+    [Fact]
+    public async Task InterruptedRestoreResumesOnlyWhenProviderAlreadyMatchesBaseline()
+    {
+        using var state = JsonDocument.Parse(State);
+        var runner = new RecordingRunner("""{"featureEnabled":false,"rules":[{"key":"Predefined:Ctrl+Alt+Del","action":"Enabled","originalValue":false}]}""");
+        var adapter = new WindowsKeyboardFilterRestoreAdapter(runner, new TestExecutionContext());
+
+        Assert.True(await adapter.IsSafeToContinueRestoreAsync(state.RootElement, true, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task InterruptedRestoreBlocksWhenProviderIsNotAtCapturedBaseline()
+    {
+        using var state = JsonDocument.Parse(State);
+        var runner = new RecordingRunner("""{"featureEnabled":true,"rules":[]}""");
+        var adapter = new WindowsKeyboardFilterRestoreAdapter(runner, new TestExecutionContext());
+
+        Assert.False(await adapter.IsSafeToContinueRestoreAsync(state.RootElement, true, CancellationToken.None));
+    }
+
+    [Fact]
     public void BuildsEncodedPowerShellRestoreAndReadOnlyScripts()
     {
         var payload = Convert.ToBase64String(Encoding.UTF8.GetBytes(State));

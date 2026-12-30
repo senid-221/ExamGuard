@@ -75,8 +75,11 @@ export function ITTeacherManagement({
   const [query, setQuery] = useState('');
   const [staffQuery, setStaffQuery] = useState('');
   const [subjectQuery, setSubjectQuery] = useState('');
-  const [photo, setPhoto] = useState('');
-  const [consent, setConsent] = useState(false);
+  // Keep create-student and existing-student update uploads fully independent.
+  const [newStudentPhoto, setNewStudentPhoto] = useState('');
+  const [newStudentConsent, setNewStudentConsent] = useState(false);
+  const [updateStudentPhoto, setUpdateStudentPhoto] = useState('');
+  const [updateStudentConsent, setUpdateStudentConsent] = useState(false);
   const [manualCode, setManualCode] = useState('');
   const [manualName, setManualName] = useState('');
   const [singleCredential, setSingleCredential] = useState<{
@@ -207,6 +210,10 @@ export function ITTeacherManagement({
   async function loadStudents(c: ClassItem) {
     setChosen(c);
     setSelected(null);
+    setNewStudentPhoto('');
+    setNewStudentConsent(false);
+    setUpdateStudentPhoto('');
+    setUpdateStudentConsent(false);
     setCredentials([]);
     setFailures([]);
     setQuery('');
@@ -351,6 +358,10 @@ export function ITTeacherManagement({
   async function addSingleStudent(e: FormEvent) {
     e.preventDefault();
     if (!chosen) return;
+    if (!newStudentPhoto || !newStudentConsent) {
+      setError('Add the student’s clear face photo and confirm school authorization before creating the account.');
+      return;
+    }
     setBusy(true);
     setError('');
     setNotice('');
@@ -359,7 +370,9 @@ export function ITTeacherManagement({
       const d = await api('/students', 'POST', {
         classId: chosen.id,
         sdmsCode: manualCode.trim(),
-        fullName: manualName.trim()
+        fullName: manualName.trim(),
+        identityPhotoDataUrl: newStudentPhoto,
+        identityConsent: true
       });
       setSingleCredential({
         sdmsCode: d.credentials.sdmsCode,
@@ -368,9 +381,11 @@ export function ITTeacherManagement({
       });
       setManualCode('');
       setManualName('');
+      setNewStudentPhoto('');
+      setNewStudentConsent(false);
       await loadStudents(chosen);
-      setNotice('Student created.');
-      notify('Student account created', 'success');
+      setNotice('Student account and identity photo saved successfully.');
+      notify('Student account and identity photo saved', 'success');
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Could not create student.';
       setError(msg);
@@ -380,48 +395,102 @@ export function ITTeacherManagement({
     }
   }
 
-  async function readPhoto(f?: File) {
+  async function readPhoto(f: File | undefined, target: 'new' | 'update') {
     if (!f) return;
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(f.type)) {
-      setError('Use JPEG, PNG or WebP.');
+    setError('');
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(f.type.toLowerCase())) {
+      target === 'new' ? setNewStudentPhoto('') : setUpdateStudentPhoto('');
+      target === 'new' ? setNewStudentConsent(false) : setUpdateStudentConsent(false);
+      setError('Choose a JPEG, PNG or WebP image. If your phone saves HEIC, choose “Most compatible” in camera settings or convert it to JPEG.');
       return;
     }
+    if (f.size === 0 || f.size > 20_000_000) {
+      target === 'new' ? setNewStudentPhoto('') : setUpdateStudentPhoto('');
+      target === 'new' ? setNewStudentConsent(false) : setUpdateStudentConsent(false);
+      setError('Choose a valid photo smaller than 20 MB.');
+      return;
+    }
+
+    let bitmap: ImageBitmap | null = null;
+    let objectUrl = '';
     try {
-      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
-        const i = new Image();
-        i.onload = () => resolve(i);
-        i.onerror = () => reject(new Error('Invalid photo.'));
-        i.src = URL.createObjectURL(f);
-      });
-      const scale = Math.min(1, 640 / Math.max(img.width, img.height));
+      let width = 0;
+      let height = 0;
+      try {
+        if (typeof createImageBitmap === 'function') {
+          bitmap = await createImageBitmap(f);
+          width = bitmap.width;
+          height = bitmap.height;
+        }
+      } catch {
+        bitmap = null;
+      }
+      if (!bitmap) {
+        objectUrl = URL.createObjectURL(f);
+        const image = await new Promise<HTMLImageElement>((resolve, reject) => {
+          const element = new Image();
+          element.onload = () => resolve(element);
+          element.onerror = () => reject(new Error('The selected image could not be opened. Choose another JPEG, PNG or WebP photo.'));
+          element.src = objectUrl;
+        });
+        width = image.naturalWidth;
+        height = image.naturalHeight;
+        if (!width || !height) throw new Error('The selected photo has no readable image dimensions.');
+        const maxDimension = 640;
+        const scale = Math.min(1, maxDimension / Math.max(width, height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(width * scale));
+        canvas.height = Math.max(1, Math.round(height * scale));
+        const context = canvas.getContext('2d');
+        if (!context) throw new Error('Photo processing is unavailable in this browser.');
+        context.drawImage(image, 0, 0, canvas.width, canvas.height);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.78);
+        if (dataUrl.length > 1_900_000) throw new Error('Photo compression failed. Choose a smaller or clearer JPEG photo.');
+        target === 'new' ? setNewStudentPhoto(dataUrl) : setUpdateStudentPhoto(dataUrl);
+        target === 'new' ? setNewStudentConsent(false) : setUpdateStudentConsent(false);
+        return;
+      }
+
+      const maxDimension = 640;
+      const scale = Math.min(1, maxDimension / Math.max(width, height));
       const canvas = document.createElement('canvas');
-      canvas.width = Math.max(1, Math.round(img.width * scale));
-      canvas.height = Math.max(1, Math.round(img.height * scale));
-      const ctx = canvas.getContext('2d');
-      if (!ctx) throw new Error('Photo processing failed.');
-      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-      URL.revokeObjectURL(img.src);
-      setPhoto(canvas.toDataURL('image/jpeg', 0.82));
-      setError('');
+      canvas.width = Math.max(1, Math.round(width * scale));
+      canvas.height = Math.max(1, Math.round(height * scale));
+      const context = canvas.getContext('2d');
+      if (!context) throw new Error('Photo processing is unavailable in this browser.');
+      context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      let dataUrl = '';
+      for (const quality of [0.82, 0.72, 0.62, 0.52]) {
+        dataUrl = canvas.toDataURL('image/jpeg', quality);
+        if (dataUrl.length <= 1_900_000) break;
+      }
+      if (!dataUrl || dataUrl.length > 1_900_000) throw new Error('Photo is still too large after compression. Choose another photo.');
+      target === 'new' ? setNewStudentPhoto(dataUrl) : setUpdateStudentPhoto(dataUrl);
+      target === 'new' ? setNewStudentConsent(false) : setUpdateStudentConsent(false);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not process photo.');
+      target === 'new' ? setNewStudentPhoto('') : setUpdateStudentPhoto('');
+      target === 'new' ? setNewStudentConsent(false) : setUpdateStudentConsent(false);
+      setError(e instanceof Error ? e.message : 'Could not process photo. Please choose another image.');
+    } finally {
+      bitmap?.close();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
     }
   }
 
   async function savePhoto(e: FormEvent) {
     e.preventDefault();
-    if (!selected || !photo || !consent) return;
+    if (!selected || !updateStudentPhoto || !updateStudentConsent) return;
     setBusy(true);
     setError('');
     try {
       await api('/students/' + selected.id + '/identity-photo', 'POST', {
-        identityPhotoDataUrl: photo,
-        identityConsent: consent
+        identityPhotoDataUrl: updateStudentPhoto,
+        identityConsent: updateStudentConsent
       });
       setNotice('Photo saved.');
       notify('Photo saved', 'success');
-      setPhoto('');
-      setConsent(false);
+      setUpdateStudentPhoto('');
+      setUpdateStudentConsent(false);
       const d = await api('/students?classId=' + encodeURIComponent(chosen!.id));
       setStudents(d.students || []);
       const detail = await api('/students/' + selected.id);
@@ -803,6 +872,8 @@ export function ITTeacherManagement({
               </div>
 
               <section className="it-manual-student">
+                <h3>Add new student</h3>
+                <p>Create a new student account and register its first identity photo. This does not edit existing students.</p>
                 <form onSubmit={addSingleStudent}>
                   <label>
                     SDMS code
@@ -827,9 +898,33 @@ export function ITTeacherManagement({
                       placeholder="Full name"
                     />
                   </label>
+                  <label>
+                    Student identity photo
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      capture="user"
+                      onChange={(e) => void readPhoto(e.target.files?.[0], 'new')}
+                      required
+                    />
+                    <small>Use a clear, front-facing photo. This encrypted photo is the reference used during exam identity verification.</small>
+                  </label>
+                  {newStudentPhoto && (
+                    <div className="it-photo-upload">
+                      <div className="it-photo-placeholder"><img src={newStudentPhoto} alt="New student identity photo preview" /></div>
+                      <label className="it-consent">
+                        <input
+                          type="checkbox"
+                          checked={newStudentConsent}
+                          onChange={(e) => setNewStudentConsent(e.target.checked)}
+                        />
+                        I confirm the school is authorized to use this photo for exam identity verification.
+                      </label>
+                    </div>
+                  )}
                   <button
                     className="it-primary"
-                    disabled={busy || !manualCode.trim() || !manualName.trim()}
+                    disabled={busy || !manualCode.trim() || !manualName.trim() || !newStudentPhoto || !newStudentConsent}
                   >
                     {busy ? (
                       <LoaderCircle className="spin" size={16} />
@@ -938,8 +1033,8 @@ export function ITTeacherManagement({
                       key={s.id}
                       onClick={() => {
                         setSelected(s);
-                        setPhoto('');
-                        setConsent(false);
+                        setUpdateStudentPhoto('');
+                        setUpdateStudentConsent(false);
                         setError('');
                         void api('/students/' + s.id)
                           .then((d) => setSelected(d.student))
@@ -979,7 +1074,9 @@ export function ITTeacherManagement({
               <section className="it-panel it-student-details" style={{ marginTop: 14 }}>
                 <div className="it-class-title">
                   <div>
-                    <h2>{selected.fullName}</h2>
+                    <h2>Update existing student</h2>
+                    <p>Change the identity photo for this registered student only.</p>
+                    <h3>{selected.fullName}</h3>
                     <span>{selected.sdmsCode}</span>
                   </div>
                   <span
@@ -992,8 +1089,8 @@ export function ITTeacherManagement({
                 </div>
                 <div className="it-photo-upload" style={{ marginTop: 14 }}>
                   <div className="it-photo-placeholder">
-                    {photo ? (
-                      <img src={photo} alt="Preview" />
+                    {updateStudentPhoto ? (
+                      <img src={updateStudentPhoto} alt="Updated identity photo preview" />
                     ) : (
                       <Camera size={32} />
                     )}
@@ -1005,22 +1102,22 @@ export function ITTeacherManagement({
                         type="file"
                         accept="image/jpeg,image/png,image/webp"
                         capture="user"
-                        onChange={(e) => void readPhoto(e.target.files?.[0])}
+                        onChange={(e) => void readPhoto(e.target.files?.[0], 'update')}
                       />
                     </label>
-                    {photo && (
+                    {updateStudentPhoto && (
                       <label className="it-consent">
                         <input
                           type="checkbox"
-                          checked={consent}
-                          onChange={(e) => setConsent(e.target.checked)}
+                          checked={updateStudentConsent}
+                          onChange={(e) => setUpdateStudentConsent(e.target.checked)}
                         />
                         Authorized by school
                       </label>
                     )}
                     <button
                       className="it-primary"
-                      disabled={busy || !photo || !consent}
+                      disabled={busy || !updateStudentPhoto || !updateStudentConsent}
                     >
                       {busy ? 'Saving…' : 'Save photo'}
                     </button>

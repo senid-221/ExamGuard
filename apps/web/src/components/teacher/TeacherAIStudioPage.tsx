@@ -46,15 +46,18 @@ function fileToBase64(file: File): Promise<string> {
 
 export function TeacherAIStudioPage({
   accessToken,
-  onOpenInBuilder
+  onOpenInBuilder,
+  importOnly = false
 }: {
   accessToken: string;
   onOpenInBuilder: (exam: ExamDraft) => void;
+  importOnly?: boolean;
 }) {
-  const [mode, setMode] = useState<'scratch' | 'import'>('scratch');
+  const [mode, setMode] = useState<'scratch' | 'import'>(importOnly ? 'import' : 'scratch');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [conversionProgress, setConversionProgress] = useState<{ completed: number; total: number } | null>(null);
 
   // Scratch generator state
   const [subject, setSubject] = useState('Biology');
@@ -149,12 +152,19 @@ export function TeacherAIStudioPage({
     setBusy(true);
     setError('');
     setNotice('');
+    setResultExam(null);
+    setActiveQId(null);
+    setConversionProgress({ completed: 0, total: 0 });
     try {
       const base64Data = await fileToBase64(selectedFile);
-      const data = await studioPostJson<{ exam: any }>(
-        '/api/teacher-studio/import-exam-document',
-        accessToken,
-        {
+      const apiBase = String((import.meta as any).env?.VITE_API_URL || '').replace(new RegExp('/$'), '');
+      const response = await fetch(`${apiBase}/api/teacher-studio/import-exam-document`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${accessToken}`
+        },
+        body: JSON.stringify({
           fileName: selectedFile.name,
           mimeType: selectedFile.type || 'application/octet-stream',
           base64Data,
@@ -162,18 +172,80 @@ export function TeacherAIStudioPage({
           classLevel,
           language: importLanguage,
           notes: importNotes
-        },
-        'Could not import exam document.'
-      );
-      const normalized = normalizeImportedExam(data.exam, 'ai_import', selectedFile.name);
-      setResultExam(normalized);
-      setActiveQId(normalized.questions[0]?.id ?? null);
-      const msg = `${normalized.questions.length} questions extracted from ${selectedFile.name}.`;
-      setNotice(msg);
-      notify(msg, 'success');
+        })
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data?.message || data?.error || 'Could not import exam document.');
+      }
+      if (!response.body) throw new Error('The server did not provide a conversion stream.');
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      let examBase: ExamDraft | null = null;
+      let totalQuestions = 0;
+      const convertedQuestions: ExamDraft['questions'] = [];
+      let streamError = '';
+
+      const handleEvent = (line: string) => {
+        if (!line.trim()) return;
+        const event = JSON.parse(line) as {
+          type: 'start' | 'question' | 'done' | 'error';
+          total?: number;
+          index?: number;
+          exam?: Record<string, unknown>;
+          question?: Record<string, unknown>;
+          sourceText?: string;
+          message?: string;
+        };
+        if (event.type === 'error') {
+          streamError = event.message || 'Could not convert the exam document.';
+          return;
+        }
+        if (event.type === 'start' && event.exam) {
+          examBase = normalizeImportedExam({ ...event.exam, questions: [] }, 'ai_import', selectedFile.name);
+          totalQuestions = event.total || 0;
+          setResultExam(examBase);
+          setConversionProgress({ completed: 0, total: totalQuestions });
+        }
+        if (event.type === 'question' && event.question && examBase) {
+          const converted = normalizeRawQuestion({
+            ...event.question,
+            prompt: typeof event.question.prompt === 'string' && event.question.prompt.trim()
+              ? event.question.prompt
+              : String(event.sourceText || event.question.sourceText || event.question.question || event.question.text || '')
+          });
+          convertedQuestions.push(converted);
+          setResultExam({ ...examBase, questions: [...convertedQuestions] });
+          setConversionProgress({ completed: convertedQuestions.length, total: totalQuestions });
+          if (convertedQuestions.length === 1) setActiveQId(converted.id);
+        }
+      };
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split(String.fromCharCode(10));
+        buffer = lines.pop() || '';
+        for (const line of lines) handleEvent(line);
+        if (streamError) throw new Error(streamError);
+      }
+      buffer += decoder.decode();
+      if (buffer.trim()) handleEvent(buffer);
+      if (streamError) throw new Error(streamError);
+      const completedBase = examBase as ExamDraft | null;
+      if (!completedBase || convertedQuestions.length === 0) throw new Error('No questions were converted from this document.');
+
+      const completedExam: ExamDraft = { ...completedBase, questions: convertedQuestions };
+      setResultExam(completedExam);
+      if (importOnly) onOpenInBuilder(completedExam);
+
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'Could not import exam document.';
       setError(msg);
+      setConversionProgress(null);
       notify(msg, 'error');
     } finally {
       setBusy(false);
@@ -227,7 +299,7 @@ export function TeacherAIStudioPage({
   return (
     <div className="tg-stack">
       <div className="tg-row-between">
-        <div className="tg-tabs" role="tablist" aria-label="AI Studio mode">
+        {!importOnly && <div className="tg-tabs" role="tablist" aria-label="AI Studio mode">
           <button
             type="button"
             role="tab"
@@ -246,7 +318,7 @@ export function TeacherAIStudioPage({
           >
             Import PDF / DOCX
           </button>
-        </div>
+        </div>}
 
         {resultExam && (
           <button type="button" className="tg-btn tg-btn-accent" onClick={() => onOpenInBuilder(resultExam)}>
@@ -457,14 +529,23 @@ export function TeacherAIStudioPage({
           </div>
 
           <div className="tg-row-between">
-            <span className="tg-meta">
-              Detects MCQ, Checkboxes, True/False, Fill in Blank, Matching, Short Answer, Open
-            </span>
-            <button type="button" className="tg-btn tg-btn-accent" disabled={busy || !selectedFile} onClick={() => void handleImport()}>
-              {busy ? <LoaderCircle size={15} /> : <Sparkles size={15} />}
+<button type="button" className="tg-btn tg-btn-accent" disabled={busy || !selectedFile} onClick={() => void handleImport()}>
+              {busy ? <LoaderCircle size={15} className="spin" /> : <Sparkles size={15} />}
               {busy ? 'Converting…' : 'Convert to Form'}
             </button>
           </div>
+          {busy && (
+            <div className="tg-conversion-progress" role="status" aria-live="polite">
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', whiteSpace: 'nowrap' }}>
+                {conversionProgress?.total ? <strong>{conversionProgress.completed}/{conversionProgress.total} questions converted</strong> : <LoaderCircle size={16} className="spin" />}
+              </div>
+            </div>
+          )}
+          {!busy && conversionProgress && conversionProgress.total > 0 && (
+            <div className="tg-conversion-progress" role="status">
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, whiteSpace: 'nowrap' }}><strong>{conversionProgress.completed}/{conversionProgress.total} questions converted</strong></div>
+            </div>
+          )}
         </section>
       )}
 

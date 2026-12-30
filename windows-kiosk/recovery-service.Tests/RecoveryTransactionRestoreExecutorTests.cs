@@ -366,6 +366,31 @@ public sealed class RecoveryTransactionRestoreExecutorTests
         Assert.Empty(calls);
     }
 
+    [Fact]
+    public async Task RestoresSchemaV2BaselineOnlyWhenAttemptBindingMatches()
+    {
+        const string attemptId = "8a5f4a3e-7c4e-4f2b-8d1e-1a2b3c4d5e6f";
+        var snapshot = Snapshot.Replace(
+            "\"schemaVersion\": 1,",
+            "\"schemaVersion\": 2,\n      \"attemptId\": \"" + attemptId + "\",",
+            StringComparison.Ordinal);
+        var calls = new List<string>();
+        var executor = CreateExecutor(new IRecoveryPolicyRestoreAdapter[]
+        {
+            new FakeAdapter("AssignedAccess", calls),
+            new FakeAdapter("KeyboardFilter", calls)
+        });
+
+        var result = await executor.RestoreAsync(Request(snapshot) with { AttemptId = attemptId }, CancellationToken.None);
+
+        Assert.True(result.RestoredAndVerified);
+        Assert.Equal(new[] { "KeyboardFilter", "AssignedAccess" }, result.RestoredAdapters);
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            executor.RestoreAsync(Request(snapshot), CancellationToken.None));
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            executor.RestoreAsync(Request(snapshot) with { AttemptId = Guid.NewGuid().ToString() }, CancellationToken.None));
+    }
+
     private static RecoveryTransactionRestoreExecutor CreateExecutor(
         IEnumerable<IRecoveryPolicyRestoreAdapter> adapters) =>
         new(adapters, new InMemoryProgressStore());

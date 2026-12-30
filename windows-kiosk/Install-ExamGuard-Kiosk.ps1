@@ -17,6 +17,34 @@ if ([string]::IsNullOrWhiteSpace($WebOrigin)) {
   $WebOrigin = Read-Host 'Enter the HTTPS ExamGuard web application URL'
 }
 if ($WebOrigin -notmatch '^https://[^\s]+$') { throw 'A valid HTTPS web application URL is required.' }
+# Edge grants camera access without prompting only to this exact HTTPS origin.
+# URL paths are intentionally removed because browser permissions are origin-scoped.
+$webUri = [Uri]$WebOrigin
+$cameraOrigin = $webUri.GetLeftPart([UriPartial]::Authority).TrimEnd('/')
+if ($webUri.Scheme -ne 'https' -or [string]::IsNullOrWhiteSpace($webUri.Host)) {
+  throw 'The ExamGuard camera origin must be a valid HTTPS origin.'
+}
+$edgePolicyPath = 'HKLM:\SOFTWARE\Policies\Microsoft\Edge\VideoCaptureAllowedUrls'
+if (-not (Test-Path -LiteralPath $edgePolicyPath)) {
+  New-Item -Path $edgePolicyPath -Force | Out-Null
+}
+$cameraPolicy = Get-ItemProperty -LiteralPath $edgePolicyPath
+$cameraOriginExists = $false
+$usedCameraSlots = @()
+foreach ($property in $cameraPolicy.PSObject.Properties) {
+  if ($property.Name -match '^\d+$') {
+    $usedCameraSlots += [int]$property.Name
+    if ([string]::Equals([string]$property.Value, $cameraOrigin, [StringComparison]::OrdinalIgnoreCase)) {
+      $cameraOriginExists = $true
+    }
+  }
+}
+if (-not $cameraOriginExists) {
+  $cameraSlot = 1
+  while ($usedCameraSlots -contains $cameraSlot) { $cameraSlot++ }
+  New-ItemProperty -LiteralPath $edgePolicyPath -Name ([string]$cameraSlot) -PropertyType String -Value $cameraOrigin -Force | Out-Null
+}
+Write-Host "Microsoft Edge camera auto-allow is scoped to: $cameraOrigin" -ForegroundColor Cyan
 if ([string]::IsNullOrWhiteSpace($EnrollmentToken)) {
   $secureToken = Read-Host 'Paste the one-time device enrollment token (input is hidden)' -AsSecureString
   $tokenPointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secureToken)
@@ -29,7 +57,9 @@ $installPath=Join-Path $env:ProgramFiles 'ExamGuard'
 $account="$env:COMPUTERNAME\$KioskUserName"
 $os=Get-CimInstance Win32_OperatingSystem
 $edition=(Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion').EditionID
-if($edition -match '^(Core|CoreN|CoreSingleLanguage)$'){throw 'Windows Home has limited managed kiosk support. Use Windows Pro, Education, or Enterprise for this school deployment.'}
+# The current installer manages an ExamGuard-bound Edge process only. Windows Home
+# can use this limited browser kiosk profile; it must never be represented as
+# Assigned Access or system-wide shortcut lockdown.
 if ($KioskUserName -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]{0,19}$') {
   throw 'Kiosk account name must be 1-20 characters and use only letters, numbers, dot, underscore, or hyphen.'
 }

@@ -21,6 +21,12 @@ On Windows 11 Pro, this means **Edge-process kiosk mode only**, not full operati
 
 Windows 11 Pro supports Assigned Access, but the current installer does not configure it. Keyboard Filter is not a supported feature on standard Windows 11 Pro. Do not infer feature availability from a provider/CSP query or from the presence of a similarly named setting.
 
+## Institution kiosk exit passcode
+
+During an active managed Edge exam session, the Windows agent detects when the managed kiosk Edge process has exited and displays a native Windows passcode dialog. The six-digit passcode is verified by the API against the enrolled device's institution record. A successful verification authorizes release of that kiosk session and is audit logged. Invalid attempts are audit logged and limited to five per session in a rolling 15-minute window.
+
+If the API is unavailable, the dialog cannot be displayed, or verification fails, the agent does not release the session and attempts to reopen the managed Edge exam. This is an exit/reopen safeguard; it does not by itself block Windows system shortcuts or guarantee that every OS-level exit path is intercepted. Full system-wide shortcut filtering still requires a separately deployed and tested supported Windows Keyboard Filter policy.
+
 ## What this preflight does not do
 - It does not enable Assigned Access or Edge kiosk mode.
 - It does not create or modify Windows accounts.
@@ -41,6 +47,18 @@ To choose another report path:
 ```powershell
 .\ExamGuard-Kiosk-Preflight.ps1 -OutputPath C:\ExamGuard\preflight.json
 ```
+
+## Windows 10 and Windows 11 support policy
+
+The preflight detects Windows 10 versus Windows 11 from the OS build and evaluates the installed edition independently. The supported profile is selected from the actual edition, not from the institution's preferred Windows label.
+
+- Windows 11 Pro and Windows 10 Pro: Edge-process kiosk only with the current installer; do not claim system-wide shortcut filtering.
+- Education and Enterprise editions: Keyboard Filter may be available by edition, but it is not configured by the current installer. A separate policy deployment and recovery test is required before it can be used.
+- Windows Home: supported for the limited ExamGuard-managed Edge-process kiosk profile only; Assigned Access and Keyboard Filter are not configured by the current installer, and system-wide shortcut filtering is not provided.
+- Windows 10 standard 22H2 reached end of support on 2025-10-14. Devices must have a verified ESU entitlement or an applicable LTSC lifecycle before being considered for a pilot. Preflight cannot infer ESU entitlement.
+- Windows 11 devices still require build-specific servicing verification.
+
+A positive preflight result is not production approval. The report must be reviewed and the exact device must pass release and recovery tests.
 
 ## Windows 11 Pro pilot acceptance
 1. Use a disposable Windows 11 Pro VM or non-production test PC; keep a separate local administrator account.

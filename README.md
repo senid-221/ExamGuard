@@ -57,7 +57,7 @@ Tenant-scoped data access must run inside `withTenant(institutionId, ...)`. Obta
 ## Student SDMS identity review
 - A student must have an encrypted SDMS reference photo before starting an examination.
 - At exam start, the browser compares the SDMS reference photo with the live camera locally. Camera frames and face descriptors are not uploaded; only an advisory result category is sent for teacher review.
-- A teacher or authorized IT Teacher must physically confirm the student against the SDMS photo before questions are released. The automated comparison never makes the final identity decision.
+- Only a Teacher must physically confirm the student against the SDMS photo before questions are released. IT Teachers are responsible for registering or updating the student's SDMS reference photo; they do not approve exam identity reviews. The automated comparison never makes the final identity decision.
 - The authoritative exam timer begins when the teacher approves the identity review. Time spent waiting for review does not consume the exam duration.
 - Camera access remains available for the separate AI exam-monitoring workflow. Camera-derived signals are approximate and are not proof of cheating.
 
@@ -72,7 +72,7 @@ Apply `database/migrations/005_exam_timing_integrity_lockout.sql` after migratio
 
 
 ## Local camera and SDMS face matching
-- The student browser retrieves only that authenticated student's encrypted SDMS reference photo through `GET /api/identity/my-reference-photo`; the API decrypts it in memory and returns it with no-store cache headers.
+- The student browser retrieves only that authenticated student's encrypted SDMS reference photo through `GET /api/identity/my-reference-photo`; the API decrypts it in memory and returns it with no-store cache headers. If no photo is registered, the student receives a clear setup message and must ask the school IT Teacher to add the photo before proceeding.
 - The browser uses `@vladmandic/face-api` to compare the reference photo and live camera frame locally. Camera frames and face descriptors are not sent to the API or stored. The browser downloads model/runtime assets from jsDelivr; those assets are not camera footage.
 - A result category (`possible_match`, `uncertain`, `possible_mismatch`, `no_face`, `multiple_faces`, or `model_error`) is sent to the API. The API stores no face image or descriptor.
 - In this initial safety-first workflow, every result is placed in the teacher review queue. Exam questions remain locked until a teacher or institution admin confirms the identity. Teachers can approve, reject, or request a rescan.

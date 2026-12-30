@@ -24,6 +24,8 @@ $isWindows11 = [int]$os.Version.Split('.')[0] -eq 10 -and $buildNumber -ge 22000
 $keyboardFilterSupported = $editionId -match '^(Education|EducationN|Enterprise|EnterpriseN|EnterpriseS|IoTEnterprise|IoTEnterpriseS)$'
 $assignedAccessSupported = $editionId -match '^(Professional|ProfessionalN|ProfessionalEducation|ProfessionalEducationN|Education|EducationN|Enterprise|EnterpriseN|EnterpriseS|IoTEnterprise|IoTEnterpriseS)$'
 $isWindowsPro = $editionId -match '^Professional(N)?$'
+$isWindowsHome = $editionId -match '^(Core|CoreN|CoreSingleLanguage)$'
+$isKnownClientEdition = $editionId -match '^(Core|CoreN|CoreSingleLanguage|Professional|ProfessionalN|ProfessionalEducation|ProfessionalEducationN|Education|EducationN|Enterprise|EnterpriseN|EnterpriseS|IoTEnterprise|IoTEnterpriseS)$'
 $windows10StandardServicing = $isWindows10 -and $editionId -notmatch '(EnterpriseS|IoTEnterpriseS)'
 $windows10SupportWarning = $windows10StandardServicing -and $buildNumber -ge 19045
 
@@ -54,8 +56,10 @@ try {
 } catch { $cameraDevices = @() }
 
 $osFamily = if ($isWindows11) { 'Windows 11' } elseif ($isWindows10) { 'Windows 10' } else { 'Unknown Windows client' }
-$editionAssessment = if (-not $assignedAccessSupported) {
-    'UnsupportedForExamGuardManagedKiosk'
+$editionAssessment = if ($isWindowsHome) {
+    'WindowsHome_EdgeProcessKioskOnly_NoAssignedAccess'
+} elseif (-not $isKnownClientEdition) {
+    'UnknownEdition_ManualCompatibilityReview'
 } elseif ($isWindowsPro) {
     'WindowsPro_EdgeKioskOnly_NoKeyboardFilter'
 } elseif ($keyboardFilterSupported) {
@@ -75,7 +79,9 @@ $servicingAssessment = if ($windows10SupportWarning) {
 
 # The current installer starts and stops a dedicated Edge process. It does not
 # configure Assigned Access or Keyboard Filter. Report that boundary explicitly.
-$deploymentProfile = if ($isWindowsPro) {
+$deploymentProfile = if ($isWindowsHome) {
+    'WindowsHome_ExamGuardEdgeProcessKiosk'
+} elseif ($isWindowsPro) {
     'WindowsPro_ExamGuardEdgeProcessKiosk'
 } elseif ($keyboardFilterSupported) {
     'EdgeProcessKiosk_AdditionalKeyboardFilterNotConfigured'
@@ -118,7 +124,7 @@ $report = [ordered]@{
     }
     deploymentDecision = [ordered]@{
         deploymentProfile = $deploymentProfile
-        eligibleForPilot = ($assignedAccessSupported -and [bool]$edgePath -and -not $windows10SupportWarning)
+        eligibleForPilot = ($isKnownClientEdition -and [bool]$edgePath -and -not $windows10SupportWarning)
         fullShortcutFilteringAvailableByEdition = $keyboardFilterSupported
         systemWideShortcutFilteringConfigured = $false
         productionApproved = $false
@@ -126,7 +132,7 @@ $report = [ordered]@{
         reasons = @(
             'Preflight is diagnostic only and never applies Windows kiosk policy.',
             'The current installer launches a dedicated Edge kiosk process; it does not configure Assigned Access or Keyboard Filter.',
-            'Windows Pro does not provide the supported Keyboard Filter feature. Do not describe this profile as full operating-system lockdown.',
+            'Windows Home and Pro use the limited Edge-process profile in the current installer; neither profile provides system-wide shortcut filtering.',
             'Assigned Access support by edition does not mean ExamGuard has configured or verified an Assigned Access profile.',
             'Assigned Access alone does not block Alt+Tab, Alt+F4, or Ctrl+Alt+Delete.',
             'ExamGuard must pass timed exit, normal desktop return, administrator recovery, and power/network interruption tests on the exact Windows build.'
@@ -136,7 +142,8 @@ $report = [ordered]@{
         'This report is diagnostic only. It does not change Windows settings.',
         'Keep a separate, tested local administrator recovery account outside the restricted student account.',
         'Do not mark this device as fully kiosk-locked based on this report.',
-        'Do not deploy to production until timed release and recovery tests pass on a disposable Windows 11 Pro device.'
+        'Windows Home is supported only for the limited Edge-process kiosk profile; Assigned Access and Keyboard Filter are not configured by the current installer.',
+        'Do not deploy to production until timed release and recovery tests pass on each target Windows edition and build.'
     )
 }
 

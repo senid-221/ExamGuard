@@ -6,9 +6,9 @@ import { withTenant } from './db.js';
 export const teacherExamsRouter = Router();
 const uuid = z.string().uuid();
 const questionSchema = z.object({
-  type: z.enum(['single_choice','multiple_choice','true_false','short_answer','essay']),
+  type: z.enum(['single_choice','multiple_choice','true_false','short_answer','essay','fill_blank','matching','checkbox']),
   prompt: z.string().trim().min(3).max(5000),
-  options: z.array(z.string().trim().max(1000)).max(8).default([]),
+  options: z.array(z.union([z.string().trim().max(1000), z.object({left:z.string().max(1000),right:z.string().max(1000)})])).max(40).default([]),
   answerKey: z.unknown().optional().nullable(),
   points: z.number().min(0.25).max(1000)
 });
@@ -17,15 +17,11 @@ const createSchema = z.object({
   title: z.string().trim().min(3).max(180),
   instructions: z.string().max(5000).default(''),
   durationMinutes: z.number().int().min(1).max(600),
-  startsAt: z.string().datetime().nullable().optional(),
-  endsAt: z.string().datetime().nullable().optional(),
+  scheduledDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   studentIds: z.array(uuid).min(1).max(1000),
   questions: z.array(questionSchema).min(1).max(200),
   publish: z.boolean().default(false)
-}).refine(v => !v.startsAt || !v.endsAt || new Date(v.endsAt) > new Date(v.startsAt), {
-  message: 'End time must be after start time.', path: ['endsAt']
 });
-
 
 const draftSaveSchema = z.object({
   draftId: uuid,
@@ -102,6 +98,7 @@ teacherExamsRouter.get('/', requireAuth, requireRoles('teacher'), async (req, re
   try {
     const exams = await withTenant(req.user!.institutionId!, client => client.query(
       `SELECT e.id, e.title, e.status, e.duration_minutes AS "durationMinutes",
+              e.scheduled_date AS "scheduledDate", e.actual_started_at AS "actualStartedAt", e.actual_stopped_at AS "actualStoppedAt",
               e.total_points AS "totalPoints",
               count(DISTINCT ea.student_id)::int AS "assignedStudents",
               count(DISTINCT a.student_id)::int AS "attemptedStudents",
@@ -143,12 +140,12 @@ teacherExamsRouter.post('/', requireAuth, requireRoles('teacher'), async (req, r
       const status = input.publish ? 'published' : 'draft';
       const exam = await client.query(
         `INSERT INTO examinations
-          (institution_id, subject_id, title, instructions, status, starts_at, ends_at,
+          (institution_id, subject_id, title, instructions, status, scheduled_date,
            duration_minutes, total_points, created_by)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
          RETURNING id, title, status`,
         [institutionId, input.subjectId, input.title, input.instructions, status,
-         input.startsAt ?? null, input.endsAt ?? null, input.durationMinutes, totalPoints, req.user!.id]
+         input.scheduledDate ?? null, input.durationMinutes, totalPoints, req.user!.id]
       );
       const examId = exam.rows[0].id;
       const bank = await client.query(
@@ -223,6 +220,48 @@ teacherExamsRouter.post('/:examId/publish', requireAuth, requireRoles('teacher')
 });
 
 
+// Teacher starts a published examination. Server time is authoritative.
+teacherExamsRouter.post('/:examId/start', requireAuth, requireRoles('teacher'), async (req, res, next) => {
+  try {
+    const parsedId = uuid.safeParse(req.params.examId);
+    if (!parsedId.success) return res.status(400).json({ error: 'INVALID_EXAM_ID' });
+    const result = await withTenant(req.user!.institutionId!, async client => {
+      const exam = await client.query(
+        'SELECT id,status FROM examinations WHERE id=$1 AND institution_id=$2 AND created_by=$3 FOR UPDATE',
+        [parsedId.data, req.user!.institutionId, req.user!.id]
+      );
+      if (!exam.rowCount) return { error: 'EXAM_NOT_FOUND' as const };
+      if (exam.rows[0].status !== 'published') return { error: 'EXAM_NOT_READY_TO_START' as const, status: exam.rows[0].status };
+      const started = await client.query(
+        "UPDATE examinations SET status='in_progress',actual_started_at=now(),actual_stopped_at=NULL WHERE id=$1 AND institution_id=$2 RETURNING id,status,actual_started_at AS \"actualStartedAt\"",
+        [parsedId.data, req.user!.institutionId]
+      );
+      await client.query("INSERT INTO audit_events(institution_id,actor_id,event_type,target_type,target_id,metadata) VALUES($1,$2,'exam.teacher_started','examination',$3,'{}'::jsonb)", [req.user!.institutionId, req.user!.id, parsedId.data]);
+      return { started: true, exam: started.rows[0] };
+    });
+    if ('error' in result) return res.status(result.error === 'EXAM_NOT_FOUND' ? 404 : 409).json(result);
+    res.json(result);
+  } catch (error) { next(error); }
+});
+
+// Teacher stops the whole examination and closes unfinished student attempts.
+teacherExamsRouter.post('/:examId/stop', requireAuth, requireRoles('teacher'), async (req, res, next) => {
+  try {
+    const parsedId = uuid.safeParse(req.params.examId);
+    if (!parsedId.success) return res.status(400).json({ error: 'INVALID_EXAM_ID' });
+    const result = await withTenant(req.user!.institutionId!, async client => {
+      const exam = await client.query('SELECT id,status FROM examinations WHERE id=$1 AND institution_id=$2 AND created_by=$3 FOR UPDATE', [parsedId.data, req.user!.institutionId, req.user!.id]);
+      if (!exam.rowCount) return { error: 'EXAM_NOT_FOUND' as const };
+      if (exam.rows[0].status !== 'in_progress') return { error: 'EXAM_NOT_RUNNING' as const, status: exam.rows[0].status };
+      const stopped = await client.query("UPDATE examinations SET status='completed',actual_stopped_at=now() WHERE id=$1 AND institution_id=$2 RETURNING id,status,actual_stopped_at AS \"actualStoppedAt\"", [parsedId.data, req.user!.institutionId]);
+      const closed = await client.query("UPDATE exam_attempts SET status='auto_submitted',submitted_at=now(),ended_reason='teacher_stopped' WHERE exam_id=$1 AND institution_id=$2 AND status='in_progress'", [parsedId.data, req.user!.institutionId]);
+      await client.query("INSERT INTO audit_events(institution_id,actor_id,event_type,target_type,target_id,metadata) VALUES($1,$2,'exam.teacher_stopped','examination',$3,$4::jsonb)", [req.user!.institutionId, req.user!.id, parsedId.data, JSON.stringify({ closedAttempts: closed.rowCount ?? 0 })]);
+      return { stopped: true, exam: stopped.rows[0], closedAttempts: closed.rowCount ?? 0 };
+    });
+    if ('error' in result) return res.status(result.error === 'EXAM_NOT_FOUND' ? 404 : 409).json(result);
+    res.json(result);
+  } catch (error) { next(error); }
+});
 // Full exam review: question details, assigned learners, scores and proctoring review metadata.
 teacherExamsRouter.get('/:examId', requireAuth, requireRoles('teacher'), async (req, res, next) => {
   try {
@@ -230,8 +269,8 @@ teacherExamsRouter.get('/:examId', requireAuth, requireRoles('teacher'), async (
     if (!parsedId.success) return res.status(400).json({ error: 'INVALID_EXAM_ID' });
     const data = await withTenant(req.user!.institutionId!, async client => {
       const exam = await client.query(
-        `SELECT e.id, e.title, e.instructions, e.status, e.starts_at AS "startsAt",
-                e.ends_at AS "endsAt", e.duration_minutes AS "durationMinutes",
+        `SELECT e.id, e.title, e.instructions, e.status, e.scheduled_date AS "scheduledDate", e.actual_started_at AS "actualStartedAt",
+                e.actual_stopped_at AS "actualStoppedAt", e.duration_minutes AS "durationMinutes",
                 e.total_points AS "totalPoints", s.name AS "subjectName"
          FROM examinations e LEFT JOIN subjects s ON s.id=e.subject_id
          WHERE e.id=$1 AND e.institution_id=$2 AND e.created_by=$3`,

@@ -201,6 +201,30 @@ const importDocSchema = z.object({
   notes: z.string().trim().max(1000).optional().default('')
 });
 
+const importQuestionSegmentsSchema = {
+  type: 'object',
+  properties: {
+    title: { type: 'string' },
+    subject: { type: 'string' },
+    classLevel: { type: 'string' },
+    durationMinutes: { type: 'number' },
+    instructions: { type: 'string' },
+    questions: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          sourceText: { type: 'string' },
+          section: { type: 'string' },
+          points: { type: 'number' }
+        },
+        required: ['sourceText']
+      }
+    }
+  },
+  required: ['title', 'questions']
+};
+
 teacherStudioRouter.post('/import-exam-document', ...teacherOnly, async (req, res) => {
   const parsed = importDocSchema.safeParse(req.body);
   if (!parsed.success) {
@@ -213,23 +237,15 @@ teacherStudioRouter.post('/import-exam-document', ...teacherOnly, async (req, re
   const { fileName, mimeType, base64Data, language, subject, classLevel, notes } = parsed.data;
   const cleanBase64 = base64Data.includes(',') ? base64Data.split(',')[1] : base64Data;
   const lowerName = fileName.toLowerCase();
-
   const instructions = [
-    `Analyze the provided examination document "${fileName}" and convert EVERY question into a clean Google-Forms-style structured JSON exam.`,
-    `Classify each question accurately into one of these types:`,
-    `- "mcq" (single correct choice with options array and correctAnswer if present)`,
-    `- "checkbox" (multiple correct choices with options array and correctAnswers)`,
-    `- "true_false" (True/False statement, options ["True", "False"], correctAnswer "True" or "False" if known)`,
-    `- "fill_blank" (fill in the blank using "_____", expected word in correctAnswer if known)`,
-    `- "matching" (pairs array of {left, right})`,
-    `- "short_answer" (brief factual/numeric response)`,
-    `- "open" (essay, explain, discuss, prove, calculate with working, or multi-line response)`,
-    `Preserve exact wording, sub-questions, sections, marks/points, and answer keys when available.`,
-    `If marks are not stated, assign sensible default points (1 for objective, 2-5 for short/open).`,
+    `Read the examination document "${fileName}" and split it into every individual numbered question or clearly separate sub-question.`,
+    'This is a segmentation pass only. Extract student-facing exam questions, not solutions or teacher notes. Do not include any teacher marking guide, answer key, model answers, suggested answers, scoring rubric, or answer-only numbered list as a question.',
+    'Preserve each student-facing question wording, its options, matching columns, diagram references, lettered subparts and marks inside sourceText. For a question with subparts, keep the shared instruction with its subparts so the resulting sourceText is a complete question.',
+    'Return exactly one sourceText entry per independently answerable student question. Every sourceText MUST contain the actual question instruction or statement, not only an answer, number, mark value, or section heading. Ignore page headers, page numbers, repeated document titles, answer blanks, and teacher-only marking-guide pages.',
     subject ? `Subject hint: ${subject}` : '',
     classLevel ? `Class hint: ${classLevel}` : '',
-    language !== 'Auto' ? `Output language: ${language}` : 'Preserve the document language.',
-    notes ? `Extra instructions: ${notes}` : ''
+    language !== 'Auto' ? `Document language: ${language}` : 'Preserve the document language.',
+    notes ? `Teacher notes: ${notes}` : ''
   ].filter(Boolean).join('\n');
 
   try {
@@ -246,28 +262,89 @@ teacherStudioRouter.post('/import-exam-document', ...teacherOnly, async (req, re
       const buffer = Buffer.from(cleanBase64, 'base64');
       const extracted = await mammoth.extractRawText({ buffer });
       const docText = extracted.value.trim();
-      if (!docText) {
-        return res.status(400).json({ error: 'EMPTY_DOCUMENT', message: 'No readable text was found inside this DOCX file.' });
-      }
+      if (!docText) return res.status(400).json({ error: 'EMPTY_DOCUMENT', message: 'No readable text was found inside this DOCX file.' });
       input = `${instructions}\n\n--- DOCUMENT CONTENT ---\n${docText.slice(0, 120_000)}`;
     } else if (mimeType.startsWith('text/') || lowerName.endsWith('.txt') || lowerName.endsWith('.md')) {
       const docText = Buffer.from(cleanBase64, 'base64').toString('utf8').trim();
-      if (!docText) {
-        return res.status(400).json({ error: 'EMPTY_DOCUMENT', message: 'The uploaded text file is empty.' });
-      }
+      if (!docText) return res.status(400).json({ error: 'EMPTY_DOCUMENT', message: 'The uploaded text file is empty.' });
       input = `${instructions}\n\n--- DOCUMENT CONTENT ---\n${docText.slice(0, 120_000)}`;
     } else {
-      return res.status(400).json({
-        error: 'UNSUPPORTED_FILE',
-        message: 'Supported formats: PDF (.pdf), Word (.docx), and text (.txt, .md).'
-      });
+      return res.status(400).json({ error: 'UNSUPPORTED_FILE', message: 'Supported formats: PDF (.pdf), Word (.docx), and text (.txt, .md).' });
     }
 
-    const output = await createStructuredResponse(input, 'You are an expert exam document parser. Extract every question accurately and classify each question type strictly according to the schema.', examJsonSchema);
+    const segmentedOutput = await createStructuredResponse(
+      input,
+      'You are an expert exam document reader. Segment the document into source question units exactly as instructed. Return valid JSON.',
+      importQuestionSegmentsSchema
+    );
+    const segmented = parseJsonText<{
+      title?: string; subject?: string; classLevel?: string; durationMinutes?: number;
+      instructions?: string; questions?: Array<{ sourceText?: string; section?: string; points?: number }>;
+    }>(segmentedOutput);
+    const sourceQuestions = (segmented.questions || []).filter(q => q.sourceText?.trim());
+    if (!sourceQuestions.length) throw new Error('No questions were found in the uploaded document.');
 
-    const exam = parseJsonText<Record<string, unknown>>(output);
-    return res.json({ exam, sourceFile: fileName });
+    res.status(200);
+    res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('Connection', 'keep-alive');
+    res.setHeader('X-Accel-Buffering', 'no');
+    res.flushHeaders?.();
+    const send = (event: Record<string, unknown>) => res.write(JSON.stringify(event) + '\n');
+    send({
+      type: 'start',
+      total: sourceQuestions.length,
+      exam: {
+        title: segmented.title || fileName.replace(/\.[^.]+$/, ''),
+        subject: segmented.subject || subject,
+        classLevel: segmented.classLevel || classLevel,
+        durationMinutes: segmented.durationMinutes || 60,
+        instructions: segmented.instructions || ''
+      }
+    });
+
+    for (let index = 0; index < sourceQuestions.length; index += 1) {
+      const sourceQuestion = sourceQuestions[index];
+      const sourceText = String(sourceQuestion.sourceText || '').trim();
+      if (!sourceText) throw new Error(`Question ${index + 1} has no source text to convert.`);
+      const questionPrompt = [
+        'Convert this ONE source exam question into a structured editable question.',
+        'Preserve the exact meaning and wording, classify it into the best supported type, and retain its options, matching pairs, subparts and marks.',
+        'Do not invent answers. Only include an answer key if it is explicitly present in the source text.',
+        subject ? `Subject: ${subject}` : '',
+        classLevel ? `Class: ${classLevel}` : '',
+        `Source question:\n${sourceText}`
+      ].filter(Boolean).join('\n\n');
+      const convertedOutput = await createStructuredResponse(
+        questionPrompt,
+        'You are an expert exam question converter. Convert only the supplied question and return one valid structured question.',
+        questionJsonSchema
+      );
+      const question = parseJsonText<Record<string, unknown>>(convertedOutput);
+      const promptCandidates = [question.prompt, question.question, question.questionText, question.text, question.statement, question.stem, question.instruction, question.task, question.description, question.title];
+      const resolvedPrompt = promptCandidates.find(value => typeof value === 'string' && value.trim());
+      const finalPrompt = typeof resolvedPrompt === 'string' ? resolvedPrompt.trim() : sourceText;
+      if (!finalPrompt) throw new Error(`Question ${index + 1} could not be converted because its source text is empty.`);
+      send({
+        type: 'question',
+        index: index + 1,
+        sourceText,
+        question: {
+          ...question,
+          prompt: finalPrompt,
+          section: sourceQuestion.section || question.section,
+          points: typeof question.points === 'number' ? question.points : sourceQuestion.points
+        }
+      });
+    }
+    send({ type: 'done' });
+    res.end();
   } catch (error) {
+    const err = error as { status?: number; statusCode?: number; message?: string };
+    if (res.headersSent) {
+      res.write(JSON.stringify({ type: 'error', message: err?.message || 'Could not convert the exam document.' }) + '\n');
+      return res.end();
+    }
     return sendAiError(res, error, 'Could not parse the uploaded exam document.');
   }
 });

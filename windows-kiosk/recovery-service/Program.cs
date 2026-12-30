@@ -12,6 +12,8 @@ builder.Services.AddSingleton<IProtectedRecoveryTransactionStore, ProtectedRecov
 builder.Services.AddSingleton<IRecoverySessionLeaseAcceptanceStore, RecoverySessionLeaseAcceptanceStore>();
 builder.Services.AddSingleton<IManagedEdgeProcessBindingStore, ManagedEdgeProcessBindingStore>();
 builder.Services.AddSingleton<RecoveryBaselinePreLockdownVerifier>();
+builder.Services.AddSingleton<RecoveryLockdownAuthorizationVerifier>();
+builder.Services.AddSingleton<RecoveryLockdownEvidenceCoordinator>();
 builder.Services.AddSingleton<ITrustedLeasePublicKeyStore>(_ =>
     new TrustedLeasePublicKeyStore(Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "ExamGuard", "Keys")));
@@ -32,6 +34,13 @@ builder.Services.AddSingleton<RecoveryReleaseOrchestrationCoordinator>();
 builder.Services.AddSingleton<RecoveryStatusDiagnosticCoordinator>();
 builder.Services.AddSingleton<IRecoveryCommandDispatcher, RecoveryCommandDispatcher>();
 builder.Services.AddSingleton<IReadOnlyCommandRunner, WindowsPowerShellCommandRunner>();
+builder.Services.AddSingleton<WindowsKioskCapabilityProbe>();
+builder.Services.AddSingleton<RecoveryLockdownActivationAssessmentCoordinator>();
+builder.Services.AddSingleton<IRecoveryLockdownActivationAssessor>(services =>
+    services.GetRequiredService<RecoveryLockdownActivationAssessmentCoordinator>());
+builder.Services.AddSingleton<IRecoveryLockdownActivationIntentStore, RecoveryLockdownActivationIntentStore>();
+builder.Services.AddSingleton<TimeProvider>(TimeProvider.System);
+builder.Services.AddSingleton<RecoveryLockdownIntentPersistenceCoordinator>();
 builder.Services.AddSingleton<IManagedEdgeReleaseGate, VerifiedManagedEdgeReleaseGate>();
 builder.Services.AddSingleton<IManagedEdgeProcessController, WindowsManagedEdgeProcessController>();
 builder.Services.AddSingleton<ManagedEdgeProcessBindingAcceptanceService>(services =>

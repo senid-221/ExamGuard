@@ -368,7 +368,8 @@
   z-index:1;
   inset:0 auto 0 0;
   width:20%;
-  background:linear-gradient(90deg,var(--eg-red),rgba(16,43,99,0));
+  /* Keep the same solid cyan across the left and right sides of the hero. */
+  background:transparent;
   pointer-events:none;
 }
 .eg-reference-students > img {
@@ -1072,6 +1073,23 @@
   transform: translateY(-2px);
   box-shadow: 0 12px 24px rgba(16,43,99,.22);
 }
+/* Desktop: extend the student photo carousel across the entire hero.
+   This removes the hard vertical seam between the solid cyan page background
+   and the cyan baked into the photo artwork; copy and buttons stay above it. */
+@media (min-width: 901px) {
+  .eg-reference-students {
+    left: 0;
+    right: 0;
+    width: 100%;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .eg-reference-students > img {
+    object-fit: cover;
+    object-position: right center;
+  }
+}
+
 @media (min-width: 901px) {
   .eg-reference-home {
     /* PublicHomePage has only two direct children: hero and footer.
@@ -1308,6 +1326,7 @@
 
 
 
+ fix/homepage-card-no-button-overlap-unified-cyan
 /* Desktop: keep the inset card on the photo side, clear of the hero actions. */
 @media (min-width: 901px) {
   .eg-reference-inset {
@@ -1322,5 +1341,18 @@
   /* Blend the image edge into the same cyan used across the hero. */
   .eg-reference-students:before {
     background: linear-gradient(90deg, #079FD2, rgba(7, 159, 210, 0));
+=======
+/* Desktop: place the smaller inset photo card on the LEFT side of the
+   student-photo panel, low enough to stay clear of the Start Exam / Login
+   controls in the separate copy panel. */
+@media (min-width: 901px) {
+  .eg-reference-inset {
+    left: 5.3%;
+    right: auto;
+    top: auto;
+    bottom: 34px;
+    width: 34%;
+    height: clamp(160px, 19vh, 195px);
+ main
   }
 }

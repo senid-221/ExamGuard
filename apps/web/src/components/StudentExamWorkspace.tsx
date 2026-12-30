@@ -35,8 +35,7 @@ type Exam = {
   attempt_id: string | null;
   attempt_status: string | null;
   started_at: string | null;
-  starts_at?: string | null;
-  ends_at?: string | null;
+  scheduled_date?: string | null;
   can_start?: boolean;
 };
 type Question = {
@@ -93,6 +92,7 @@ export function StudentExamWorkspace({
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [historyError, setHistoryError] = useState('');
   const [finished, setFinished] = useState('');
   const [teacherWarning, setTeacherWarning] = useState('');
   const seenTeacherActions = useRef<Set<string>>(new Set());
@@ -145,18 +145,32 @@ export function StudentExamWorkspace({
   const loadExams = useCallback(async (showLoading = true) => {
     if (showLoading) setLoading(true);
     setError('');
-    try {
-      const [availableData, historyData] = await Promise.all([
-        request('/exams/available'),
-        request('/exams/history')
-      ]);
-      setExams(availableData.exams || []);
-      setHistory(historyData.history || []);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not load exams.');
-    } finally {
-      if (showLoading) setLoading(false);
+    // Available exams and history are independent resources. A history API
+    // failure must never block the exam instructions or Start Exam workflow.
+    const [availableResult, historyResult] = await Promise.allSettled([
+      request('/exams/available'),
+      request('/exams/history')
+    ]);
+    if (availableResult.status === 'fulfilled') {
+      setExams(availableResult.value.exams || []);
+    } else {
+      setError(
+        availableResult.reason instanceof Error
+          ? availableResult.reason.message
+          : 'Could not load available exams.'
+      );
     }
+    if (historyResult.status === 'fulfilled') {
+      setHistory(historyResult.value.history || []);
+      setHistoryError('');
+    } else {
+      setHistoryError(
+        historyResult.reason instanceof Error
+          ? historyResult.reason.message
+          : 'Could not load exam history.'
+      );
+    }
+    if (showLoading) setLoading(false);
   }, [request]);
 
   useEffect(() => {
@@ -704,7 +718,19 @@ export function StudentExamWorkspace({
                     <span>{q.points} pts</span>
                   </div>
                   <h2>{q.prompt}</h2>
-                  {Array.isArray(q.options) && q.options.length > 0 ? (
+                  {q.question_type === 'matching' && Array.isArray(q.options) ? (
+                    <div className="student-options">
+                      {q.options.map((pair: any, i: number) => (
+                        <label key={i}>
+                          <span>{String(pair.left ?? '')}</span>
+                          <select value={Array.isArray(answers[q.id]) ? String((answers[q.id] as unknown[])[i] ?? '') : ''} onChange={(e) => { const next = Array.isArray(answers[q.id]) ? [...answers[q.id] as string[]] : []; next[i] = e.target.value; saveAnswer(q.id, next); }}>
+                            <option value="">Choose a match</option>
+                            {(q.options as any[]).map((choice: any, j: number) => <option key={j} value={String(choice.right ?? '')}>{String(choice.right ?? '')}</option>)}
+                          </select>
+                        </label>
+                      ))}
+                    </div>
+                  ) : Array.isArray(q.options) && q.options.length > 0 ? (
                     <div className="student-options">
                       {q.options.map((option: any, i) => {
                         const value =
@@ -719,7 +745,7 @@ export function StudentExamWorkspace({
                           <label key={value}>
                             <input
                               type={
-                                q.question_type === 'multiple_choice' ? 'checkbox' : 'radio'
+                                q.question_type === 'multiple_choice' || q.question_type === 'checkbox' ? 'checkbox' : 'radio'
                               }
                               name={q.id}
                               checked={
@@ -729,7 +755,7 @@ export function StudentExamWorkspace({
                                   : answers[q.id] === value
                               }
                               onChange={(e) => {
-                                if (q.question_type === 'multiple_choice') {
+                                if (q.question_type === 'multiple_choice' || q.question_type === 'checkbox') {
                                   const prev = Array.isArray(answers[q.id])
                                     ? (answers[q.id] as string[])
                                     : [];
@@ -823,6 +849,7 @@ export function StudentExamWorkspace({
         {showHistory ? (
           <>
             <h1>History</h1>
+            {historyError && <div className="error" role="alert">{historyError}</div>}
             <label className="student-exam-search">
               <Search size={16} />
               <input value={examQuery} onChange={(e) => setExamQuery(e.target.value)} placeholder="Search exam history…" />
@@ -975,9 +1002,7 @@ export function StudentExamWorkspace({
                         <span>
                           <Clock3 size={14} /> {exam.duration_minutes} min
                         </span>
-                        {exam.can_start === false && exam.starts_at && (
-                          <span>{new Date(exam.starts_at).toLocaleString()}</span>
-                        )}
+                        {exam.scheduled_date && <span>Scheduled date: {new Date(exam.scheduled_date + 'T00:00:00').toLocaleDateString()}</span>}
                       </div>
                     </div>
                     <button

@@ -44,6 +44,30 @@ public sealed class RecoveryEffectiveStateVerifierTests
     }
 
     [Fact]
+    public async Task VerifiesSchemaV2BaselineWhenAttemptBindingMatches()
+    {
+        const string attemptId = "8a5f4a3e-7c4e-4f2b-8d1e-1a2b3c4d5e6f";
+        var snapshot = Snapshot.Replace(
+            "\"schemaVersion\": 1,",
+            "\"schemaVersion\": 2,\n      \"attemptId\": \"" + attemptId + "\",",
+            StringComparison.Ordinal);
+        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(snapshot))).ToLowerInvariant();
+        var manifest = new RecoveryTransactionManifest(2, TransactionId, "device-123", SessionId,
+            "2026-12-21T07:00:00Z", snapshot, hash, attemptId);
+        var calls = new List<string>();
+        var verifier = new RecoveryEffectiveStateVerifier(new IRecoveryPolicyRestoreAdapter[]
+        {
+            new FakeAdapter("AssignedAccess", calls, true),
+            new FakeAdapter("KeyboardFilter", calls, true)
+        });
+
+        var result = await verifier.VerifyAsync(manifest, Journal(), RestoreAt.AddMinutes(2), CancellationToken.None);
+
+        Assert.Equal("Verified", result.Status);
+        Assert.Equal(new[] { "AssignedAccess", "KeyboardFilter" }, result.VerifiedAdapters);
+    }
+
+    [Fact]
     public async Task ProviderReadBackAloneCannotAuthorizeEffectiveRestoration()
     {
         var calls = new List<string>();

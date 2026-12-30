@@ -15,19 +15,32 @@ test('teacher publish creates a published exam and assignments in one tenant tra
   assert.match(teacher, /if \(!assignedStudents \|\| !questionCount\)/);
 });
 
-test('student available exams are published, assigned, in-window, and not cacheable', async () => {
+test('student available exams are teacher-started, assigned, and not cacheable', async () => {
   const exams = await read('../src/exams.ts');
   const available = exams.slice(exams.indexOf("examsRouter.get('/available'"), exams.indexOf("examsRouter.get('/history'"));
-  assert.match(available, /e\.status='published'/);
+  assert.match(available, /e\.status='in_progress'/);
   assert.match(available, /EXISTS \(SELECT 1 FROM exam_assignments ea WHERE ea\.exam_id=e\.id AND ea\.student_id=\$1 AND ea\.institution_id=\$2\)/);
-  assert.match(available, /e\.ends_at IS NULL OR e\.ends_at > now\(\)/);
+  assert.match(available, /true AS can_start/);
+  assert.doesNotMatch(available, /starts_at|ends_at/);
   assert.match(available, /Cache-Control', 'no-store/);
   assert.match(available, /Pragma', 'no-cache/);
 
   const start = exams.slice(exams.indexOf("examsRouter.post('/:examId/start'"), exams.indexOf("examsRouter.get('/attempts/:attemptId'"));
-  assert.match(start, /status='published'/);
-  assert.match(start, /starts_at IS NULL OR starts_at <= now()/);
+  assert.match(start, /status='in_progress'/);
+  assert.doesNotMatch(start, /starts_at|ends_at/);
   assert.match(start, /EXISTS \(SELECT 1 FROM exam_assignments ea WHERE ea\.exam_id=examinations\.id AND ea\.student_id=\$3 AND ea\.institution_id=\$2\)/);
+});
+
+
+
+test('teacher controls exam availability and server records actual start and stop times', async () => {
+  const teacher = await read('../src/teacher-exams.ts');
+  assert.match(teacher, /teacherExamsRouter\.post\('\/:examId\/start'/);
+  assert.match(teacher, /status='in_progress',actual_started_at=now\(\)/);
+  assert.match(teacher, /teacherExamsRouter\.post\('\/:examId\/stop'/);
+  assert.match(teacher, /status='completed',actual_stopped_at=now\(\)/);
+  assert.match(teacher, /ended_reason='teacher_stopped'/);
+  assert.match(teacher, /scheduledDate: z\.string\(\)\.regex/);
 });
 
 test('student exam start discovers an idle enrolled kiosk agent before requesting a lease', async () => {

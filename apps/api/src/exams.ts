@@ -12,16 +12,14 @@ examsRouter.get('/available', requireAuth, requireRoles('student'), async (req, 
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
     res.setHeader('Pragma', 'no-cache');
     const result = await withTenant(req.user!.institutionId!, client => client.query(
-      `SELECT e.id, e.title, e.instructions, e.duration_minutes, e.starts_at, e.ends_at,
+      `SELECT e.id, e.title, e.instructions, e.duration_minutes, e.scheduled_date,
               a.id AS attempt_id, a.status AS attempt_status, a.started_at,
-              CASE WHEN (e.starts_at IS NULL OR e.starts_at <= now())
-                     AND (e.ends_at IS NULL OR e.ends_at > now()) THEN true ELSE false END AS can_start
+              true AS can_start
        FROM examinations e
        LEFT JOIN exam_attempts a ON a.exam_id=e.id AND a.student_id=$1
-       WHERE e.institution_id=$2 AND e.status='published'
-         AND (e.ends_at IS NULL OR e.ends_at > now())
+       WHERE e.institution_id=$2 AND e.status='in_progress'
          AND EXISTS (SELECT 1 FROM exam_assignments ea WHERE ea.exam_id=e.id AND ea.student_id=$1 AND ea.institution_id=$2)
-       ORDER BY e.starts_at NULLS FIRST, e.title`,
+       ORDER BY e.scheduled_date NULLS LAST, e.title`,
       [req.user!.id, req.user!.institutionId]
     ));
     res.json({ exams: result.rows });
@@ -59,9 +57,7 @@ examsRouter.post('/:examId/start', requireAuth, requireRoles('student'), async (
     const result = await withTenant(req.user!.institutionId!, async client => {
       const examResult = await client.query(
         `SELECT id, title, instructions, duration_minutes FROM examinations
-         WHERE id=$1 AND institution_id=$2 AND status='published'
-           AND (starts_at IS NULL OR starts_at <= now())
-           AND (ends_at IS NULL OR ends_at > now())
+         WHERE id=$1 AND institution_id=$2 AND status='in_progress'
            AND EXISTS (SELECT 1 FROM exam_assignments ea WHERE ea.exam_id=examinations.id AND ea.student_id=$3 AND ea.institution_id=$2)
          FOR SHARE`,
         [parsed.data, req.user!.institutionId, req.user!.id]
@@ -96,7 +92,7 @@ examsRouter.get('/attempts/:attemptId', requireAuth, requireRoles('student'), as
         `SELECT a.id, a.status, a.started_at, e.id AS exam_id, e.title, e.instructions,
                 e.duration_minutes
          FROM exam_attempts a JOIN examinations e ON e.id=a.exam_id
-         WHERE a.id=$1 AND a.student_id=$2 AND a.institution_id=$3`,
+         WHERE a.id=$1 AND a.student_id=$2 AND a.institution_id=$3 AND e.status='in_progress'`,
         [parsed.data, req.user!.id, req.user!.institutionId]
       );
       if (!attempt.rowCount) return null;
@@ -139,7 +135,7 @@ examsRouter.put('/attempts/:attemptId/answers/:questionId', requireAuth, require
     const result = await withTenant(req.user!.institutionId!, async client => {
       const active = await client.query(
         `SELECT a.id FROM exam_attempts a JOIN examinations e ON e.id=a.exam_id
-         WHERE a.id=$1 AND a.student_id=$2 AND a.institution_id=$3 AND a.status='in_progress'
+         WHERE a.id=$1 AND a.student_id=$2 AND a.institution_id=$3 AND a.status='in_progress' AND e.status='in_progress'
            AND now() < a.started_at + (e.duration_minutes * interval '1 minute')
            AND EXISTS (
              SELECT 1 FROM student_identity_match_reviews r
