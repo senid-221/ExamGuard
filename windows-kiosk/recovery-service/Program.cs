@@ -39,6 +39,8 @@ builder.Services.AddSingleton<RecoveryLockdownActivationAssessmentCoordinator>()
 builder.Services.AddSingleton<IRecoveryLockdownActivationAssessor>(services =>
     services.GetRequiredService<RecoveryLockdownActivationAssessmentCoordinator>());
 builder.Services.AddSingleton<IRecoveryLockdownActivationIntentStore, RecoveryLockdownActivationIntentStore>();
+builder.Services.AddSingleton<IRecoveryLockdownActivationJournalStore, RecoveryLockdownActivationJournalStore>();
+builder.Services.AddSingleton<RecoveryLockdownActivationJournalInspectionService>();
 builder.Services.AddSingleton<TimeProvider>(TimeProvider.System);
 builder.Services.AddSingleton<RecoveryLockdownIntentPersistenceCoordinator>();
 builder.Services.AddSingleton<IManagedEdgeReleaseGate, VerifiedManagedEdgeReleaseGate>();
