@@ -70,7 +70,7 @@ if ($source -match '\$origin\s+-n?e\s+\$script:Config\.WebOrigin') {
 }
 
 $enrollmentCall = $source.IndexOf("Invoke-AgentApi '/agent/enroll'")
-$enrollmentTokenRemoval = $source.IndexOf("Remove-Item -LiteralPath $EnrollmentPath -Force")
+$enrollmentTokenRemoval = $source.IndexOf('Remove-Item -LiteralPath $EnrollmentPath -Force')
 if ($enrollmentCall -lt 0 -or $enrollmentTokenRemoval -le $enrollmentCall) {
   throw 'Agent must retain the protected one-time enrollment token until the API confirms enrollment.'
 }
