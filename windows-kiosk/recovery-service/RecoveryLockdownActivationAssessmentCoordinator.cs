@@ -6,24 +6,41 @@ public sealed record RecoveryLockdownActivationAssessment(
     RecoveryLockdownActivationPreflightResult Decision);
 
 /// <summary>
-/// Joins the cryptographically verified session/policy/baseline evidence with
-/// a fresh read-only Windows capability probe. This is an assessment endpoint
-/// only: it never invokes policy adapters, advances the recovery journal,
-/// enables optional features, or reboots the device.
+/// Joins signed policy/session/baseline evidence with fresh Windows capabilities
+/// and an independently re-read live Managed Edge process binding. Assessment
+/// remains read-only and never applies policy or reboots the device.
 /// </summary>
 public sealed class RecoveryLockdownActivationAssessmentCoordinator : IRecoveryLockdownActivationAssessor
 {
     private readonly RecoveryLockdownEvidenceCoordinator _evidenceCoordinator;
     private readonly WindowsKioskCapabilityProbe _capabilityProbe;
+    private readonly IManagedEdgeProcessBindingStore _bindingStore;
+    private readonly IManagedEdgeProcessController _processController;
+    private readonly string _studentSid;
+    private readonly string _deviceId;
+    private readonly IReadOnlyCollection<string> _trustedEdgePaths;
 
     public RecoveryLockdownActivationAssessmentCoordinator(
         RecoveryLockdownEvidenceCoordinator evidenceCoordinator,
-        WindowsKioskCapabilityProbe capabilityProbe)
+        WindowsKioskCapabilityProbe capabilityProbe,
+        IManagedEdgeProcessBindingStore bindingStore,
+        IManagedEdgeProcessController processController,
+        string studentSid,
+        string deviceId,
+        IReadOnlyCollection<string> trustedEdgePaths)
     {
         _evidenceCoordinator = evidenceCoordinator
             ?? throw new ArgumentNullException(nameof(evidenceCoordinator));
         _capabilityProbe = capabilityProbe
             ?? throw new ArgumentNullException(nameof(capabilityProbe));
+        _bindingStore = bindingStore
+            ?? throw new ArgumentNullException(nameof(bindingStore));
+        _processController = processController
+            ?? throw new ArgumentNullException(nameof(processController));
+        _studentSid = studentSid?.Trim() ?? "";
+        _deviceId = deviceId?.Trim() ?? "";
+        _trustedEdgePaths = trustedEdgePaths
+            ?? throw new ArgumentNullException(nameof(trustedEdgePaths));
     }
 
     public async Task<RecoveryLockdownActivationAssessment> AssessAsync(
@@ -39,9 +56,6 @@ public sealed class RecoveryLockdownActivationAssessmentCoordinator : IRecoveryL
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        // The capability probe is told that the baseline is verified only after
-        // the coordinator has independently re-read and verified the protected
-        // Captured journal record, snapshot hash, device, session and attempt.
         var evidence = await _evidenceCoordinator.VerifyAsync(
             manifestBytes,
             locallyPinnedPolicyId,
@@ -52,9 +66,29 @@ public sealed class RecoveryLockdownActivationAssessmentCoordinator : IRecoveryL
             nowUtc,
             cancellationToken);
 
+        // Re-read the SYSTEM-protected binding and query the exact PID through
+        // the privileged controller. A persisted binding without a matching live
+        // process is not sufficient evidence for activation.
+        var edgeBinding = await _bindingStore.ReadAsync(cancellationToken);
+        var edgeProcessRecoveryVerified = false;
+        if (edgeBinding is not null &&
+            string.Equals(_deviceId, expectedDeviceId, StringComparison.Ordinal))
+        {
+            var liveProcess = await _processController.GetSnapshotAsync(
+                edgeBinding.Binding.ProcessId, cancellationToken);
+            edgeProcessRecoveryVerified = ManagedEdgeProcessBindingEvidenceVerifier.Verify(
+                edgeBinding,
+                evidence,
+                liveProcess,
+                _studentSid,
+                _deviceId,
+                _trustedEdgePaths,
+                nowUtc);
+        }
+
         var capabilities = await _capabilityProbe.ProbeAsync(
             baselineVerified: true,
-            edgeProcessRecoveryVerified: false,
+            edgeProcessRecoveryVerified: edgeProcessRecoveryVerified,
             windows10SecurityUpdatesConfirmed: windows10SecurityUpdatesConfirmed,
             cancellationToken: cancellationToken);
 
