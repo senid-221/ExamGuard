@@ -9,7 +9,7 @@ public sealed class AssignedAccessProfileArtifactFactoryTests
 
     private static AssignedAccessProfileRequest ValidRequest() => new(
         Guid.Parse("EDB3036B-780D-487D-A375-69369D8A8F78"),
-        @".\\ExamGuardStudent",
+        @".\ExamGuardStudent",
         ExpectedSid,
         @"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
         new Uri("https://examguard.citymarketbusiness.online/student/exam"),
@@ -67,7 +67,7 @@ public sealed class AssignedAccessProfileArtifactFactoryTests
     {
         public string ResolveLocalAccountSid(string accountName)
         {
-            Assert.Equal(@".\\ExamGuardStudent", accountName);
+            Assert.Equal(@".\ExamGuardStudent", accountName);
             return sid;
         }
     }
