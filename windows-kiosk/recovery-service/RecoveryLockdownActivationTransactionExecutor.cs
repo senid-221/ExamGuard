@@ -70,9 +70,14 @@ public sealed class RecoveryLockdownActivationTransactionExecutor
             throw new InvalidDataException("Request identity differs from the immutable activation intent.");
 
         var entries = await _journalStore.ReadAsync(intent.TransactionId, cancellationToken);
-        if (entries.Count != 1 || entries[0].Stage != RecoveryLockdownActivationJournal.IntentPersisted)
+        if (entries.Count != 1 ||
+            entries[0].Stage != RecoveryLockdownActivationJournal.IntentPersisted ||
+            entries[0].TransactionId != intent.TransactionId ||
+            entries[0].DeviceId != intent.DeviceId ||
+            entries[0].SessionId != intent.SessionId ||
+            entries[0].AttemptId != intent.AttemptId)
             throw new InvalidOperationException(
-                "Only a fresh IntentPersisted transaction may start. Interrupted transactions require recovery review.");
+                "Only a fresh IntentPersisted journal bound to the immutable transaction, device, session, and attempt may start. Interrupted or mismatched journals require recovery review.");
 
         var mutationStarted = false;
         try
