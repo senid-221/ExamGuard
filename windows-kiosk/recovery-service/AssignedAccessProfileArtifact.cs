@@ -41,7 +41,7 @@ public sealed class WindowsLocalAccountIdentityResolver : ILocalWindowsAccountId
     }
 
     internal static string NormalizeLocalAccountName(string accountName) =>
-        accountName.StartsWith(@".\\", StringComparison.Ordinal)
+        accountName.StartsWith(@".\", StringComparison.Ordinal)
             ? accountName[2..]
             : accountName;
 }
