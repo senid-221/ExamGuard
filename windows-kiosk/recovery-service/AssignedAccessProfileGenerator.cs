@@ -111,8 +111,8 @@ public static class AssignedAccessProfileGenerator
             request.EdgeExecutablePath.Contains('"') ||
             !request.EdgeExecutablePath.EndsWith(@"\msedge.exe", StringComparison.OrdinalIgnoreCase) ||
             !(Regex.IsMatch(request.EdgeExecutablePath, @"^[A-Za-z]:\\", RegexOptions.CultureInvariant) ||
-              request.EdgeExecutablePath.StartsWith(@"%ProgramFiles(x86)%\\", StringComparison.OrdinalIgnoreCase) ||
-              request.EdgeExecutablePath.StartsWith(@"%ProgramFiles%\\", StringComparison.OrdinalIgnoreCase)))
+              request.EdgeExecutablePath.StartsWith(@"%ProgramFiles(x86)%\", StringComparison.OrdinalIgnoreCase) ||
+              request.EdgeExecutablePath.StartsWith(@"%ProgramFiles%\", StringComparison.OrdinalIgnoreCase)))
             throw new InvalidDataException("Assigned Access Edge executable path is not an approved absolute Edge path.");
 
         if (request.ExamUri is null ||
@@ -124,7 +124,7 @@ public static class AssignedAccessProfileGenerator
     }
 
     private static string NormalizeAccountName(string accountName) =>
-        accountName.StartsWith(@".\\", StringComparison.Ordinal)
+        accountName.StartsWith(@".\", StringComparison.Ordinal)
             ? accountName[2..]
             : accountName;
 }
