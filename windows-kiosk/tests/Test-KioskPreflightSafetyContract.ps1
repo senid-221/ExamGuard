@@ -27,6 +27,9 @@ try {
             $report.windowsCapabilities.keyboardFilterEditionSupported -is [bool])
         profileDoesNotClaimFullLockdown = ([string]$report.deploymentDecision.deploymentProfile -notmatch 'FullLockdown|FullyLocked')
         diagnosticOnlyGuidance = (@($report.guidance) -match 'diagnostic only').Count -gt 0
+        processInventoryIsPresent = ($null -ne $report.capabilities.processInventory)
+        processInventoryHasNoCommandLines = (@($report.capabilities.processInventory | Get-Member -Name commandLine -ErrorAction SilentlyContinue).Count -eq 0)
+        processCountsAreNonNegative = ([int]$report.capabilities.examGuardProcessCount -ge 0 -and [int]$report.capabilities.edgeProcessCount -ge 0)
     }
 
     $failed = @($checks.GetEnumerator() | Where-Object { -not $_.Value })
