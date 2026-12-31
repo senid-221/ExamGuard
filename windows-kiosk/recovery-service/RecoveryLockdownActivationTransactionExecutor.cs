@@ -70,6 +70,10 @@ public sealed class RecoveryLockdownActivationTransactionExecutor
             throw new InvalidDataException("Request identity differs from the immutable activation intent.");
 
         var entries = await _journalStore.ReadAsync(intent.TransactionId, cancellationToken);
+        // Validate the full hash chain and legal stage sequence at the executor
+        // boundary as well as in the durable store. This protects alternate/test
+        // store implementations and prevents a forged first event from authorizing work.
+        RecoveryLockdownActivationJournal.Validate(entries);
         if (entries.Count != 1 ||
             entries[0].Stage != RecoveryLockdownActivationJournal.IntentPersisted ||
             entries[0].TransactionId != intent.TransactionId ||
