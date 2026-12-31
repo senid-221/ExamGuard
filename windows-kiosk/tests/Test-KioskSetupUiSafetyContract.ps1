@@ -17,7 +17,7 @@ Assert-Contains $ui 'EXAMGUARD_KIOSK_PASSWORD_CONFIRM' 'Setup UI must pass a sep
 Assert-Contains $ui 'Confirm Windows account password' 'Setup UI must present a visible password confirmation field.'
 Assert-Contains $ui '\[string\]::Equals\(\$passwordBox\.Text,\$confirmPasswordBox\.Text,\[StringComparison\]::Ordinal\)' 'Setup UI must reject mismatched password confirmation.'
 Assert-Contains $ui 'ExamGuard-Kiosk-Preflight\.ps1' 'Setup UI must run the real kiosk preflight.'
-Assert-Contains $ui 'https://examguard\.citymarketbusiness\.online/health' 'Setup UI must test the built-in ExamGuard service endpoint.'
+Assert-Contains $ui 'https://examguard\.citymarketbusiness\.online/api/health' 'Setup UI must test the built-in ExamGuard service endpoint.'
 Assert-Contains $ui '\$health\.status -ne ''ok''' 'Setup UI must validate the actual ExamGuard API health payload.'
 Assert-Contains $ui 'systemWideShortcutFilteringConfigured -ne \$true' 'Setup UI must warn when Windows-wide shortcut filtering is not configured.'
 Assert-Contains $ui 'Windows-wide shortcuts are not blocked' 'Setup UI must disclose the current Edge-only security boundary.'
