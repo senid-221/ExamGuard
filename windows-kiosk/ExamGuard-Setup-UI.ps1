@@ -46,17 +46,18 @@ function Run-Checks {
       $edge=$paths | Where-Object {Test-Path -LiteralPath $_} | Select-Object -First 1; if (-not $edge) { throw 'Microsoft Edge was not found. Install Edge and retry.' }; (Get-Item $edge).VersionInfo.ProductVersion
     }
     Add-Check 'Available disk space' { $drive=Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='$($env:SystemDrive)'"; if ($drive.FreeSpace -lt 500MB) { throw 'Less than 500 MB is available on the Windows system drive.' }; "$([Math]::Round($drive.FreeSpace/1GB,1)) GB free" }
-    Add-Check 'ExamGuard server connection' { $r=Invoke-WebRequest -Uri 'https://examguard.citymarketbusiness.online/health' -UseBasicParsing -TimeoutSec 15; if ([int]$r.StatusCode -ge 500) { throw "Server returned HTTP $($r.StatusCode)." }; "Server reachable (HTTP $($r.StatusCode))." }
+    Add-Check 'ExamGuard server connection' { $r=Invoke-WebRequest -Uri 'https://examguard.citymarketbusiness.online/health' -UseBasicParsing -TimeoutSec 15; if ([int]$r.StatusCode -ne 200) { throw "Health endpoint returned HTTP $($r.StatusCode); HTTP 200 is required." }; $health=$r.Content | ConvertFrom-Json -ErrorAction Stop; if ($health.status -ne 'ok' -or $health.service -ne 'examguard-api') { throw 'Health endpoint did not identify a healthy ExamGuard API service.' }; "Healthy ExamGuard API (version $($health.version))." }
     Add-Check 'Kiosk account and preflight diagnostics' {
       $user=Get-LocalUser -Name 'ExamGuardStudent' -ErrorAction SilentlyContinue
       if ($user) { $admins=@(Get-LocalGroupMember -Group 'Administrators' -ErrorAction Stop); if ($admins | Where-Object {$_.SID.Value -eq $user.SID.Value}) { throw 'ExamGuardStudent is an Administrator; a standard user is required.' }; if (-not $user.Enabled) { throw 'ExamGuardStudent exists but is disabled.' } }
       $reportPath=Join-Path $env:TEMP 'ExamGuard-Kiosk-Preflight-Setup.json'; $out=& "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File $preflight -OutputPath $reportPath 2>&1
       if ($LASTEXITCODE -ne 0 -or -not (Test-Path $reportPath)) { throw "Preflight diagnostic failed: $($out -join ' ')" }; $report=Get-Content $reportPath -Raw | ConvertFrom-Json
       if (-not $report.capabilities.microsoftEdgeInstalled) { throw 'Preflight reports Microsoft Edge missing.' }
-      if ($report.operatingSystem.family -eq 'Windows 10' -and $report.operatingSystem.buildNumber -ge 19045) { return 'WARN:Confirm Windows 10 servicing coverage (ESU/LTSC) with the school.' }
+      if ($report.operatingSystem.family -eq 'Windows 10' -and $report.operatingSystem.buildNumber -ge 19045) { return 'WARN:Confirm Windows 10 servicing coverage (ESU/LTSC) with the school. Current release manages Edge only; Windows-wide shortcuts are not blocked.' }
+      if ($report.deploymentDecision.systemWideShortcutFilteringConfigured -ne $true) { return 'WARN:Current release manages the ExamGuard Edge process only; Windows-wide shortcuts and app switching are not blocked.' }
       "Edition $($report.operatingSystem.editionId); profile $($report.deploymentDecision.deploymentProfile)"
     }
-    $script:checksPassed=$true; $heading.Text='Readiness checks completed'; $note.Text='Review warnings. Enter the one-time token to install the ExamGuard Agent.'
+    $script:checksPassed=$true; $heading.Text='Readiness checks completed'; $note.Text='Review warnings. This release manages Edge only; Windows-wide shortcuts are not blocked. Enter the one-time token to continue.'
     $tokenLabel.Visible=$true; $tokenBox.Visible=$true; if (-not (Get-LocalUser -Name 'ExamGuardStudent' -ErrorAction SilentlyContinue)) { $passwordLabel.Visible=$true; $passwordBox.Visible=$true; $confirmPasswordLabel.Visible=$true; $confirmPasswordBox.Visible=$true }
     $button.Text='Install ExamGuard'; $button.Enabled=$true
   } catch { $heading.Text='A readiness check needs attention'; $note.Text=$_.Exception.Message; $button.Text='Run checks again'; $button.Enabled=$true }
