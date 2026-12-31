@@ -8,13 +8,20 @@ Do not change that boundary until every gate below is implemented and verified o
 
 ## Blocking implementation gaps
 
-1. **Pinned Assigned Access payload** — the policy manifest currently describes only `enabled` and `mode`; it does not carry a complete, validated, device/user-bound Assigned Access configuration. The reference XML templates are explicitly not installer-authorized. Implement a typed profile model, strict XML generation/validation, user SID/account binding, trusted ExamGuard shell/Edge app identity, and exact provider read-back.
+1. **Pinned Assigned Access payload** — typed XML generation, local account-to-SID resolution, SHA-256 artifact integrity, and a read-only preparation guard now exist. The guard verifies the exact authorized student SID, exam URL, Edge executable, profile ID, immutable transaction intent, baseline digest, and authorization/lease deadlines. The profile remains an in-memory artifact; it is not persisted or applied. Still required: bind the profile digest into the signed policy authorization, trusted ExamGuard shell/Edge app identity, and exact provider read-back.
 2. **Reviewed Keyboard Filter rules** — `ReviewedKeyIdentifiers` is deliberately empty, so the validator rejects all blocked-key identifiers. Build a Microsoft-supported key mapping catalogue, preserve recovery/breakout and administrator exemptions, and add tests for each mapping. Never block Ctrl+Alt+Del.
-3. **Transactional activation executor** — implement a LocalSystem-only executor that revalidates authorization, lease, baseline, provider state, and process binding immediately before each mutation; journals before/after every step; is idempotent; and refuses unknown/intervening state.
+3. **Transactional activation executor** — still not implemented. Implement a LocalSystem-only executor that consumes the prepared profile binding, revalidates authorization, lease, baseline, provider state, and process binding immediately before each mutation; journals before/after every step; is idempotent; and refuses unknown/intervening state. The current preparation guard is read-only and must not be treated as activation.
 4. **Feature enablement and reboot continuation** — implement a separately authorized, journaled Keyboard Filter optional-feature enablement path. After reboot, reacquire the service, verify boot identity and transaction binding, reprobe providers, and resume only from a legal journal state.
 5. **Rollback correctness** — capture and hash the exact pre-activation state; on any failure restore only when the live state is provably transaction-owned. If state is ambiguous, stop and require administrator recovery rather than overwriting third-party policy.
 6. **Effective behavior evidence** — prove the student session actually entered the intended Assigned Access shell and that Keyboard Filter rules are effective after reboot. Provider read-back alone is insufficient.
 7. **Installer and operator recovery** — package the service, UI, signed policy, and diagnostics in the installer; provide a documented administrator recovery path and an offline/uninstall rollback path. Do not depend on a student running PowerShell.
+
+## Completed preparation safeguards
+
+- `AssignedAccessProfileArtifactFactory` resolves the local account to its Windows SID and refuses an authorization SID mismatch.
+- Profile XML is integrity-protected with SHA-256 and re-parsed by `RecoveryLockdownActivationPreparationGuard` before any future executor may consume it.
+- The guard rejects SID mismatch, exam URL mismatch, malformed/tampered XML, mismatched profile/account/Edge path, and expired authorization or lease.
+- These safeguards do not write Windows policy, enable Keyboard Filter, or reboot.
 
 ## Required acceptance matrix
 
