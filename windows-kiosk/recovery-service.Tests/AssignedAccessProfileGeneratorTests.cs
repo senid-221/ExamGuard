@@ -13,6 +13,7 @@ public sealed class AssignedAccessProfileGeneratorTests
         @"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
         new Uri("https://examguard.citymarketbusiness.online/student/exam"),
         22631,
+        0,
         "Education",
         159);
 
@@ -57,8 +58,15 @@ public sealed class AssignedAccessProfileGeneratorTests
     [InlineData(22631, "IoTEnterprise")]
     public void AcceptsDocumentedWindowsEditions(int build, string edition)
     {
-        var request = ValidRequest() with { WindowsBuild = build, EditionId = edition };
+        var request = ValidRequest() with { WindowsBuild = build, WindowsBuildRevision = 1000, EditionId = edition };
         Assert.NotEmpty(AssignedAccessProfileGenerator.Generate(request));
+    }
+
+    [Fact]
+    public void RejectsUnservicedWindows10Build()
+    {
+        var request = ValidRequest() with { WindowsBuild = 19045, WindowsBuildRevision = 866 };
+        Assert.Throws<PlatformNotSupportedException>(() => AssignedAccessProfileGenerator.Generate(request));
     }
 
     [Fact]
