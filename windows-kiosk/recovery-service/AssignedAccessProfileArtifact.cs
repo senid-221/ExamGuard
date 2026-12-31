@@ -1,4 +1,7 @@
 using System.Security.Principal;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
 
 namespace ExamGuard.RecoveryService;
 
@@ -83,18 +86,15 @@ public sealed class AssignedAccessProfileArtifactFactory
         if (xml.Length is < 2 or > MaximumProfileXmlCharacters)
             throw new InvalidDataException("Generated Assigned Access profile size is invalid.");
 
-        var digest = Convert.ToHexString(
-            System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(xml)))
-            .ToLowerInvariant();
-
-        return new AssignedAccessProfileArtifact(
+        var artifact = new AssignedAccessProfileArtifact(
             request.ProfileId,
             WindowsLocalAccountIdentityResolver.NormalizeLocalAccountName(request.AccountName),
             resolvedSid,
             request.EdgeExecutablePath,
             request.ExamUri.AbsoluteUri,
             xml,
-            digest);
+            string.Empty);
+        return artifact with { ProfileSha256 = ComputeDigest(artifact) };
     }
 
     public static bool VerifyIntegrity(AssignedAccessProfileArtifact artifact)
@@ -103,22 +103,40 @@ public sealed class AssignedAccessProfileArtifactFactory
         if (artifact.ProfileId == Guid.Empty ||
             string.IsNullOrWhiteSpace(artifact.AccountName) ||
             string.IsNullOrWhiteSpace(artifact.AccountSid) ||
+            string.IsNullOrWhiteSpace(artifact.EdgeExecutablePath) ||
+            string.IsNullOrWhiteSpace(artifact.ExamUrl) ||
             string.IsNullOrWhiteSpace(artifact.ProfileXml) ||
             artifact.ProfileXml.Length > MaximumProfileXmlCharacters ||
             artifact.ProfileSha256 is not { Length: 64 })
             return false;
 
-        var actual = System.Security.Cryptography.SHA256.HashData(
-            System.Text.Encoding.UTF8.GetBytes(artifact.ProfileXml));
         try
         {
             var expected = Convert.FromHexString(artifact.ProfileSha256);
+            var actual = Convert.FromHexString(ComputeDigest(artifact));
             return expected.Length == actual.Length &&
-                System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(actual, expected);
+                CryptographicOperations.FixedTimeEquals(actual, expected);
         }
         catch (FormatException)
         {
             return false;
         }
     }
+
+    // Bind all security-relevant metadata as well as the XML into one digest.
+    private static string ComputeDigest(AssignedAccessProfileArtifact artifact)
+    {
+        var canonical = JsonSerializer.Serialize(new
+        {
+            artifact.ProfileId,
+            artifact.AccountName,
+            artifact.AccountSid,
+            artifact.EdgeExecutablePath,
+            artifact.ExamUrl,
+            artifact.ProfileXml
+        });
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(canonical)))
+            .ToLowerInvariant();
+    }
 }
+
