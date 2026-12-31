@@ -1,0 +1,77 @@
+[CmdletBinding()]
+param()
+$ErrorActionPreference='Stop'
+Add-Type -AssemblyName System.Windows.Forms
+Add-Type -AssemblyName System.Drawing
+[Windows.Forms.Application]::EnableVisualStyles()
+$installer=Join-Path $PSScriptRoot 'Install-ExamGuard-Kiosk.ps1'
+$preflight=Join-Path $PSScriptRoot 'ExamGuard-Kiosk-Preflight.ps1'
+$script:checksPassed=$false
+$form=New-Object Windows.Forms.Form
+$form.Text='ExamGuard Setup'; $form.StartPosition='CenterScreen'; $form.Size=New-Object Drawing.Size(720,620); $form.MinimumSize=New-Object Drawing.Size(720,620); $form.MaximizeBox=$false
+$form.BackColor=[Drawing.Color]::FromArgb(246,249,252); $form.Font=New-Object Drawing.Font('Segoe UI',9)
+$header=New-Object Windows.Forms.Panel; $header.Dock='Top'; $header.Height=100; $header.BackColor=[Drawing.Color]::FromArgb(16,43,99); $form.Controls.Add($header)
+$brand=New-Object Windows.Forms.Label; $brand.Text='EXAMGUARD'; $brand.ForeColor=[Drawing.Color]::White; $brand.Font=New-Object Drawing.Font('Segoe UI',19,[Drawing.FontStyle]::Bold); $brand.Location=New-Object Drawing.Point(26,15); $brand.AutoSize=$true; $header.Controls.Add($brand)
+$sub=New-Object Windows.Forms.Label; $sub.Text='Windows Kiosk Agent Setup | System readiness'; $sub.ForeColor=[Drawing.Color]::White; $sub.Location=New-Object Drawing.Point(29,58); $sub.AutoSize=$true; $header.Controls.Add($sub)
+$heading=New-Object Windows.Forms.Label; $heading.Text='Checking this computer'; $heading.Font=New-Object Drawing.Font('Segoe UI',14,[Drawing.FontStyle]::Bold); $heading.Location=New-Object Drawing.Point(28,115); $heading.AutoSize=$true; $form.Controls.Add($heading)
+$desc=New-Object Windows.Forms.Label; $desc.Text='ExamGuard is testing the actual Windows capabilities before installation.'; $desc.Location=New-Object Drawing.Point(30,148); $desc.AutoSize=$true; $form.Controls.Add($desc)
+$progress=New-Object Windows.Forms.ProgressBar; $progress.Location=New-Object Drawing.Point(30,177); $progress.Size=New-Object Drawing.Size(644,14); $form.Controls.Add($progress)
+$percent=New-Object Windows.Forms.Label; $percent.Text='0%'; $percent.Location=New-Object Drawing.Point(630,196); $percent.AutoSize=$true; $form.Controls.Add($percent)
+$list=New-Object Windows.Forms.ListView; $list.Location=New-Object Drawing.Point(30,220); $list.Size=New-Object Drawing.Size(644,210); $list.View='Details'; $list.FullRowSelect=$true; $list.HeaderStyle='Nonclickable'; [void]$list.Columns.Add('Readiness check',420); [void]$list.Columns.Add('Status',190); $form.Controls.Add($list)
+$note=New-Object Windows.Forms.Label; $note.Location=New-Object Drawing.Point(30,440); $note.Size=New-Object Drawing.Size(644,42); $note.ForeColor=[Drawing.Color]::FromArgb(75,91,110); $note.Text='No Windows kiosk restrictions are applied during this check.'; $form.Controls.Add($note)
+$tokenLabel=New-Object Windows.Forms.Label; $tokenLabel.Text='One-time enrollment token'; $tokenLabel.Location=New-Object Drawing.Point(30,488); $tokenLabel.AutoSize=$true; $tokenLabel.Visible=$false; $form.Controls.Add($tokenLabel)
+$tokenBox=New-Object Windows.Forms.TextBox; $tokenBox.Location=New-Object Drawing.Point(30,512); $tokenBox.Size=New-Object Drawing.Size(300,25); $tokenBox.UseSystemPasswordChar=$true; $tokenBox.Visible=$false; $form.Controls.Add($tokenBox)
+$passwordLabel=New-Object Windows.Forms.Label; $passwordLabel.Text='New ExamGuardStudent password (14+ characters, if account is missing)'; $passwordLabel.Location=New-Object Drawing.Point(350,488); $passwordLabel.AutoSize=$true; $passwordLabel.Visible=$false; $form.Controls.Add($passwordLabel)
+$passwordBox=New-Object Windows.Forms.TextBox; $passwordBox.Location=New-Object Drawing.Point(350,512); $passwordBox.Size=New-Object Drawing.Size(324,25); $passwordBox.UseSystemPasswordChar=$true; $passwordBox.Visible=$false; $form.Controls.Add($passwordBox)
+$button=New-Object Windows.Forms.Button; $button.Text='Run readiness checks'; $button.Location=New-Object Drawing.Point(520,550); $button.Size=New-Object Drawing.Size(154,34); $button.BackColor=[Drawing.Color]::FromArgb(7,159,210); $button.ForeColor=[Drawing.Color]::White; $button.FlatStyle='Flat'; $form.Controls.Add($button)
+function Add-Check([string]$name,[scriptblock]$test) {
+  $item=New-Object Windows.Forms.ListViewItem($name); [void]$item.SubItems.Add('Checking...'); [void]$list.Items.Add($item); $form.Refresh(); [Windows.Forms.Application]::DoEvents()
+  try { $result=& $test; if ($result -is [string] -and $result.StartsWith('WARN:')) { $item.SubItems[1].Text='Warning'; $item.ForeColor=[Drawing.Color]::FromArgb(170,105,0) } else { $item.SubItems[1].Text='Passed'; $item.ForeColor=[Drawing.Color]::FromArgb(20,125,75) } }
+  catch { $item.SubItems[1].Text='Failed'; $item.ForeColor=[Drawing.Color]::FromArgb(180,45,45); throw }
+  finally { $progress.Value=[Math]::Min(100,[int](($list.Items.Count/6)*100)); $percent.Text="$($progress.Value)%"; $form.Refresh(); [Windows.Forms.Application]::DoEvents() }
+}
+function Run-Checks {
+  $button.Enabled=$false; $list.Items.Clear(); $progress.Value=0
+  try {
+    Add-Check 'Windows 10/11 client and 64-bit architecture' {
+      $os=Get-CimInstance Win32_OperatingSystem; $build=[int]$os.BuildNumber
+      if ([int]$os.ProductType -ne 1 -or [int]$os.Version.Split('.')[0] -ne 10 -or $build -lt 10240) { throw "Unsupported Windows client: $($os.Caption), build $build" }
+      if ($os.OSArchitecture -notmatch '64') { throw "64-bit Windows is required; detected $($os.OSArchitecture)." }; "$($os.Caption), build $build"
+    }
+    Add-Check 'Administrator privileges' { $id=[Security.Principal.WindowsIdentity]::GetCurrent(); $p=[Security.Principal.WindowsPrincipal]::new($id); if (-not $p.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { throw 'Run ExamGuard Setup as Administrator.' }; 'Setup is elevated.' }
+    Add-Check 'Microsoft Edge installation' {
+      $pf86=[Environment]::GetFolderPath('ProgramFilesX86'); $paths=@((Join-Path $pf86 'Microsoft\Edge\Application\msedge.exe'),(Join-Path $env:ProgramFiles 'Microsoft\Edge\Application\msedge.exe'))
+      $edge=$paths | Where-Object {Test-Path -LiteralPath $_} | Select-Object -First 1; if (-not $edge) { throw 'Microsoft Edge was not found. Install Edge and retry.' }; (Get-Item $edge).VersionInfo.ProductVersion
+    }
+    Add-Check 'Available disk space' { $drive=Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='$($env:SystemDrive)'"; if ($drive.FreeSpace -lt 500MB) { throw 'Less than 500 MB is available on the Windows system drive.' }; "$([Math]::Round($drive.FreeSpace/1GB,1)) GB free" }
+    Add-Check 'ExamGuard server connection' { $r=Invoke-WebRequest -Uri 'https://examguard.citymarketbusiness.online/health' -UseBasicParsing -TimeoutSec 15; if ([int]$r.StatusCode -ge 500) { throw "Server returned HTTP $($r.StatusCode)." }; "Server reachable (HTTP $($r.StatusCode))." }
+    Add-Check 'Kiosk account and preflight diagnostics' {
+      $user=Get-LocalUser -Name 'ExamGuardStudent' -ErrorAction SilentlyContinue
+      if ($user) { $admins=@(Get-LocalGroupMember -Group 'Administrators' -ErrorAction Stop); if ($admins | Where-Object {$_.SID.Value -eq $user.SID.Value}) { throw 'ExamGuardStudent is an Administrator; a standard user is required.' }; if (-not $user.Enabled) { throw 'ExamGuardStudent exists but is disabled.' } }
+      $reportPath=Join-Path $env:TEMP 'ExamGuard-Kiosk-Preflight-Setup.json'; $out=& "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File $preflight -OutputPath $reportPath 2>&1
+      if ($LASTEXITCODE -ne 0 -or -not (Test-Path $reportPath)) { throw "Preflight diagnostic failed: $($out -join ' ')" }; $report=Get-Content $reportPath -Raw | ConvertFrom-Json
+      if (-not $report.capabilities.microsoftEdgeInstalled) { throw 'Preflight reports Microsoft Edge missing.' }
+      if ($report.operatingSystem.family -eq 'Windows 10' -and $report.operatingSystem.buildNumber -ge 19045) { return 'WARN:Confirm Windows 10 servicing coverage (ESU/LTSC) with the school.' }
+      "Edition $($report.operatingSystem.editionId); profile $($report.deploymentDecision.deploymentProfile)"
+    }
+    $script:checksPassed=$true; $heading.Text='Readiness checks completed'; $note.Text='Review warnings. Enter the one-time token to install the ExamGuard Agent.'
+    $tokenLabel.Visible=$true; $tokenBox.Visible=$true; if (-not (Get-LocalUser -Name 'ExamGuardStudent' -ErrorAction SilentlyContinue)) { $passwordLabel.Visible=$true; $passwordBox.Visible=$true }
+    $button.Text='Install ExamGuard'; $button.Enabled=$true
+  } catch { $heading.Text='A readiness check needs attention'; $note.Text=$_.Exception.Message; $button.Text='Run checks again'; $button.Enabled=$true }
+}
+$button.Add_Click({
+  if (-not $script:checksPassed) { Run-Checks; return }
+  if ([string]::IsNullOrWhiteSpace($tokenBox.Text)) { [Windows.Forms.MessageBox]::Show('Enter the one-time enrollment token supplied by Platform Admin.','Enrollment token','OK','Warning')|Out-Null; return }
+  $existing=Get-LocalUser -Name 'ExamGuardStudent' -ErrorAction SilentlyContinue
+  if (-not $existing -and $passwordBox.Text.Length -lt 14) { [Windows.Forms.MessageBox]::Show('Use at least 14 characters for the Windows kiosk account password.','Password required','OK','Warning')|Out-Null; return }
+  $button.Enabled=$false; $button.Text='Installing...'; $progress.Style='Marquee'; $note.Text='Installing the Agent and registering its background task...'; $form.Refresh(); [Windows.Forms.Application]::DoEvents()
+  try {
+    $env:EXAMGUARD_ENROLLMENT_TOKEN=$tokenBox.Text; if (-not $existing) { $env:EXAMGUARD_KIOSK_PASSWORD=$passwordBox.Text }
+    & "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File $installer
+    if ($LASTEXITCODE -ne 0) { throw "Agent installation failed with exit code $LASTEXITCODE." }
+    $progress.Style='Continuous'; $progress.Value=100; $heading.Text='ExamGuard setup completed'; $note.Text='Agent installed. Sign in using the ExamGuardStudent Windows account to start the Agent.'
+    [Windows.Forms.MessageBox]::Show('ExamGuard Agent installation completed.','ExamGuard Setup','OK','Information')|Out-Null; $form.Close()
+  } catch { $progress.Style='Continuous'; $heading.Text='Installation needs attention'; $note.Text=$_.Exception.Message; $button.Text='Retry installation'; $button.Enabled=$true }
+  finally { Remove-Item Env:EXAMGUARD_ENROLLMENT_TOKEN -ErrorAction SilentlyContinue; Remove-Item Env:EXAMGUARD_KIOSK_PASSWORD -ErrorAction SilentlyContinue; $tokenBox.Clear(); $passwordBox.Clear() }
+})
+[void]$form.ShowDialog()
