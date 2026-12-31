@@ -34,6 +34,27 @@ public sealed class RecoveryLockdownActivationTransactionExecutorTests
     }
 
     [Fact]
+    public async Task RejectsRequestWhoseSessionDiffersFromImmutableIntent()
+    {
+        var intent = Intent();
+        var intentStore = new FakeIntentStore { Value = intent };
+        var journalStore = new FakeJournalStore();
+        var assessor = new ThrowingAssessor();
+        var adapter = new CountingAdapter();
+        var executor = new RecoveryLockdownActivationTransactionExecutor(
+            assessor, intentStore, journalStore, adapter);
+
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            executor.ExecuteAsync(Request(intent.TransactionId,
+                deviceId: intent.DeviceId, sessionId: Guid.NewGuid().ToString())));
+
+        Assert.Equal(1, intentStore.ReadCalls);
+        Assert.Equal(0, journalStore.ReadCalls);
+        Assert.Equal(0, assessor.Calls);
+        Assert.Equal(0, adapter.MutationCalls);
+    }
+
+    [Fact]
     public async Task RefusesInterruptedTransactionBeforeAssessmentOrAnyProviderMutation()
     {
         var intent = Intent();
