@@ -13,7 +13,14 @@ try {
 
     $report = Get-Content -LiteralPath $reportPath -Raw | ConvertFrom-Json
     $hostOs = Get-CimInstance -ClassName Win32_OperatingSystem
-    $expectedFamily = if ([int]$hostOs.ProductType -eq 1) { if ([int]$hostOs.BuildNumber -ge 22000) { 'Windows 11' } else { 'Windows 10' } } else { 'Unknown Windows client' }
+    $expectedFamily = 'Unknown Windows client'
+    if ([int]$hostOs.ProductType -eq 1) {
+        if ([int]$hostOs.BuildNumber -ge 22000) {
+            $expectedFamily = 'Windows 11'
+        } else {
+            $expectedFamily = 'Windows 10'
+        }
+    }
     $serverNotEligibleForPilot = if ([int]$hostOs.ProductType -ne 1) { $report.deploymentDecision.eligibleForPilot -eq $false } else { $true }
     $checks = [ordered]@{
       windowsClientFamilyAccurate = ($report.operatingSystem.family -eq $expectedFamily)
