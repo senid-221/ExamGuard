@@ -65,7 +65,8 @@ public sealed class RecoveryLockdownIntentPersistenceCoordinatorTests
         await Assert.ThrowsAsync<IOException>(() => coordinator.PersistAsync(
             Array.Empty<byte>(), "policy", new string('b', 64), "signed-envelope",
             assessment.Evidence.Baseline.DeviceId, assessment.Evidence.Baseline.SessionId));
-        var original = Assert.NotNull(store.Created);
+        Assert.NotNull(store.Created);
+        var original = store.Created!;
 
         var retry = new RecoveryLockdownIntentPersistenceCoordinator(
             new FakeAssessor(assessment), store, journal, new TestTimeProvider(Now.AddSeconds(1)));
