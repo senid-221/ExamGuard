@@ -6,22 +6,33 @@ public sealed record RecoveryLockdownIntentPersistenceResult(
 
 /// <summary>
 /// Re-verifies authorization, baseline, accepted lease and live capabilities,
-/// then checks the real current time again before persisting immutable intent.
-/// It never applies Windows policy, enables features, advances the journal, or reboots.
+/// then durably records the immutable intent and its first hash-chained journal
+/// event. It never applies Windows policy, enables features, or reboots.
 /// </summary>
 public sealed class RecoveryLockdownIntentPersistenceCoordinator
 {
     private readonly IRecoveryLockdownActivationAssessor _assessor;
     private readonly IRecoveryLockdownActivationIntentStore _intentStore;
+    private readonly IRecoveryLockdownActivationJournalStore? _journalStore;
     private readonly TimeProvider _timeProvider;
 
     public RecoveryLockdownIntentPersistenceCoordinator(
         IRecoveryLockdownActivationAssessor assessor,
         IRecoveryLockdownActivationIntentStore intentStore,
         TimeProvider? timeProvider = null)
+        : this(assessor, intentStore, null, timeProvider)
+    {
+    }
+
+    public RecoveryLockdownIntentPersistenceCoordinator(
+        IRecoveryLockdownActivationAssessor assessor,
+        IRecoveryLockdownActivationIntentStore intentStore,
+        IRecoveryLockdownActivationJournalStore? journalStore,
+        TimeProvider? timeProvider = null)
     {
         _assessor = assessor ?? throw new ArgumentNullException(nameof(assessor));
         _intentStore = intentStore ?? throw new ArgumentNullException(nameof(intentStore));
+        _journalStore = journalStore;
         _timeProvider = timeProvider ?? TimeProvider.System;
     }
 
@@ -37,15 +48,12 @@ public sealed class RecoveryLockdownIntentPersistenceCoordinator
     {
         cancellationToken.ThrowIfCancellationRequested();
         var assessmentTimeUtc = _timeProvider.GetUtcNow();
-
-        // The caller cannot backdate this check to keep an expired lease alive.
         var assessment = await _assessor.AssessAsync(
             manifestBytes, locallyPinnedPolicyId, locallyPinnedPolicySha256,
             signedAuthorizationEnvelope, expectedDeviceId, expectedSessionId,
             assessmentTimeUtc, windows10SecurityUpdatesConfirmed, cancellationToken);
 
-        // Capability probing can take time. Re-evaluate all deadlines against the
-        // clock after the probe, immediately before constructing/persisting intent.
+        // Capability probing can take time; check lease and authorization deadlines again.
         var persistenceTimeUtc = _timeProvider.GetUtcNow();
         var plan = RecoveryLockdownActivationPlan.Build(
             assessment.Evidence, assessment.Capabilities.Facts, persistenceTimeUtc);
@@ -54,10 +62,63 @@ public sealed class RecoveryLockdownIntentPersistenceCoordinator
             plan.BlockingReasons.Count != 0)
             return new RecoveryLockdownIntentPersistenceResult(plan, false);
 
-        var intent = RecoveryLockdownActivationIntentStore.FromVerifiedEvidence(
+        var proposed = RecoveryLockdownActivationIntentStore.FromVerifiedEvidence(
             assessment.Evidence, signedAuthorizationEnvelope, persistenceTimeUtc.ToUniversalTime());
 
-        await _intentStore.CreateAsync(intent, cancellationToken);
+        // Reconcile a crash between the immutable intent write and first journal append.
+        // An existing intent is reusable only when every authorization binding matches.
+        var persisted = await _intentStore.ReadAsync(proposed.TransactionId, cancellationToken);
+        if (persisted is null)
+        {
+            await _intentStore.CreateAsync(proposed, cancellationToken);
+            persisted = proposed;
+        }
+        else if (!SameAuthorization(persisted, proposed))
+        {
+            throw new InvalidDataException(
+                "A different immutable activation intent already exists for this transaction.");
+        }
+
+        if (_journalStore is not null)
+        {
+            var entries = await _journalStore.ReadAsync(persisted.TransactionId, cancellationToken);
+            if (entries.Count == 0)
+            {
+                await _journalStore.AppendAsync(
+                    persisted.TransactionId, persisted.DeviceId, persisted.SessionId,
+                    persisted.AttemptId, RecoveryLockdownActivationJournal.IntentPersisted,
+                    persisted.RecordedAtUtc, cancellationToken);
+            }
+            else
+            {
+                var first = entries[0];
+                if (first.Stage != RecoveryLockdownActivationJournal.IntentPersisted ||
+                    first.TransactionId != persisted.TransactionId ||
+                    first.DeviceId != persisted.DeviceId ||
+                    first.SessionId != persisted.SessionId ||
+                    first.AttemptId != persisted.AttemptId)
+                    throw new InvalidDataException(
+                        "Activation journal does not begin with the persisted intent identity.");
+            }
+        }
+
         return new RecoveryLockdownIntentPersistenceResult(plan, true);
     }
+
+    private static bool SameAuthorization(
+        RecoveryLockdownActivationIntent existing,
+        RecoveryLockdownActivationIntent proposed) =>
+        existing.SchemaVersion == proposed.SchemaVersion &&
+        existing.TransactionId == proposed.TransactionId &&
+        existing.DeviceId == proposed.DeviceId &&
+        existing.SessionId == proposed.SessionId &&
+        existing.AttemptId == proposed.AttemptId &&
+        existing.PolicyId == proposed.PolicyId &&
+        existing.PolicySha256 == proposed.PolicySha256 &&
+        existing.BaselineSha256 == proposed.BaselineSha256 &&
+        existing.AuthorizationKeyId == proposed.AuthorizationKeyId &&
+        existing.AuthorizationSha256 == proposed.AuthorizationSha256 &&
+        existing.AuthorizationIssuedAtUtc == proposed.AuthorizationIssuedAtUtc &&
+        existing.AuthorizationDeadlineUtc == proposed.AuthorizationDeadlineUtc &&
+        existing.AcceptedLeaseDeadlineUtc == proposed.AcceptedLeaseDeadlineUtc;
 }
