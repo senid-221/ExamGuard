@@ -137,4 +137,6 @@ public sealed class AssignedAccessProfileArtifactFactory
         });
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(canonical)))
             .ToLowerInvariant();
-    }}
+    }
+}
+
