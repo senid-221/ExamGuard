@@ -97,7 +97,7 @@ public static class AssignedAccessProfileGenerator
             request.AccountName.Length > 66 ||
             !Regex.IsMatch(request.AccountName, @"^(?:\.\\)?[A-Za-z0-9._-]{1,64}$", RegexOptions.CultureInvariant) ||
             localAccountName is "." or ".." ||
-            localAccountName.EndsWith('.', StringComparison.Ordinal))
+            localAccountName.EndsWith(".", StringComparison.Ordinal))
             throw new InvalidDataException("Assigned Access local account name is invalid.");
 
         if (!Regex.IsMatch(request.AccountSid ?? string.Empty,
