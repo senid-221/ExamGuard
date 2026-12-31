@@ -55,6 +55,91 @@ public sealed class RecoveryLockdownActivationTransactionExecutorTests
     }
 
     [Fact]
+    public async Task RefusesFreshJournalBoundToDifferentAttemptBeforeAssessmentOrMutation()
+    {
+        var intent = Intent();
+        var intentStore = new FakeIntentStore { Value = intent };
+        var journalStore = new FakeJournalStore();
+        var wrongAttempt = Guid.NewGuid().ToString();
+        journalStore.Entries = new[]
+        {
+            RecoveryLockdownActivationJournal.Append(
+                Array.Empty<RecoveryLockdownActivationJournalEntry>(), intent.TransactionId,
+                intent.DeviceId, intent.SessionId, wrongAttempt,
+                RecoveryLockdownActivationJournal.IntentPersisted, intent.RecordedAtUtc)
+        };
+        var assessor = new ThrowingAssessor();
+        var adapter = new CountingAdapter();
+        var executor = new RecoveryLockdownActivationTransactionExecutor(
+            assessor, intentStore, journalStore, adapter);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            executor.ExecuteAsync(Request(intent.TransactionId,
+                deviceId: intent.DeviceId, sessionId: intent.SessionId)));
+
+        Assert.Equal(0, assessor.Calls);
+        Assert.Equal(0, adapter.MutationCalls);
+        Assert.Equal(1, journalStore.ReadCalls);
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task RefusesFreshJournalBoundToDifferentDeviceOrSession(bool mismatchDevice, bool mismatchSession)
+    {
+        var intent = Intent();
+        var intentStore = new FakeIntentStore { Value = intent };
+        var journalStore = new FakeJournalStore();
+        journalStore.Entries = new[]
+        {
+            RecoveryLockdownActivationJournal.Append(
+                Array.Empty<RecoveryLockdownActivationJournalEntry>(), intent.TransactionId,
+                mismatchDevice ? Guid.NewGuid().ToString() : intent.DeviceId,
+                mismatchSession ? Guid.NewGuid().ToString() : intent.SessionId,
+                intent.AttemptId, RecoveryLockdownActivationJournal.IntentPersisted,
+                intent.RecordedAtUtc)
+        };
+        var assessor = new ThrowingAssessor();
+        var adapter = new CountingAdapter();
+        var executor = new RecoveryLockdownActivationTransactionExecutor(
+            assessor, intentStore, journalStore, adapter);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            executor.ExecuteAsync(Request(intent.TransactionId,
+                deviceId: intent.DeviceId, sessionId: intent.SessionId)));
+
+        Assert.Equal(0, assessor.Calls);
+        Assert.Equal(0, adapter.MutationCalls);
+    }
+
+    [Fact]
+    public async Task RejectsTamperedJournalHashBeforeAssessmentOrProviderMutation()
+    {
+        var intent = Intent();
+        var intentStore = new FakeIntentStore { Value = intent };
+        var journalStore = new FakeJournalStore();
+        var valid = RecoveryLockdownActivationJournal.Append(
+            Array.Empty<RecoveryLockdownActivationJournalEntry>(), intent.TransactionId,
+            intent.DeviceId, intent.SessionId, intent.AttemptId,
+            RecoveryLockdownActivationJournal.IntentPersisted, intent.RecordedAtUtc);
+        journalStore.Entries = new[]
+        {
+            valid with { EntrySha256 = new string('0', 64) }
+        };
+        var assessor = new ThrowingAssessor();
+        var adapter = new CountingAdapter();
+        var executor = new RecoveryLockdownActivationTransactionExecutor(
+            assessor, intentStore, journalStore, adapter);
+
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            executor.ExecuteAsync(Request(intent.TransactionId,
+                deviceId: intent.DeviceId, sessionId: intent.SessionId)));
+
+        Assert.Equal(0, assessor.Calls);
+        Assert.Equal(0, adapter.MutationCalls);
+    }
+
+    [Fact]
     public async Task RefusesInterruptedTransactionBeforeAssessmentOrAnyProviderMutation()
     {
         var intent = Intent();
