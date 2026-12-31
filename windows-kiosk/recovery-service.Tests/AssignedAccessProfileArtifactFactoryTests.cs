@@ -63,6 +63,29 @@ public sealed class AssignedAccessProfileArtifactFactoryTests
         Assert.False(AssignedAccessProfileArtifactFactory.VerifyIntegrity(artifact));
     }
 
+    [Theory]
+    [InlineData("account")]
+    [InlineData("sid")]
+    [InlineData("edge")]
+    [InlineData("url")]
+    [InlineData("profile")]
+    public void RejectsChangesToAnySecurityRelevantArtifactField(string field)
+    {
+        var factory = new AssignedAccessProfileArtifactFactory(new FakeIdentityResolver(ExpectedSid));
+        var artifact = factory.Create(ValidRequest());
+        var tampered = field switch
+        {
+            "account" => artifact with { AccountName = "OtherStudent" },
+            "sid" => artifact with { AccountSid = "S-1-5-21-100-200-300-1002" },
+            "edge" => artifact with { EdgeExecutablePath = @"C:\Windows\System32\not-edge.exe" },
+            "url" => artifact with { ExamUrl = "https://attacker.invalid/exam" },
+            "profile" => artifact with { ProfileId = Guid.NewGuid() },
+            _ => throw new ArgumentOutOfRangeException(nameof(field))
+        };
+
+        Assert.False(AssignedAccessProfileArtifactFactory.VerifyIntegrity(tampered));
+    }
+
     private sealed class FakeIdentityResolver(string sid) : ILocalWindowsAccountIdentityResolver
     {
         public string ResolveLocalAccountSid(string accountName)
