@@ -113,6 +113,33 @@ public sealed class RecoveryLockdownActivationTransactionExecutorTests
     }
 
     [Fact]
+    public async Task RejectsTamperedJournalHashBeforeAssessmentOrProviderMutation()
+    {
+        var intent = Intent();
+        var intentStore = new FakeIntentStore { Value = intent };
+        var journalStore = new FakeJournalStore();
+        var valid = RecoveryLockdownActivationJournal.Append(
+            Array.Empty<RecoveryLockdownActivationJournalEntry>(), intent.TransactionId,
+            intent.DeviceId, intent.SessionId, intent.AttemptId,
+            RecoveryLockdownActivationJournal.IntentPersisted, intent.RecordedAtUtc);
+        journalStore.Entries = new[]
+        {
+            valid with { EntrySha256 = new string('0', 64) }
+        };
+        var assessor = new ThrowingAssessor();
+        var adapter = new CountingAdapter();
+        var executor = new RecoveryLockdownActivationTransactionExecutor(
+            assessor, intentStore, journalStore, adapter);
+
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            executor.ExecuteAsync(Request(intent.TransactionId,
+                deviceId: intent.DeviceId, sessionId: intent.SessionId)));
+
+        Assert.Equal(0, assessor.Calls);
+        Assert.Equal(0, adapter.MutationCalls);
+    }
+
+    [Fact]
     public async Task RefusesInterruptedTransactionBeforeAssessmentOrAnyProviderMutation()
     {
         var intent = Intent();
