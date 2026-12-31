@@ -23,8 +23,8 @@ Assert-Contains $ui 'Remove-Item Env:EXAMGUARD_KIOSK_PASSWORD_CONFIRM' 'Setup UI
 Assert-NotContains $ui 'Read-Host' 'Graphical setup must not fall back to PowerShell prompts.'
 Assert-NotContains $ui 'Enter API URL|API Base URL.*TextBox|Enter Web URL' 'Graphical setup must not request API or Web URLs.'
 
-Assert-Contains $installer "\$ApiBaseUrl = 'https://examguard.citymarketbusiness.online'" 'Installer must use the fixed ExamGuard API URL.'
-Assert-Contains $installer "\$WebOrigin = 'https://examguard.citymarketbusiness.online'" 'Installer must use the fixed ExamGuard web URL.'
+Assert-Contains $installer '\$ApiBaseUrl = ''https://examguard\.citymarketbusiness\.online''' 'Installer must use the fixed ExamGuard API URL.'
+Assert-Contains $installer '\$WebOrigin = ''https://examguard\.citymarketbusiness\.online''' 'Installer must use the fixed ExamGuard web URL.'
 Assert-Contains $installer 'EXAMGUARD_KIOSK_PASSWORD_CONFIRM' 'Installer must verify a separate password confirmation.'
 Assert-Contains $installer '\$trigger\s*=\s*New-ScheduledTaskTrigger' 'Installer must create the AtLogOn task trigger.'
 Assert-Contains $installer '-Trigger \$trigger' 'Installer must register the correct scheduled task trigger variable.'
