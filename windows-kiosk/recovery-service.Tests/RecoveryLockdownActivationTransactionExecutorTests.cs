@@ -55,6 +55,34 @@ public sealed class RecoveryLockdownActivationTransactionExecutorTests
     }
 
     [Fact]
+    public async Task RefusesFreshJournalBoundToDifferentAttemptBeforeAssessmentOrMutation()
+    {
+        var intent = Intent();
+        var intentStore = new FakeIntentStore { Value = intent };
+        var journalStore = new FakeJournalStore();
+        var wrongAttempt = Guid.NewGuid().ToString();
+        journalStore.Entries = new[]
+        {
+            RecoveryLockdownActivationJournal.Append(
+                Array.Empty<RecoveryLockdownActivationJournalEntry>(), intent.TransactionId,
+                intent.DeviceId, intent.SessionId, wrongAttempt,
+                RecoveryLockdownActivationJournal.IntentPersisted, intent.RecordedAtUtc)
+        };
+        var assessor = new ThrowingAssessor();
+        var adapter = new CountingAdapter();
+        var executor = new RecoveryLockdownActivationTransactionExecutor(
+            assessor, intentStore, journalStore, adapter);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            executor.ExecuteAsync(Request(intent.TransactionId,
+                deviceId: intent.DeviceId, sessionId: intent.SessionId)));
+
+        Assert.Equal(0, assessor.Calls);
+        Assert.Equal(0, adapter.MutationCalls);
+        Assert.Equal(1, journalStore.ReadCalls);
+    }
+
+    [Fact]
     public async Task RefusesInterruptedTransactionBeforeAssessmentOrAnyProviderMutation()
     {
         var intent = Intent();
