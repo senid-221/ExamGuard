@@ -76,12 +76,17 @@ $student = Get-LocalUser -Name $KioskUserName -ErrorAction SilentlyContinue
 if (-not $student) {
   Write-Host "The dedicated Windows account '$KioskUserName' is missing. The installer will create it as a standard local user."
   $passwordText = [Environment]::GetEnvironmentVariable('EXAMGUARD_KIOSK_PASSWORD','Process')
+  $confirmPasswordText = [Environment]::GetEnvironmentVariable('EXAMGUARD_KIOSK_PASSWORD_CONFIRM','Process')
   if ([string]::IsNullOrWhiteSpace($passwordText) -or $passwordText.Length -lt 14) {
     throw 'The graphical setup must supply a Windows kiosk account password of at least 14 characters.'
   }
+  if (-not [string]::Equals($passwordText,$confirmPasswordText,[StringComparison]::Ordinal)) {
+    $passwordText = $null; $confirmPasswordText = $null
+    throw 'The Windows kiosk account password confirmation does not match.'
+  }
   $studentPassword = ConvertTo-SecureString $passwordText -AsPlainText -Force
-  $confirmPassword = ConvertTo-SecureString $passwordText -AsPlainText -Force
-  $passwordText = $null
+  $confirmPassword = ConvertTo-SecureString $confirmPasswordText -AsPlainText -Force
+  $passwordText = $null; $confirmPasswordText = $null
   try {
     $passwordPointer = [IntPtr]::Zero
     $confirmPointer = [IntPtr]::Zero
@@ -203,7 +208,7 @@ $shortcut.Description='Open the ExamGuard student workspace. The Windows Agent s
 $shortcut.Save()
 Write-Host ''
 Write-Host 'ExamGuard agent bootstrap installed.' -ForegroundColor Green
-Write-Host "Windows: $($os.Caption) / $edition"
+Write-Host "Windows: $($osInfo.Caption) / $osEdition"
 Write-Host "Kiosk account: $account (standard user)"
 Write-Host "Agent program: $installPath`nAgent data: $statePath"
 Write-Host 'The agent will enroll and start when the dedicated kiosk account next signs in. Use the ExamGuard desktop shortcut to open the student workspace.'
