@@ -199,6 +199,7 @@ Write-Host 'No Windows kiosk settings were changed.' -ForegroundColor Yellow
 }
 $examGuardProcessCount = @($processInventory | Where-Object { $_.name -match '^ExamGuard' }).Count
 $edgeProcessCount = @($processInventory | Where-Object { $_.name -ieq 'msedge.exe' }).Count
+
 $osFamily = if ($isWindows11) { 'Windows 11' } elseif ($isWindows10) { 'Windows 10' } else { 'Unknown Windows client' }
 $editionAssessment = if ($isWindowsHome) {
     'WindowsHome_EdgeProcessKioskOnly_NoAssignedAccess'
