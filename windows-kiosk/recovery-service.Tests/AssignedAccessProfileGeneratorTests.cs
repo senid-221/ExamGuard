@@ -30,7 +30,6 @@ public sealed class AssignedAccessProfileGeneratorTests
         Assert.Contains("--kiosk https://examguard.citymarketbusiness.online/student/exam",
             (string?)kiosk.Attribute(v4 + "ClassicAppArguments"));
         Assert.DoesNotContain("BreakoutSequence", xml, StringComparison.Ordinal);
-        Assert.Contains("Ctrl", "Ctrl+Alt+Del", StringComparison.Ordinal);
     }
 
     [Theory]
