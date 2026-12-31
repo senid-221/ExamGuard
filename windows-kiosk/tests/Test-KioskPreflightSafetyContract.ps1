@@ -21,7 +21,10 @@ try {
             $expectedFamily = 'Windows 10'
         }
     }
-    $serverNotEligibleForPilot = if ([int]$hostOs.ProductType -ne 1) { $report.deploymentDecision.eligibleForPilot -eq $false } else { $true }
+    $serverNotEligibleForPilot = $true
+    if ([int]$hostOs.ProductType -ne 1) {
+        $serverNotEligibleForPilot = ($report.deploymentDecision.eligibleForPilot -eq $false)
+    }
     $checks = [ordered]@{
       windowsClientFamilyAccurate = ($report.operatingSystem.family -eq $expectedFamily)
       serverNotEligibleForPilot = $serverNotEligibleForPilot
@@ -41,8 +44,11 @@ try {
 
     $failed = @($checks.GetEnumerator() | Where-Object { -not $_.Value })
     foreach ($check in $checks.GetEnumerator()) {
-        $status = if ($check.Value) { 'PASS' } else { 'FAIL' }
-        Write-Host "$status $($check.Key)"
+        if ($check.Value) {
+            Write-Host "PASS $($check.Key)"
+        } else {
+            Write-Host "FAIL $($check.Key)"
+        }
     }
     if ($failed.Count -gt 0) {
         throw "Kiosk preflight safety contract failed: $($failed.Name -join ', ')"
