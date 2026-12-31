@@ -67,8 +67,13 @@ $button.Add_Click({
   $button.Enabled=$false; $button.Text='Installing...'; $progress.Style='Marquee'; $note.Text='Installing the Agent and registering its background task...'; $form.Refresh(); [Windows.Forms.Application]::DoEvents()
   try {
     $env:EXAMGUARD_ENROLLMENT_TOKEN=$tokenBox.Text; if (-not $existing) { $env:EXAMGUARD_KIOSK_PASSWORD=$passwordBox.Text }
-    & "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File $installer
-    if ($LASTEXITCODE -ne 0) { throw "Agent installation failed with exit code $LASTEXITCODE." }
+    $child=Start-Process -FilePath "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-WindowStyle','Hidden','-File',('"' + $installer + '"')) -WindowStyle Hidden -PassThru
+    while (-not $child.HasExited) {
+      [Windows.Forms.Application]::DoEvents()
+      Start-Sleep -Milliseconds 180
+      $child.Refresh()
+    }
+    if ($child.ExitCode -ne 0) { throw "Agent installation failed with exit code $($child.ExitCode)." }
     $progress.Style='Continuous'; $progress.Value=100; $heading.Text='ExamGuard setup completed'; $note.Text='Agent installed. Sign in using the ExamGuardStudent Windows account to start the Agent.'
     [Windows.Forms.MessageBox]::Show('ExamGuard Agent installation completed.','ExamGuard Setup','OK','Information')|Out-Null; $form.Close()
   } catch { $progress.Style='Continuous'; $heading.Text='Installation needs attention'; $note.Text=$_.Exception.Message; $button.Text='Retry installation'; $button.Enabled=$true }
