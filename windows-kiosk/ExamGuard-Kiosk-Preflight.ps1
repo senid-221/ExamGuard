@@ -56,6 +56,35 @@ try {
     }
 } catch { $cameraDevices = @() }
 
+# Capture a privacy-safe live process snapshot for troubleshooting. Never record command-line
+# arguments because they may contain enrollment tokens or other credentials.
+$processInventory = @()
+try {
+    $candidateProcesses = @(Get-CimInstance -ClassName Win32_Process -ErrorAction Stop |
+        Where-Object {
+            ($_.Name -match '^(msedge|ExamGuard.*|powershell|pwsh|dotnet)\.exe$') -or
+            ($_.ExecutablePath -and $_.ExecutablePath -like (Join-Path $env:ProgramFiles 'ExamGuard\*'))
+        } | Select-Object -First 100)
+    foreach ($candidate in $candidateProcesses) {
+        $startedAt = $null
+        try {
+            $liveProcess = Get-Process -Id ([int]$candidate.ProcessId) -ErrorAction Stop
+            $startedAt = $liveProcess.StartTime.ToUniversalTime().ToString('o')
+        } catch { }
+        $processInventory += [ordered]@{
+            name = [string]$candidate.Name
+            processId = [int]$candidate.ProcessId
+            sessionId = [int]$candidate.SessionId
+            executablePath = [string]$candidate.ExecutablePath
+            startedAtUtc = $startedAt
+        }
+    }
+} catch {
+    $processInventory = @()
+}
+$examGuardProcessCount = @($processInventory | Where-Object { $_.name -match '^ExamGuard' }).Count
+$edgeProcessCount = @($processInventory | Where-Object { $_.name -ieq 'msedge.exe' }).Count
+
 $osFamily = if ($isWindows11) { 'Windows 11' } elseif ($isWindows10) { 'Windows 10' } else { 'Unknown Windows client' }
 $editionAssessment = if ($isWindowsHome) {
     'WindowsHome_EdgeProcessKioskOnly_NoAssignedAccess'
@@ -122,6 +151,9 @@ $report = [ordered]@{
         microsoftEdgeVersion = $edgeVersion
         cameraDevicesDetected = $cameraDevices.Count
         cameraDevices = $cameraDevices
+        processInventory = $processInventory
+        examGuardProcessCount = $examGuardProcessCount
+        edgeProcessCount = $edgeProcessCount
     }
     deploymentDecision = [ordered]@{
         deploymentProfile = $deploymentProfile
@@ -161,6 +193,10 @@ Write-Host "Assigned Access edition support: $assignedAccessSupported (not confi
 Write-Host "Keyboard Filter edition support: $keyboardFilterSupported"
 Write-Host "Keyboard Filter feature state: $keyboardFilterFeature"
 Write-Host "Edge installed: $([bool]$edgePath)"
+Write-Host "Live process inventory: $($processInventory.Count) processes ($examGuardProcessCount ExamGuard, $edgeProcessCount Edge)"
+foreach ($process in $processInventory) {
+    Write-Host ("  {0} | PID {1} | Session {2} | {3}" -f $process.name, $process.processId, $process.sessionId, $process.executablePath)
+}
 Write-Host "Servicing assessment: $servicingAssessment"
 Write-Host "Report saved to: $OutputPath"
 Write-Host 'No Windows kiosk settings were changed.' -ForegroundColor Yellow

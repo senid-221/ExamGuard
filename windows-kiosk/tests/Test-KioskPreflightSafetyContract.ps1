@@ -13,8 +13,18 @@ try {
 
     $report = Get-Content -LiteralPath $reportPath -Raw | ConvertFrom-Json
     $hostOs = Get-CimInstance -ClassName Win32_OperatingSystem
-    $expectedFamily = if ([int]$hostOs.ProductType -eq 1) { if ([int]$hostOs.BuildNumber -ge 22000) { 'Windows 11' } else { 'Windows 10' } } else { 'Unknown Windows client' }
-    $serverNotEligibleForPilot = if ([int]$hostOs.ProductType -ne 1) { $report.deploymentDecision.eligibleForPilot -eq $false } else { $true }
+    $expectedFamily = 'Unknown Windows client'
+    if ([int]$hostOs.ProductType -eq 1) {
+        if ([int]$hostOs.BuildNumber -ge 22000) {
+            $expectedFamily = 'Windows 11'
+        } else {
+            $expectedFamily = 'Windows 10'
+        }
+    }
+    $serverNotEligibleForPilot = $true
+    if ([int]$hostOs.ProductType -ne 1) {
+        $serverNotEligibleForPilot = ($report.deploymentDecision.eligibleForPilot -eq $false)
+    }
     $checks = [ordered]@{
       windowsClientFamilyAccurate = ($report.operatingSystem.family -eq $expectedFamily)
       serverNotEligibleForPilot = $serverNotEligibleForPilot
@@ -27,12 +37,18 @@ try {
             $report.windowsCapabilities.keyboardFilterEditionSupported -is [bool])
         profileDoesNotClaimFullLockdown = ([string]$report.deploymentDecision.deploymentProfile -notmatch 'FullLockdown|FullyLocked')
         diagnosticOnlyGuidance = (@($report.guidance) -match 'diagnostic only').Count -gt 0
+        processInventoryIsPresent = ($null -ne $report.capabilities.processInventory)
+        processInventoryHasNoCommandLines = (@($report.capabilities.processInventory | Get-Member -Name commandLine -ErrorAction SilentlyContinue).Count -eq 0)
+        processCountsAreNonNegative = ([int]$report.capabilities.examGuardProcessCount -ge 0 -and [int]$report.capabilities.edgeProcessCount -ge 0)
     }
 
     $failed = @($checks.GetEnumerator() | Where-Object { -not $_.Value })
     foreach ($check in $checks.GetEnumerator()) {
-        $status = if ($check.Value) { 'PASS' } else { 'FAIL' }
-        Write-Host "$status $($check.Key)"
+        if ($check.Value) {
+            Write-Host "PASS $($check.Key)"
+        } else {
+            Write-Host "FAIL $($check.Key)"
+        }
     }
     if ($failed.Count -gt 0) {
         throw "Kiosk preflight safety contract failed: $($failed.Name -join ', ')"
