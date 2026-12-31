@@ -343,25 +343,6 @@ export function KioskManagementPanel({ accessToken }: { accessToken: string }) {
             <div className="kiosk-device-top">
               <span className="kiosk-device-icon"><ShieldCheck size={18} /></span>
               <div className="kiosk-device-title">
-                <b>Kiosk Agent</b>
-                <small>Self-contained PowerShell installer</small>
-              </div>
-            </div>
-            <a
-              className="kiosk-btn"
-              href="/downloads/examguard-kiosk/Install-ExamGuard-Kiosk.ps1"
-              download
-            >
-              <ShieldCheck size={15} /> Download Agent Installer
-            </a>
-            <small style={{ display: 'block', marginTop: 8, color: '#64748b' }}>
-              Includes the matching Agent. No separate Agent file is needed.
-            </small>
-          </article>
-          <article className="kiosk-device">
-            <div className="kiosk-device-top">
-              <span className="kiosk-device-icon"><ShieldCheck size={18} /></span>
-              <div className="kiosk-device-title">
                 <b>Preflight Check</b>
                 <small>PowerShell (.ps1)</small>
               </div>
