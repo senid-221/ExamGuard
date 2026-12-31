@@ -1,0 +1,207 @@
+namespace ExamGuard.RecoveryService;
+
+public sealed record RecoveryLockdownActivationExecutionRequest(
+    ReadOnlyMemory<byte> ManifestBytes, string LocallyPinnedPolicyId,
+    string LocallyPinnedPolicySha256, string SignedAuthorizationEnvelope,
+    string ExpectedDeviceId, string ExpectedSessionId, string TransactionId,
+    bool? Windows10SecurityUpdatesConfirmed = null);
+
+public sealed record RecoveryLockdownActivationMutationResult(bool Applied, string EvidenceSha256);
+
+/// <summary>
+/// Fixed-operation provider contract. Implementations must never accept arbitrary
+/// commands, registry paths, or policy payloads. No production implementation is registered yet.
+/// </summary>
+public interface IRecoveryLockdownActivationPolicyAdapter
+{
+    Task<RecoveryLockdownActivationMutationResult> CaptureAndPersistBeforeStateAsync(
+        VerifiedLockdownActivationEvidence evidence, RecoveryLockdownActivationIntent intent, CancellationToken cancellationToken);
+    Task<RecoveryLockdownActivationMutationResult> ApplyAssignedAccessAsync(
+        VerifiedLockdownActivationEvidence evidence, RecoveryLockdownActivationIntent intent, CancellationToken cancellationToken);
+    Task<RecoveryLockdownActivationMutationResult> ApplyKeyboardFilterAsync(
+        VerifiedLockdownActivationEvidence evidence, RecoveryLockdownActivationIntent intent, CancellationToken cancellationToken);
+    Task<RecoveryLockdownActivationMutationResult> CaptureAndPersistAppliedStateAsync(
+        VerifiedLockdownActivationEvidence evidence, RecoveryLockdownActivationIntent intent, CancellationToken cancellationToken);
+    Task<bool> VerifyProviderConfigurationAsync(
+        VerifiedLockdownActivationEvidence evidence, RecoveryLockdownActivationIntent intent, CancellationToken cancellationToken);
+    Task<bool> VerifyEffectiveBehaviorAsync(
+        VerifiedLockdownActivationEvidence evidence, RecoveryLockdownActivationIntent intent, CancellationToken cancellationToken);
+    Task<bool> RollbackOwnedChangesAsync(RecoveryLockdownActivationIntent intent, CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// Journal-first transaction orchestration. Fails closed unless both enforcement
+/// providers are already enabled. Feature installation/reboot is a separate workflow.
+/// This executor is intentionally not registered in Program.cs pending concrete
+/// adapters and disposable-VM acceptance.
+/// </summary>
+public sealed class RecoveryLockdownActivationTransactionExecutor
+{
+    private readonly IRecoveryLockdownActivationAssessor _assessor;
+    private readonly IRecoveryLockdownActivationIntentStore _intentStore;
+    private readonly IRecoveryLockdownActivationJournalStore _journalStore;
+    private readonly IRecoveryLockdownActivationPolicyAdapter _adapter;
+    private readonly TimeProvider _clock;
+
+    public RecoveryLockdownActivationTransactionExecutor(
+        IRecoveryLockdownActivationAssessor assessor,
+        IRecoveryLockdownActivationIntentStore intentStore,
+        IRecoveryLockdownActivationJournalStore journalStore,
+        IRecoveryLockdownActivationPolicyAdapter adapter,
+        TimeProvider? timeProvider = null)
+    {
+        _assessor = assessor ?? throw new ArgumentNullException(nameof(assessor));
+        _intentStore = intentStore ?? throw new ArgumentNullException(nameof(intentStore));
+        _journalStore = journalStore ?? throw new ArgumentNullException(nameof(journalStore));
+        _adapter = adapter ?? throw new ArgumentNullException(nameof(adapter));
+        _clock = timeProvider ?? TimeProvider.System;
+    }
+
+    public async Task<RecoveryLockdownActivationJournalDisposition> ExecuteAsync(
+        RecoveryLockdownActivationExecutionRequest request, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (!Guid.TryParse(request.TransactionId, out _))
+            throw new InvalidDataException("Activation transaction ID is invalid.");
+
+        var intent = await _intentStore.ReadAsync(request.TransactionId, cancellationToken)
+            ?? throw new InvalidDataException("Persisted activation intent is required.");
+        if (intent.DeviceId != request.ExpectedDeviceId || intent.SessionId != request.ExpectedSessionId)
+            throw new InvalidDataException("Request identity differs from the immutable activation intent.");
+
+        var entries = await _journalStore.ReadAsync(intent.TransactionId, cancellationToken);
+        if (entries.Count != 1 || entries[0].Stage != RecoveryLockdownActivationJournal.IntentPersisted)
+            throw new InvalidOperationException(
+                "Only a fresh IntentPersisted transaction may start. Interrupted transactions require recovery review.");
+
+        var mutationStarted = false;
+        try
+        {
+            var assessment = await ReassessAsync(request, intent, cancellationToken);
+            EnsureReady(assessment);
+            var beforeState = await _adapter.CaptureAndPersistBeforeStateAsync(assessment.Evidence, intent, cancellationToken);
+            EnsureMutationEvidence(beforeState, "Pre-activation baseline capture");
+            await AppendAsync(intent, RecoveryLockdownActivationJournal.BaselineRevalidated, cancellationToken);
+
+            // Revalidate signed authorization, lease, baseline, Edge process and
+            // capability facts immediately before each provider mutation.
+            assessment = await ReassessAsync(request, intent, cancellationToken);
+            EnsureReady(assessment);
+            await AppendAsync(intent, RecoveryLockdownActivationJournal.AssignedAccessApplyStarted, cancellationToken);
+            mutationStarted = true; // Started is treated as potentially mutated after a crash.
+            var assigned = await _adapter.ApplyAssignedAccessAsync(assessment.Evidence, intent, cancellationToken);
+            EnsureMutationEvidence(assigned, "Assigned Access");
+            await AppendAsync(intent, RecoveryLockdownActivationJournal.AssignedAccessApplyCompleted, cancellationToken);
+
+            assessment = await ReassessAsync(request, intent, cancellationToken);
+            EnsureReady(assessment);
+            await AppendAsync(intent, RecoveryLockdownActivationJournal.KeyboardFilterApplyStarted, cancellationToken);
+            mutationStarted = true;
+            var keyboard = await _adapter.ApplyKeyboardFilterAsync(assessment.Evidence, intent, cancellationToken);
+            EnsureMutationEvidence(keyboard, "Keyboard Filter");
+            await AppendAsync(intent, RecoveryLockdownActivationJournal.KeyboardFilterApplyCompleted, cancellationToken);
+
+            assessment = await ReassessAsync(request, intent, cancellationToken);
+            EnsureReady(assessment);
+            var appliedState = await _adapter.CaptureAndPersistAppliedStateAsync(assessment.Evidence, intent, cancellationToken);
+            EnsureMutationEvidence(appliedState, "Applied-state capture");
+            await AppendAsync(intent, RecoveryLockdownActivationJournal.AppliedStateCaptured, cancellationToken);
+            EnsureReady(assessment);
+            if (!await _adapter.VerifyProviderConfigurationAsync(assessment.Evidence, intent, cancellationToken))
+                throw new InvalidDataException("Provider configuration read-back verification failed.");
+            await AppendAsync(intent, RecoveryLockdownActivationJournal.ProviderConfigurationVerified, cancellationToken);
+
+            if (!await _adapter.VerifyEffectiveBehaviorAsync(assessment.Evidence, intent, cancellationToken))
+                throw new InvalidDataException("Effective Windows behavior verification failed.");
+            await AppendAsync(intent, RecoveryLockdownActivationJournal.EffectiveBehaviorVerified, cancellationToken);
+            await AppendAsync(intent, RecoveryLockdownActivationJournal.ActivationCompleted, cancellationToken);
+            return RecoveryLockdownActivationJournalDisposition.ActivationVerified;
+        }
+        catch
+        {
+            try
+            {
+                var current = await _journalStore.ReadAsync(intent.TransactionId, CancellationToken.None);
+                if (current.Count > 0 && current[^1].Stage is not (
+                    RecoveryLockdownActivationJournal.ActivationFailed or
+                    RecoveryLockdownActivationJournal.RollbackRequired or
+                    RecoveryLockdownActivationJournal.RollbackStarted or
+                    RecoveryLockdownActivationJournal.RollbackCompleted or
+                    RecoveryLockdownActivationJournal.RollbackFailed))
+                    await AppendAsync(intent, RecoveryLockdownActivationJournal.ActivationFailed, CancellationToken.None);
+
+                if (mutationStarted)
+                {
+                    await AppendAsync(intent, RecoveryLockdownActivationJournal.RollbackRequired, CancellationToken.None);
+                    await AppendAsync(intent, RecoveryLockdownActivationJournal.RollbackStarted, CancellationToken.None);
+                    var restored = await _adapter.RollbackOwnedChangesAsync(intent, CancellationToken.None);
+                    await AppendAsync(intent, restored
+                        ? RecoveryLockdownActivationJournal.RollbackCompleted
+                        : RecoveryLockdownActivationJournal.RollbackFailed, CancellationToken.None);
+                }
+            }
+            catch
+            {
+                // Journal/rollback uncertainty remains fail-closed for protected recovery review.
+            }
+            throw;
+        }
+    }
+
+    private async Task<RecoveryLockdownActivationAssessment> ReassessAsync(
+        RecoveryLockdownActivationExecutionRequest request, RecoveryLockdownActivationIntent intent,
+        CancellationToken cancellationToken)
+    {
+        var assessment = await _assessor.AssessAsync(
+            request.ManifestBytes, request.LocallyPinnedPolicyId, request.LocallyPinnedPolicySha256,
+            request.SignedAuthorizationEnvelope, request.ExpectedDeviceId, request.ExpectedSessionId,
+            _clock.GetUtcNow(), request.Windows10SecurityUpdatesConfirmed, cancellationToken);
+        var fresh = RecoveryLockdownActivationIntentStore.FromVerifiedEvidence(
+            assessment.Evidence, request.SignedAuthorizationEnvelope, intent.RecordedAtUtc);
+        if (!SameIntent(intent, fresh))
+            throw new InvalidDataException("Fresh evidence no longer matches the immutable activation intent.");
+        return assessment;
+    }
+
+    private void EnsureReady(RecoveryLockdownActivationAssessment assessment)
+    {
+        var plan = RecoveryLockdownActivationPlan.Build(
+            assessment.Evidence, assessment.Capabilities.Facts, _clock.GetUtcNow());
+        if (plan.Status != "PlanOnly" || plan.BlockingReasons.Count != 0)
+            throw new InvalidOperationException("Fresh activation preflight is blocked: " +
+                string.Join(" ", plan.BlockingReasons));
+        if (!assessment.Evidence.Policy.AssignedAccessEnabled ||
+            !assessment.Evidence.Policy.KeyboardFilterEnabled ||
+            !assessment.Capabilities.Facts.KeyboardFilterFeatureEnabled)
+            throw new NotSupportedException(
+                "Activation requires both policy layers and an already-enabled Keyboard Filter feature. Feature enablement/reboot is not implemented.");
+    }
+
+    private Task<RecoveryLockdownActivationJournalEntry> AppendAsync(
+        RecoveryLockdownActivationIntent intent, string stage, CancellationToken cancellationToken) =>
+        _journalStore.AppendAsync(intent.TransactionId, intent.DeviceId, intent.SessionId,
+            intent.AttemptId, stage, _clock.GetUtcNow().ToUniversalTime(), cancellationToken);
+
+    private static void EnsureMutationEvidence(RecoveryLockdownActivationMutationResult result, string provider)
+    {
+        if (!result.Applied || !IsSha256(result.EvidenceSha256))
+            throw new InvalidDataException(provider + " adapter did not return a verified evidence digest.");
+    }
+
+    private static bool SameIntent(RecoveryLockdownActivationIntent a, RecoveryLockdownActivationIntent b) =>
+        a.SchemaVersion == b.SchemaVersion && a.TransactionId == b.TransactionId &&
+        a.DeviceId == b.DeviceId && a.SessionId == b.SessionId && a.AttemptId == b.AttemptId &&
+        a.PolicyId == b.PolicyId && a.PolicySha256 == b.PolicySha256 &&
+        a.BaselineSha256 == b.BaselineSha256 && a.AuthorizationKeyId == b.AuthorizationKeyId &&
+        a.AuthorizationSha256 == b.AuthorizationSha256 &&
+        a.AuthorizationIssuedAtUtc == b.AuthorizationIssuedAtUtc &&
+        a.AuthorizationDeadlineUtc == b.AuthorizationDeadlineUtc &&
+        a.AcceptedLeaseDeadlineUtc == b.AcceptedLeaseDeadlineUtc;
+
+    private static bool IsSha256(string? value)
+    {
+        if (value is null || value.Length != 64) return false;
+        try { return Convert.FromHexString(value).Length == 32; }
+        catch (FormatException) { return false; }
+    }
+}
