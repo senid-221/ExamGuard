@@ -80,6 +80,36 @@ public sealed class RecoveryLockdownActivationPlanTests
         Assert.NotEmpty(result.BlockingReasons);
     }
 
+    [Fact]
+    public void WindowsProRemainsBlockedEvenWhenSignedPolicyListsProfessional()
+    {
+        var result = RecoveryLockdownActivationPlan.Build(
+            Evidence(assignedEnabled: true, keyboardEnabled: true, supportedEdition: "Professional"),
+            ReadyFacts() with { EditionId = "Professional" },
+            Now);
+
+        Assert.Equal("Blocked", result.Status);
+        Assert.False(result.ExecutionEnabled);
+        Assert.Empty(result.RequiredStages);
+        Assert.Contains(result.BlockingReasons,
+            reason => reason.Contains("not supported on this Windows edition", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Windows10BuildRequiresExplicitServicingConfirmation()
+    {
+        var result = RecoveryLockdownActivationPlan.Build(
+            Evidence(assignedEnabled: true, keyboardEnabled: true),
+            ReadyFacts() with { BuildNumber = 19045, Windows10SecurityUpdatesConfirmed = false },
+            Now);
+
+        Assert.Equal("Blocked", result.Status);
+        Assert.False(result.ExecutionEnabled);
+        Assert.Empty(result.RequiredStages);
+        Assert.Contains(result.BlockingReasons,
+            reason => reason.Contains("servicing coverage", StringComparison.Ordinal));
+    }
+
     private static RecoveryReadinessFacts ReadyFacts() => new(
         IsWindowsClient: true,
         BuildNumber: 26100,
@@ -94,7 +124,8 @@ public sealed class RecoveryLockdownActivationPlanTests
         KeyboardFilterFeatureAvailable: true,
         KeyboardFilterFeatureEnabled: true);
 
-    private static VerifiedLockdownActivationEvidence Evidence(bool assignedEnabled, bool keyboardEnabled)
+    private static VerifiedLockdownActivationEvidence Evidence(
+        bool assignedEnabled, bool keyboardEnabled, string supportedEdition = "Enterprise")
     {
         using var document = JsonDocument.Parse("{}");
         var baseline = new VerifiedRecoveryBaseline(
@@ -112,7 +143,7 @@ public sealed class RecoveryLockdownActivationPlanTests
         var policy = new VerifiedLockdownPolicyManifest(
             "policy", "Reviewed policy", 19045, 26100,
             assignedEnabled, assignedEnabled ? "SingleApp" : "None",
-            keyboardEnabled, keyboardEnabled ? new[] { "Enterprise" } : Array.Empty<string>(),
+            keyboardEnabled, keyboardEnabled ? new[] { supportedEdition } : Array.Empty<string>(),
             Array.Empty<string>(), new string('c', 64));
 
         return new VerifiedLockdownActivationEvidence(policy, authorization, lease, baseline);
