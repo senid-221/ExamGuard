@@ -54,7 +54,7 @@ public sealed class RecoveryLockdownActivationTransactionExecutorTests
             assessor, intentStore, journalStore, adapter);
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            executor.ExecuteAsync(Request(intent.TransactionId)));
+            executor.ExecuteAsync(Request(intent.TransactionId, deviceId: intent.DeviceId, sessionId: intent.SessionId)));
 
         Assert.Equal(0, assessor.Calls);
         Assert.Equal(0, adapter.MutationCalls);
@@ -66,9 +66,9 @@ public sealed class RecoveryLockdownActivationTransactionExecutorTests
         new(new ThrowingAssessor(), intentStore, journalStore, new CountingAdapter());
 
     private static RecoveryLockdownActivationExecutionRequest Request(
-        string transactionId, string? deviceId = null) =>
+        string transactionId, string? deviceId = null, string? sessionId = null) =>
         new(Array.Empty<byte>(), "policy", new string('b', 64), "signed-envelope",
-            deviceId ?? Guid.NewGuid().ToString(), Guid.NewGuid().ToString(), transactionId);
+            deviceId ?? Guid.NewGuid().ToString(), sessionId ?? Guid.NewGuid().ToString(), transactionId);
 
     private static RecoveryLockdownActivationIntent Intent()
     {
