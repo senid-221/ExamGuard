@@ -241,9 +241,18 @@ public sealed class RecoveryWorker : BackgroundService
         if (_activationJournalInspectionService is null)
             return true;
 
+        var attemptId = manifest.AttemptId;
+        if (string.IsNullOrWhiteSpace(attemptId))
+        {
+            _logger.LogCritical(
+                "Active recovery transaction has no attempt identity; activation journal inspection and Managed Edge release are blocked. TransactionId={TransactionId}.",
+                manifest.TransactionId);
+            return false;
+        }
+
         var entries = await _activationJournalInspectionService.InspectAsync(
             manifest.TransactionId, manifest.DeviceId, manifest.SessionId,
-            manifest.AttemptId, cancellationToken);
+            attemptId, cancellationToken);
         if (entries.Count == 0)
             return true;
 
