@@ -14,9 +14,13 @@ public sealed record RecoveryLockdownActivationMutationResult(bool Applied, stri
 /// </summary>
 public interface IRecoveryLockdownActivationPolicyAdapter
 {
+    Task<RecoveryLockdownActivationMutationResult> CaptureAndPersistBeforeStateAsync(
+        VerifiedLockdownActivationEvidence evidence, RecoveryLockdownActivationIntent intent, CancellationToken cancellationToken);
     Task<RecoveryLockdownActivationMutationResult> ApplyAssignedAccessAsync(
         VerifiedLockdownActivationEvidence evidence, RecoveryLockdownActivationIntent intent, CancellationToken cancellationToken);
     Task<RecoveryLockdownActivationMutationResult> ApplyKeyboardFilterAsync(
+        VerifiedLockdownActivationEvidence evidence, RecoveryLockdownActivationIntent intent, CancellationToken cancellationToken);
+    Task<RecoveryLockdownActivationMutationResult> CaptureAndPersistAppliedStateAsync(
         VerifiedLockdownActivationEvidence evidence, RecoveryLockdownActivationIntent intent, CancellationToken cancellationToken);
     Task<bool> VerifyProviderConfigurationAsync(
         VerifiedLockdownActivationEvidence evidence, RecoveryLockdownActivationIntent intent, CancellationToken cancellationToken);
@@ -75,6 +79,8 @@ public sealed class RecoveryLockdownActivationTransactionExecutor
         {
             var assessment = await ReassessAsync(request, intent, cancellationToken);
             EnsureReady(assessment);
+            var beforeState = await _adapter.CaptureAndPersistBeforeStateAsync(assessment.Evidence, intent, cancellationToken);
+            EnsureMutationEvidence(beforeState, "Pre-activation baseline capture");
             await AppendAsync(intent, RecoveryLockdownActivationJournal.BaselineRevalidated, cancellationToken);
 
             // Revalidate signed authorization, lease, baseline, Edge process and
@@ -95,8 +101,11 @@ public sealed class RecoveryLockdownActivationTransactionExecutor
             EnsureMutationEvidence(keyboard, "Keyboard Filter");
             await AppendAsync(intent, RecoveryLockdownActivationJournal.KeyboardFilterApplyCompleted, cancellationToken);
 
-            await AppendAsync(intent, RecoveryLockdownActivationJournal.AppliedStateCaptured, cancellationToken);
             assessment = await ReassessAsync(request, intent, cancellationToken);
+            EnsureReady(assessment);
+            var appliedState = await _adapter.CaptureAndPersistAppliedStateAsync(assessment.Evidence, intent, cancellationToken);
+            EnsureMutationEvidence(appliedState, "Applied-state capture");
+            await AppendAsync(intent, RecoveryLockdownActivationJournal.AppliedStateCaptured, cancellationToken);
             EnsureReady(assessment);
             if (!await _adapter.VerifyProviderConfigurationAsync(assessment.Evidence, intent, cancellationToken))
                 throw new InvalidDataException("Provider configuration read-back verification failed.");
