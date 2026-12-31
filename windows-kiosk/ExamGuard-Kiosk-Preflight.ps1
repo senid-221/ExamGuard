@@ -62,7 +62,7 @@ $processInventory = @()
 try {
     $candidateProcesses = @(Get-CimInstance -ClassName Win32_Process -ErrorAction Stop |
         Where-Object {
-            $_.Name -match '^(msedge|ExamGuard.*|powershell|pwsh|dotnet)\\.exe { 'Windows 11' } elseif ($isWindows10) { 'Windows 10' } else { 'Unknown Windows client' }
+            ($_.Name -match '^(msedge|ExamGuard.*|powershell|pwsh|dotnet)\.exe { 'Windows 11' } elseif ($isWindows10) { 'Windows 10' } else { 'Unknown Windows client' }
 $editionAssessment = if ($isWindowsHome) {
     'WindowsHome_EdgeProcessKioskOnly_NoAssignedAccess'
 } elseif (-not $isKnownClientEdition) {
@@ -177,8 +177,8 @@ foreach ($process in $processInventory) {
 Write-Host "Servicing assessment: $servicingAssessment"
 Write-Host "Report saved to: $OutputPath"
 Write-Host 'No Windows kiosk settings were changed.' -ForegroundColor Yellow
- -or
-            ($_.ExecutablePath -and $_.ExecutablePath -like (Join-Path $env:ProgramFiles 'ExamGuard\\*'))
+) -or
+            ($_.ExecutablePath -and $_.ExecutablePath -like (Join-Path $env:ProgramFiles 'ExamGuard\*'))
         } | Select-Object -First 100)
     foreach ($candidate in $candidateProcesses) {
         $startedAt = $null
