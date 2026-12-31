@@ -31,6 +31,56 @@ public sealed class RecoveryLockdownIntentPersistenceCoordinatorTests
     }
 
     [Fact]
+    public async Task PersistsIntentAndFirstJournalEventTogether()
+    {
+        var assessment = Assessment();
+        var store = new FakeIntentStore();
+        var journal = new FakeJournalStore();
+        var coordinator = new RecoveryLockdownIntentPersistenceCoordinator(
+            new FakeAssessor(assessment), store, journal, new TestTimeProvider(Now));
+
+        var result = await coordinator.PersistAsync(
+            Array.Empty<byte>(), "policy", new string('b', 64), "signed-envelope",
+            assessment.Evidence.Baseline.DeviceId, assessment.Evidence.Baseline.SessionId);
+
+        Assert.True(result.IntentPersisted);
+        var entries = await journal.ReadAsync(assessment.Evidence.Authorization.TransactionId, CancellationToken.None);
+        var entry = Assert.Single(entries);
+        Assert.Equal(RecoveryLockdownActivationJournal.IntentPersisted, entry.Stage);
+        Assert.Equal(store.Created!.TransactionId, entry.TransactionId);
+        Assert.Equal(store.Created.DeviceId, entry.DeviceId);
+        Assert.Equal(store.Created.SessionId, entry.SessionId);
+        Assert.Equal(store.Created.AttemptId, entry.AttemptId);
+    }
+
+    [Fact]
+    public async Task RetryRepairsMissingFirstJournalEventWithoutReplacingImmutableIntent()
+    {
+        var assessment = Assessment();
+        var store = new FakeIntentStore();
+        var journal = new FakeJournalStore { FailNextAppend = true };
+        var coordinator = new RecoveryLockdownIntentPersistenceCoordinator(
+            new FakeAssessor(assessment), store, journal, new TestTimeProvider(Now));
+
+        await Assert.ThrowsAsync<IOException>(() => coordinator.PersistAsync(
+            Array.Empty<byte>(), "policy", new string('b', 64), "signed-envelope",
+            assessment.Evidence.Baseline.DeviceId, assessment.Evidence.Baseline.SessionId));
+        var original = Assert.NotNull(store.Created);
+
+        var retry = new RecoveryLockdownIntentPersistenceCoordinator(
+            new FakeAssessor(assessment), store, journal, new TestTimeProvider(Now.AddSeconds(1)));
+        var result = await retry.PersistAsync(
+            Array.Empty<byte>(), "policy", new string('b', 64), "signed-envelope",
+            assessment.Evidence.Baseline.DeviceId, assessment.Evidence.Baseline.SessionId);
+
+        Assert.True(result.IntentPersisted);
+        Assert.Same(original, store.Created);
+        var entry = Assert.Single(await journal.ReadAsync(original.TransactionId, CancellationToken.None));
+        Assert.Equal(RecoveryLockdownActivationJournal.IntentPersisted, entry.Stage);
+        Assert.Equal(original.RecordedAtUtc, DateTimeOffset.Parse(entry.RecordedAtUtc));
+    }
+
+    [Fact]
     public async Task DoesNotPersistWhenLeaseHasExpiredAtAssessmentTime()
     {
         var assessment = Assessment();
@@ -238,6 +288,41 @@ public sealed class RecoveryLockdownIntentPersistenceCoordinatorTests
             ObservedTimeUtc = nowUtc;
             afterAssessment?.Invoke();
             return Task.FromResult(assessment);
+        }
+    }
+
+    private sealed class FakeJournalStore : IRecoveryLockdownActivationJournalStore
+    {
+        private readonly Dictionary<string, List<RecoveryLockdownActivationJournalEntry>> _entries = new();
+        public bool FailNextAppend { get; set; }
+
+        public Task<IReadOnlyList<RecoveryLockdownActivationJournalEntry>> ReadAsync(
+            string transactionId, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return Task.FromResult<IReadOnlyList<RecoveryLockdownActivationJournalEntry>>(
+                _entries.TryGetValue(transactionId, out var entries)
+                    ? entries.ToArray()
+                    : Array.Empty<RecoveryLockdownActivationJournalEntry>());
+        }
+
+        public Task<RecoveryLockdownActivationJournalEntry> AppendAsync(
+            string transactionId, string deviceId, string sessionId, string attemptId,
+            string stage, DateTimeOffset recordedAtUtc, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (FailNextAppend)
+            {
+                FailNextAppend = false;
+                throw new IOException("Simulated journal write failure.");
+            }
+
+            if (!_entries.TryGetValue(transactionId, out var entries))
+                _entries[transactionId] = entries = new List<RecoveryLockdownActivationJournalEntry>();
+            var next = RecoveryLockdownActivationJournal.Append(
+                entries, transactionId, deviceId, sessionId, attemptId, stage, recordedAtUtc);
+            entries.Add(next);
+            return Task.FromResult(next);
         }
     }
 
