@@ -27,9 +27,6 @@ public sealed record AssignedAccessProfileRequest(
 /// </summary>
 public static class AssignedAccessProfileGenerator
 {
-    // Windows 10 2004 (19041) is the minimum supported baseline here.
-    // Windows 10 1909 and earlier are intentionally excluded because their
-    // servicing and Edge kiosk prerequisites need separate legacy validation.
     public const int MinimumSupportedBuild = 19041;
     public const int MinimumEdgeMajorVersion = 90;
     public const int MinimumWindows10Revision = 867;
@@ -95,9 +92,12 @@ public static class AssignedAccessProfileGenerator
             throw new PlatformNotSupportedException(
                 $"Microsoft Edge kiosk mode requires Edge {MinimumEdgeMajorVersion} or later.");
 
+        var localAccountName = NormalizeAccountName(request.AccountName ?? string.Empty);
         if (string.IsNullOrWhiteSpace(request.AccountName) ||
             request.AccountName.Length > 66 ||
-            !Regex.IsMatch(request.AccountName, @"^(?:\.\\)?[A-Za-z0-9._-]{1,64}$", RegexOptions.CultureInvariant))
+            !Regex.IsMatch(request.AccountName, @"^(?:\.\\)?[A-Za-z0-9._-]{1,64}$", RegexOptions.CultureInvariant) ||
+            localAccountName is "." or ".." ||
+            localAccountName.EndsWith('.', StringComparison.Ordinal))
             throw new InvalidDataException("Assigned Access local account name is invalid.");
 
         if (!Regex.IsMatch(request.AccountSid ?? string.Empty,
@@ -124,7 +124,7 @@ public static class AssignedAccessProfileGenerator
     }
 
     private static string NormalizeAccountName(string accountName) =>
-        accountName.StartsWith(@".\", StringComparison.Ordinal)
+        accountName.StartsWith(@" .\ ".Trim(), StringComparison.Ordinal)
             ? accountName[2..]
             : accountName;
 }
