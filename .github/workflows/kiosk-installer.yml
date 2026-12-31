@@ -43,6 +43,9 @@ jobs:
       - name: Verify kiosk preflight safety contract
         shell: pwsh
         run: .\\windows-kiosk\\tests\\Test-KioskPreflightSafetyContract.ps1
+      - name: Verify graphical setup and installer safety contract
+        shell: pwsh
+        run: .\\windows-kiosk\\tests\\Test-KioskSetupUiSafetyContract.ps1
       - name: Verify Windows kiosk reference template safety contract
         shell: pwsh
         run: .\\windows-kiosk\\tests\\Test-KioskTemplateSafety.ps1
