@@ -308,6 +308,8 @@ function Release-ActiveSession([string]$Reason) {
   $sessionId = $script:ActiveSessionId
   Write-AgentLog "Releasing kiosk session $sessionId ($Reason)."
   Clear-EdgeProfile
+  $currentUser = [Security.Principal.WindowsIdentity]::GetCurrent().Name
+  Clear-KioskAssignedAccess $currentUser | Out-Null
   if (-not (Send-ReleaseAck $sessionId $Reason)) { Save-PendingRelease $sessionId $Reason }
   Remove-LocalReleaseTask $sessionId
   $script:ActiveSessionId = $null
@@ -359,6 +361,15 @@ function Start-KioskSession($Reply) {
   } catch {
     Release-ActiveSession 'managed_edge_binding_or_launch_failed'
     throw
+  }
+
+  # Apply Windows Assigned Access for the kiosk account on editions that support it.
+  # This restricts the ExamGuardStudent desktop to the Edge kiosk app only.
+  try {
+    $currentUser = [Security.Principal.WindowsIdentity]::GetCurrent().Name
+    Set-KioskAssignedAccess $currentUser | Out-Null
+  } catch {
+    Write-AgentLog "Assigned Access configuration failed during session start: $($_.Exception.Message)"
   }
 
   $elapsedDuringLaunch = $leaseClock.ElapsedMilliseconds
@@ -599,6 +610,60 @@ function Request-KioskExitAuthorization {
   }
   return $false
 }
+function Get-KioskAssignedAccessAumid {
+  return 'Microsoft.MicrosoftEdge_8wekyb3d8bbwe!MicrosoftEdge'
+}
+function Test-KioskAssignedAccessEditionSupported {
+  $editionId = [string](Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion').EditionID
+  return $editionId -match '^(Professional|ProfessionalN|ProfessionalEducation|ProfessionalEducationN|Education|EducationN|Enterprise|EnterpriseN|EnterpriseS|IoTEnterprise|IoTEnterpriseS)$'
+}
+function Get-KioskAssignedAccessStatus([string]$UserName) {
+  if (-not (Test-KioskAssignedAccessEditionSupported)) {
+    return @{ supported=$false; configured=$false; reason='Assigned Access not supported on this Windows edition' }
+  }
+  try {
+    $user = Get-LocalUser -Name $UserName -ErrorAction Stop
+    $current = Get-AssignedAccess -ErrorAction Stop
+    $configured = $current | Where-Object { $_.User.SID.Value -eq $user.SID.Value }
+    if ($configured) {
+      return @{ supported=$true; configured=$true; appUserModelId=[string]$configured.AppUserModelId; userSID=[string]$user.SID.Value }
+    }
+    return @{ supported=$true; configured=$false; reason='No Assigned Access configured for this user' }
+  } catch {
+    return @{ supported=$true; configured=$false; reason=$_.Exception.Message }
+  }
+}
+function Set-KioskAssignedAccess([string]$UserName) {
+  if (-not (Test-KioskAssignedAccessEditionSupported)) {
+    Write-AgentLog 'Assigned Access is not supported on this Windows edition; skipping.'
+    return $false
+  }
+  try {
+    $user = Get-LocalUser -Name $UserName -ErrorAction Stop
+    $aumid = Get-KioskAssignedAccessAumid
+    Set-AssignedAccess -AppUserModelId $aumid -User $user -ErrorAction Stop
+    Write-AgentLog "Assigned Access configured for $UserName -> $aumid"
+    return $true
+  } catch {
+    Write-AgentLog "Failed to configure Assigned Access for ${UserName}: $($_.Exception.Message)"
+    return $false
+  }
+}
+function Clear-KioskAssignedAccess([string]$UserName) {
+  if (-not (Test-KioskAssignedAccessEditionSupported)) {
+    Write-AgentLog 'Assigned Access is not supported on this Windows edition; skipping.'
+    return $false
+  }
+  try {
+    $user = Get-LocalUser -Name $UserName -ErrorAction Stop
+    Clear-AssignedAccess -User $user -ErrorAction Stop
+    Write-AgentLog "Assigned Access cleared for $UserName"
+    return $true
+  } catch {
+    Write-AgentLog "Failed to clear Assigned Access for ${UserName}: $($_.Exception.Message)"
+    return $false
+  }
+}
 function Write-LocalJsonResponse($Response,[int]$StatusCode,[string]$Json) {
   $bytes = [Text.Encoding]::UTF8.GetBytes($Json)
   $Response.StatusCode = $StatusCode
@@ -701,6 +766,7 @@ function Handle-LocalRequest($Context) {
     activeSessionId=$script:ActiveSessionId
     challengeSignature=$signature
     state=$(if($script:ActiveSessionId){'kiosk_active'}else{'idle'})
+    assignedAccess=(Get-KioskAssignedAccessStatus ([Security.Principal.WindowsIdentity]::GetCurrent().Name))
   } | ConvertTo-Json -Compress
   Write-LocalJsonResponse $response 200 $body
 }
@@ -721,6 +787,8 @@ try {
       $saved = Get-Content -LiteralPath $ActiveSessionPath -Raw | ConvertFrom-Json
       if ([string]$saved.sessionId -eq $ReleaseSessionId) {
         Clear-EdgeProfile
+        $currentUser = [Security.Principal.WindowsIdentity]::GetCurrent().Name
+        Clear-KioskAssignedAccess $currentUser | Out-Null
         if (-not (Send-ReleaseAck $ReleaseSessionId 'scheduled_local_lease_watchdog')) {
           Save-PendingRelease $ReleaseSessionId 'scheduled_local_lease_watchdog'
         }
@@ -754,6 +822,12 @@ try {
         try {
           $reopenedPid = Start-ManagedEdge $script:ActiveExamUrl $true
           Register-ManagedEdgeProcessBinding $reopenedPid $script:ActiveSessionId | Out-Null
+          try {
+            $currentUser = [Security.Principal.WindowsIdentity]::GetCurrent().Name
+            Set-KioskAssignedAccess $currentUser | Out-Null
+          } catch {
+            Write-AgentLog "Assigned Access configuration failed during Edge reopen: $($_.Exception.Message)"
+          }
           Write-AgentLog "Managed Edge was reopened after an unapproved exit attempt. EdgePID=$reopenedPid"
         } catch {
           Write-AgentLog "Could not restore Edge after an unapproved exit attempt: $($_.Exception.Message)"
