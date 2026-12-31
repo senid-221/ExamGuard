@@ -8,7 +8,7 @@ public sealed class AssignedAccessProfileGeneratorTests
 {
     private static AssignedAccessProfileRequest ValidRequest() => new(
         Guid.Parse("EDB3036B-780D-487D-A375-69369D8A8F78"),
-        @".\\ExamGuardStudent",
+        @".\ExamGuardStudent",
         "S-1-5-21-100-200-300-1001",
         @"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
         new Uri("https://examguard.citymarketbusiness.online/student/exam"),
@@ -89,7 +89,7 @@ public sealed class AssignedAccessProfileGeneratorTests
     [Fact]
     public void RejectsAccountNamesWithPathOrCommandCharacters()
     {
-        var request = ValidRequest() with { AccountName = @".\\..\\attacker" };
+        var request = ValidRequest() with { AccountName = @".\..\attacker" };
         Assert.Throws<InvalidDataException>(() => AssignedAccessProfileGenerator.Generate(request));
     }
 }
