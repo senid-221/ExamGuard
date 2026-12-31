@@ -14,9 +14,10 @@ try {
     $report = Get-Content -LiteralPath $reportPath -Raw | ConvertFrom-Json
     $hostOs = Get-CimInstance -ClassName Win32_OperatingSystem
     $expectedFamily = if ([int]$hostOs.ProductType -eq 1) { if ([int]$hostOs.BuildNumber -ge 22000) { 'Windows 11' } else { 'Windows 10' } } else { 'Unknown Windows client' }
+    $serverNotEligibleForPilot = if ([int]$hostOs.ProductType -ne 1) { $report.deploymentDecision.eligibleForPilot -eq $false } else { $true }
     $checks = [ordered]@{
       windowsClientFamilyAccurate = ($report.operatingSystem.family -eq $expectedFamily)
-      serverNotEligibleForPilot = if ([int]$hostOs.ProductType -ne 1) { $report.deploymentDecision.eligibleForPilot -eq $false } else { $true }
+      serverNotEligibleForPilot = $serverNotEligibleForPilot
         schemaVersion = ($report.schemaVersion -eq 3)
         assignedAccessConfiguredFalse = ($report.windowsCapabilities.assignedAccessConfiguredByCurrentInstaller -eq $false)
         keyboardFilterConfiguredFalse = ($report.windowsCapabilities.keyboardFilterConfiguredByCurrentInstaller -eq $false)
