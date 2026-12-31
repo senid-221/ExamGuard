@@ -124,7 +124,7 @@ public static class AssignedAccessProfileGenerator
     }
 
     private static string NormalizeAccountName(string accountName) =>
-        accountName.StartsWith(@".\\", StringComparison.Ordinal)
+        accountName.StartsWith(@".\", StringComparison.Ordinal)
             ? accountName[2..]
             : accountName;
 }
