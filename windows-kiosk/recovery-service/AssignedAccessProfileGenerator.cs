@@ -15,6 +15,7 @@ public sealed record AssignedAccessProfileRequest(
     string EdgeExecutablePath,
     Uri ExamUri,
     int WindowsBuild,
+    int WindowsBuildRevision,
     string EditionId,
     int EdgeMajorVersion);
 
@@ -31,6 +32,7 @@ public static class AssignedAccessProfileGenerator
     // servicing and Edge kiosk prerequisites need separate legacy validation.
     public const int MinimumSupportedBuild = 19041;
     public const int MinimumEdgeMajorVersion = 90;
+    public const int MinimumWindows10Revision = 867;
 
     private static readonly XNamespace AssignedAccess =
         "http://schemas.microsoft.com/AssignedAccess/2017/config";
@@ -79,6 +81,10 @@ public static class AssignedAccessProfileGenerator
         if (request.WindowsBuild < MinimumSupportedBuild)
             throw new PlatformNotSupportedException(
                 $"Native Edge Assigned Access requires Windows build {MinimumSupportedBuild} (Windows 10 2004) or later.");
+
+        if (request.WindowsBuild < 22000 && request.WindowsBuildRevision < MinimumWindows10Revision)
+            throw new PlatformNotSupportedException(
+                $"Windows 10 requires servicing revision {MinimumWindows10Revision} or later for the supported Edge kiosk baseline.");
 
         if (string.IsNullOrWhiteSpace(request.EditionId) ||
             !SupportedEditions.Contains(request.EditionId.Trim()))
