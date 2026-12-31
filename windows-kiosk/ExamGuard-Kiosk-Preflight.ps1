@@ -56,6 +56,150 @@ try {
     }
 } catch { $cameraDevices = @() }
 
+# Capture a privacy-safe live process snapshot for troubleshooting. Never record command-line
+# arguments because they may contain enrollment tokens or other credentials.
+$processInventory = @()
+try {
+    $candidateProcesses = @(Get-CimInstance -ClassName Win32_Process -ErrorAction Stop |
+        Where-Object {
+            $_.Name -match '^(msedge|ExamGuard.*|powershell|pwsh|dotnet)\\.exe { 'Windows 11' } elseif ($isWindows10) { 'Windows 10' } else { 'Unknown Windows client' }
+$editionAssessment = if ($isWindowsHome) {
+    'WindowsHome_EdgeProcessKioskOnly_NoAssignedAccess'
+} elseif (-not $isKnownClientEdition) {
+    'UnknownEdition_ManualCompatibilityReview'
+} elseif ($isWindowsPro) {
+    'WindowsPro_EdgeKioskOnly_NoKeyboardFilter'
+} elseif ($keyboardFilterSupported) {
+    'CandidateForAdditionalLockdownAfterPolicyAndRecoveryTests'
+} else {
+    'AssignedAccessOrEdgeOnly_NoSystemWideShortcutFilter'
+}
+$servicingAssessment = if ($windows10SupportWarning) {
+    'Windows10_22H2_EndOfSupport_2025-10-14_VerifyESUOrLTSC'
+} elseif ($isWindows10) {
+    'VerifyExactLTSCOrESULifecycle'
+} elseif ($isWindows11) {
+    'CheckWindows11BuildServicingStatus'
+} else {
+    'ManualReviewRequired'
+}
+
+# The current installer starts and stops a dedicated Edge process. It does not
+# configure Assigned Access or Keyboard Filter. Report that boundary explicitly.
+$deploymentProfile = if ($isWindowsHome) {
+    'WindowsHome_ExamGuardEdgeProcessKiosk'
+} elseif ($isWindowsPro) {
+    'WindowsPro_ExamGuardEdgeProcessKiosk'
+} elseif ($keyboardFilterSupported) {
+    'EdgeProcessKiosk_AdditionalKeyboardFilterNotConfigured'
+} else {
+    'EdgeProcessKiosk_NoSystemWideShortcutFilter'
+}
+
+$report = [ordered]@{
+    product = 'ExamGuard Windows Kiosk Preflight'
+    schemaVersion = 3
+    generatedAtUtc = (Get-Date).ToUniversalTime().ToString('o')
+    computerName = $env:COMPUTERNAME
+    operatingSystem = [ordered]@{
+        caption = $os.Caption
+        family = $osFamily
+        version = $os.Version
+        buildNumber = $buildNumber
+        architecture = $os.OSArchitecture
+        editionId = $editionId
+        displayVersion = $displayVersion
+        editionAssessment = $editionAssessment
+        servicingAssessment = $servicingAssessment
+    }
+    windowsCapabilities = [ordered]@{
+        assignedAccessEditionSupported = $assignedAccessSupported
+        assignedAccessPowerShellCommandAvailable = $assignedAccessCommand
+        keyboardFilterEditionSupported = $keyboardFilterSupported
+        keyboardFilterOptionalFeatureState = $keyboardFilterFeature
+        administratorAccountCanBeExemptedFromKeyboardFilter = $true
+        policyActivationAndReversalTestRequired = $true
+        assignedAccessConfiguredByCurrentInstaller = $false
+        keyboardFilterConfiguredByCurrentInstaller = $false
+    }
+    capabilities = [ordered]@{
+        runningAsAdministrator = (Test-IsAdministrator)
+        microsoftEdgeInstalled = [bool]$edgePath
+        microsoftEdgeVersion = $edgeVersion
+        cameraDevicesDetected = $cameraDevices.Count
+        cameraDevices = $cameraDevices
+        processInventory = $processInventory
+        examGuardProcessCount = $examGuardProcessCount
+        edgeProcessCount = $edgeProcessCount
+    }
+    deploymentDecision = [ordered]@{
+        deploymentProfile = $deploymentProfile
+        eligibleForPilot = ($isKnownClientEdition -and [bool]$edgePath -and -not $windows10SupportWarning)
+        fullShortcutFilteringAvailableByEdition = $keyboardFilterSupported
+        systemWideShortcutFilteringConfigured = $false
+        productionApproved = $false
+        requiresManualLifecycleVerification = ($isWindows10 -or -not $isWindows11)
+        reasons = @(
+            'Preflight is diagnostic only and never applies Windows kiosk policy.',
+            'The current installer launches a dedicated Edge kiosk process; it does not configure Assigned Access or Keyboard Filter.',
+            'Windows Home and Pro use the limited Edge-process profile in the current installer; neither profile provides system-wide shortcut filtering.',
+            'Assigned Access support by edition does not mean ExamGuard has configured or verified an Assigned Access profile.',
+            'Assigned Access alone does not block Alt+Tab, Alt+F4, or Ctrl+Alt+Delete.',
+            'ExamGuard must pass timed exit, normal desktop return, administrator recovery, and power/network interruption tests on the exact Windows build.'
+        )
+    }
+    guidance = @(
+        'This report is diagnostic only. It does not change Windows settings.',
+        'Keep a separate, tested local administrator recovery account outside the restricted student account.',
+        'Do not mark this device as fully kiosk-locked based on this report.',
+        'Windows Home is supported only for the limited Edge-process kiosk profile; Assigned Access and Keyboard Filter are not configured by the current installer.',
+        'Do not deploy to production until timed release and recovery tests pass on each target Windows edition and build.'
+    )
+}
+
+$parent = Split-Path -Parent $OutputPath
+if ($parent -and -not (Test-Path -LiteralPath $parent)) {
+    New-Item -ItemType Directory -Path $parent -Force | Out-Null
+}
+$report | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $OutputPath -Encoding UTF8
+
+Write-Host 'ExamGuard kiosk preflight completed.' -ForegroundColor Green
+Write-Host "Windows edition: $editionId ($osFamily, build $buildNumber)"
+Write-Host "Deployment profile: $deploymentProfile"
+Write-Host "Assigned Access edition support: $assignedAccessSupported (not configured by current installer)"
+Write-Host "Keyboard Filter edition support: $keyboardFilterSupported"
+Write-Host "Keyboard Filter feature state: $keyboardFilterFeature"
+Write-Host "Edge installed: $([bool]$edgePath)"
+Write-Host "Live process inventory: $($processInventory.Count) processes ($examGuardProcessCount ExamGuard, $edgeProcessCount Edge)"
+foreach ($process in $processInventory) {
+    Write-Host ("  {0} | PID {1} | Session {2} | {3}" -f $process.name, $process.processId, $process.sessionId, $process.executablePath)
+}
+Write-Host "Servicing assessment: $servicingAssessment"
+Write-Host "Report saved to: $OutputPath"
+Write-Host 'No Windows kiosk settings were changed.' -ForegroundColor Yellow
+ -or
+            ($_.ExecutablePath -and $_.ExecutablePath -like (Join-Path $env:ProgramFiles 'ExamGuard\\*'))
+        } | Select-Object -First 100)
+    foreach ($candidate in $candidateProcesses) {
+        $startedAt = $null
+        try {
+            $liveProcess = Get-Process -Id ([int]$candidate.ProcessId) -ErrorAction Stop
+            $startedAt = $liveProcess.StartTime.ToUniversalTime().ToString('o')
+        } catch { }
+        $processInventory += [ordered]@{
+            name = [string]$candidate.Name
+            processId = [int]$candidate.ProcessId
+            sessionId = [int]$candidate.SessionId
+            executablePath = [string]$candidate.ExecutablePath
+            startedAtUtc = $startedAt
+        }
+    }
+} catch {
+    $processInventory = @()
+}
+$examGuardProcessCount = @($processInventory | Where-Object { $_.name -match '^ExamGuard' }).Count
+$edgeProcessCount = @($processInventory | Where-Object { $_.name -ieq 'msedge.exe' }).Count
+
 $osFamily = if ($isWindows11) { 'Windows 11' } elseif ($isWindows10) { 'Windows 10' } else { 'Unknown Windows client' }
 $editionAssessment = if ($isWindowsHome) {
     'WindowsHome_EdgeProcessKioskOnly_NoAssignedAccess'
