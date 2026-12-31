@@ -16,8 +16,9 @@ $cv = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
 $editionId = [string]$cv.EditionID
 $displayVersion = [string]$cv.DisplayVersion
 $buildNumber = [int]$os.BuildNumber
-$isWindows10 = [int]$os.Version.Split('.')[0] -eq 10 -and $buildNumber -lt 22000
-$isWindows11 = [int]$os.Version.Split('.')[0] -eq 10 -and $buildNumber -ge 22000
+$isWindowsClient = [int]$os.ProductType -eq 1
+$isWindows10 = $isWindowsClient -and [int]$os.Version.Split('.')[0] -eq 10 -and $buildNumber -ge 10240 -and $buildNumber -lt 22000
+$isWindows11 = $isWindowsClient -and [int]$os.Version.Split('.')[0] -eq 10 -and $buildNumber -ge 22000
 
 # Keyboard Filter is supported on Education, Enterprise, and IoT Enterprise families.
 # Standard Professional (Windows Pro) supports Assigned Access but not Keyboard Filter.
