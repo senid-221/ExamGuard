@@ -92,4 +92,27 @@ public sealed class AssignedAccessProfileGeneratorTests
         var request = ValidRequest() with { AccountName = @".\..\attacker" };
         Assert.Throws<InvalidDataException>(() => AssignedAccessProfileGenerator.Generate(request));
     }
+
+    [Theory]
+    [InlineData(".")]
+    [InlineData("..")]
+    [InlineData("ExamGuardStudent.")]
+    [InlineData(@".\.")]
+    [InlineData(@".\..")]
+    [InlineData(@".\ExamGuardStudent.")]
+    public void RejectsDotSegmentsAndTrailingDotAccountNames(string accountName)
+    {
+        var request = ValidRequest() with { AccountName = accountName };
+        Assert.Throws<InvalidDataException>(() => AssignedAccessProfileGenerator.Generate(request));
+    }
+
+    [Theory]
+    [InlineData("ExamGuardStudent")]
+    [InlineData(@".\ExamGuardStudent")]
+    public void AcceptsSafeLocalAccountNameForms(string accountName)
+    {
+        var request = ValidRequest() with { AccountName = accountName };
+        var xml = AssignedAccessProfileGenerator.Generate(request);
+        Assert.Contains("<Account>ExamGuardStudent</Account>", xml, StringComparison.Ordinal);
+    }
 }
