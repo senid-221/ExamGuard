@@ -3,16 +3,34 @@ using System.Xml.Linq;
 
 namespace ExamGuard.RecoveryService;
 
-public sealed record RecoveryLockdownPreparedProfileBinding(
-    string TransactionId,
-    string DeviceId,
-    string SessionId,
-    string AttemptId,
-    Guid ProfileId,
-    string StudentSid,
-    string ExamUrl,
-    string ProfileSha256,
-    string BaselineSha256);
+public sealed class RecoveryLockdownPreparedProfileBinding
+{
+    internal RecoveryLockdownPreparedProfileBinding(
+        string transactionId, string deviceId, string sessionId, string attemptId,
+        Guid profileId, string studentSid, string examUrl, string profileSha256,
+        string baselineSha256)
+    {
+        TransactionId = transactionId;
+        DeviceId = deviceId;
+        SessionId = sessionId;
+        AttemptId = attemptId;
+        ProfileId = profileId;
+        StudentSid = studentSid;
+        ExamUrl = examUrl;
+        ProfileSha256 = profileSha256;
+        BaselineSha256 = baselineSha256;
+    }
+
+    public string TransactionId { get; }
+    public string DeviceId { get; }
+    public string SessionId { get; }
+    public string AttemptId { get; }
+    public Guid ProfileId { get; }
+    public string StudentSid { get; }
+    public string ExamUrl { get; }
+    public string ProfileSha256 { get; }
+    public string BaselineSha256 { get; }
+}
 
 /// <summary>
 /// Final read-only gate before a future activation executor may consume an
