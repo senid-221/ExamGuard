@@ -173,6 +173,10 @@ public sealed class RecoveryLockdownActivationTransactionExecutorTests
         var now = DateTimeOffset.UtcNow;
         var evidence = ReadyEvidence(now);
         var envelope = "signed-envelope";
+        var plan = RecoveryLockdownActivationPlan.Build(evidence, ReadyFacts(), now);
+        Assert.Equal("PlanOnly", plan.Status);
+        Assert.False(plan.ExecutionEnabled);
+        Assert.Empty(plan.BlockingReasons);
         var intent = RecoveryLockdownActivationIntentStore.FromVerifiedEvidence(evidence, envelope, now);
         var intentStore = new FakeIntentStore { Value = intent };
         var journalStore = new FakeJournalStore
