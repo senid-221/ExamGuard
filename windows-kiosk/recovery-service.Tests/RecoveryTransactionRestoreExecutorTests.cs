@@ -434,7 +434,7 @@ public sealed class RecoveryTransactionRestoreExecutorTests
             var sequence = _entries.Count + 1;
             var previous = _entries.Count == 0 ? new string('0', 64) : _entries[^1].EntrySha256;
             var timestamp = timestampUtc.ToString("O");
-            var input = $"{sequence}\\ntransaction-123456\\n{adapterId}\\n{stage}\\n{timestamp}\\n{previous}";
+            var input = $"{sequence}\ntransaction-123456\n{adapterId}\n{stage}\n{timestamp}\n{previous}";
             var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(input))).ToLowerInvariant();
             _entries.Add(new RecoveryAdapterProgressEntry(sequence, "transaction-123456", adapterId, stage, timestamp, previous, hash));
         }
