@@ -105,7 +105,7 @@ public sealed class ManagedEdgeProcessBindingAcceptanceServiceTests
         var (service, bindings) = Create(client: ClientSnapshot() with { ProcessCreatedAtUtc = Now.AddSeconds(6) });
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
-            service.AcceptAsync(4820, client, Now, CancellationToken.None));
+            service.AcceptAsync(4820, 900, Now, CancellationToken.None));
 
         Assert.Null(await bindings.ReadAsync(CancellationToken.None));
     }
@@ -116,7 +116,7 @@ public sealed class ManagedEdgeProcessBindingAcceptanceServiceTests
         var (service, bindings) = Create(client: ClientSnapshot() with { ExecutablePath = EdgePath });
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
-            service.AcceptAsync(4820, client, Now, CancellationToken.None));
+            service.AcceptAsync(4820, 900, Now, CancellationToken.None));
 
         Assert.Null(await bindings.ReadAsync(CancellationToken.None));
     }
@@ -127,7 +127,7 @@ public sealed class ManagedEdgeProcessBindingAcceptanceServiceTests
         var (service, bindings) = Create(client: ClientSnapshot() with { ExecutablePath = "ExamGuard-Kiosk-Agent.exe" });
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
-            service.AcceptAsync(4820, client, Now, CancellationToken.None));
+            service.AcceptAsync(4820, 900, Now, CancellationToken.None));
 
         Assert.Null(await bindings.ReadAsync(CancellationToken.None));
     }
@@ -187,7 +187,7 @@ public sealed class ManagedEdgeProcessBindingAcceptanceServiceTests
         var (service, bindings) = Create(client: ClientSnapshot() with { OwnerSid = "S-1-5-21-100-200-300-1002" });
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
-            service.AcceptAsync(4820, client, Now, CancellationToken.None));
+            service.AcceptAsync(4820, 900, Now, CancellationToken.None));
 
         Assert.Null(await bindings.ReadAsync(CancellationToken.None));
     }
