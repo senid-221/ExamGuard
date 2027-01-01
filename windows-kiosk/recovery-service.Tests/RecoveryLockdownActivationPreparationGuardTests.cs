@@ -97,6 +97,33 @@ public sealed class RecoveryLockdownActivationPreparationGuardTests
                 artifact, StudentSid, ExamUrl, CreateIntent(), Now));
     }
 
+    [Theory]
+    [InlineData(" --kiosk https://examguard.citymarketbusiness.online/student/exam/123.attacker --edge-kiosk-type=fullscreen --no-first-run")]
+    [InlineData(" --kiosk https://examguard.citymarketbusiness.online/student/exam/123 --edge-kiosk-type=fullscreen --no-first-run --inprivate")]
+    public void RejectsEdgeArgumentsThatAreNotAnExactAuthorizedLaunch(string replacementArguments)
+    {
+        var artifact = CreateArtifact();
+        var expectedArguments =
+            $"--kiosk {ExamUrl.AbsoluteUri} --edge-kiosk-type=fullscreen --no-first-run";
+        var original = artifact.ProfileXml;
+        var kioskArgumentsAttribute = "v4:ClassicAppArguments=\"" + expectedArguments + "\"";
+        Assert.Contains(kioskArgumentsAttribute, original, StringComparison.Ordinal);
+
+        var modifiedXml = original.Replace(
+            kioskArgumentsAttribute,
+            "v4:ClassicAppArguments=\"" + replacementArguments.TrimStart() + "\"",
+            StringComparison.Ordinal);
+        var tampered = artifact with { ProfileXml = modifiedXml, ProfileSha256 = string.Empty };
+        tampered = tampered with
+        {
+            ProfileSha256 = AssignedAccessProfileArtifactFactory.ComputeDigest(tampered)
+        };
+
+        Assert.Throws<InvalidDataException>(() =>
+            RecoveryLockdownActivationPreparationGuard.Validate(
+                tampered, StudentSid, ExamUrl, CreateIntent(), Now));
+    }
+
     private sealed class FakeIdentityResolver : ILocalWindowsAccountIdentityResolver
     {
         public string ResolveLocalAccountSid(string accountName)

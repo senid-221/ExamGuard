@@ -124,7 +124,7 @@ public sealed class AssignedAccessProfileArtifactFactory
     }
 
     // Bind all security-relevant metadata as well as the XML into one digest.
-    private static string ComputeDigest(AssignedAccessProfileArtifact artifact)
+    internal static string ComputeDigest(AssignedAccessProfileArtifact artifact)
     {
         var canonical = JsonSerializer.Serialize(new
         {
