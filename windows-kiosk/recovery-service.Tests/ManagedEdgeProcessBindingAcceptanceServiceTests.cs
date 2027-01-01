@@ -65,7 +65,22 @@ public sealed class ManagedEdgeProcessBindingAcceptanceServiceTests
     public async Task RejectsWhenPipeClientAndRequestedEdgeAreTheSameProcess()
     {
         var (service, bindings) = Create();
-        var client = ClientSnapshot() with { ProcessId = 4820 };
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            service.AcceptAsync(4820, 4820, Now, CancellationToken.None));
+
+        Assert.Null(await bindings.ReadAsync(CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task RejectsWhenPipeClientNoLongerExistsAtAcceptanceTime()
+    {
+        var transactions = new FakeTransactionStore(Manifest());
+        var leases = new FakeLeaseStore(Lease());
+        var bindings = new FakeBindingStore();
+        var service = new ManagedEdgeProcessBindingAcceptanceService(
+            transactions, leases, bindings,
+            new FakeProcessController(EdgeSnapshot(), null),
+            StudentSid, DeviceId, _profilesRoot, new[] { EdgePath });
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
             service.AcceptAsync(4820, 900, Now, CancellationToken.None));
@@ -79,7 +94,7 @@ public sealed class ManagedEdgeProcessBindingAcceptanceServiceTests
         var (service, bindings) = Create(client: ClientSnapshot() with { ProcessCreatedAtUtc = DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(1)) });
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
-            service.AcceptAsync(4820, client, Now, CancellationToken.None));
+            service.AcceptAsync(4820, 900, Now, CancellationToken.None));
 
         Assert.Null(await bindings.ReadAsync(CancellationToken.None));
     }
@@ -150,7 +165,7 @@ public sealed class ManagedEdgeProcessBindingAcceptanceServiceTests
             StudentSid, DeviceId, _profilesRoot, new[] { EdgePath });
 
         await Assert.ThrowsAsync<InvalidDataException>(() =>
-            service.AcceptAsync(4820, ClientSnapshot(), Now, CancellationToken.None));
+            service.AcceptAsync(4820, 900, Now, CancellationToken.None));
 
         Assert.Null(await bindings.ReadAsync(CancellationToken.None));
     }
