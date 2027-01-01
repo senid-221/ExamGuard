@@ -213,22 +213,31 @@ public sealed class RecoveryLockdownActivationTransactionExecutorTests
     private static VerifiedLockdownActivationEvidence ReadyEvidence(DateTimeOffset now)
     {
         using var document = System.Text.Json.JsonDocument.Parse("{}");
+        // Evidence identifiers must satisfy the same GUID claims enforced by the
+        // immutable activation-intent store; keep every artifact bound to one identity.
+        var transactionId = Guid.NewGuid().ToString();
+        var deviceId = Guid.NewGuid().ToString();
+        var sessionId = Guid.NewGuid().ToString();
+        var attemptId = Guid.NewGuid().ToString();
+        var baselineSha256 = new string('a', 64);
+        var policySha256 = new string('c', 64);
+
         var baseline = new VerifiedRecoveryBaseline(
-            "transaction", "device", "session", now.AddMinutes(-1),
+            transactionId, deviceId, sessionId, now.AddMinutes(-1),
             document.RootElement.Clone(), document.RootElement.Clone(),
-            new string('a', 64), "attempt");
+            baselineSha256, attemptId);
         var lease = new RecoverySessionLeaseAcceptanceRecord(
-            1, "transaction", "device", "session", "attempt",
-            "lease-key", "lease-id", new string('a', 64), new string('b', 64),
+            1, transactionId, deviceId, sessionId, attemptId,
+            "lease-key", "lease-id", baselineSha256, new string('b', 64),
             now.AddMinutes(-2), now.AddMinutes(10), now);
         var authorization = new VerifiedRecoveryLockdownAuthorization(
-            "auth-key", "transaction", "device", "session", "attempt",
-            new string('a', 64), "policy", new string('c', 64),
+            "auth-key", transactionId, deviceId, sessionId, attemptId,
+            baselineSha256, "policy", policySha256,
             now.AddMinutes(-1), now.AddMinutes(5));
         var policy = new VerifiedLockdownPolicyManifest(
             "policy", "Reviewed policy", 19045, 26100,
             true, "SingleApp", true, new[] { "Enterprise" },
-            Array.Empty<string>(), new string('c', 64));
+            Array.Empty<string>(), policySha256);
 
         return new VerifiedLockdownActivationEvidence(policy, authorization, lease, baseline);
     }
