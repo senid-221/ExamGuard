@@ -36,12 +36,13 @@ public sealed class ManagedEdgeProcessBindingAcceptanceServiceTests
         { OwnerSid = StudentSid };
 
     private (ManagedEdgeProcessBindingAcceptanceService Service, FakeBindingStore Bindings) Create(
-        ManagedEdgeProcessSnapshot? edge = null)
+        ManagedEdgeProcessSnapshot? edge = null,
+        ManagedEdgeProcessSnapshot? client = null)
     {
         var transactions = new FakeTransactionStore(Manifest());
         var leases = new FakeLeaseStore(Lease());
         var bindings = new FakeBindingStore();
-        var processes = new FakeProcessController(edge ?? EdgeSnapshot());
+        var processes = new FakeProcessController(edge ?? EdgeSnapshot(), client ?? ClientSnapshot());
         var service = new ManagedEdgeProcessBindingAcceptanceService(
             transactions, leases, bindings, processes, StudentSid, DeviceId,
             _profilesRoot, new[] { EdgePath });
@@ -53,7 +54,7 @@ public sealed class ManagedEdgeProcessBindingAcceptanceServiceTests
     {
         var (service, bindings) = Create();
 
-        var result = await service.AcceptAsync(4820, ClientSnapshot(), Now, CancellationToken.None);
+        var result = await service.AcceptAsync(4820, 900, Now, CancellationToken.None);
 
         Assert.False(result.AlreadyAccepted);
         Assert.Equal(4820, result.Record.Binding.ProcessId);
@@ -64,10 +65,25 @@ public sealed class ManagedEdgeProcessBindingAcceptanceServiceTests
     public async Task RejectsWhenPipeClientAndRequestedEdgeAreTheSameProcess()
     {
         var (service, bindings) = Create();
-        var client = ClientSnapshot() with { ProcessId = 4820 };
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            service.AcceptAsync(4820, 4820, Now, CancellationToken.None));
+
+        Assert.Null(await bindings.ReadAsync(CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task RejectsWhenPipeClientNoLongerExistsAtAcceptanceTime()
+    {
+        var transactions = new FakeTransactionStore(Manifest());
+        var leases = new FakeLeaseStore(Lease());
+        var bindings = new FakeBindingStore();
+        var service = new ManagedEdgeProcessBindingAcceptanceService(
+            transactions, leases, bindings,
+            new FakeProcessController(EdgeSnapshot(), null),
+            StudentSid, DeviceId, _profilesRoot, new[] { EdgePath });
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
-            service.AcceptAsync(4820, client, Now, CancellationToken.None));
+            service.AcceptAsync(4820, 900, Now, CancellationToken.None));
 
         Assert.Null(await bindings.ReadAsync(CancellationToken.None));
     }
@@ -75,11 +91,10 @@ public sealed class ManagedEdgeProcessBindingAcceptanceServiceTests
     [Fact]
     public async Task RejectsPipeClientWithInvalidLiveProcessIdentity()
     {
-        var (service, bindings) = Create();
-        var client = ClientSnapshot() with { ProcessCreatedAtUtc = DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(1)) };
+        var (service, bindings) = Create(client: ClientSnapshot() with { ProcessCreatedAtUtc = DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(1)) });
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
-            service.AcceptAsync(4820, client, Now, CancellationToken.None));
+            service.AcceptAsync(4820, 900, Now, CancellationToken.None));
 
         Assert.Null(await bindings.ReadAsync(CancellationToken.None));
     }
@@ -87,11 +102,10 @@ public sealed class ManagedEdgeProcessBindingAcceptanceServiceTests
     [Fact]
     public async Task RejectsPipeClientCreatedInTheFuture()
     {
-        var (service, bindings) = Create();
-        var client = ClientSnapshot() with { ProcessCreatedAtUtc = Now.AddSeconds(6) };
+        var (service, bindings) = Create(client: ClientSnapshot() with { ProcessCreatedAtUtc = Now.AddSeconds(6) });
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
-            service.AcceptAsync(4820, client, Now, CancellationToken.None));
+            service.AcceptAsync(4820, 900, Now, CancellationToken.None));
 
         Assert.Null(await bindings.ReadAsync(CancellationToken.None));
     }
@@ -99,11 +113,10 @@ public sealed class ManagedEdgeProcessBindingAcceptanceServiceTests
     [Fact]
     public async Task RejectsEdgeExecutableAsPipeClient()
     {
-        var (service, bindings) = Create();
-        var client = ClientSnapshot() with { ExecutablePath = EdgePath };
+        var (service, bindings) = Create(client: ClientSnapshot() with { ExecutablePath = EdgePath });
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
-            service.AcceptAsync(4820, client, Now, CancellationToken.None));
+            service.AcceptAsync(4820, 900, Now, CancellationToken.None));
 
         Assert.Null(await bindings.ReadAsync(CancellationToken.None));
     }
@@ -111,11 +124,10 @@ public sealed class ManagedEdgeProcessBindingAcceptanceServiceTests
     [Fact]
     public async Task RejectsPipeClientWithRelativeExecutablePath()
     {
-        var (service, bindings) = Create();
-        var client = ClientSnapshot() with { ExecutablePath = "ExamGuard-Kiosk-Agent.exe" };
+        var (service, bindings) = Create(client: ClientSnapshot() with { ExecutablePath = "ExamGuard-Kiosk-Agent.exe" });
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
-            service.AcceptAsync(4820, client, Now, CancellationToken.None));
+            service.AcceptAsync(4820, 900, Now, CancellationToken.None));
 
         Assert.Null(await bindings.ReadAsync(CancellationToken.None));
     }
@@ -123,10 +135,10 @@ public sealed class ManagedEdgeProcessBindingAcceptanceServiceTests
     [Fact]
     public async Task RejectsPipeClientFromDifferentWindowsSession()
     {
-        var (service, bindings) = Create();
+        var (service, bindings) = Create(client: ClientSnapshot(session: 8));
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
-            service.AcceptAsync(4820, ClientSnapshot(session: 8), Now, CancellationToken.None));
+            service.AcceptAsync(4820, 900, Now, CancellationToken.None));
 
         Assert.Null(await bindings.ReadAsync(CancellationToken.None));
     }
@@ -137,7 +149,7 @@ public sealed class ManagedEdgeProcessBindingAcceptanceServiceTests
         var (service, bindings) = Create(EdgeSnapshot("S-1-5-21-100-200-300-1002"));
 
         await Assert.ThrowsAsync<InvalidDataException>(() =>
-            service.AcceptAsync(4820, ClientSnapshot(), Now, CancellationToken.None));
+            service.AcceptAsync(4820, 900, Now, CancellationToken.None));
 
         Assert.Null(await bindings.ReadAsync(CancellationToken.None));
     }
@@ -149,11 +161,11 @@ public sealed class ManagedEdgeProcessBindingAcceptanceServiceTests
         var leases = new FakeLeaseStore(Lease() with { DeadlineUtc = Now });
         var bindings = new FakeBindingStore();
         var service = new ManagedEdgeProcessBindingAcceptanceService(
-            transactions, leases, bindings, new FakeProcessController(EdgeSnapshot()),
+            transactions, leases, bindings, new FakeProcessController(EdgeSnapshot(), ClientSnapshot()),
             StudentSid, DeviceId, _profilesRoot, new[] { EdgePath });
 
         await Assert.ThrowsAsync<InvalidDataException>(() =>
-            service.AcceptAsync(4820, ClientSnapshot(), Now, CancellationToken.None));
+            service.AcceptAsync(4820, 900, Now, CancellationToken.None));
 
         Assert.Null(await bindings.ReadAsync(CancellationToken.None));
     }
@@ -164,7 +176,7 @@ public sealed class ManagedEdgeProcessBindingAcceptanceServiceTests
         var (service, bindings) = Create();
 
         await Assert.ThrowsAsync<InvalidDataException>(() =>
-            service.AcceptAsync(4821, ClientSnapshot(), Now, CancellationToken.None));
+            service.AcceptAsync(4821, 900, Now, CancellationToken.None));
 
         Assert.Null(await bindings.ReadAsync(CancellationToken.None));
     }
@@ -172,11 +184,10 @@ public sealed class ManagedEdgeProcessBindingAcceptanceServiceTests
     [Fact]
     public async Task RejectsClientWithWrongOwnerSid()
     {
-        var (service, bindings) = Create();
-        var client = ClientSnapshot() with { OwnerSid = "S-1-5-21-100-200-300-1002" };
+        var (service, bindings) = Create(client: ClientSnapshot() with { OwnerSid = "S-1-5-21-100-200-300-1002" });
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
-            service.AcceptAsync(4820, client, Now, CancellationToken.None));
+            service.AcceptAsync(4820, 900, Now, CancellationToken.None));
 
         Assert.Null(await bindings.ReadAsync(CancellationToken.None));
     }
@@ -209,10 +220,14 @@ public sealed class ManagedEdgeProcessBindingAcceptanceServiceTests
         public Task<ManagedEdgeProcessBindingRecord?> ReadAsync(CancellationToken token) => Task.FromResult(_record);
     }
 
-    private sealed class FakeProcessController(ManagedEdgeProcessSnapshot? edge) : IManagedEdgeProcessController
+    private sealed class FakeProcessController(
+        ManagedEdgeProcessSnapshot? edge,
+        ManagedEdgeProcessSnapshot? client) : IManagedEdgeProcessController
     {
         public Task<ManagedEdgeProcessSnapshot?> GetSnapshotAsync(int processId, CancellationToken token) =>
-            Task.FromResult(edge is not null && edge.ProcessId == processId ? edge : null);
+            Task.FromResult(
+                edge is not null && edge.ProcessId == processId ? edge :
+                client is not null && client.ProcessId == processId ? client : null);
         public Task<bool> TryTerminateExactProcessAsync(ManagedEdgeProcessBinding binding, CancellationToken token) =>
             Task.FromResult(false);
     }
