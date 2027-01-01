@@ -38,17 +38,18 @@ public sealed class ManagedEdgeProcessBindingAcceptanceService
 
     public async Task<ManagedEdgeProcessBindingAcceptanceResult> AcceptAsync(
         int processId,
-        ManagedEdgeProcessSnapshot clientProcess,
+        int clientProcessId,
         DateTimeOffset nowUtc,
         CancellationToken cancellationToken)
     {
-        if (processId <= 0 || nowUtc.Offset != TimeSpan.Zero ||
+        if (processId <= 0 || clientProcessId <= 0 || processId == clientProcessId || nowUtc.Offset != TimeSpan.Zero ||
             !IsSid(_studentSid) ||
             !Guid.TryParseExact(_deviceId, "D", out _))
             throw new InvalidDataException("Managed Edge registration request or service identity is invalid.");
 
-        ArgumentNullException.ThrowIfNull(clientProcess);
-        if (clientProcess.ProcessId <= 0 ||
+        var clientProcess = await _processes.GetSnapshotAsync(clientProcessId, cancellationToken)
+            ?? throw new UnauthorizedAccessException("The named-pipe client process could not be independently resolved by LocalSystem.");
+        if (clientProcess.ProcessId != clientProcessId ||
             clientProcess.WindowsSessionId < 0 ||
             clientProcess.ProcessCreatedAtUtc.Offset != TimeSpan.Zero ||
             clientProcess.ProcessCreatedAtUtc <= DateTimeOffset.UnixEpoch ||
@@ -57,7 +58,7 @@ public sealed class ManagedEdgeProcessBindingAcceptanceService
             !Path.IsPathFullyQualified(clientProcess.ExecutablePath) ||
             string.Equals(Path.GetFileName(clientProcess.ExecutablePath), "msedge.exe", StringComparison.OrdinalIgnoreCase) ||
             !string.Equals(clientProcess.OwnerSid, _studentSid, StringComparison.Ordinal))
-            throw new UnauthorizedAccessException("The pipe client is not a valid, distinct ExamGuard agent process for the enrolled student account.");
+            throw new UnauthorizedAccessException("The live pipe client is not a valid, distinct ExamGuard agent process for the enrolled student account.");
 
         var manifest = await _transactions.ReadActiveAsync(cancellationToken)
             ?? throw new InvalidDataException("No active recovery transaction exists.");
@@ -72,8 +73,6 @@ public sealed class ManagedEdgeProcessBindingAcceptanceService
 
         var process = await _processes.GetSnapshotAsync(processId, cancellationToken)
             ?? throw new InvalidDataException("The requested Edge process does not exist.");
-        if (process.ProcessId == clientProcess.ProcessId)
-            throw new UnauthorizedAccessException("The pipe client and managed Edge process must be distinct processes.");
         if (process.WindowsSessionId != clientProcess.WindowsSessionId)
             throw new UnauthorizedAccessException("The requested Edge process is not in the calling student's Windows session.");
 
