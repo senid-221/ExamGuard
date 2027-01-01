@@ -30,6 +30,50 @@ public sealed class RecoveryLockdownActivationJournalTests
     }
 
     [Fact]
+    public void AllowsRollbackAfterCompletedActivationForExpiryOrCancellation()
+    {
+        var entries = new List<RecoveryLockdownActivationJournalEntry>();
+        Add(RecoveryLockdownActivationJournal.IntentPersisted);
+        Add(RecoveryLockdownActivationJournal.BaselineRevalidated);
+        Add(RecoveryLockdownActivationJournal.AssignedAccessApplyStarted);
+        Add(RecoveryLockdownActivationJournal.AssignedAccessApplyCompleted);
+        Add(RecoveryLockdownActivationJournal.KeyboardFilterApplyStarted);
+        Add(RecoveryLockdownActivationJournal.KeyboardFilterApplyCompleted);
+        Add(RecoveryLockdownActivationJournal.AppliedStateCaptured);
+        Add(RecoveryLockdownActivationJournal.ProviderConfigurationVerified);
+        Add(RecoveryLockdownActivationJournal.EffectiveBehaviorVerified);
+        Add(RecoveryLockdownActivationJournal.ActivationCompleted);
+        Add(RecoveryLockdownActivationJournal.RollbackRequired);
+        Add(RecoveryLockdownActivationJournal.RollbackStarted);
+        Add(RecoveryLockdownActivationJournal.RollbackCompleted);
+
+        RecoveryLockdownActivationJournal.Validate(entries);
+        Assert.Equal(13, entries.Count);
+
+        void Add(string stage) => entries.Add(RecoveryLockdownActivationJournal.Append(
+            entries, Transaction, Device, Session, Attempt, stage, Now.AddSeconds(entries.Count)));
+    }
+
+    [Theory]
+    [InlineData(RecoveryLockdownActivationJournal.RollbackCompleted)]
+    [InlineData(RecoveryLockdownActivationJournal.RollbackFailed)]
+    public void RejectsAnyTransitionAfterTerminalRollbackState(string terminalStage)
+    {
+        var entries = new List<RecoveryLockdownActivationJournalEntry>();
+        Add(RecoveryLockdownActivationJournal.IntentPersisted);
+        Add(RecoveryLockdownActivationJournal.RollbackRequired);
+        Add(RecoveryLockdownActivationJournal.RollbackStarted);
+        Add(terminalStage);
+
+        Assert.Throws<InvalidDataException>(() => RecoveryLockdownActivationJournal.Append(
+            entries, Transaction, Device, Session, Attempt,
+            RecoveryLockdownActivationJournal.RollbackStarted, Now.AddSeconds(entries.Count)));
+
+        void Add(string stage) => entries.Add(RecoveryLockdownActivationJournal.Append(
+            entries, Transaction, Device, Session, Attempt, stage, Now.AddSeconds(entries.Count)));
+    }
+
+    [Fact]
     public void RejectsJournalThatDoesNotBeginWithIntent()
     {
         var entries = new List<RecoveryLockdownActivationJournalEntry>();
