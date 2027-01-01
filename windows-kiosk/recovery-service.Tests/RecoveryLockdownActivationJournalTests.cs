@@ -212,11 +212,9 @@ public sealed class RecoveryLockdownActivationJournalTests
     [Fact]
     public void RejectsAttemptToAppendWithDifferentSessionOrAttemptIdentity()
     {
-        var entries = new List<RecoveryLockdownActivationJournalEntry>
-        {
-            RecoveryLockdownActivationJournal.Append(entries, Transaction, Device, Session,
-                Attempt, RecoveryLockdownActivationJournal.IntentPersisted, Now)
-        };
+        var entries = new List<RecoveryLockdownActivationJournalEntry>();
+        entries.Add(RecoveryLockdownActivationJournal.Append(entries, Transaction, Device, Session,
+            Attempt, RecoveryLockdownActivationJournal.IntentPersisted, Now));
 
         Assert.Throws<InvalidDataException>(() => RecoveryLockdownActivationJournal.Append(
             entries, Transaction, Device, Guid.NewGuid().ToString(), Attempt,
