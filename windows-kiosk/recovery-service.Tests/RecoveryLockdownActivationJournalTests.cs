@@ -140,6 +140,94 @@ public sealed class RecoveryLockdownActivationJournalTests
             RecoveryLockdownActivationJournal.IntentPersisted, Now.ToOffset(TimeSpan.FromHours(2))));
     }
 
+    [Theory]
+    [InlineData(RecoveryLockdownActivationJournal.FeatureEnableCompleted)]
+    [InlineData(RecoveryLockdownActivationJournal.ProvidersRevalidated)]
+    [InlineData(RecoveryLockdownActivationJournal.AssignedAccessApplyCompleted)]
+    [InlineData(RecoveryLockdownActivationJournal.KeyboardFilterApplyCompleted)]
+    [InlineData(RecoveryLockdownActivationJournal.AppliedStateCaptured)]
+    [InlineData(RecoveryLockdownActivationJournal.ProviderConfigurationVerified)]
+    [InlineData(RecoveryLockdownActivationJournal.EffectiveBehaviorVerified)]
+    [InlineData(RecoveryLockdownActivationJournal.ActivationCompleted)]
+    [InlineData(RecoveryLockdownActivationJournal.RollbackStarted)]
+    [InlineData(RecoveryLockdownActivationJournal.RollbackCompleted)]
+    public void RejectsSkippingRequiredActivationStagesFromInitialIntent(string attemptedStage)
+    {
+        var entries = new List<RecoveryLockdownActivationJournalEntry>();
+        Add(RecoveryLockdownActivationJournal.IntentPersisted);
+        var before = entries.ToArray();
+
+        Assert.Throws<InvalidDataException>(() => RecoveryLockdownActivationJournal.Append(
+            entries, Transaction, Device, Session, Attempt, attemptedStage, Now.AddSeconds(1)));
+
+        Assert.Equal(before, entries);
+        RecoveryLockdownActivationJournal.Validate(entries);
+
+        void Add(string stage) => entries.Add(RecoveryLockdownActivationJournal.Append(
+            entries, Transaction, Device, Session, Attempt, stage, Now.AddSeconds(entries.Count)));
+    }
+
+    [Fact]
+    public void RequiresEffectiveBehaviorVerificationBeforeActivationCanComplete()
+    {
+        var entries = new List<RecoveryLockdownActivationJournalEntry>();
+        Add(RecoveryLockdownActivationJournal.IntentPersisted);
+        Add(RecoveryLockdownActivationJournal.BaselineRevalidated);
+        Add(RecoveryLockdownActivationJournal.AssignedAccessApplyStarted);
+        Add(RecoveryLockdownActivationJournal.AssignedAccessApplyCompleted);
+        Add(RecoveryLockdownActivationJournal.AppliedStateCaptured);
+        Add(RecoveryLockdownActivationJournal.ProviderConfigurationVerified);
+
+        Assert.Throws<InvalidDataException>(() => RecoveryLockdownActivationJournal.Append(
+            entries, Transaction, Device, Session, Attempt,
+            RecoveryLockdownActivationJournal.ActivationCompleted, Now.AddSeconds(entries.Count)));
+
+        Add(RecoveryLockdownActivationJournal.EffectiveBehaviorVerified);
+        Add(RecoveryLockdownActivationJournal.ActivationCompleted);
+        RecoveryLockdownActivationJournal.Validate(entries);
+
+        void Add(string stage) => entries.Add(RecoveryLockdownActivationJournal.Append(
+            entries, Transaction, Device, Session, Attempt, stage, Now.AddSeconds(entries.Count)));
+    }
+
+    [Fact]
+    public void RequiresRollbackStartedBeforeRollbackCanBeCompleted()
+    {
+        var entries = new List<RecoveryLockdownActivationJournalEntry>();
+        Add(RecoveryLockdownActivationJournal.IntentPersisted);
+        Add(RecoveryLockdownActivationJournal.RollbackRequired);
+
+        Assert.Throws<InvalidDataException>(() => RecoveryLockdownActivationJournal.Append(
+            entries, Transaction, Device, Session, Attempt,
+            RecoveryLockdownActivationJournal.RollbackCompleted, Now.AddSeconds(entries.Count)));
+
+        Add(RecoveryLockdownActivationJournal.RollbackStarted);
+        Add(RecoveryLockdownActivationJournal.RollbackCompleted);
+        RecoveryLockdownActivationJournal.Validate(entries);
+
+        void Add(string stage) => entries.Add(RecoveryLockdownActivationJournal.Append(
+            entries, Transaction, Device, Session, Attempt, stage, Now.AddSeconds(entries.Count)));
+    }
+
+    [Fact]
+    public void RejectsAttemptToAppendWithDifferentSessionOrAttemptIdentity()
+    {
+        var entries = new List<RecoveryLockdownActivationJournalEntry>();
+        entries.Add(RecoveryLockdownActivationJournal.Append(entries, Transaction, Device, Session,
+            Attempt, RecoveryLockdownActivationJournal.IntentPersisted, Now));
+
+        Assert.Throws<InvalidDataException>(() => RecoveryLockdownActivationJournal.Append(
+            entries, Transaction, Device, Guid.NewGuid().ToString(), Attempt,
+            RecoveryLockdownActivationJournal.BaselineRevalidated, Now.AddSeconds(1)));
+
+        Assert.Throws<InvalidDataException>(() => RecoveryLockdownActivationJournal.Append(
+            entries, Transaction, Device, Session, Guid.NewGuid().ToString(),
+            RecoveryLockdownActivationJournal.BaselineRevalidated, Now.AddSeconds(1)));
+
+        Assert.Single(entries);
+        RecoveryLockdownActivationJournal.Validate(entries);
+    }
+
     private static string Transaction { get; } = Guid.NewGuid().ToString();
     private static string Device { get; } = Guid.NewGuid().ToString();
     private static string Session { get; } = Guid.NewGuid().ToString();
