@@ -202,7 +202,7 @@ public sealed class RecoveryLockdownActivationTransactionExecutorTests
 
         Assert.Equal(1, assessor.Calls);
         Assert.Equal(0, adapter.MutationCalls);
-        Assert.Equal(1, journalStore.ReadCalls);
+        Assert.Equal(2, journalStore.ReadCalls); // initial journal validation + fail-closed exception handling
     }
 
     private static RecoveryReadinessFacts ReadyFacts() => new(
