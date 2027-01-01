@@ -81,11 +81,14 @@ public static class RecoveryLockdownActivationPreparationGuard
         var kioskApp = profiles[0].Element(AssignedAccess + "KioskModeApp");
         var edgePath = (string?)kioskApp?.Attribute(V4 + "ClassicAppPath");
         var arguments = (string?)kioskApp?.Attribute(V4 + "ClassicAppArguments");
+        // Match the complete generated argument string. A substring check would
+        // accept a URL-prefix collision (for example, the authorized URL followed
+        // by an attacker-controlled suffix) or extra, unreviewed Edge switches.
+        var expectedArguments =
+            $"--kiosk {expectedExamUrl.AbsoluteUri} --edge-kiosk-type=fullscreen --no-first-run";
         if (!string.Equals(edgePath, artifact.EdgeExecutablePath, StringComparison.OrdinalIgnoreCase) ||
-            string.IsNullOrWhiteSpace(arguments) ||
-            !arguments.Contains("--kiosk " + expectedExamUrl.AbsoluteUri, StringComparison.Ordinal) ||
-            !arguments.Contains("--edge-kiosk-type=fullscreen", StringComparison.Ordinal))
-            throw new InvalidDataException("Assigned Access XML does not launch the authorized full-screen Edge exam.");
+            !string.Equals(arguments, expectedArguments, StringComparison.Ordinal))
+            throw new InvalidDataException("Assigned Access XML does not exactly match the authorized full-screen Edge launch.");
 
         var accounts = root.Element(AssignedAccess + "Configs")?
             .Elements(AssignedAccess + "Config")
