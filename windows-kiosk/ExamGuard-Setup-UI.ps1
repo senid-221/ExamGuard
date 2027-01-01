@@ -1,6 +1,13 @@
 [CmdletBinding()]
 param()
 $ErrorActionPreference='Stop'
+$setupIdentity = [Security.Principal.WindowsIdentity]::GetCurrent()
+$setupPrincipal = [Security.Principal.WindowsPrincipal]::new($setupIdentity)
+if (-not $setupPrincipal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+  Add-Type -AssemblyName System.Windows.Forms
+  [Windows.Forms.MessageBox]::Show('Administrator permission is required to install ExamGuard. Close Setup, right-click ExamGuard_Setup.exe, and choose Run as administrator. The student account will remain a standard user.','ExamGuard Setup requires Administrator','OK','Warning') | Out-Null
+  exit 5
+}
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 [Windows.Forms.Application]::EnableVisualStyles()
