@@ -98,17 +98,30 @@ public sealed class ManagedEdgeProcessReleaseCoordinatorTests
         Assert.Equal(0, controller.TerminationCalls);
     }
 
-    private sealed class FakeReleaseGate(bool authorized) : IManagedEdgeReleaseGate
+    private sealed class FakeReleaseGate : IManagedEdgeReleaseGate
     {
+        private readonly bool _authorized;
+
+        public FakeReleaseGate(bool authorized) => _authorized = authorized;
+
         public Task<bool> IsReleaseAuthorizedAsync(
             ManagedEdgeProcessBinding binding, CancellationToken cancellationToken) =>
-            Task.FromResult(authorized);
+            Task.FromResult(_authorized);
     }
 
-    private sealed class FakeController(
-        ManagedEdgeProcessSnapshot? snapshot,
-        bool terminationResult = true) : IManagedEdgeProcessController
+    private sealed class FakeController : IManagedEdgeProcessController
     {
+        private readonly ManagedEdgeProcessSnapshot? _snapshot;
+        private readonly bool _terminationResult;
+
+        public FakeController(
+            ManagedEdgeProcessSnapshot? snapshot,
+            bool terminationResult = true)
+        {
+            _snapshot = snapshot;
+            _terminationResult = terminationResult;
+        }
+
         public int SnapshotCalls { get; private set; }
         public int TerminationCalls { get; private set; }
         public ManagedEdgeProcessBinding? LastTerminationBinding { get; private set; }
@@ -117,7 +130,7 @@ public sealed class ManagedEdgeProcessReleaseCoordinatorTests
             int processId, CancellationToken cancellationToken)
         {
             SnapshotCalls++;
-            return Task.FromResult(snapshot);
+            return Task.FromResult(_snapshot);
         }
 
         public Task<bool> TryTerminateExactProcessAsync(
@@ -125,7 +138,7 @@ public sealed class ManagedEdgeProcessReleaseCoordinatorTests
         {
             TerminationCalls++;
             LastTerminationBinding = binding;
-            return Task.FromResult(terminationResult);
+            return Task.FromResult(_terminationResult);
         }
     }
 }
