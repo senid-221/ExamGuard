@@ -147,6 +147,9 @@ public static class RecoveryLockdownActivationJournal
         (AppliedStateCaptured, ProviderConfigurationVerified or ActivationFailed or RollbackRequired) => true,
         (ProviderConfigurationVerified, EffectiveBehaviorVerified or ActivationFailed or RollbackRequired) => true,
         (EffectiveBehaviorVerified, ActivationCompleted or ActivationFailed or RollbackRequired) => true,
+        // A verified active session can still expire or be cancelled; record its
+        // deactivation as a rollback transaction rather than treating Active as terminal.
+        (ActivationCompleted, RollbackRequired) => true,
         (ActivationFailed, RollbackRequired) => true,
         (RollbackRequired, RollbackStarted) => true,
         (RollbackStarted, RollbackCompleted or RollbackFailed) => true,
