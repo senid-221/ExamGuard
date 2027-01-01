@@ -48,8 +48,12 @@ public sealed class ManagedEdgeProcessBindingAcceptanceService
             throw new InvalidDataException("Managed Edge registration request or service identity is invalid.");
 
         ArgumentNullException.ThrowIfNull(clientProcess);
-        if (!string.Equals(clientProcess.OwnerSid, _studentSid, StringComparison.Ordinal))
-            throw new UnauthorizedAccessException("The pipe client is not the enrolled ExamGuard student account.");
+        if (clientProcess.ProcessId <= 0 ||
+            clientProcess.WindowsSessionId < 0 ||
+            clientProcess.ProcessCreatedAtUtc.Offset != TimeSpan.Zero ||
+            string.IsNullOrWhiteSpace(clientProcess.ExecutablePath) ||
+            !string.Equals(clientProcess.OwnerSid, _studentSid, StringComparison.Ordinal))
+            throw new UnauthorizedAccessException("The pipe client is not a valid live process for the enrolled ExamGuard student account.");
 
         var manifest = await _transactions.ReadActiveAsync(cancellationToken)
             ?? throw new InvalidDataException("No active recovery transaction exists.");
@@ -64,6 +68,8 @@ public sealed class ManagedEdgeProcessBindingAcceptanceService
 
         var process = await _processes.GetSnapshotAsync(processId, cancellationToken)
             ?? throw new InvalidDataException("The requested Edge process does not exist.");
+        if (process.ProcessId == clientProcess.ProcessId)
+            throw new UnauthorizedAccessException("The pipe client and managed Edge process must be distinct processes.");
         if (process.WindowsSessionId != clientProcess.WindowsSessionId)
             throw new UnauthorizedAccessException("The requested Edge process is not in the calling student's Windows session.");
 
