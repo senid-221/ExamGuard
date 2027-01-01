@@ -22,17 +22,14 @@ public sealed class ManagedEdgeProcessBindingPipeServer : BackgroundService
     private static readonly TimeSpan ClientIoTimeout = TimeSpan.FromSeconds(10);
     private readonly ILogger<ManagedEdgeProcessBindingPipeServer> _logger;
     private readonly ManagedEdgeProcessBindingAcceptanceService _acceptance;
-    private readonly IManagedEdgeProcessController _processes;
     private readonly string _studentSid;
 
     public ManagedEdgeProcessBindingPipeServer(
         ILogger<ManagedEdgeProcessBindingPipeServer> logger,
-        ManagedEdgeProcessBindingAcceptanceService acceptance,
-        IManagedEdgeProcessController processes)
+        ManagedEdgeProcessBindingAcceptanceService acceptance)
     {
         _logger = logger;
         _acceptance = acceptance;
-        _processes = processes;
         _studentSid = Environment.GetEnvironmentVariable("EXAMGUARD_STUDENT_SID")?.Trim() ?? "";
     }
 
@@ -131,15 +128,10 @@ public sealed class ManagedEdgeProcessBindingPipeServer : BackgroundService
             if (!GetNamedPipeClientProcessId(pipe.SafePipeHandle, out var clientPid) || clientPid == 0)
                 throw new UnauthorizedAccessException("Unable to identify the named-pipe client process.");
 
-            var clientProcess = await _processes.GetSnapshotAsync(checked((int)clientPid), timeout.Token)
-                ?? throw new UnauthorizedAccessException("The named-pipe client process could not be verified.");
-            if (!string.Equals(clientProcess.OwnerSid, _studentSid, StringComparison.Ordinal))
-                throw new UnauthorizedAccessException("Named-pipe client process owner does not match the enrolled student.");
-
             var frame = await RecoveryPipeProtocol.ReadFrameAsync(pipe, timeout.Token);
             var processId = ParseRegistrationRequest(frame);
             var accepted = await _acceptance.AcceptAsync(
-                processId, clientProcess, DateTimeOffset.UtcNow, timeout.Token);
+                processId, checked((int)clientPid), DateTimeOffset.UtcNow, timeout.Token);
 
             await RecoveryPipeProtocol.WriteFrameAsync(
                 pipe,
