@@ -123,23 +123,8 @@ if ($adminMembers | Where-Object { $_.SID.Value -eq $studentSid }) {
 }
 $edgeCandidates=@((Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Microsoft\Edge\Application\msedge.exe'),(Join-Path $env:ProgramFiles 'Microsoft\Edge\Application\msedge.exe'))
 if(-not ($edgeCandidates|Where-Object {Test-Path -LiteralPath $_})){throw 'Microsoft Edge is not installed. Install Edge before continuing.'}
-# Configure Windows Assigned Access for the kiosk account on editions that support it.
-# On Windows 11 Pro, Assigned Access is supported but Keyboard Filter is not. Assigned Access
-# restricts the ExamGuardStudent desktop to the Edge kiosk app. Changes take effect at the
-# next sign-in of the ExamGuardStudent account.
-$edgeAumid = 'Microsoft.MicrosoftEdge_8wekyb3d8bbwe!MicrosoftEdge'
-try {
-  $assignedAccessSupported = [string](Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion').EditionID -match '^(Professional|ProfessionalN|ProfessionalEducation|ProfessionalEducationN|Education|EducationN|Enterprise|EnterpriseN|EnterpriseS|IoTEnterprise|IoTEnterpriseS)$'
-  if ($assignedAccessSupported) {
-    Set-AssignedAccess -AppUserModelId $edgeAumid -User $student -ErrorAction Stop
-    Write-Host "Windows Assigned Access configured for $account -> Edge kiosk AUMID." -ForegroundColor Cyan
-    Write-Host 'Assigned Access takes effect at the next ExamGuardStudent sign-in.' -ForegroundColor Yellow
-  } else {
-    Write-Host "Windows edition $osEdition does not support Assigned Access; skipping Assigned Access configuration." -ForegroundColor Yellow
-  }
-} catch {
-  Write-Warning "Could not configure Windows Assigned Access for ${account}: $($_.Exception.Message). The agent will manage Edge kiosk process only."
-}
+# Native Assigned Access remains disabled until its policy and recovery path pass
+# the Windows edition acceptance matrix. The current deployment uses Managed Edge only.
 $agentSource=Join-Path $PSScriptRoot 'ExamGuard-Kiosk-Agent.ps1'
 $embeddedAgentBase64='__EXAMGUARD_EMBEDDED_AGENT_BASE64__'
 New-Item -ItemType Directory -Path $installPath -Force|Out-Null
