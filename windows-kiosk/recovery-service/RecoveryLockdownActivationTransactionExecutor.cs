@@ -4,7 +4,8 @@ public sealed record RecoveryLockdownActivationExecutionRequest(
     ReadOnlyMemory<byte> ManifestBytes, string LocallyPinnedPolicyId,
     string LocallyPinnedPolicySha256, string SignedAuthorizationEnvelope,
     string ExpectedDeviceId, string ExpectedSessionId, string TransactionId,
-    bool? Windows10SecurityUpdatesConfirmed = null);
+    bool? Windows10SecurityUpdatesConfirmed = null,
+    RecoveryLockdownPreparedProfileBinding? PreparedProfileBinding = null);
 
 public sealed record RecoveryLockdownActivationMutationResult(bool Applied, string EvidenceSha256);
 
@@ -88,6 +89,7 @@ public sealed class RecoveryLockdownActivationTransactionExecutor
         {
             var assessment = await ReassessAsync(request, intent, cancellationToken);
             EnsureReady(assessment);
+            EnsurePreparedProfileBinding(request, intent);
             var beforeState = await _adapter.CaptureAndPersistBeforeStateAsync(assessment.Evidence, intent, cancellationToken);
             EnsureMutationEvidence(beforeState, "Pre-activation baseline capture");
             await AppendAsync(intent, RecoveryLockdownActivationJournal.BaselineRevalidated, cancellationToken);
@@ -96,6 +98,7 @@ public sealed class RecoveryLockdownActivationTransactionExecutor
             // capability facts immediately before each provider mutation.
             assessment = await ReassessAsync(request, intent, cancellationToken);
             EnsureReady(assessment);
+            EnsurePreparedProfileBinding(request, intent);
             await AppendAsync(intent, RecoveryLockdownActivationJournal.AssignedAccessApplyStarted, cancellationToken);
             mutationStarted = true; // Started is treated as potentially mutated after a crash.
             var assigned = await _adapter.ApplyAssignedAccessAsync(assessment.Evidence, intent, cancellationToken);
@@ -104,6 +107,7 @@ public sealed class RecoveryLockdownActivationTransactionExecutor
 
             assessment = await ReassessAsync(request, intent, cancellationToken);
             EnsureReady(assessment);
+            EnsurePreparedProfileBinding(request, intent);
             await AppendAsync(intent, RecoveryLockdownActivationJournal.KeyboardFilterApplyStarted, cancellationToken);
             mutationStarted = true;
             var keyboard = await _adapter.ApplyKeyboardFilterAsync(assessment.Evidence, intent, cancellationToken);
@@ -112,10 +116,12 @@ public sealed class RecoveryLockdownActivationTransactionExecutor
 
             assessment = await ReassessAsync(request, intent, cancellationToken);
             EnsureReady(assessment);
+            EnsurePreparedProfileBinding(request, intent);
             var appliedState = await _adapter.CaptureAndPersistAppliedStateAsync(assessment.Evidence, intent, cancellationToken);
             EnsureMutationEvidence(appliedState, "Applied-state capture");
             await AppendAsync(intent, RecoveryLockdownActivationJournal.AppliedStateCaptured, cancellationToken);
             EnsureReady(assessment);
+            EnsurePreparedProfileBinding(request, intent);
             if (!await _adapter.VerifyProviderConfigurationAsync(assessment.Evidence, intent, cancellationToken))
                 throw new InvalidDataException("Provider configuration read-back verification failed.");
             await AppendAsync(intent, RecoveryLockdownActivationJournal.ProviderConfigurationVerified, cancellationToken);
@@ -190,6 +196,34 @@ public sealed class RecoveryLockdownActivationTransactionExecutor
         RecoveryLockdownActivationIntent intent, string stage, CancellationToken cancellationToken) =>
         _journalStore.AppendAsync(intent.TransactionId, intent.DeviceId, intent.SessionId,
             intent.AttemptId, stage, _clock.GetUtcNow().ToUniversalTime(), cancellationToken);
+
+    private static void EnsurePreparedProfileBinding(
+        RecoveryLockdownActivationExecutionRequest request,
+        RecoveryLockdownActivationIntent intent)
+    {
+        var binding = request.PreparedProfileBinding
+            ?? throw new InvalidDataException("A guard-issued, SID-bound prepared profile is required before activation.");
+
+        if (binding.TransactionId != intent.TransactionId ||
+            binding.DeviceId != intent.DeviceId ||
+            binding.SessionId != intent.SessionId ||
+            binding.AttemptId != intent.AttemptId ||
+            binding.BaselineSha256 != intent.BaselineSha256 ||
+            binding.ProfileId == Guid.Empty ||
+            !IsSha256(binding.ProfileSha256) ||
+            !IsSha256(binding.BaselineSha256) ||
+            !System.Text.RegularExpressions.Regex.IsMatch(
+                binding.StudentSid ?? string.Empty,
+                @"^S-1-5-21-(?:[0-9]{1,10}-){2}[0-9]{1,10}-[0-9]{1,10}$",
+                System.Text.RegularExpressions.RegexOptions.CultureInvariant) ||
+            !Uri.TryCreate(binding.ExamUrl, UriKind.Absolute, out var examUrl) ||
+            examUrl.Scheme != Uri.UriSchemeHttps ||
+            !string.IsNullOrEmpty(examUrl.UserInfo))
+        {
+            throw new InvalidDataException(
+                "Prepared Assigned Access profile binding does not match the immutable transaction, student SID, baseline, or HTTPS exam URL.");
+        }
+    }
 
     private static void EnsureMutationEvidence(RecoveryLockdownActivationMutationResult result, string provider)
     {
