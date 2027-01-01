@@ -27,10 +27,26 @@ public static class LockdownPolicyManifestValidator
         "Education", "Enterprise", "IoTEnterprise", "IoTEnterpriseLTSC"
     };
 
-    // No keyboard shortcut mapping has completed platform-specific review yet.
-    // Keep this allowlist empty until a documented Microsoft-supported mapping
-    // and disposable-VM verification are added with their own tests.
-    private static readonly HashSet<string> ReviewedKeyIdentifiers = new(StringComparer.Ordinal);
+    // Exact WEKF_PredefinedKey.Id values documented by Microsoft. This is a
+    // manifest-validation allowlist only; it does not enable Keyboard Filter.
+    // Keep Ctrl+Alt+Del, the Windows breakout key, and modifier-only rules out.
+    // Every candidate still requires disposable-VM behavior and recovery tests
+    // before any activation path may consume a policy containing these values.
+    // Source: https://learn.microsoft.com/windows/configuration/keyboard-filter/predefined-key-combinations
+    private static readonly HashSet<string> ReviewedKeyIdentifiers = new(StringComparer.Ordinal)
+    {
+        "Alt+F4",
+        "Ctrl+F4",
+        "Alt+Space",
+        "Ctrl+Esc",
+        "Alt+Tab",
+        "Shift+Ctrl+Esc",
+        "Win+E",
+        "Win+R",
+        "Win+Tab",
+        "Win+D",
+        "Win+M"
+    };
 
     public static VerifiedLockdownPolicyManifest Validate(
         ReadOnlyMemory<byte> manifestBytes,

@@ -62,9 +62,25 @@ public sealed class LockdownPolicyManifestValidatorTests
     }
 
     [Fact]
-    public void RejectsUnreviewedKeyIdentifierAndUnsupportedEdition()
+    public void AcceptsOnlyDocumentedReviewedPredefinedKeyIdentifiers()
+    {
+        var json = ValidManifest().Replace(
+            "\"blockedKeys\":[]",
+            "\"blockedKeys\":[\"Alt+Tab\",\"Alt+F4\",\"Shift+Ctrl+Esc\",\"Win+R\"]");
+        var bytes = Encoding.UTF8.GetBytes(json);
+        var digest = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
+
+        var result = LockdownPolicyManifestValidator.Validate(bytes, PolicyId, digest);
+
+        Assert.Equal(new[] { "Alt+Tab", "Alt+F4", "Shift+Ctrl+Esc", "Win+R" }, result.BlockedKeys);
+    }
+
+    [Fact]
+    public void RejectsUnreviewedAndRecoveryCriticalKeyIdentifiers()
     {
         AssertRejected(ValidManifest().Replace("\"blockedKeys\":[]", "\"blockedKeys\":[\"Alt+Esc\"]"));
+        AssertRejected(ValidManifest().Replace("\"blockedKeys\":[]", "\"blockedKeys\":[\"Ctrl+Alt+Del\"]"));
+        AssertRejected(ValidManifest().Replace("\"blockedKeys\":[]", "\"blockedKeys\":[\"Windows\"]"));
         AssertRejected(ValidManifest().Replace("\"Education\",\"Enterprise\"", "\"Home\",\"Enterprise\""));
     }
 
