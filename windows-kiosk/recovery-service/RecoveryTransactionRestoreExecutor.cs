@@ -283,6 +283,7 @@ public sealed class RecoveryTransactionRestoreExecutor
         var latestStage = new Dictionary<string, string>(StringComparer.Ordinal);
         var expectedSequence = 1L;
         var previousHash = new string('0', 64);
+        var previousRecordedAtUtc = DateTimeOffset.MinValue;
         foreach (var entry in progress)
         {
             if (entry.TransactionId != transactionId ||
@@ -292,6 +293,7 @@ public sealed class RecoveryTransactionRestoreExecutor
                 !DateTimeOffset.TryParse(entry.RecordedAtUtc, System.Globalization.CultureInfo.InvariantCulture,
                     System.Globalization.DateTimeStyles.RoundtripKind, out var recordedAt) ||
                 recordedAt.Offset != TimeSpan.Zero ||
+                recordedAt < previousRecordedAtUtc ||
                 !string.Equals(entry.PreviousEntrySha256, previousHash, StringComparison.Ordinal) ||
                 !IsSha256(entry.EntrySha256) ||
                 !VerifyProgressEntryHash(entry))
@@ -310,6 +312,7 @@ public sealed class RecoveryTransactionRestoreExecutor
 
             latestStage[entry.AdapterId] = entry.Stage;
             previousHash = entry.EntrySha256;
+            previousRecordedAtUtc = recordedAt;
         }
         return latestStage;
     }
