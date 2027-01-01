@@ -216,6 +216,25 @@ public sealed class RecoveryTransactionRestoreExecutorTests
     }
 
     [Fact]
+    public async Task RejectsBackwardsProgressTimestampBeforeCallingAdapter()
+    {
+        var progress = new InMemoryProgressStore();
+        var first = new DateTimeOffset(2026, 12, 31, 10, 0, 0, TimeSpan.Zero);
+        progress.SeedAt("KeyboardFilter", "RestoreStarted", first);
+        progress.SeedAt("KeyboardFilter", "RestoreCompleted", first.AddSeconds(-1));
+        var calls = new List<string>();
+        var executor = new RecoveryTransactionRestoreExecutor(new IRecoveryPolicyRestoreAdapter[]
+        {
+            new RecordingAdapter("KeyboardFilter", calls),
+            new RecordingAdapter("AssignedAccess", calls)
+        }, progress);
+
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            executor.RestoreAsync(Request(), CancellationToken.None));
+        Assert.Empty(calls);
+    }
+
+    [Fact]
     public async Task RejectsIllegalProgressTransitionBeforeCallingAdapter()
     {
         var progress = new InMemoryProgressStore();
@@ -407,11 +426,14 @@ public sealed class RecoveryTransactionRestoreExecutorTests
         public List<string> Stages { get; } = new();
         private readonly List<RecoveryAdapterProgressEntry> _entries = new();
 
-        public void Seed(string adapterId, string stage)
+        public void Seed(string adapterId, string stage) =>
+            SeedAt(adapterId, stage, new DateTimeOffset(2026, 12, 31, 10, 0, 0, TimeSpan.Zero).AddSeconds(_entries.Count));
+
+        public void SeedAt(string adapterId, string stage, DateTimeOffset timestampUtc)
         {
             var sequence = _entries.Count + 1;
             var previous = _entries.Count == 0 ? new string('0', 64) : _entries[^1].EntrySha256;
-            var timestamp = DateTimeOffset.UtcNow.ToString("O");
+            var timestamp = timestampUtc.ToString("O");
             var input = $"{sequence}\ntransaction-123456\n{adapterId}\n{stage}\n{timestamp}\n{previous}";
             var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(input))).ToLowerInvariant();
             _entries.Add(new RecoveryAdapterProgressEntry(sequence, "transaction-123456", adapterId, stage, timestamp, previous, hash));
