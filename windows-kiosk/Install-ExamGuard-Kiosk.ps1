@@ -7,6 +7,15 @@ param(
 )
 $ErrorActionPreference='Stop'
 
+# Installation changes machine-wide policy, Program Files, ProgramData ACLs,
+# scheduled tasks, and local accounts. Reject a non-elevated launch before
+# making any changes; the student account is created separately as standard.
+$installIdentity = [Security.Principal.WindowsIdentity]::GetCurrent()
+$installPrincipal = [Security.Principal.WindowsPrincipal]::new($installIdentity)
+if (-not $installPrincipal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+  throw 'Administrator privileges are required to install ExamGuard. Sign in with a school administrator account and approve the Windows UAC prompt. Students must use the separate ExamGuardStudent standard account.'
+}
+
 # Compatibility gate is based on Windows client family, not Edition or a pilot build floor.
 # ExamGuard accepts Windows 10/11 editions and builds; capability-specific lockdown is
 # selected separately and must never be inferred from the OS label alone.
