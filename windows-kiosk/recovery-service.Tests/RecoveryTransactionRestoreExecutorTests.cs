@@ -427,7 +427,7 @@ public sealed class RecoveryTransactionRestoreExecutorTests
         private readonly List<RecoveryAdapterProgressEntry> _entries = new();
 
         public void Seed(string adapterId, string stage) =>
-            SeedAt(adapterId, stage, DateTimeOffset.UtcNow);
+            SeedAt(adapterId, stage, new DateTimeOffset(2026, 12, 31, 10, 0, 0, TimeSpan.Zero).AddSeconds(_entries.Count));
 
         public void SeedAt(string adapterId, string stage, DateTimeOffset timestampUtc)
         {
