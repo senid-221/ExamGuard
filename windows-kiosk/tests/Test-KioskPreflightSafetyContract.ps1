@@ -31,8 +31,13 @@ try {
         schemaVersion = ($report.schemaVersion -eq 3)
         assignedAccessConfiguredFalse = ($report.windowsCapabilities.assignedAccessConfiguredByCurrentInstaller -eq $false)
         keyboardFilterConfiguredFalse = ($report.windowsCapabilities.keyboardFilterConfiguredByCurrentInstaller -eq $false)
+        keyboardFilterAdministratorExemptionNotClaimed = ($report.windowsCapabilities.keyboardFilterAdministratorExemptionConfigured -eq $false)
+        keyboardFilterEffectiveRulesNotClaimed = ($report.windowsCapabilities.keyboardFilterEffectiveRulesVerified -eq $false)
+        assignedAccessEffectiveSessionNotClaimed = ($report.windowsCapabilities.assignedAccessEffectiveSessionVerified -eq $false)
         systemWideFilteringConfiguredFalse = ($report.deploymentDecision.systemWideShortcutFilteringConfigured -eq $false)
         productionApprovalFalse = ($report.deploymentDecision.productionApproved -eq $false)
+        fullLockdownReadyFalse = ($report.deploymentDecision.fullLockdownReady -eq $false)
+        effectiveBehaviorNotVerified = ($report.deploymentDecision.effectiveLockdownBehaviorVerified -eq $false)
         editionSupportIsBoolean = ($report.windowsCapabilities.assignedAccessEditionSupported -is [bool] -and
             $report.windowsCapabilities.keyboardFilterEditionSupported -is [bool])
         profileDoesNotClaimFullLockdown = ([string]$report.deploymentDecision.deploymentProfile -notmatch 'FullLockdown|FullyLocked')

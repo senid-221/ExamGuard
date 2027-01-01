@@ -141,6 +141,9 @@ $report = [ordered]@{
         keyboardFilterEditionSupported = $keyboardFilterSupported
         keyboardFilterOptionalFeatureState = $keyboardFilterFeature
         administratorAccountCanBeExemptedFromKeyboardFilter = $true
+        keyboardFilterAdministratorExemptionConfigured = $false
+        keyboardFilterEffectiveRulesVerified = $false
+        assignedAccessEffectiveSessionVerified = $false
         policyActivationAndReversalTestRequired = $true
         assignedAccessConfiguredByCurrentInstaller = $false
         keyboardFilterConfiguredByCurrentInstaller = $false
@@ -161,12 +164,15 @@ $report = [ordered]@{
         fullShortcutFilteringAvailableByEdition = $keyboardFilterSupported
         systemWideShortcutFilteringConfigured = $false
         productionApproved = $false
+        fullLockdownReady = $false
+        effectiveLockdownBehaviorVerified = $false
         requiresManualLifecycleVerification = ($isWindows10 -or -not $isWindows11)
         reasons = @(
             'Preflight is diagnostic only and never applies Windows kiosk policy.',
             'The current installer launches a dedicated Edge kiosk process; it does not configure Assigned Access or Keyboard Filter.',
             'Windows Home and Pro use the limited Edge-process profile in the current installer; neither profile provides system-wide shortcut filtering.',
             'Assigned Access support by edition does not mean ExamGuard has configured or verified an Assigned Access profile.',
+            'Keyboard Filter administrator exemption, effective shortcut rules, and the Assigned Access student shell have not been configured or behaviorally verified by this preflight.',
             'Assigned Access alone does not block Alt+Tab, Alt+F4, or Ctrl+Alt+Delete.',
             'ExamGuard must pass timed exit, normal desktop return, administrator recovery, and power/network interruption tests on the exact Windows build.'
         )
@@ -175,6 +181,7 @@ $report = [ordered]@{
         'This report is diagnostic only. It does not change Windows settings.',
         'Keep a separate, tested local administrator recovery account outside the restricted student account.',
         'Do not mark this device as fully kiosk-locked based on this report.',
+        'Administrator exemption and effective lockdown behavior must be independently verified after policy activation and reboot.',
         'Windows Home is supported only for the limited Edge-process kiosk profile; Assigned Access and Keyboard Filter are not configured by the current installer.',
         'Do not deploy to production until timed release and recovery tests pass on each target Windows edition and build.'
     )
@@ -192,6 +199,9 @@ Write-Host "Deployment profile: $deploymentProfile"
 Write-Host "Assigned Access edition support: $assignedAccessSupported (not configured by current installer)"
 Write-Host "Keyboard Filter edition support: $keyboardFilterSupported"
 Write-Host "Keyboard Filter feature state: $keyboardFilterFeature"
+Write-Host "Keyboard Filter rules verified: $false; administrator exemption configured: $false"
+Write-Host "Assigned Access effective student session verified: $false"
+Write-Host "Full Lockdown ready: $false"
 Write-Host "Edge installed: $([bool]$edgePath)"
 Write-Host "Live process inventory: $($processInventory.Count) processes ($examGuardProcessCount ExamGuard, $edgeProcessCount Edge)"
 foreach ($process in $processInventory) {
