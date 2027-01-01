@@ -61,6 +61,30 @@ public sealed class ManagedEdgeProcessBindingAcceptanceServiceTests
     }
 
     [Fact]
+    public async Task RejectsWhenPipeClientAndRequestedEdgeAreTheSameProcess()
+    {
+        var (service, bindings) = Create();
+        var client = ClientSnapshot() with { ProcessId = 4820 };
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            service.AcceptAsync(4820, client, Now, CancellationToken.None));
+
+        Assert.Null(await bindings.ReadAsync(CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task RejectsPipeClientWithInvalidLiveProcessIdentity()
+    {
+        var (service, bindings) = Create();
+        var client = ClientSnapshot() with { ProcessCreatedAtUtc = DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(1)) };
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            service.AcceptAsync(4820, client, Now, CancellationToken.None));
+
+        Assert.Null(await bindings.ReadAsync(CancellationToken.None));
+    }
+
+    [Fact]
     public async Task RejectsPipeClientFromDifferentWindowsSession()
     {
         var (service, bindings) = Create();
