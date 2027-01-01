@@ -167,6 +167,117 @@ public sealed class RecoveryLockdownActivationTransactionExecutorTests
         Assert.Equal(1, journalStore.ReadCalls);
     }
 
+    [Fact]
+    public async Task PlanOnlyAssessmentCannotReachAnyPolicyAdapterMutation()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var evidence = ReadyEvidence(now);
+        var envelope = "signed-envelope";
+        var plan = RecoveryLockdownActivationPlan.Build(evidence, ReadyFacts(), now);
+        Assert.Equal("PlanOnly", plan.Status);
+        Assert.False(plan.ExecutionEnabled);
+        Assert.Empty(plan.BlockingReasons);
+        var intent = RecoveryLockdownActivationIntentStore.FromVerifiedEvidence(evidence, envelope, now);
+        var intentStore = new FakeIntentStore { Value = intent };
+        var journalStore = new FakeJournalStore
+        {
+            Entries = new[]
+            {
+                RecoveryLockdownActivationJournal.Append(
+                    Array.Empty<RecoveryLockdownActivationJournalEntry>(),
+                    intent.TransactionId, intent.DeviceId, intent.SessionId, intent.AttemptId,
+                    RecoveryLockdownActivationJournal.IntentPersisted, intent.RecordedAtUtc)
+            }
+        };
+        var assessor = new FixedAssessor(new RecoveryLockdownActivationAssessment(
+            evidence,
+            new WindowsKioskCapabilityReport(
+                ReadyFacts(), "Windows", "24H2", "26100", @"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+                Array.Empty<string>()),
+            new RecoveryLockdownActivationPreflightResult(true, Array.Empty<string>())));
+        var adapter = new CountingAdapter();
+        var executor = new RecoveryLockdownActivationTransactionExecutor(
+            assessor, intentStore, journalStore, adapter, new FixedTimeProvider(now));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => executor.ExecuteAsync(
+            new RecoveryLockdownActivationExecutionRequest(
+                Array.Empty<byte>(), "policy", new string('c', 64), envelope,
+                intent.DeviceId, intent.SessionId, intent.TransactionId)));
+
+        Assert.Equal(1, assessor.Calls);
+        Assert.Equal(0, adapter.MutationCalls);
+        Assert.Equal(2, journalStore.ReadCalls); // initial journal validation + fail-closed exception handling
+    }
+
+    private static RecoveryReadinessFacts ReadyFacts() => new(
+        IsWindowsClient: true,
+        BuildNumber: 26100,
+        EditionId: "Enterprise",
+        IsAdministrator: true,
+        AssignedAccessProviderAvailable: true,
+        KeyboardFilterProviderAvailable: true,
+        BaselineVerified: true,
+        Windows10SecurityUpdatesConfirmed: null,
+        EdgeAvailable: true,
+        EdgeProcessRecoveryVerified: true,
+        KeyboardFilterFeatureAvailable: true,
+        KeyboardFilterFeatureEnabled: true);
+
+    private static VerifiedLockdownActivationEvidence ReadyEvidence(DateTimeOffset now)
+    {
+        using var document = System.Text.Json.JsonDocument.Parse("{}");
+        // Evidence identifiers must satisfy the same GUID claims enforced by the
+        // immutable activation-intent store; keep every artifact bound to one identity.
+        var transactionId = Guid.NewGuid().ToString();
+        var deviceId = Guid.NewGuid().ToString();
+        var sessionId = Guid.NewGuid().ToString();
+        var attemptId = Guid.NewGuid().ToString();
+        var baselineSha256 = new string('a', 64);
+        var policySha256 = new string('c', 64);
+
+        var baseline = new VerifiedRecoveryBaseline(
+            transactionId, deviceId, sessionId, now.AddMinutes(-1),
+            document.RootElement.Clone(), document.RootElement.Clone(),
+            baselineSha256, attemptId);
+        var lease = new RecoverySessionLeaseAcceptanceRecord(
+            1, transactionId, deviceId, sessionId, attemptId,
+            "lease-key", "lease-id", baselineSha256, new string('b', 64),
+            now.AddMinutes(-2), now.AddMinutes(10), now);
+        var authorization = new VerifiedRecoveryLockdownAuthorization(
+            "auth-key", transactionId, deviceId, sessionId, attemptId,
+            baselineSha256, "policy", policySha256,
+            now.AddMinutes(-1), now.AddMinutes(5));
+        var policy = new VerifiedLockdownPolicyManifest(
+            "policy", "Reviewed policy", 19045, 26100,
+            true, "SingleApp", true, new[] { "Enterprise" },
+            Array.Empty<string>(), policySha256);
+
+        return new VerifiedLockdownActivationEvidence(policy, authorization, lease, baseline);
+    }
+
+    private sealed class FixedAssessor : IRecoveryLockdownActivationAssessor
+    {
+        private readonly RecoveryLockdownActivationAssessment _assessment;
+        public int Calls { get; private set; }
+        public FixedAssessor(RecoveryLockdownActivationAssessment assessment) => _assessment = assessment;
+        public Task<RecoveryLockdownActivationAssessment> AssessAsync(
+            ReadOnlyMemory<byte> manifestBytes, string locallyPinnedPolicyId,
+            string locallyPinnedPolicySha256, string signedAuthorizationEnvelope,
+            string expectedDeviceId, string expectedSessionId, DateTimeOffset nowUtc,
+            bool? windows10SecurityUpdatesConfirmed = null, CancellationToken cancellationToken = default)
+        {
+            Calls++;
+            return Task.FromResult(_assessment);
+        }
+    }
+
+    private sealed class FixedTimeProvider : TimeProvider
+    {
+        private readonly DateTimeOffset _now;
+        public FixedTimeProvider(DateTimeOffset now) => _now = now;
+        public override DateTimeOffset GetUtcNow() => _now;
+    }
+
     private static RecoveryLockdownActivationTransactionExecutor CreateExecutor(
         FakeIntentStore intentStore, FakeJournalStore journalStore) =>
         new(new ThrowingAssessor(), intentStore, journalStore, new CountingAdapter());
