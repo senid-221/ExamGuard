@@ -85,6 +85,42 @@ public sealed class ManagedEdgeProcessBindingAcceptanceServiceTests
     }
 
     [Fact]
+    public async Task RejectsPipeClientCreatedInTheFuture()
+    {
+        var (service, bindings) = Create();
+        var client = ClientSnapshot() with { ProcessCreatedAtUtc = Now.AddSeconds(6) };
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            service.AcceptAsync(4820, client, Now, CancellationToken.None));
+
+        Assert.Null(await bindings.ReadAsync(CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task RejectsEdgeExecutableAsPipeClient()
+    {
+        var (service, bindings) = Create();
+        var client = ClientSnapshot() with { ExecutablePath = EdgePath };
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            service.AcceptAsync(4820, client, Now, CancellationToken.None));
+
+        Assert.Null(await bindings.ReadAsync(CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task RejectsPipeClientWithRelativeExecutablePath()
+    {
+        var (service, bindings) = Create();
+        var client = ClientSnapshot() with { ExecutablePath = "ExamGuard-Kiosk-Agent.exe" };
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            service.AcceptAsync(4820, client, Now, CancellationToken.None));
+
+        Assert.Null(await bindings.ReadAsync(CancellationToken.None));
+    }
+
+    [Fact]
     public async Task RejectsPipeClientFromDifferentWindowsSession()
     {
         var (service, bindings) = Create();

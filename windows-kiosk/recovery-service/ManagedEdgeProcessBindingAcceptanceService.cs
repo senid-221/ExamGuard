@@ -51,9 +51,13 @@ public sealed class ManagedEdgeProcessBindingAcceptanceService
         if (clientProcess.ProcessId <= 0 ||
             clientProcess.WindowsSessionId < 0 ||
             clientProcess.ProcessCreatedAtUtc.Offset != TimeSpan.Zero ||
+            clientProcess.ProcessCreatedAtUtc <= DateTimeOffset.UnixEpoch ||
+            clientProcess.ProcessCreatedAtUtc > nowUtc.AddSeconds(5) ||
             string.IsNullOrWhiteSpace(clientProcess.ExecutablePath) ||
+            !Path.IsPathFullyQualified(clientProcess.ExecutablePath) ||
+            string.Equals(Path.GetFileName(clientProcess.ExecutablePath), "msedge.exe", StringComparison.OrdinalIgnoreCase) ||
             !string.Equals(clientProcess.OwnerSid, _studentSid, StringComparison.Ordinal))
-            throw new UnauthorizedAccessException("The pipe client is not a valid live process for the enrolled ExamGuard student account.");
+            throw new UnauthorizedAccessException("The pipe client is not a valid, distinct ExamGuard agent process for the enrolled student account.");
 
         var manifest = await _transactions.ReadActiveAsync(cancellationToken)
             ?? throw new InvalidDataException("No active recovery transaction exists.");
