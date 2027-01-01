@@ -76,7 +76,7 @@ public sealed class ManagedEdgeProcessBindingAcceptanceServiceTests
     public async Task RejectsPipeClientWithInvalidLiveProcessIdentity()
     {
         var (service, bindings) = Create();
-        var client = ClientSnapshot() with { ProcessCreatedAtUtc = DateTimeOffset.Now };
+        var client = ClientSnapshot() with { ProcessCreatedAtUtc = DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(1)) };
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
             service.AcceptAsync(4820, client, Now, CancellationToken.None));
