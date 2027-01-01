@@ -27,7 +27,7 @@ public sealed class ManagedEdgeProcessBindingVerifierTests
     private ManagedEdgeProcessSnapshot Snapshot() =>
         new(Pid, Created, 4, EdgePath,
             string.Concat("\"", EdgePath, "\" --user-data-dir=\"",
-                Path.Combine(_profilesRoot, SessionId), "\" --kiosk https://examguard.example"))
+                Path.GetFullPath(Path.Combine(_profilesRoot, SessionId)), "\" --kiosk https://examguard.example"))
         { OwnerSid = StudentSid };
 
     private ManagedEdgeProcessBindingRecord Verify(
@@ -45,12 +45,19 @@ public sealed class ManagedEdgeProcessBindingVerifierTests
     [Fact]
     public void AcceptsOnlyLiveEdgeOwnedByEnrolledStudentAndBoundToExactSessionProfile()
     {
-        var record = Verify();
+        var snapshot = Snapshot();
+        var expectedBinding = new ManagedEdgeProcessBinding(
+            Pid, Created, 4, EdgePath, Path.GetFullPath(Path.Combine(_profilesRoot, SessionId)))
+        { OwnerSid = StudentSid };
+        Assert.True(ManagedEdgeProcessIdentityMatcher.Matches(expectedBinding, snapshot),
+            "The fixture must represent Edge launched with the exact canonical session profile.");
+
+        var record = Verify(process: snapshot);
 
         Assert.Equal(Pid, record.Binding.ProcessId);
         Assert.Equal(4, record.Binding.WindowsSessionId);
         Assert.Equal(SessionId, record.SessionId);
-        Assert.Equal(StudentSid, Snapshot().OwnerSid);
+        Assert.Equal(StudentSid, snapshot.OwnerSid);
     }
 
     [Fact]

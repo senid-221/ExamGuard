@@ -17,8 +17,23 @@ foreach ($relative in $required) {
     }
 }
 $matrix = Get-Content -LiteralPath (Join-Path $PackageRoot 'templates\profile-matrix.json') -Raw | ConvertFrom-Json
-if (@($matrix.profiles | Where-Object { $_.id -eq 'windows-pro-edge-process' -and $_.fullLockdownClaimAllowed -eq $false }).Count -ne 1) {
-    throw 'Packaged profile matrix must keep Windows Pro in limited Edge-process mode.'
+$proProfile = @($matrix.profiles | Where-Object {
+    $_.id -eq 'windows-pro-edge-process' -and
+    $_.mode -eq 'examguard-managed-edge-process' -and
+    $_.keyboardFilterSupported -eq $false -and
+    $_.fullLockdownClaimAllowed -eq $false
+})
+if ($proProfile.Count -ne 1) {
+    throw 'Packaged profile matrix must keep Windows Pro in limited Edge-process mode without Keyboard Filter or Full Lockdown claims.'
+}
+$homeProfile = @($matrix.profiles | Where-Object {
+    $_.id -eq 'windows-home-edge-process-only' -and
+    $_.mode -eq 'examguard-managed-edge-process' -and
+    $_.keyboardFilterSupported -eq $false -and
+    $_.fullLockdownClaimAllowed -eq $false
+})
+if ($homeProfile.Count -ne 1) {
+    throw 'Packaged profile matrix must explicitly keep Windows Home in limited Edge-process mode without Keyboard Filter or Full Lockdown claims.'
 }
 if (@($matrix.profiles | Where-Object { $_.fullLockdownClaimAllowed -ne $false }).Count -gt 0) {
     throw 'No packaged reference profile may authorize a Full Lockdown claim.'
@@ -27,4 +42,4 @@ $installer = Get-Content -LiteralPath (Join-Path $PackageRoot 'Install-ExamGuard
 if ($installer -match 'Set-AssignedAccess|AssignedAccessConfiguration|Client-KeyboardFilter|Enable-WindowsOptionalFeature') {
     throw 'The current installer must not silently activate native Windows kiosk policy from reference templates.'
 }
-Write-Host 'ExamGuard kiosk template package safety checks passed.' -ForegroundColor Green
+Write-Host 'ExamGuard kiosk template package safety checks passed for Windows Home and Pro.' -ForegroundColor Green
