@@ -12,6 +12,13 @@ function Assert-NotContains([string]$Text, [string]$Pattern, [string]$Message) {
   if ($Text -match $Pattern) { throw $Message }
 }
 
+# Installation must be elevated before any machine-wide change; student runtime remains standard.
+Assert-Contains $ui 'WindowsIdentity\]::GetCurrent' 'Setup UI must inspect the current Windows identity before proceeding.'
+Assert-Contains $ui 'WindowsBuiltInRole\]::Administrator' 'Setup UI must require an Administrator token.'
+Assert-Contains $ui 'Run as administrator' 'Setup UI must explain how to relaunch with elevation.'
+Assert-Contains $installer 'Administrator privileges are required to install ExamGuard' 'Underlying installer must fail fast without elevation.'
+Assert-Contains $installer 'Get-LocalGroupMember -Group ''Administrators''' 'Installer must inspect the local Administrators group.'
+Assert-Contains $installer 'Kiosk account must remain a standard user' 'Installer must reject a student account that is an administrator.'
 Assert-Contains $ui 'EXAMGUARD_ENROLLMENT_TOKEN' 'Setup UI must pass the one-time enrollment token to the installer.'
 Assert-Contains $ui 'EXAMGUARD_KIOSK_PASSWORD_CONFIRM' 'Setup UI must pass a separate password confirmation.'
 Assert-Contains $ui 'Confirm Windows account password' 'Setup UI must present a visible password confirmation field.'
