@@ -176,7 +176,7 @@ public sealed class RecoveryLockdownActivationTransactionExecutor
     {
         var plan = RecoveryLockdownActivationPlan.Build(
             assessment.Evidence, assessment.Capabilities.Facts, _clock.GetUtcNow());
-        if (plan.Status != "PlanOnly" || plan.ExecutionEnabled || plan.BlockingReasons.Count != 0)
+        if (plan.Status != "PlanOnly" || !plan.ExecutionEnabled || plan.BlockingReasons.Count != 0)
             throw new InvalidOperationException("Fresh activation preflight is blocked or execution is not explicitly enabled: " +
                 string.Join(" ", plan.BlockingReasons));
         if (!assessment.Evidence.Policy.AssignedAccessEnabled ||
