@@ -175,7 +175,16 @@ public sealed class RecoveryLockdownActivationTransactionExecutorTests
         var envelope = "signed-envelope";
         var intent = RecoveryLockdownActivationIntentStore.FromVerifiedEvidence(evidence, envelope, now);
         var intentStore = new FakeIntentStore { Value = intent };
-        var journalStore = new FakeJournalStore();
+        var journalStore = new FakeJournalStore
+        {
+            Entries = new[]
+            {
+                RecoveryLockdownActivationJournal.Append(
+                    Array.Empty<RecoveryLockdownActivationJournalEntry>(),
+                    intent.TransactionId, intent.DeviceId, intent.SessionId, intent.AttemptId,
+                    RecoveryLockdownActivationJournal.IntentPersisted, intent.RecordedAtUtc)
+            }
+        };
         var assessor = new FixedAssessor(new RecoveryLockdownActivationAssessment(
             evidence,
             new WindowsKioskCapabilityReport(
