@@ -414,9 +414,25 @@ const lessonPlanJsonSchema = {
     conclusion: { type: 'string' },
     assessment: { type: 'string' },
     homework: { type: 'string' },
-    inclusionNotes: { type: 'string' }
+    inclusionNotes: { type: 'string' },
+    steps: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          phase: { type: 'string', enum: ['Introduction', 'Development', 'Conclusion'] },
+          label: { type: 'string' },
+          timingMinutes: { type: 'integer' },
+          activityDescription: { type: 'string' },
+          teacherActivities: { type: 'string' },
+          learnerActivities: { type: 'string' },
+          genericCompetences: { type: 'string' }
+        },
+        required: ['phase', 'label', 'timingMinutes', 'activityDescription', 'teacherActivities', 'learnerActivities', 'genericCompetences']
+      }
+    }
   },
-  required: ['title', 'objectives', 'materials', 'introduction', 'development', 'conclusion', 'assessment']
+  required: ['title', 'objectives', 'materials', 'introduction', 'development', 'conclusion', 'assessment', 'steps']
 };
 
 teacherStudioRouter.post('/generate-lesson-plan', ...teacherOnly, async (req, res) => {
@@ -429,7 +445,7 @@ teacherStudioRouter.post('/generate-lesson-plan', ...teacherOnly, async (req, re
   }
   const d = parsed.data;
   try {
-    const output = await createStructuredResponse(['Generate a practical, classroom-ready lesson plan in JSON.', 'Subject: ' + d.subject + ' | Class: ' + d.classLevel + ' | Term: ' + d.term + ' | Duration: ' + d.durationMinutes + ' min', d.unit ? 'Unit: ' + d.unit : '', 'Topic: ' + d.topic, 'Language: ' + d.language, d.notes ? 'Teacher notes: ' + d.notes : '', 'Allocate realistic minute timings inside introduction, development, and conclusion.'].filter(Boolean).join('\n'), 'You are an experienced school curriculum specialist. Produce clear, concise, actionable lesson plans in valid JSON.', lessonPlanJsonSchema);
+    const output = await createStructuredResponse(['Generate a practical, classroom-ready lesson plan in JSON.', 'Subject: ' + d.subject + ' | Class: ' + d.classLevel + ' | Term: ' + d.term + ' | Duration: ' + d.durationMinutes + ' min', d.unit ? 'Unit: ' + d.unit : '', 'Topic: ' + d.topic, 'Language: ' + d.language, d.notes ? 'Teacher notes: ' + d.notes : '', 'Return a detailed steps array for the REB activity matrix. Include at least one step for each of Introduction, Development, and Conclusion. For every step provide a practical activityDescription, specific teacherActivities, specific learnerActivities, and relevant genericCompetences or cross-cutting issues. Do not leave any of these fields blank. Split Development into multiple sequential activities when useful. Use positive integer timingMinutes and make all step timings add up exactly to the requested lesson duration. Keep the three phase summaries consistent with the detailed steps.'].filter(Boolean).join('\n'), 'You are an experienced school curriculum specialist. Produce clear, concise, actionable lesson plans in valid JSON.', lessonPlanJsonSchema);
     const plan = parseJsonText<Record<string, unknown>>(output);
     return res.json({ plan });
   } catch (error) {
