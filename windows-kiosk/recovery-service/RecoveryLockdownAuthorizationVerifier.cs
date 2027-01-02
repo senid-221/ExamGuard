@@ -14,7 +14,10 @@ public sealed record VerifiedRecoveryLockdownAuthorization(
     string PolicyId,
     string PolicySha256,
     DateTimeOffset IssuedAtUtc,
-    DateTimeOffset DeadlineUtc);
+    DateTimeOffset DeadlineUtc,
+    string? StudentSid = null,
+    string? ExamUrl = null,
+    string? ProfileSha256 = null);
 
 /// <summary>
 /// Verifies an API-signed, short-lived authorization for one exact lockdown policy
@@ -69,20 +72,28 @@ public sealed class RecoveryLockdownAuthorizationVerifier
         if (root.ValueKind != JsonValueKind.Object)
             throw new InvalidDataException("Lockdown authorization payload must be an object.");
 
-        var allowed = new HashSet<string>(StringComparer.Ordinal)
-        {
-            "v", "transactionId", "deviceId", "sessionId", "attemptId",
-            "baselineSha256", "policyId", "policySha256", "issuedAt", "deadline"
-        };
+        var version = RequiredInt(root, "v");
+        if (version is not (1 or 2))
+            throw new InvalidDataException("Lockdown authorization version is not supported.");
+
+        var allowed = version == 2
+            ? new HashSet<string>(StringComparer.Ordinal)
+            {
+                "v", "transactionId", "deviceId", "sessionId", "attemptId",
+                "baselineSha256", "policyId", "policySha256", "issuedAt", "deadline",
+                "studentSid", "examUrl", "profileSha256"
+            }
+            : new HashSet<string>(StringComparer.Ordinal)
+            {
+                "v", "transactionId", "deviceId", "sessionId", "attemptId",
+                "baselineSha256", "policyId", "policySha256", "issuedAt", "deadline"
+            };
         var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach (var property in root.EnumerateObject())
             if (!allowed.Contains(property.Name) || !seen.Add(property.Name))
                 throw new InvalidDataException("Lockdown authorization contains an unknown or duplicate claim.");
         if (!seen.SetEquals(allowed))
             throw new InvalidDataException("Lockdown authorization is missing required claims.");
-
-        if (RequiredInt(root, "v") != 1)
-            throw new InvalidDataException("Lockdown authorization version is not supported.");
 
         var transactionId = RequiredUuid(root, "transactionId");
         var deviceId = RequiredUuid(root, "deviceId");
@@ -93,6 +104,15 @@ public sealed class RecoveryLockdownAuthorizationVerifier
         var policySha = RequiredSha256(root, "policySha256");
         var issuedAt = FromUnixMilliseconds(RequiredLong(root, "issuedAt"));
         var deadline = FromUnixMilliseconds(RequiredLong(root, "deadline"));
+        string? studentSid = null;
+        string? examUrl = null;
+        string? profileSha256 = null;
+        if (version == 2)
+        {
+            studentSid = RequiredStudentSid(root);
+            examUrl = RequiredExamUrl(root);
+            profileSha256 = RequiredSha256(root, "profileSha256");
+        }
         if (string.IsNullOrWhiteSpace(expectedPolicyId) || expectedPolicyId.Length > 128 ||
             !IsLowercaseSha256(expectedPolicySha256))
             throw new InvalidDataException("Installed lockdown policy identity or digest is invalid.");
@@ -113,7 +133,28 @@ public sealed class RecoveryLockdownAuthorizationVerifier
 
         return new VerifiedRecoveryLockdownAuthorization(
             parts[0], transactionId, deviceId, sessionId, attemptId, baselineSha,
-            policyId, policySha, issuedAt, deadline);
+            policyId, policySha, issuedAt, deadline, studentSid, examUrl, profileSha256);
+    }
+
+    private static string RequiredStudentSid(JsonElement root)
+    {
+        var value = RequiredString(root, "studentSid", 64);
+        if (!System.Text.RegularExpressions.Regex.IsMatch(
+                value,
+                @"^S-1-5-21-(?:[0-9]{1,10}-){2}[0-9]{1,10}-[0-9]{1,10}$",
+                System.Text.RegularExpressions.RegexOptions.CultureInvariant))
+            throw new InvalidDataException("Lockdown authorization student SID is invalid.");
+        return value;
+    }
+
+    private static string RequiredExamUrl(JsonElement root)
+    {
+        var value = RequiredString(root, "examUrl", 2048);
+        if (!Uri.TryCreate(value, UriKind.Absolute, out var uri) ||
+            uri.Scheme != Uri.UriSchemeHttps ||
+            !string.IsNullOrEmpty(uri.UserInfo))
+            throw new InvalidDataException("Lockdown authorization exam URL is invalid.");
+        return value;
     }
 
     private static byte[] Decode(string value, int maxBytes, string field)

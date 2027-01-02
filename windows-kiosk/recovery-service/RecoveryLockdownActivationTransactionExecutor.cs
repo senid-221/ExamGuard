@@ -96,8 +96,10 @@ public sealed class RecoveryLockdownActivationTransactionExecutor
         try
         {
             var assessment = await ReassessAsync(request, intent, cancellationToken);
-            EnsureReady(assessment);
+            // Anchor the guard-issued profile to the signed authorization before
+            // any plan or capability gate so v1/unbound authorizations fail closed.
             await EnsurePreparedProfileBindingAsync(request, assessment, intent, _adapter, cancellationToken);
+            EnsureReady(assessment);
             var beforeState = await _adapter.CaptureAndPersistBeforeStateAsync(assessment.Evidence, intent, cancellationToken);
             EnsureMutationEvidence(beforeState, "Pre-activation baseline capture");
             await AppendAsync(intent, RecoveryLockdownActivationJournal.BaselineRevalidated, cancellationToken);
@@ -223,6 +225,16 @@ public sealed class RecoveryLockdownActivationTransactionExecutor
     {
         var binding = request.PreparedProfileBinding
             ?? throw new InvalidDataException("A guard-issued, SID-bound prepared profile is required before activation.");
+
+        var authorization = assessment.Evidence.Authorization;
+        if (authorization.StudentSid is null || authorization.ExamUrl is null || authorization.ProfileSha256 is null)
+            throw new InvalidDataException(
+                "Signed authorization does not bind the student SID, exam URL, and profile digest; activation refused.");
+        if (!string.Equals(authorization.StudentSid, binding.StudentSid, StringComparison.OrdinalIgnoreCase) ||
+            !string.Equals(authorization.ExamUrl, binding.ExamUrl, StringComparison.Ordinal) ||
+            !string.Equals(authorization.ProfileSha256, binding.ProfileSha256, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException(
+                "Prepared profile binding does not match the signed authorization.");
 
         if (binding.TransactionId != intent.TransactionId ||
             binding.DeviceId != intent.DeviceId ||

@@ -171,13 +171,25 @@ public sealed class RecoveryLockdownActivationTransactionExecutorTests
     public async Task PlanOnlyAssessmentCannotReachAnyPolicyAdapterMutation()
     {
         var now = DateTimeOffset.UtcNow;
-        var evidence = ReadyEvidence(now);
+        var artifact = CreateArtifact();
+        var baseEvidence = ReadyEvidence(now);
+        var evidence = baseEvidence with
+        {
+            Authorization = baseEvidence.Authorization with
+            {
+                StudentSid = PreparedSid,
+                ExamUrl = PreparedExamUrl.AbsoluteUri,
+                ProfileSha256 = artifact.ProfileSha256
+            }
+        };
         var envelope = "signed-envelope";
         var plan = RecoveryLockdownActivationPlan.Build(evidence, ReadyFacts(), now);
         Assert.Equal("PlanOnly", plan.Status);
         Assert.False(plan.ExecutionEnabled);
         Assert.Empty(plan.BlockingReasons);
-        var intent = RecoveryLockdownActivationIntentStore.FromVerifiedEvidence(evidence, envelope, now);
+var intent = RecoveryLockdownActivationIntentStore.FromVerifiedEvidence(evidence, envelope, now);
+        var binding = RecoveryLockdownActivationPreparationGuard.Validate(
+            artifact, PreparedSid, PreparedExamUrl, intent, now);
         var intentStore = new FakeIntentStore { Value = intent };
         var journalStore = new FakeJournalStore
         {
@@ -192,7 +204,7 @@ public sealed class RecoveryLockdownActivationTransactionExecutorTests
         var assessor = new FixedAssessor(new RecoveryLockdownActivationAssessment(
             evidence,
             new WindowsKioskCapabilityReport(
-                ReadyFacts(), "Windows", "24H2", "26100", @"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+                ReadyFacts(), "Windows", "24H2", "26100", @"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
                 Array.Empty<string>()),
             new RecoveryLockdownActivationPreflightResult(true, Array.Empty<string>())));
         var adapter = new CountingAdapter();
@@ -202,11 +214,85 @@ public sealed class RecoveryLockdownActivationTransactionExecutorTests
         await Assert.ThrowsAsync<InvalidOperationException>(() => executor.ExecuteAsync(
             new RecoveryLockdownActivationExecutionRequest(
                 Array.Empty<byte>(), "policy", new string('c', 64), envelope,
-                intent.DeviceId, intent.SessionId, intent.TransactionId)));
+                intent.DeviceId, intent.SessionId, intent.TransactionId,
+                PreparedProfileBinding: binding)));
 
         Assert.Equal(1, assessor.Calls);
         Assert.Equal(0, adapter.MutationCalls);
         Assert.Equal(2, journalStore.ReadCalls); // initial journal validation + fail-closed exception handling
+    }
+
+    [Fact]
+    public async Task RefusesWhenSignedAuthorizationDoesNotBindThePreparedProfile()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var baseEvidence = ReadyEvidence(now);
+        var evidence = baseEvidence with
+        {
+            Authorization = baseEvidence.Authorization with
+            {
+                StudentSid = "S-1-5-21-999-999-999-999",
+                ExamUrl = "https://evil.example/exam",
+                ProfileSha256 = new string('d', 64)
+            }
+        };
+        var intent = RecoveryLockdownActivationIntentStore.FromVerifiedEvidence(evidence, "signed-envelope", now);
+        var artifact = CreateArtifact();
+        var binding = RecoveryLockdownActivationPreparationGuard.Validate(
+            artifact, PreparedSid, PreparedExamUrl, intent, now);
+        var assessor = new FixedAssessor(new RecoveryLockdownActivationAssessment(
+            evidence,
+            new WindowsKioskCapabilityReport(
+                ReadyFacts(), "Windows", "24H2", "26100",
+                @"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+                Array.Empty<string>()),
+            new RecoveryLockdownActivationPreflightResult(true, Array.Empty<string>())));
+        var intentStore = new FakeIntentStore { Value = intent };
+        var journalStore = new FakeJournalStore
+        {
+            Entries = new[]
+            {
+                RecoveryLockdownActivationJournal.Append(
+                    Array.Empty<RecoveryLockdownActivationJournalEntry>(),
+                    intent.TransactionId, intent.DeviceId, intent.SessionId, intent.AttemptId,
+                    RecoveryLockdownActivationJournal.IntentPersisted, intent.RecordedAtUtc)
+            }
+        };
+        var adapter = new CountingAdapter();
+        var executor = new RecoveryLockdownActivationTransactionExecutor(
+            assessor, intentStore, journalStore, adapter, new FixedTimeProvider(now));
+
+        await Assert.ThrowsAsync<InvalidDataException>(() => executor.ExecuteAsync(
+            new RecoveryLockdownActivationExecutionRequest(
+                Array.Empty<byte>(), "policy", new string('c', 64), "signed-envelope",
+                intent.DeviceId, intent.SessionId, intent.TransactionId,
+                PreparedProfileBinding: binding)));
+
+        Assert.Equal(0, adapter.MutationCalls);
+    }
+
+    private static readonly Uri PreparedExamUrl =
+        new("https://examguard.citymarketbusiness.online/student/exam/123");
+    private const string PreparedSid = "S-1-5-21-100-200-300-1001";
+
+    private static AssignedAccessProfileArtifact CreateArtifact()
+    {
+        var request = new AssignedAccessProfileRequest(
+            Guid.Parse("EDB3036B-780D-487D-A375-69369D8A8F78"),
+            @".\ExamGuardStudent",
+            PreparedSid,
+            @"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+            PreparedExamUrl,
+            22631,
+            0,
+            "Education",
+            159);
+        return new AssignedAccessProfileArtifactFactory(new FakeIdentityResolver()).Create(request);
+    }
+
+    private sealed class FakeIdentityResolver : ILocalWindowsAccountIdentityResolver
+    {
+        public string ResolveLocalAccountSid(string accountName) => PreparedSid;
     }
 
     private static RecoveryReadinessFacts ReadyFacts() => new(
