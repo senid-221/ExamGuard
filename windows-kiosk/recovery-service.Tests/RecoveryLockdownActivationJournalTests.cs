@@ -52,7 +52,7 @@ public sealed class RecoveryLockdownActivationJournalTests
         Add(RecoveryLockdownActivationJournal.RollbackCompleted);
 
         RecoveryLockdownActivationJournal.Validate(entries);
-        Assert.Equal(13, entries.Count);
+        Assert.Equal(14, entries.Count);
 
         void Add(string stage) => entries.Add(RecoveryLockdownActivationJournal.Append(
             entries, Transaction, Device, Session, Attempt, stage, Now.AddSeconds(entries.Count)));
