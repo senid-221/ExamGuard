@@ -86,23 +86,32 @@ export function TeacherLessonPlansPage({accessToken,plans,onSavePlans,onOpenBook
     finally{setBusy(false);}
   };
 
+  const hasUnsavedDraftChanges=()=>{
+    const savedCurrent=plans.find(item=>item.id===selectedId);
+    if(savedCurrent)return JSON.stringify(draft)!==JSON.stringify(savedCurrent);
+    const hasStepContent=(draft.steps??[]).some(step=>Boolean(step.activityDescription.trim()||step.teacherActivities.trim()||step.learnerActivities.trim()||step.genericCompetences.trim()));
+    return Boolean(
+      draft.title!=='New Lesson Plan'||draft.subject.trim()||draft.unit.trim()||draft.topic.trim()||
+      draft.objectives.some(value=>value.trim())||draft.materials.some(value=>value.trim())||
+      draft.introduction.trim()||draft.development.trim()||draft.conclusion.trim()||
+      draft.assessment.trim()||draft.homework.trim()||draft.inclusionNotes.trim()||
+      draft.keyUnitCompetence.trim()||draft.instructionalObjective.trim()||draft.references.trim()||
+      draft.senNote.trim()||draft.learningMaterials.trim()||hasStepContent
+    );
+  };
+  const confirmDiscardIfNeeded=async()=>{
+    if(!hasUnsavedDraftChanges())return true;
+    return confirm({title:'Discard unsaved lesson changes?',message:'The current lesson plan has changes that have not been saved. Save it before replacing this lesson, or discard those changes?',confirmLabel:'Discard changes',cancelLabel:'Keep editing',tone:'danger'});
+  };
   const newPlan=async()=>{
-    if(draft.title!=='New Lesson Plan' && (draft.topic.trim()||draft.introduction.trim())){
-      const ok=await confirm({title:'Create a new lesson plan?',message:'Unsaved changes to the current plan may be lost.',confirmLabel:'Create New'});
-      if(!ok)return;
-    }
+    if(!await confirmDiscardIfNeeded())return;
     const next=blankPlan();
     const profile=loadTeguraProfile();
     next.schoolName=profile.schoolName;next.teacherName=profile.fullName;next.schoolProvince=profile.schoolProvince;next.schoolDistrict=profile.schoolDistrict;next.classLevel=profile.defaultClass;next.term=profile.defaultTerm;
     setDraft(next);setSelectedId(next.id);setTab('plan');
   };
   const openPlan=async(plan:LessonPlan,skipDiscardCheck=false)=>{
-    const savedCurrent=plans.find(item=>item.id===selectedId);
-    const hasUnsavedChanges=!!savedCurrent&&JSON.stringify(draft)!==JSON.stringify(savedCurrent);
-    if(hasUnsavedChanges&&!skipDiscardCheck){
-      const ok=await confirm({title:'Discard unsaved lesson changes?',message:'The current lesson plan has changes that have not been saved. Save it before opening another plan, or discard those changes?',confirmLabel:'Discard changes',cancelLabel:'Keep editing',tone:'danger'});
-      if(!ok)return;
-    }
+    if(!skipDiscardCheck&&!await confirmDiscardIfNeeded())return;
     setDraft(plan);setSelectedId(plan.id);setTab('plan');
   };
   const duplicatePlan=async(plan:LessonPlan)=>{
@@ -160,12 +169,14 @@ export function TeacherLessonPlansPage({accessToken,plans,onSavePlans,onOpenBook
     try{
       const parsed=JSON.parse(await file.text()) as Partial<LessonPlan>;
       if(!parsed||typeof parsed!=='object'||typeof parsed.subject!=='string'||typeof parsed.classLevel!=='string'||!(typeof parsed.topic==='string'||typeof parsed.title==='string')) throw new Error('This file is not a valid Tegura lesson plan JSON.');
+      if(!await confirmDiscardIfNeeded())return;
       const next:LessonPlan={...blankPlan(),...parsed,id:makeId('plan'),updatedAt:new Date().toISOString(),status:'draft'};
       setDraft(next);setSelectedId(next.id);setTab('plan');notify('Lesson plan imported. Review it and save it to your ExamGuard account.');
     }catch(error){notify(error instanceof Error?error.message:'Could not import this lesson plan.','error');}
     finally{event.target.value='';}
   };
-  const loadSamplePlan=()=>{
+  const loadSamplePlan=async()=>{
+    if(!await confirmDiscardIfNeeded())return;
     const next:LessonPlan={...blankPlan(),title:'Factors Affecting Photosynthesis',topic:'Factors Affecting the Rate of Photosynthesis',subject:'Biology and Health Sciences',classLevel:'S2',unit:'Nutrition in Plants (Photosynthesis)',unitTitle:'Nutrition in Plants (Photosynthesis)',unitNo:'4',lessonNo:'2 of 6',durationMinutes:40,classSize:'42',objectives:['Identify light intensity, carbon dioxide concentration and temperature as limiting factors.','Explain how each factor affects the rate of photosynthesis.'],materials:['Potted green plant','Photosynthesis rate graphs','Scenario cards','Learner textbooks'],keyUnitCompetence:'Explain photosynthesis and factors affecting its rate.',steps:[
       {id:makeId('step'),phase:'Introduction',label:'Introduction',timingMinutes:5,activityDescription:'Activate prior knowledge using a real plant.',teacherActivities:'Display a green plant and ask learners why crops grow differently in sunny and shaded areas.',learnerActivities:'Observe the plant, recall photosynthesis and share prior ideas.',genericCompetences:'Communication; environment and sustainability.'},
       {id:makeId('step'),phase:'Development',label:'Discovery and consolidation',timingMinutes:27,activityDescription:'Investigate light, CO2 and temperature using data cards.',teacherActivities:'Organise mixed groups, distribute scenarios and guide learners as they interpret graphs.',learnerActivities:'Discuss scenarios, sketch trends and present findings.',genericCompetences:'Critical thinking; cooperation; problem solving.'},
