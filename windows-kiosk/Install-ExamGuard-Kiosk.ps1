@@ -39,8 +39,20 @@ Write-Host 'Managed Edge process only. Native Assigned Access and Keyboard Filte
 
 # Production endpoints are compiled into the installer. Only the one-time token
 # is supplied by the graphical setup UI through a process-scoped environment value.
-if ($ApiBaseUrl -notmatch '^https://[^\\s]+$') { throw 'The built-in ExamGuard API base URL is invalid.' }
-if ($WebOrigin -notmatch '^https://[^\\s]+$') { throw 'The built-in ExamGuard web URL is invalid.' }
+# Validate with System.Uri rather than a regex: the previous character class
+# accidentally rejected the letter "s", which appears in "citymarketbusiness".
+function Test-ExamGuardHttpsUrl {
+  param([Parameter(Mandatory=$true)][string]$Value)
+  $parsed = $null
+  if ([string]::IsNullOrWhiteSpace($Value)) { return $false }
+  if ($Value -match '\\s') { return $false }
+  if (-not [Uri]::TryCreate($Value, [UriKind]::Absolute, [ref]$parsed)) { return $false }
+  return ($parsed.Scheme -eq 'https' -and
+          -not [string]::IsNullOrWhiteSpace($parsed.Host) -and
+          [string]::IsNullOrEmpty($parsed.UserInfo))
+}
+if (-not (Test-ExamGuardHttpsUrl -Value $ApiBaseUrl)) { throw "The built-in ExamGuard API base URL is invalid: $ApiBaseUrl" }
+if (-not (Test-ExamGuardHttpsUrl -Value $WebOrigin)) { throw "The built-in ExamGuard web URL is invalid: $WebOrigin" }
 
 # Edge grants camera access without prompting only to this exact HTTPS origin.
 # URL paths are intentionally removed because browser permissions are origin-scoped.
