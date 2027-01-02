@@ -2,8 +2,9 @@ import { useMemo, useState } from 'react';
 import { BookOpen, Brain, CheckCircle2, ClipboardList, Copy, GitBranch, Layers, Plus, RefreshCw, TicketCheck, Users } from 'lucide-react';
 import type { LessonPlan, LessonPlanMaterials } from '../../../teacher/types';
 
-type Tool = 'overview' | 'flashcards' | 'quiz' | 'concept' | 'groups' | 'board' | 'exit';
-const tools: Array<{id:Tool; title:string; description:string; icon: typeof BookOpen}> = [
+type MaterialTool = 'flashcards' | 'quiz' | 'concept' | 'groups' | 'board' | 'exit';
+type Tool = MaterialTool | 'overview';
+const tools: Array<{id:MaterialTool; title:string; description:string; icon: typeof BookOpen}> = [
   {id:'quiz',title:'Quick Quiz',description:'Formative multiple-choice questions',icon:Brain},
   {id:'flashcards',title:'Flashcards',description:'Key terms and definitions',icon:Layers},
   {id:'concept',title:'Concept Map',description:'Sequence the main ideas',icon:GitBranch},
@@ -30,7 +31,7 @@ function buildMaterials(plan: LessonPlan): LessonPlanMaterials {
 
 export function MaterialsView({plan,onSave,onNotify}:{plan:LessonPlan;onSave:(next:LessonPlanMaterials)=>void;onNotify:(message:string,tone?:'success'|'error')=>void}) {
   const [tool,setTool]=useState<Tool>('overview');
-  const [materials,setMaterials]=useState<LessonPlanMaterials|null>(plan.materials ?? null);
+  const [materials,setMaterials]=useState<LessonPlanMaterials|null>(plan.interactiveMaterials ?? null);
   const [activeCard,setActiveCard]=useState(0);
   const [flipped,setFlipped]=useState(false);
   const [answers,setAnswers]=useState<Record<string,number>>({});
