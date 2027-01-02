@@ -92,6 +92,7 @@ export function TeacherLessonPlansPage({accessToken,plans,onSavePlans,onOpenBook
       if(!ok)return;
     }
     const next=blankPlan();
+    const profile=loadTeguraProfile();
     next.schoolName=profile.schoolName;next.teacherName=profile.fullName;next.schoolProvince=profile.schoolProvince;next.schoolDistrict=profile.schoolDistrict;next.classLevel=profile.defaultClass;next.term=profile.defaultTerm;
     setDraft(next);setSelectedId(next.id);setTab('plan');
   };
