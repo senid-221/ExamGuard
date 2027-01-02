@@ -144,5 +144,11 @@ if (args.Length > 0 && args[0] == "activate")
     return await RecoveryLockdownActivationCommandLine.RunAsync(args, host.Services, Console.Out);
 }
 
+if (args.Length > 0 && args[0] == "resume")
+{
+    using var host = builder.Build();
+    return await RecoveryLockdownActivationResumeCommandLine.RunAsync(args, host.Services, Console.Out);
+}
+
 await builder.Build().RunAsync();
 return 0;
