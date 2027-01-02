@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { MaterialsView } from './lesson-plans/MaterialsView';
 import {
   CheckCircle2,
   LoaderCircle,
@@ -51,6 +52,7 @@ export function TeacherLessonPlansPage({
   const [selectedId, setSelectedId] = useState<string>(plans[0]?.id ?? '');
   const [draft, setDraft] = useState<LessonPlan>(() => plans[0] ?? createBlankPlan());
   const [view, setView] = useState<'edit' | 'print'>('edit');
+  const [workspaceTab, setWorkspaceTab] = useState<'plan' | 'materials'>('plan');
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
   const [planSearch, setPlanSearch] = useState('');
@@ -357,6 +359,10 @@ export function TeacherLessonPlansPage({
       <div className="tg-stack">
         <div className="tg-row-between tg-no-print">
           <div className="tg-tabs">
+            <button type="button" className={workspaceTab === "plan" ? "tg-tab active" : "tg-tab"} onClick={() => setWorkspaceTab("plan")}>Lesson Plan</button>
+            <button type="button" className={workspaceTab === "materials" ? "tg-tab active" : "tg-tab"} onClick={() => setWorkspaceTab("materials")}>Teaching Materials</button>
+          </div>
+          <div className="tg-tabs">
             <button type="button" className={view === 'edit' ? 'tg-tab active' : 'tg-tab'} onClick={() => setView('edit')}>Edit</button>
             <button type="button" className={view === 'print' ? 'tg-tab active' : 'tg-tab'} onClick={() => setView('print')}>Print View</button>
           </div>
@@ -369,6 +375,9 @@ export function TeacherLessonPlansPage({
           </div>
         )}
 
+        {workspaceTab === "materials" ? (
+          <MaterialsView plan={draft} onSave={(materials) => setDraft(current => ({ ...current, interactiveMaterials: materials, updatedAt: new Date().toISOString() }))} onNotify={(message, tone) => notify(message, tone === "error" ? "error" : "success")} />
+        ) : <>
         <section className="tg-card tg-stack tg-no-print" aria-label="Lesson plan preparation and AI generation">
           <div className="tg-row-between">
             <strong>Lesson Plan Assistant</strong>
@@ -533,6 +542,7 @@ export function TeacherLessonPlansPage({
             <CheckCircle2 size={15} /> Mark Ready
           </button>
         </div>
+        </>}
       </div>
     </div>
   );
