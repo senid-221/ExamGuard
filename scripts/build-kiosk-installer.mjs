@@ -25,7 +25,19 @@ if (!installer.includes(placeholder)) {
 }
 const embedded = Buffer.from(agent, 'utf8').toString('base64');
 const standaloneInstaller = installer.replaceAll(placeholder, embedded);
+if (standaloneInstaller.includes(placeholder)) {
+  throw new Error('Embedded kiosk agent payload was not fully substituted.');
+}
+const embeddedMatch = standaloneInstaller.match(/\$embeddedAgentBase64='([^']+)'/);
+if (!embeddedMatch || Buffer.from(embeddedMatch[1], 'base64').toString('utf8') !== agent) {
+  throw new Error('Embedded kiosk agent payload failed round-trip verification.');
+}
 await writeFile(path.join(outputDir, 'Install-ExamGuard-Kiosk.ps1'), standaloneInstaller, 'utf8');
+
+// Include the original agent as a sidecar as well as embedding it. This makes
+// installation resilient to execution contexts where the generated embedded
+// payload is stripped or the installer script is copied independently.
+await copyFile(agentPath, path.join(outputDir, 'ExamGuard-Kiosk-Agent.ps1'));
 
 await Promise.all([
   copyFile(path.join(sourceDir, 'ExamGuard-Kiosk-Preflight.ps1'), path.join(outputDir, 'ExamGuard-Kiosk-Preflight.ps1')),
