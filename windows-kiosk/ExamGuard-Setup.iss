@@ -15,8 +15,8 @@ DisableProgramGroupPage=yes
 DisableReadyMemo=yes
 PrivilegesRequired=admin
 OutputDir={#InstallerDir}
-OutputBaseFilename=ExamGuard_Setup_v{#MyAppVersion}
-SetupIconFile=..\dist\installer\ExamGuard.ico
+OutputBaseFilename=ExamGuard_Setup
+; Keep the installer build independent of an optional, ungenerated .ico asset.
 WizardStyle=modern
 WizardSizePercent=110
 Compression=lzma2

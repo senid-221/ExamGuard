@@ -140,7 +140,7 @@ public sealed class RecoveryLockdownActivationTransactionExecutorTests
     }
 
     [Fact]
-    public async Task ResumesInterruptedTransactionAtBaselineRevalidated()
+    public async Task RefusesToResumeInterruptedTransactionWhileExecutionRemainsPlanOnly()
     {
         var now = new DateTimeOffset(2026, 12, 31, 10, 0, 0, TimeSpan.Zero);
         
@@ -208,24 +208,18 @@ public sealed class RecoveryLockdownActivationTransactionExecutorTests
             examUrl, profileSha256, baselineSha256,
             profileXml); // ProfileXml (12th param), not ProfileSha256
 
-        // The executor should resume from BaselineRevalidated and proceed to AssignedAccessApplyStarted
-        // which will throw because CountingAdapter.Mutated() throws. Verify assessor was called.
-        try
-        {
-            await executor.ExecuteAsync(new RecoveryLockdownActivationExecutionRequest(
+        // BaselineRevalidated is resumable only after the activation execution gate is enabled.
+        // Until then, reassessment must fail closed before any policy adapter mutation.
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            executor.ExecuteAsync(new RecoveryLockdownActivationExecutionRequest(
                 Array.Empty<byte>(), "policy", new string('b', 64), envelope,
                 intent.DeviceId, intent.SessionId, intent.TransactionId,
-                PreparedProfileBinding: binding));
-            Assert.Fail("Expected InvalidOperationException");
-        }
-        catch (InvalidDataException ex)
-        {
-            throw new Xunit.Sdk.XunitException($"Got InvalidDataException: {ex.Message}", ex);
-        }
+                PreparedProfileBinding: binding)));
 
+        Assert.Contains("execution is not explicitly enabled", exception.Message);
         Assert.Equal(1, assessor.Calls);
-        Assert.True(adapter.MutationCalls > 0);
-        Assert.Equal(1, journalStore.ReadCalls);
+        Assert.Equal(0, adapter.MutationCalls);
+        Assert.Equal(2, journalStore.ReadCalls); // initial validation + fail-closed exception handling
     }
 
     [Fact]
