@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { BookOpen, CalendarDays, CheckCircle2, ClipboardList, Copy, Download, FileText, Plus, Printer, Save, Sparkles, Trash2 } from 'lucide-react';
+import { BookOpen, CheckCircle2, ClipboardList, Download, FileText, Plus, Printer, Save, Sparkles, Trash2 } from 'lucide-react';
 import type { LessonPlan, LessonPlanMaterials } from '../../teacher/types';
 import { makeId } from '../../teacher/utils';
 import { studioPostJson } from '../../teacher/studioFetch';
@@ -59,7 +59,7 @@ export function TeacherLessonPlansPage({accessToken,plans,onSavePlans}:{accessTo
   const totalMinutes=(draft.steps??[]).reduce((sum,step)=>sum+(Number(step.timingMinutes)||0),0);
 
   const savePlan=async(status?:'draft'|'ready')=>{
-    if(!draft.subject.trim()||!draft.classLevel.trim()||!(draft.topic||draft.title).trim()){
+    if(!draft.subject.trim()||!draft.classLevel.trim()||!draft.topic.trim()){
       notify('Fill in Subject, Class and Lesson Title before saving.','warning');return;
     }
     if(status==='ready'){
@@ -102,7 +102,7 @@ export function TeacherLessonPlansPage({accessToken,plans,onSavePlans}:{accessTo
   };
 
   const generateWithAi=async()=>{
-    if(!draft.subject.trim()||!draft.classLevel.trim()||!(draft.topic||draft.title).trim()){notify('Enter Subject, Class and Lesson Title before using AI.','warning');return;}
+    if(!draft.subject.trim()||!draft.classLevel.trim()||!(draft.topic||draft.title).trim()){notify('Enter Subject, Class and Lesson Topic before using AI.','warning');return;}
     setBusy(true);
     try{
       const result=await studioPostJson<{plan:Record<string,unknown>}>('/api/teacher-studio/generate-lesson-plan',accessToken,{
@@ -179,6 +179,10 @@ export function TeacherLessonPlansPage({accessToken,plans,onSavePlans}:{accessTo
             {input('Unit title','unitTitle','Curriculum unit')}
             {input('Lesson plan title','title','Name this lesson plan')}{input('Lesson topic','topic','What will learners study?')}
             <label className="tg-field"><span className="tg-label">Duration (minutes)</span><input className="tg-input" type="number" min="20" max="240" value={draft.durationMinutes} onChange={e=>update('durationMinutes',Math.max(20,Math.min(240,Number(e.target.value)||20)))}/></label>
+          </div>
+          <div className="tg-grid-2">
+            <label className="tg-field"><span className="tg-label">Learning objectives (one per line)</span><textarea className="tg-textarea" value={draft.objectives.join('\n')} onChange={e=>update('objectives',e.target.value.split('\n'))}/></label>
+            <label className="tg-field"><span className="tg-label">Teaching / learning materials (one per line)</span><textarea className="tg-textarea" value={draft.materials.join('\n')} onChange={e=>update('materials',e.target.value.split('\n'))}/></label>
           </div>
           <div className="tg-grid-2">
             {area('Key unit competence','keyUnitCompetence')}
