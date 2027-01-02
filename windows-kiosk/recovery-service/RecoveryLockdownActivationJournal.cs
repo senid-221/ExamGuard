@@ -13,7 +13,8 @@ public sealed record RecoveryLockdownActivationJournalEntry(
     string Stage,
     string RecordedAtUtc,
     string PreviousEntrySha256,
-    string EntrySha256);
+    string EntrySha256,
+    string? EvidenceSha256 = null);
 
 /// <summary>
 /// Validates the append-only activation event sequence. This is deliberately a
@@ -33,6 +34,7 @@ public static class RecoveryLockdownActivationJournal
     public const string KeyboardFilterApplyStarted = "KeyboardFilterApplyStarted";
     public const string KeyboardFilterApplyCompleted = "KeyboardFilterApplyCompleted";
     public const string AppliedStateCaptured = "AppliedStateCaptured";
+    public const string AppliedStateDigestBound = "AppliedStateDigestBound";
     public const string ProviderConfigurationVerified = "ProviderConfigurationVerified";
     public const string EffectiveBehaviorVerified = "EffectiveBehaviorVerified";
     public const string ActivationCompleted = "ActivationCompleted";
@@ -47,7 +49,7 @@ public static class RecoveryLockdownActivationJournal
         IntentPersisted, BaselineRevalidated, FeatureEnableStarted, FeatureEnableCompleted,
         RebootRequired, RebootObserved, ProvidersRevalidated, AssignedAccessApplyStarted,
         AssignedAccessApplyCompleted, KeyboardFilterApplyStarted, KeyboardFilterApplyCompleted,
-        AppliedStateCaptured, ProviderConfigurationVerified, EffectiveBehaviorVerified,
+        AppliedStateCaptured, AppliedStateDigestBound, ProviderConfigurationVerified, EffectiveBehaviorVerified,
         ActivationCompleted, ActivationFailed, RollbackRequired, RollbackStarted,
         RollbackCompleted, RollbackFailed
     };
@@ -55,7 +57,7 @@ public static class RecoveryLockdownActivationJournal
     public static RecoveryLockdownActivationJournalEntry Append(
         IReadOnlyList<RecoveryLockdownActivationJournalEntry> existing,
         string transactionId, string deviceId, string sessionId, string attemptId,
-        string stage, DateTimeOffset recordedAtUtc)
+        string stage, DateTimeOffset recordedAtUtc, string? evidenceSha256 = null)
     {
         ArgumentNullException.ThrowIfNull(existing);
         Validate(existing);
@@ -63,6 +65,8 @@ public static class RecoveryLockdownActivationJournal
         if (!KnownStages.Contains(stage)) throw new InvalidDataException("Unknown activation journal stage.");
         if (recordedAtUtc.Offset != TimeSpan.Zero)
             throw new InvalidDataException("Activation journal timestamps must be UTC.");
+        if (stage == AppliedStateDigestBound ? !IsSha256(evidenceSha256) : evidenceSha256 is not null)
+            throw new InvalidDataException("Only AppliedStateDigestBound may carry a valid evidence digest.");
 
         if (existing.Count == 0)
         {
@@ -81,9 +85,9 @@ public static class RecoveryLockdownActivationJournal
         var previousHash = existing.Count == 0 ? new string('0', 64) : existing[^1].EntrySha256;
         var sequence = existing.Count + 1L;
         var timestamp = recordedAtUtc.ToString("O", CultureInfo.InvariantCulture);
-        var hash = ComputeHash(sequence, transactionId, deviceId, sessionId, attemptId, stage, timestamp, previousHash);
+        var hash = ComputeHash(sequence, transactionId, deviceId, sessionId, attemptId, stage, timestamp, previousHash, evidenceSha256);
         return new RecoveryLockdownActivationJournalEntry(sequence, transactionId, deviceId,
-            sessionId, attemptId, stage, timestamp, previousHash, hash);
+            sessionId, attemptId, stage, timestamp, previousHash, hash, evidenceSha256);
     }
 
     public static void Validate(IReadOnlyList<RecoveryLockdownActivationJournalEntry> entries)
@@ -102,7 +106,8 @@ public static class RecoveryLockdownActivationJournal
                     DateTimeStyles.RoundtripKind, out var timestamp) || timestamp.Offset != TimeSpan.Zero ||
                 timestamp < previousTime ||
                 !string.Equals(entry.PreviousEntrySha256, previousHash, StringComparison.Ordinal) ||
-                !IsSha256(entry.EntrySha256))
+                !IsSha256(entry.EntrySha256) ||
+                (entry.Stage == AppliedStateDigestBound ? !IsSha256(entry.EvidenceSha256) : entry.EvidenceSha256 is not null))
                 throw new InvalidDataException("Activation journal sequence, timestamp, or hash-chain metadata is invalid.");
 
             if (index == 0)
@@ -120,7 +125,7 @@ public static class RecoveryLockdownActivationJournal
             }
 
             var expected = ComputeHash(entry.Sequence, entry.TransactionId, entry.DeviceId,
-                entry.SessionId, entry.AttemptId, entry.Stage, entry.RecordedAtUtc, entry.PreviousEntrySha256);
+                entry.SessionId, entry.AttemptId, entry.Stage, entry.RecordedAtUtc, entry.PreviousEntrySha256, entry.EvidenceSha256);
             if (!CryptographicOperations.FixedTimeEquals(Convert.FromHexString(expected),
                     Convert.FromHexString(entry.EntrySha256)))
                 throw new InvalidDataException("Activation journal hash-chain integrity check failed.");
@@ -144,7 +149,8 @@ public static class RecoveryLockdownActivationJournal
         (AssignedAccessApplyCompleted, KeyboardFilterApplyStarted or AppliedStateCaptured or ActivationFailed or RollbackRequired) => true,
         (KeyboardFilterApplyStarted, KeyboardFilterApplyCompleted or ActivationFailed or RollbackRequired) => true,
         (KeyboardFilterApplyCompleted, AppliedStateCaptured or ActivationFailed or RollbackRequired) => true,
-        (AppliedStateCaptured, ProviderConfigurationVerified or ActivationFailed or RollbackRequired) => true,
+        (AppliedStateCaptured, AppliedStateDigestBound or ActivationFailed or RollbackRequired) => true,
+        (AppliedStateDigestBound, ProviderConfigurationVerified or ActivationFailed or RollbackRequired) => true,
         (ProviderConfigurationVerified, EffectiveBehaviorVerified or ActivationFailed or RollbackRequired) => true,
         (EffectiveBehaviorVerified, ActivationCompleted or ActivationFailed or RollbackRequired) => true,
         // A verified active session can still expire or be cancelled; record its
