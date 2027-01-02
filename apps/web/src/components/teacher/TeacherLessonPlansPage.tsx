@@ -54,6 +54,7 @@ export function TeacherLessonPlansPage({
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
   const [planSearch, setPlanSearch] = useState('');
+  const [aiLanguage, setAiLanguage] = useState<'English' | 'Kinyarwanda' | 'French' | 'Kiswahili'>('English');
   const { confirm, notify } = useTeacherFeedback();
 
   const filteredPlans = plans.filter((plan) => {
@@ -210,7 +211,7 @@ export function TeacherLessonPlansPage({
           topic: draft.topic || draft.title,
           durationMinutes: draft.durationMinutes,
           term: draft.term,
-          language: 'English'
+          language: aiLanguage
         },
         'Could not generate lesson plan.'
       );
@@ -295,6 +296,8 @@ export function TeacherLessonPlansPage({
             <div className="tg-grid-2">
               <div className="tg-field"><label>School Name</label><input className="tg-input" value={draft.schoolName ?? ''} onChange={e=>setDraft({...draft,schoolName:e.target.value})}/></div>
               <div className="tg-field"><label>Teacher's Name</label><input className="tg-input" value={draft.teacherName ?? ''} onChange={e=>setDraft({...draft,teacherName:e.target.value})}/></div>
+              <div className="tg-field"><label>Province</label><input className="tg-input" value={draft.schoolProvince ?? ''} onChange={e=>setDraft({...draft,schoolProvince:e.target.value})}/></div>
+              <div className="tg-field"><label>District</label><input className="tg-input" value={draft.schoolDistrict ?? ''} onChange={e=>setDraft({...draft,schoolDistrict:e.target.value})}/></div>
             </div>
             <div className="tg-grid-4">
               <div className="tg-field"><label>Term</label><select className="tg-select" value={draft.term} onChange={e=>setDraft({...draft,term:e.target.value})}><option>Term 1</option><option>Term 2</option><option>Term 3</option></select></div>
@@ -329,7 +332,10 @@ export function TeacherLessonPlansPage({
             <div className="tg-field"><label>Title of the lesson</label><input className="tg-input" value={draft.title} onChange={e=>setDraft({...draft,title:e.target.value,topic:e.target.value})}/></div>
             <div className="tg-field"><label>Instructional Objective</label><textarea className="tg-textarea" value={draft.instructionalObjective??(draft.objectives||[]).filter(Boolean).join('\n')} onChange={e=>setDraft({...draft,instructionalObjective:e.target.value,objectives:e.target.value.split('\n')})}/></div>
             <div className="tg-field"><label>Plan for this Class (location: in / outside)</label><input className="tg-input" value={draft.planLocation??'Indoor (Classroom)'} onChange={e=>setDraft({...draft,planLocation:e.target.value})}/></div>
-            <div className="tg-field"><label>Learning Materials (for all learners) & References</label><textarea className="tg-textarea" value={[...(draft.materials||[]),draft.references??''].filter(Boolean).join('\n')} onChange={e=>setDraft({...draft,materials:e.target.value.split('\n'),references:''})}/></div>
+            <div className="tg-grid-2">
+              <div className="tg-field"><label>Learning Materials (for all learners)</label><textarea className="tg-textarea" value={draft.learningMaterials ?? (draft.materials || []).join('\n')} onChange={e=>setDraft({...draft,learningMaterials:e.target.value,materials:e.target.value.split('\n')})}/></div>
+              <div className="tg-field"><label>References</label><textarea className="tg-textarea" value={draft.references ?? ''} onChange={e=>setDraft({...draft,references:e.target.value})}/></div>
+            </div>
             <div className="tg-row-between"><strong>Teaching and learning activities</strong><span className="tg-meta">Teacher · Learners · Competences</span></div>
             <div className="tg-card tg-stack">
               <div className="tg-row-between"><strong>Teaching and learning activities</strong><button type="button" className="tg-btn tg-btn-outline" onClick={()=>{
@@ -395,6 +401,12 @@ export function TeacherLessonPlansPage({
           </article>
         )}
         <div className="tg-form-actions-footer tg-no-print">
+          <label className="tg-meta" style={{display:'flex',alignItems:'center',gap:6}}>
+            AI language
+            <select className="tg-select" value={aiLanguage} onChange={e=>setAiLanguage(e.target.value as typeof aiLanguage)}>
+              <option>English</option><option>Kinyarwanda</option><option>French</option><option>Kiswahili</option>
+            </select>
+          </label>
           <button type="button" className="tg-btn tg-btn-outline" disabled={busy} onClick={() => void generateWithAI()}>
             {busy ? <LoaderCircle size={15} className="spin" /> : <Sparkles size={15} />}
             {busy ? 'Drafting…' : 'Draft with AI'}
