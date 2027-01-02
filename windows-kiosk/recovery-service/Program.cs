@@ -96,6 +96,10 @@ builder.Services.AddSingleton<RecoveryLockdownActivationExecutionCoordinator>(se
         services.GetRequiredService<RecoveryLockdownIntentPersistenceCoordinator>(),
         services.GetRequiredService<RecoveryLockdownActivationTransactionExecutor>(),
         services.GetRequiredService<TimeProvider>()));
+builder.Services.AddSingleton<IRecoveryLockdownActivationExecution>(
+    services => services.GetRequiredService<RecoveryLockdownActivationExecutionCoordinator>());
+builder.Services.AddSingleton<RecoveryLockdownActivationRunner>();
+builder.Services.AddSingleton<RecoveryLockdownActivationResumeCoordinator>();
 builder.Services.AddSingleton<IManagedEdgeReleaseGate, VerifiedManagedEdgeReleaseGate>();
 builder.Services.AddSingleton<ManagedEdgeProcessBindingAcceptanceService>(services =>
 {
@@ -134,4 +138,11 @@ builder.Services.AddHostedService<RecoveryReleaseCommandPipeServer>();
 builder.Services.AddHostedService<RecoverySessionLeasePipeServer>();
 builder.Services.AddHostedService<ManagedEdgeProcessBindingPipeServer>();
 
+if (args.Length > 0 && args[0] == "activate")
+{
+    using var host = builder.Build();
+    return await RecoveryLockdownActivationCommandLine.RunAsync(args, host.Services, Console.Out);
+}
+
 await builder.Build().RunAsync();
+return 0;

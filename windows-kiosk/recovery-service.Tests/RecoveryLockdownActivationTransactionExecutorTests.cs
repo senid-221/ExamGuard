@@ -453,6 +453,10 @@ var intent = RecoveryLockdownActivationIntentStore.FromVerifiedEvidence(evidence
             RecoveryLockdownPreparedProfileBinding binding,
             CancellationToken cancellationToken) =>
             Task.FromResult(PreparedProfileVerified);
+
+        public Task<bool> VerifyRollbackPreconditionAsync(
+            RecoveryLockdownActivationIntent intent, CancellationToken cancellationToken) =>
+            Task.FromResult(true);
         public Task<bool> VerifyEffectiveBehaviorAsync(
             VerifiedLockdownActivationEvidence evidence, RecoveryLockdownActivationIntent intent, CancellationToken cancellationToken) =>
             Task.FromResult(false);

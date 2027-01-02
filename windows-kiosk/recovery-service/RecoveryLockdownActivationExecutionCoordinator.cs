@@ -5,6 +5,20 @@ public sealed record RecoveryLockdownActivationExecutionResult(
     bool IntentPersisted,
     string? Error);
 
+public interface IRecoveryLockdownActivationExecution
+{
+    Task<RecoveryLockdownActivationExecutionResult> ExecuteAsync(
+        ReadOnlyMemory<byte> manifestBytes,
+        string locallyPinnedPolicyId,
+        string locallyPinnedPolicySha256,
+        string signedAuthorizationEnvelope,
+        string expectedDeviceId,
+        string expectedSessionId,
+        bool? windows10SecurityUpdatesConfirmed = null,
+        CancellationToken cancellationToken = default,
+        RecoveryLockdownPreparedProfileBinding? preparedProfileBinding = null);
+}
+
 /// <summary>
 /// Sequences activation: re-assess, persist the immutable intent and its first
 /// hash-chained journal event, then hand off to the transactional executor.
@@ -15,7 +29,7 @@ public sealed record RecoveryLockdownActivationExecutionResult(
 /// disposable-VM acceptance passes, the plan returns PlanOnly with execution
 /// disabled, so every invocation fails closed without touching Windows policy.
 /// </summary>
-public sealed class RecoveryLockdownActivationExecutionCoordinator
+public sealed class RecoveryLockdownActivationExecutionCoordinator : IRecoveryLockdownActivationExecution
 {
     private readonly IRecoveryLockdownActivationAssessor _assessor;
     private readonly RecoveryLockdownIntentPersistenceCoordinator _persistence;
@@ -42,7 +56,8 @@ public sealed class RecoveryLockdownActivationExecutionCoordinator
         string expectedDeviceId,
         string expectedSessionId,
         bool? windows10SecurityUpdatesConfirmed = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        RecoveryLockdownPreparedProfileBinding? preparedProfileBinding = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -79,7 +94,8 @@ public sealed class RecoveryLockdownActivationExecutionCoordinator
                     expectedDeviceId,
                     expectedSessionId,
                     intent.TransactionId,
-                    windows10SecurityUpdatesConfirmed),
+                    windows10SecurityUpdatesConfirmed,
+                    preparedProfileBinding),
                 cancellationToken);
 
             return new RecoveryLockdownActivationExecutionResult(disposition, true, null);

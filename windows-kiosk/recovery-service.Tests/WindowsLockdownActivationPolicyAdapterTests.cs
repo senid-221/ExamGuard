@@ -256,6 +256,28 @@ public sealed class WindowsLockdownActivationPolicyAdapterTests
         }
     }
 
+    [Fact]
+    public async Task RollbackRefusesWhenLiveStateIsNotTransactionOwned()
+    {
+        var runner = new FakeCommandRunner();
+        var root = Path.Combine(Path.GetTempPath(), "eg-adapter-test-" + Guid.NewGuid().ToString("N"));
+        var adapter = CreateAdapter(runner, Payload(), root: root);
+        var evidence = ReadyEvidence(DateTimeOffset.UtcNow);
+        var intent = Intent(DateTimeOffset.UtcNow);
+
+        try
+        {
+            await adapter.CaptureAndPersistBeforeStateAsync(evidence, intent, default);
+            runner.TamperLiveState();
+
+            Assert.False(await adapter.RollbackOwnedChangesAsync(intent, default));
+        }
+        finally
+        {
+            TryDelete(root);
+        }
+    }
+
     private static readonly Uri ExamUrl = new("https://examguard.citymarketbusiness.online/student/exam/123");
     private const string StudentSid = "S-1-5-21-100-200-300-1001";
 
@@ -341,6 +363,12 @@ public sealed class WindowsLockdownActivationPolicyAdapterTests
             }
 
             return Task.FromResult(new CommandResult(0, FullState(), ""));
+        }
+
+        public void TamperLiveState()
+        {
+            _assignedXml = "<AssignedAccessConfiguration><Profiles><Profile Id=\"33333333-3333-4333-8333-333333333333\"/></Profiles></AssignedAccessConfiguration>";
+            _rules["Predefined:14"] = false;
         }
 
         private string FullState()

@@ -177,12 +177,83 @@ public sealed class RecoveryLockdownActivationExecutionCoordinatorTests
             RecoveryLockdownPreparedProfileBinding binding,
             CancellationToken cancellationToken) => Task.FromResult(true);
 
+        public Task<bool> VerifyRollbackPreconditionAsync(
+            RecoveryLockdownActivationIntent intent, CancellationToken cancellationToken) => Task.FromResult(true);
+
         public Task<bool> VerifyEffectiveBehaviorAsync(
             VerifiedLockdownActivationEvidence evidence, RecoveryLockdownActivationIntent intent,
             CancellationToken cancellationToken) => Task.FromResult(false);
 
         public Task<bool> RollbackOwnedChangesAsync(
             RecoveryLockdownActivationIntent intent, CancellationToken cancellationToken) => Task.FromResult(false);
+    }
+
+[Fact]
+    public async Task ReportsIntentPersistedAndMakesNoAdapterMutationWhenSignedAuthorizationDoesNotBindTheProfile()
+    {
+        var baseAssessment = ReadyAssessment();
+        var evidence = baseAssessment.Evidence with
+        {
+            Authorization = baseAssessment.Evidence.Authorization with
+            {
+                StudentSid = "S-1-5-21-999-999-999-999",
+                ExamUrl = "https://evil.example/exam",
+                ProfileSha256 = new string('d', 64)
+            }
+        };
+        var modifiedAssessment = new RecoveryLockdownActivationAssessment(
+            evidence, baseAssessment.Capabilities, baseAssessment.Decision);
+
+        var assessor = new FakeAssessor(modifiedAssessment);
+        var intentStore = new FakeIntentStore();
+        var journalStore = new FakeJournalStore();
+        var adapter = new CountingAdapter();
+        var clock = new TestTimeProvider(Now);
+        var persistence = new RecoveryLockdownIntentPersistenceCoordinator(
+            assessor, intentStore, journalStore, clock);
+        var executor = new RecoveryLockdownActivationTransactionExecutor(
+            assessor, intentStore, journalStore, adapter, clock);
+        var coordinator = new RecoveryLockdownActivationExecutionCoordinator(
+            assessor, persistence, executor, clock);
+
+        var artifact = CreateArtifact();
+        var intent = RecoveryLockdownActivationIntentStore.FromVerifiedEvidence(
+            evidence, "signed-envelope", Now);
+        var binding = RecoveryLockdownActivationPreparationGuard.Validate(
+            artifact, PreparedSid, PreparedExamUrl, intent, Now);
+
+        var result = await coordinator.ExecuteAsync(
+            Array.Empty<byte>(), "policy", new string('b', 64), "signed-envelope",
+            evidence.Authorization.DeviceId, evidence.Authorization.SessionId,
+            preparedProfileBinding: binding);
+
+        Assert.True(result.IntentPersisted);
+        Assert.Equal(RecoveryLockdownActivationJournalDisposition.Blocked, result.Disposition);
+        Assert.Equal(0, adapter.MutationCalls);
+    }
+
+    private static readonly Uri PreparedExamUrl =
+        new("https://examguard.citymarketbusiness.online/student/exam/123");
+    private const string PreparedSid = "S-1-5-21-100-200-300-1001";
+
+    private static AssignedAccessProfileArtifact CreateArtifact()
+    {
+        var request = new AssignedAccessProfileRequest(
+            Guid.Parse("EDB3036B-780D-487D-A375-69369D8A8F78"),
+            @".\ExamGuardStudent",
+            PreparedSid,
+            @"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+            PreparedExamUrl,
+            22631,
+            0,
+            "Education",
+            159);
+        return new AssignedAccessProfileArtifactFactory(new FakeIdentityResolver()).Create(request);
+    }
+
+    private sealed class FakeIdentityResolver : ILocalWindowsAccountIdentityResolver
+    {
+        public string ResolveLocalAccountSid(string accountName) => PreparedSid;
     }
 
     private sealed class TestTimeProvider(DateTimeOffset now) : TimeProvider

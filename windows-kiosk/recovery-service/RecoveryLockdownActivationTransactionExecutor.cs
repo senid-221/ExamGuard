@@ -32,6 +32,8 @@ public interface IRecoveryLockdownActivationPolicyAdapter
         CancellationToken cancellationToken);
     Task<bool> VerifyEffectiveBehaviorAsync(
         VerifiedLockdownActivationEvidence evidence, RecoveryLockdownActivationIntent intent, CancellationToken cancellationToken);
+    Task<bool> VerifyRollbackPreconditionAsync(
+        RecoveryLockdownActivationIntent intent, CancellationToken cancellationToken);
     Task<bool> RollbackOwnedChangesAsync(RecoveryLockdownActivationIntent intent, CancellationToken cancellationToken);
 }
 

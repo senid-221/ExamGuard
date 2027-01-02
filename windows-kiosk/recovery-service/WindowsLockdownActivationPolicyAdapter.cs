@@ -183,12 +183,67 @@ public sealed class WindowsLockdownActivationPolicyAdapter : IRecoveryLockdownAc
         return await _effectiveBehaviorVerifier.VerifyAsync(evidence, intent, cancellationToken);
     }
 
+public async Task<bool> VerifyRollbackPreconditionAsync(
+        RecoveryLockdownActivationIntent intent,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        _executionContext.EnsureLocalSystem();
+
+        var beforePath = BeforeStatePath(intent.TransactionId);
+        if (!File.Exists(beforePath))
+            return false;
+
+        LiveState before;
+        try { before = await ReadStateAsync(beforePath, cancellationToken); }
+        catch (IOException) { return false; }
+        catch (InvalidDataException) { return false; }
+
+        LiveState current;
+        try { current = await CaptureLiveStateAsync(cancellationToken); }
+        catch (InvalidOperationException) { return false; }
+        catch (IOException) { return false; }
+        catch (InvalidDataException) { return false; }
+
+        if (SameLiveState(before, current))
+            return true;
+
+        var appliedPath = AppliedStatePath(intent.TransactionId);
+        if (!File.Exists(appliedPath))
+            return false;
+
+        LiveState applied;
+        try { applied = await ReadStateAsync(appliedPath, cancellationToken); }
+        catch (IOException) { return false; }
+        catch (InvalidDataException) { return false; }
+
+        return SameLiveState(applied, current);
+    }
+
+    private async Task<LiveState> CaptureLiveStateAsync(CancellationToken cancellationToken)
+    {
+        var result = await RunScriptAsync(BuildCaptureScript(), cancellationToken);
+        EnsureSuccess(result, "Capture current state");
+        return ParseState(result.StandardOutput);
+    }
+
+    private static bool SameLiveState(LiveState left, LiveState right) =>
+        AssignedAccessEquivalent(left.AssignedAccessProfileXml, right.AssignedAccessProfileXml) &&
+        KeyboardFilterEquivalent(left.KeyboardFilterRules, right.KeyboardFilterRules);
+
     public async Task<bool> RollbackOwnedChangesAsync(
         RecoveryLockdownActivationIntent intent,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         _executionContext.EnsureLocalSystem();
+
+        // Never overwrite policy that this transaction cannot prove it owns. If the
+        // live state is neither the captured baseline nor the transaction's applied
+        // snapshot, stop and require administrator recovery.
+        if (!await VerifyRollbackPreconditionAsync(intent, cancellationToken))
+            return false;
+
         var beforePath = BeforeStatePath(intent.TransactionId);
         if (!File.Exists(beforePath))
             return false; // Nothing provably transaction-owned to restore.
