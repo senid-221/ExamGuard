@@ -341,6 +341,13 @@ public sealed class RecoveryLockdownAppliedStateSnapshotStore : IRecoveryLockdow
         new FileInfo(path).SetAccessControl(security);
     }
 
+    private static bool IsSha256(string? value)
+    {
+        if (value is null || value.Length != 64) return false;
+        try { return Convert.FromHexString(value).Length == 32; }
+        catch (FormatException) { return false; }
+    }
+
     private static void AddSystemAndAdmins(FileSystemSecurity security, InheritanceFlags inheritance)
     {
         security.AddAccessRule(new FileSystemAccessRule(
