@@ -92,9 +92,21 @@ $button.Add_Click({
     $button.Enabled=$false; $button.Text='Installing...'; $progress.Style='Marquee'; $note.Text='Installing ExamGuard Agent and staging Recovery Service...'; $form.Refresh(); [Windows.Forms.Application]::DoEvents()
     $env:EXAMGUARD_ENROLLMENT_TOKEN=$tokenBox.Text
     if (-not $existing) { $env:EXAMGUARD_KIOSK_PASSWORD=$passwordBox.Text; $env:EXAMGUARD_KIOSK_PASSWORD_CONFIRM=$confirmPasswordBox.Text }
-    $child=Start-Process -FilePath "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-WindowStyle','Hidden','-File',('"' + $installer + '"')) -WindowStyle Hidden -PassThru
+    # Capture hidden child-process output so installation failures are actionable.
+    # Enrollment token and account password stay in process-scoped environment variables.
+    $diagnosticRoot = Join-Path $env:ProgramData 'ExamGuard\Installer'
+    New-Item -ItemType Directory -Path $diagnosticRoot -Force | Out-Null
+    $stdoutLog = Join-Path $diagnosticRoot 'agent-install.stdout.log'
+    $stderrLog = Join-Path $diagnosticRoot 'agent-install.stderr.log'
+    Remove-Item -LiteralPath $stdoutLog,$stderrLog -Force -ErrorAction SilentlyContinue
+    $child=Start-Process -FilePath "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-WindowStyle','Hidden','-File',('"' + $installer + '"')) -WindowStyle Hidden -PassThru -RedirectStandardOutput $stdoutLog -RedirectStandardError $stderrLog
     while (-not $child.HasExited) { [Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 180; $child.Refresh() }
-    if ($child.ExitCode -ne 0) { throw "Agent installation failed with exit code $($child.ExitCode)." }
+    if ($child.ExitCode -ne 0) {
+      $stdoutTail = if (Test-Path -LiteralPath $stdoutLog) { (Get-Content -LiteralPath $stdoutLog -Tail 18 -ErrorAction SilentlyContinue) -join [Environment]::NewLine } else { 'No standard output was captured.' }
+      $stderrTail = if (Test-Path -LiteralPath $stderrLog) { (Get-Content -LiteralPath $stderrLog -Tail 18 -ErrorAction SilentlyContinue) -join [Environment]::NewLine } else { 'No standard error was captured.' }
+      $details = @($stderrTail,$stdoutTail | Where-Object { -not [string]::IsNullOrWhiteSpace($_) }) -join [Environment]::NewLine
+      throw "Agent installation failed with exit code $($child.ExitCode).`n$details`nFull diagnostics: $diagnosticRoot"
+    }
 
     # Agent creates device.json on the student's first interactive sign-in.
     # A SYSTEM task installs the read-only Recovery Service pilot when it appears.
