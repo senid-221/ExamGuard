@@ -318,12 +318,12 @@ export function TeacherLessonPlansPage({
         title: String(p.title || draft.title),
         objectives: Array.isArray(p.objectives) ? p.objectives.map(String) : draft.objectives,
         materials: Array.isArray(p.materials) ? p.materials.map(String) : draft.materials,
-        introduction: String(p.introduction || ''),
-        development: String(p.development || ''),
-        conclusion: String(p.conclusion || ''),
-        assessment: String(p.assessment || ''),
-        homework: String(p.homework || ''),
-        inclusionNotes: String(p.inclusionNotes || ''),
+        introduction: String(p.introduction ?? draft.introduction),
+        development: String(p.development ?? draft.development),
+        conclusion: String(p.conclusion ?? draft.conclusion),
+        assessment: String(p.assessment ?? draft.assessment),
+        homework: String(p.homework ?? draft.homework),
+        inclusionNotes: String(p.inclusionNotes ?? draft.inclusionNotes),
         steps: (() => {
           const current = draft.steps ?? [];
           const phaseText = { Introduction: String(p.introduction || ''), Development: String(p.development || ''), Conclusion: String(p.conclusion || '') };
