@@ -31,7 +31,10 @@ function buildMaterials(plan: LessonPlan): LessonPlanMaterials {
 
 export function MaterialsView({plan,onSave,onNotify}:{plan:LessonPlan;onSave:(next:LessonPlanMaterials)=>void;onNotify:(message:string,tone?:'success'|'error')=>void}) {
   const [tool,setTool]=useState<Tool>('overview');
-  const [materials,setMaterials]=useState<LessonPlanMaterials|null>(plan.interactiveMaterials ?? null);
+  const [materialsState,setMaterialsState]=useState<{planId:string;value:LessonPlanMaterials|null}>(()=>({planId:plan.id,value:plan.interactiveMaterials ?? null}));
+  // Keep each lesson's materials isolated when the teacher switches between saved plans.
+  const materials=materialsState.planId===plan.id?materialsState.value:(plan.interactiveMaterials ?? null);
+  const setMaterials=(next:LessonPlanMaterials|null)=>setMaterialsState({planId:plan.id,value:next});
   const [activeCard,setActiveCard]=useState(0);
   const [flipped,setFlipped]=useState(false);
   const [answers,setAnswers]=useState<Record<string,number>>({});
@@ -46,6 +49,16 @@ export function MaterialsView({plan,onSave,onNotify}:{plan:LessonPlan;onSave:(ne
   const [pdfFile,setPdfFile]=useState<File|null>(null);
   const [pdfUrl,setPdfUrl]=useState('');
   const current = materials;
+  useEffect(()=>{
+    setActiveCard(0);
+    setFlipped(false);
+    setAnswers({});
+    setRevealed({});
+    setClassSize(Math.max(1,Number(plan.classSize)||40));
+    setPdfFile(null);
+    setSeconds(600);
+    setTimerRunning(false);
+  },[plan.id]);
   useEffect(()=>{if(!pdfFile){setPdfUrl('');return;}const url=URL.createObjectURL(pdfFile);setPdfUrl(url);return()=>URL.revokeObjectURL(url);},[pdfFile]);
   useEffect(()=>{if(!timerRunning||seconds<=0){if(seconds<=0)setTimerRunning(false);return;}const timer=window.setInterval(()=>setSeconds(value=>Math.max(0,value-1)),1000);return()=>window.clearInterval(timer);},[timerRunning,seconds]);
   const score = useMemo(()=>current?.quiz.filter(q=>answers[q.id]===q.correctIndex).length ?? 0,[current,answers]);
