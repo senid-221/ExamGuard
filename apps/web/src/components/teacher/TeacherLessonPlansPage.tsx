@@ -234,9 +234,42 @@ export function TeacherLessonPlansPage({
   };
 
   const exportPlanWord = (plan: LessonPlan = draft) => {
-    const esc = (value: string) => value.replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch] || ch));
-    const stepHtml = (plan.steps ?? []).map(step => '<h3>' + esc(step.phase + ' · ' + step.label) + ' (' + step.timingMinutes + ' min)</h3><p><b>Teacher:</b> ' + esc(step.teacherActivities || step.activityDescription) + '</p><p><b>Learners:</b> ' + esc(step.learnerActivities) + '</p><p><b>Competences:</b> ' + esc(step.genericCompetences) + '</p>').join('');
-    const html = '<!doctype html><html><head><meta charset="utf-8"><title>Lesson Plan</title></head><body><h1>' + esc(plan.title) + '</h1><p>' + esc([plan.schoolName,plan.teacherName,plan.subject,plan.classLevel,plan.term,plan.date].filter(Boolean).join(' · ')) + '</p><h2>Objectives</h2><p>' + esc((plan.objectives || []).join('\n')) + '</p><h2>Learning materials</h2><p>' + esc((plan.materials || []).join('\n')) + '</p>' + stepHtml + '<h2>Assessment</h2><p>' + esc(plan.assessment) + '</p><h2>Homework</h2><p>' + esc(plan.homework) + '</p></body></html>';
+    const esc = (value: unknown) => String(value ?? '').replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch] || ch));
+    const cell = (label: string, value: unknown) => '<tr><th>' + esc(label) + '</th><td>' + (esc(value) || '—') + '</td></tr>';
+    const paragraph = (value: unknown) => esc(value).replace(/\r?\n/g, '<br/>') || '—';
+    const sen = (plan.senSummary ?? []).map(item => esc(item.category) + ': ' + esc(item.count)).join(' · ') || '—';
+    const steps = (plan.steps ?? []).map(step =>
+      '<tr><th>' + esc(step.phase + ' · ' + step.label) + '<br/>' + esc(step.timingMinutes) + ' min</th>' +
+      '<td>' + paragraph(step.teacherActivities || step.activityDescription) + '</td>' +
+      '<td>' + paragraph(step.learnerActivities) + '</td>' +
+      '<td>' + paragraph(step.genericCompetences) + '</td></tr>'
+    ).join('');
+    const fallbackSteps = [
+      ['Introduction', plan.introduction],
+      ['Development', plan.development],
+      ['Conclusion', plan.conclusion]
+    ].map(([label, value]) => '<tr><th>' + esc(label) + '</th><td>' + paragraph(value) + '</td><td>—</td><td>—</td></tr>').join('');
+    const html = '<!doctype html><html><head><meta charset="utf-8"><title>' + esc(plan.title) + '</title>' +
+      '<style>body{font-family:Arial,sans-serif;color:#172033;font-size:10pt}h1{text-align:center;color:#102B63}h2{background:#eaf4fb;color:#102B63;padding:6px;font-size:12pt}table{width:100%;border-collapse:collapse;margin:8px 0 14px}th,td{border:1px solid #64748b;padding:6px;vertical-align:top}th{background:#f1f5f9;text-align:left}.activity th:first-child{width:15%}.activity td{width:28%}.muted{color:#475569}</style></head><body>' +
+      '<h1>LESSON PLAN</h1>' +
+      '<table>' + cell('School Name', plan.schoolName) + cell("Teacher's Name", plan.teacherName) +
+      cell('Province / District', [plan.schoolProvince, plan.schoolDistrict].filter(Boolean).join(' / ')) +
+      cell('Term', plan.term) + cell('Date', plan.date) + cell('Subject', plan.subject) + cell('Class', plan.classLevel) +
+      cell('Unit No.', plan.unitNo) + cell('Lesson No.', plan.lessonNo) + cell('Duration', plan.durationMinutes + ' minutes') +
+      cell('Class size', plan.classSize) + cell('Special Educational Needs — learners', sen) +
+      cell('SEN accommodations', plan.senNote || plan.inclusionNotes) + cell('Unit title', plan.unitTitle || plan.unit) +
+      cell('Key Unit Competence', plan.keyUnitCompetence) + cell('Title of the lesson', plan.title) +
+      cell('Instructional Objective', plan.instructionalObjective || (plan.objectives || []).filter(Boolean).join('\n')) +
+      cell('Plan for this Class (location)', plan.planLocation || 'Indoor (Classroom)') +
+      cell('Learning Materials (for all learners)', plan.learningMaterials || (plan.materials || []).join('\n')) +
+      cell('References', plan.references) + '</table>' +
+      '<h2>Teaching and Learning Activities</h2><table class="activity"><tr><th>Timing / Step</th><th>Teacher\'s Activities</th><th>Learner\'s Activities</th><th>Generic Competences and Cross-cutting Issues</th></tr>' +
+      (steps || fallbackSteps) + '</table>' +
+      '<h2>Assessment / Evaluation</h2><table>' + cell('Questions', plan.assessment) + cell('Expected Answers', plan.assessmentExpectedAnswers) + '</table>' +
+      '<h2>Homework, Remedial & Extension Activities</h2><p>' + paragraph(plan.homeworkRemedialExtension || plan.homework) + '</p>' +
+      '<h2>Teacher Self-evaluation</h2><p>' + paragraph(plan.teacherSelfEvaluation) + '</p>' +
+      '<table><tr><td>Teacher\'s Name & Signature: ______________________________</td><td>Headteacher / DOS Stamp & Signature: ______________________________</td></tr></table>' +
+      '<p class="muted">Generated in ExamGuard · REB lesson preparation format</p></body></html>';
     const blob = new Blob([html], {type:'application/msword;charset=utf-8'});
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
