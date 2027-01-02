@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { BookOpen, CheckCircle2, ClipboardList, Download, FileText, Plus, Printer, Save, Sparkles, Trash2 } from 'lucide-react';
 import type { LessonPlan, LessonPlanMaterials } from '../../teacher/types';
 import { makeId } from '../../teacher/utils';
@@ -6,8 +6,9 @@ import { studioPostJson } from '../../teacher/studioFetch';
 import { MaterialsView } from './lesson-plans/MaterialsView';
 import { SavedPlansView } from './lesson-plans/SavedPlansView';
 import { useTeacherFeedback } from './TeacherFeedbackContext';
+import { loadTeguraProfile, loadTeguraSubjects, TeguraProfileSubjects, type TeguraCustomSubject } from './lesson-plans/TeguraProfileSubjects';
 
-type PageTab = 'plan' | 'materials' | 'saved';
+type PageTab = 'plan' | 'materials' | 'saved' | 'profile';
 type Step = NonNullable<LessonPlan['steps']>[number];
 
 function blankPlan(): LessonPlan {
@@ -43,8 +44,11 @@ function safeText(value: unknown) {
   return String(value ?? '').replace(/[&<>"']/g, ch => replacements[ch] || ch);
 }
 
-export function TeacherLessonPlansPage({accessToken,plans,onSavePlans}:{accessToken:string;plans:LessonPlan[];onSavePlans:(next:LessonPlan[])=>Promise<void>}) {
+export function TeacherLessonPlansPage({accessToken,plans,onSavePlans,onOpenBookLibrary}:{accessToken:string;plans:LessonPlan[];onSavePlans:(next:LessonPlan[])=>Promise<void>;onOpenBookLibrary:()=>void}) {
   const [selectedId,setSelectedId]=useState(plans[0]?.id ?? '');
+  const [customSubjects,setCustomSubjects]=useState<TeguraCustomSubject[]>(()=>loadTeguraSubjects());
+  const profile=loadTeguraProfile();
+  const handleSubjectsChange=useCallback((items:TeguraCustomSubject[])=>setCustomSubjects(items),[]);
   const [draft,setDraft]=useState<LessonPlan>(()=>plans[0] ?? blankPlan());
   const [tab,setTab]=useState<PageTab>('plan');
   const [busy,setBusy]=useState(false);
@@ -86,7 +90,9 @@ export function TeacherLessonPlansPage({accessToken,plans,onSavePlans}:{accessTo
       const ok=await confirm({title:'Create a new lesson plan?',message:'Unsaved changes to the current plan may be lost.',confirmLabel:'Create New'});
       if(!ok)return;
     }
-    const next=blankPlan();setDraft(next);setSelectedId(next.id);setTab('plan');
+    const next=blankPlan();
+    next.schoolName=profile.schoolName;next.teacherName=profile.fullName;next.schoolProvince=profile.schoolProvince;next.schoolDistrict=profile.schoolDistrict;next.classLevel=profile.defaultClass;next.term=profile.defaultTerm;
+    setDraft(next);setSelectedId(next.id);setTab('plan');
   };
   const openPlan=(plan:LessonPlan)=>{setDraft(plan);setSelectedId(plan.id);setTab('plan');};
   const duplicatePlan=async(plan:LessonPlan)=>{
@@ -159,6 +165,7 @@ export function TeacherLessonPlansPage({accessToken,plans,onSavePlans}:{accessTo
       <button type="button" className={'tg-tab '+(tab==='plan'?'active':'')} onClick={()=>setTab('plan')}><BookOpen size={14}/> Lesson Plan</button>
       <button type="button" className={'tg-tab '+(tab==='materials'?'active':'')} onClick={()=>setTab('materials')}><ClipboardList size={14}/> Teaching Materials</button>
       <button type="button" className={'tg-tab '+(tab==='saved'?'active':'')} onClick={()=>setTab('saved')}><FileText size={14}/> Saved Plans ({plans.length})</button>
+      <button type="button" className={'tg-tab '+(tab==='profile'?'active':'')} onClick={()=>setTab('profile')}><BookOpen size={14}/> Profile & Subjects ({customSubjects.length})</button>
     </div>
     {tab==='plan' && <div className="tg-grid-main">
       <main className="tg-stack">
@@ -237,6 +244,7 @@ export function TeacherLessonPlansPage({accessToken,plans,onSavePlans}:{accessTo
       </aside>
     </div>}
     {tab==='materials' && <MaterialsView plan={draft} onSave={setMaterial} onSavePlan={()=>savePlan('draft')} busy={busy} onNotify={notify}/>}
+    {tab==='profile' && <TeguraProfileSubjects onOpenBookLibrary={onOpenBookLibrary} onSubjectsChange={handleSubjectsChange}/>}
     {tab==='saved' && <SavedPlansView plans={plans} activePlanId={selectedId} busy={busy} onNew={newPlan} onOpen={openPlan} onDuplicate={duplicatePlan} onExportPdf={printPlan} onExportWord={exportWord} onDelete={deletePlan}/>}
   </div>;
 }
