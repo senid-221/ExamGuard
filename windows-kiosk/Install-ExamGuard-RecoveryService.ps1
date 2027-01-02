@@ -164,7 +164,7 @@ if (-not (Test-Path -LiteralPath $sourceExe -PathType Leaf)) {
 $publicKeyBytes = Get-PublicKeyBytes $PublicKeyPath
 
 Set-ProtectedDirectoryAcl $installPath
-Set-ProtectedDirectoryAcl $dataPath
+# Preserve the Agent-owned ACL on %ProgramData%\\ExamGuard\\Agent; protect only Recovery-owned subdirectories below.
 Set-ProtectedDirectoryAcl $keysPath
 Ensure-DeviceAcknowledgementKeyPair $deviceIdentityPath $deviceAckPrivateKeyPath $deviceAckPublicKeyPath $studentSid
 Set-ProtectedDirectoryAcl $recoveryPath
