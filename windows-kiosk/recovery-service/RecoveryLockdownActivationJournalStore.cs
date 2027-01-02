@@ -26,6 +26,11 @@ public sealed class RecoveryLockdownActivationJournalStore : IRecoveryLockdownAc
     private readonly string _root;
     private readonly string _mutexName;
     private readonly JsonSerializerOptions _json = new(JsonSerializerDefaults.Web);
+    private static readonly HashSet<string> JournalEntryProperties = new(StringComparer.Ordinal)
+    {
+        "sequence", "transactionId", "deviceId", "sessionId", "attemptId",
+        "stage", "recordedAtUtc", "previousEntrySha256", "entrySha256", "evidenceSha256"
+    };
 
     public RecoveryLockdownActivationJournalStore()
         : this(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
@@ -104,12 +109,42 @@ public sealed class RecoveryLockdownActivationJournalStore : IRecoveryLockdownAc
         if (info.Length is < 2 or > MaximumBytes)
             throw new InvalidDataException("Activation journal size is invalid.");
         var json = await File.ReadAllTextAsync(path, new UTF8Encoding(false, true), cancellationToken);
+        ValidateJournalJsonShape(json);
         var entries = JsonSerializer.Deserialize<RecoveryLockdownActivationJournalEntry[]>(json, _json)
             ?? throw new InvalidDataException("Activation journal is corrupt.");
         RecoveryLockdownActivationJournal.Validate(entries);
         if (entries.Length > 0 && entries[0].TransactionId != transactionId)
             throw new InvalidDataException("Activation journal transaction binding mismatch.");
         return entries;
+    }
+
+    private static void ValidateJournalJsonShape(string json)
+    {
+        using var document = JsonDocument.Parse(json, new JsonDocumentOptions
+        {
+            AllowTrailingCommas = false,
+            CommentHandling = JsonCommentHandling.Disallow,
+            MaxDepth = 16
+        });
+
+        if (document.RootElement.ValueKind != JsonValueKind.Array)
+            throw new InvalidDataException("Activation journal must be a JSON array.");
+
+        foreach (var entry in document.RootElement.EnumerateArray())
+        {
+            if (entry.ValueKind != JsonValueKind.Object)
+                throw new InvalidDataException("Activation journal entries must be JSON objects.");
+
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var property in entry.EnumerateObject())
+            {
+                if (!JournalEntryProperties.Contains(property.Name) || !seen.Add(property.Name))
+                    throw new InvalidDataException("Activation journal contains an unknown or duplicate property.");
+            }
+
+            if (!seen.SetEquals(JournalEntryProperties))
+                throw new InvalidDataException("Activation journal entry is missing a required property.");
+        }
     }
 
     private string JournalPath(string transactionId) =>
