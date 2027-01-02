@@ -30,7 +30,7 @@ function buildMaterials(plan: LessonPlan): LessonPlanMaterials {
   };
 }
 
-export function MaterialsView({plan,accessToken,onSave,onSavePlan,busy,onNotify}:{plan:LessonPlan;accessToken:string;onSave:(next:LessonPlanMaterials)=>void;onSavePlan:()=>void;busy:boolean;onNotify:(message:string,tone?:'success'|'error')=>void}) {
+export function MaterialsView({plan,accessToken,onOpenBookLibrary,onSave,onSavePlan,busy,onNotify}:{plan:LessonPlan;accessToken:string;onOpenBookLibrary:()=>void;onSave:(next:LessonPlanMaterials)=>void;onSavePlan:()=>void;busy:boolean;onNotify:(message:string,tone?:'success'|'error')=>void}) {
   const [tool,setTool]=useState<Tool>('overview');
   const [materialsState,setMaterialsState]=useState<{planId:string;value:LessonPlanMaterials|null}>(()=>({planId:plan.id,value:plan.interactiveMaterials ?? null}));
   // Keep each lesson's materials isolated when the teacher switches between saved plans.
@@ -47,8 +47,6 @@ export function MaterialsView({plan,accessToken,onSave,onSavePlan,busy,onNotify}
   const [newQuizQuestion,setNewQuizQuestion]=useState('');
   const [newFront,setNewFront]=useState('');
   const [newBack,setNewBack]=useState('');
-  const [pdfFile,setPdfFile]=useState<File|null>(null);
-  const [pdfUrl,setPdfUrl]=useState('');
   const current = materials;
   useEffect(()=>{
     setTool('overview');
@@ -61,7 +59,6 @@ export function MaterialsView({plan,accessToken,onSave,onSavePlan,busy,onNotify}
     setNewQuizQuestion('');
     setNewFront('');
     setNewBack('');
-    setPdfFile(null);
     setSeconds(600);
     setTimerRunning(false);
   },[plan.id]);
@@ -71,7 +68,6 @@ export function MaterialsView({plan,accessToken,onSave,onSavePlan,busy,onNotify}
     if(!current?.flashcards.length){setActiveCard(0);setFlipped(false);return;}
     setActiveCard(index=>Math.min(index,current.flashcards.length-1));
   },[current?.flashcards.length]);
-  useEffect(()=>{if(!pdfFile){setPdfUrl('');return;}const url=URL.createObjectURL(pdfFile);setPdfUrl(url);return()=>URL.revokeObjectURL(url);},[pdfFile]);
   useEffect(()=>{if(!timerRunning||seconds<=0){if(seconds<=0)setTimerRunning(false);return;}const timer=window.setInterval(()=>setSeconds(value=>Math.max(0,value-1)),1000);return()=>window.clearInterval(timer);},[timerRunning,seconds]);
   const score = useMemo(()=>current?.quiz.filter(q=>answers[q.id]===q.correctIndex).length ?? 0,[current,answers]);
   const generate = async () => {
@@ -121,15 +117,13 @@ export function MaterialsView({plan,accessToken,onSave,onSavePlan,busy,onNotify}
       {!current && <p className="tg-meta">Create a starter set from this lesson's objectives and topic. You can edit every item before using it in class. This uses the existing saved lesson plan and does not call a new API.</p>}
       <div className="tg-grid-3">
         {tools.map(item=>{const Icon=item.icon;const count=current?({quiz:current.quiz.length,flashcards:current.flashcards.length,concept:current.conceptNodes.length,groups:current.groupTasks.length,board:current.boardSummary.keyPoints.length,exit:current.exitTicket.length}[item.id]):0;return <button type="button" key={item.id} className="tg-card tg-stack" style={{textAlign:'left',borderColor:tool===item.id?'#079FD2':undefined}} onClick={()=>setTool(item.id)}><span className="tg-row"><Icon size={18}/><strong>{item.title}</strong></span><span className="tg-meta">{item.description}</span><span className="tg-meta">{current?count+' items':'Not created yet'}</span></button>})}
-        <button type="button" className="tg-card tg-stack" style={{textAlign:'left',borderColor:tool==='pdf'?'#079FD2':undefined}} onClick={()=>setTool('pdf')}><span className="tg-row"><FileText size={18}/><strong>PDF Book Preview</strong></span><span className="tg-meta">Open a lesson reference PDF in the workspace</span><span className="tg-meta">{pdfFile?pdfFile.name:'No PDF selected'}</span></button>
+        <button type="button" className="tg-card tg-stack" style={{textAlign:'left',borderColor:tool==='pdf'?'#079FD2':undefined}} onClick={()=>setTool('pdf')}><span className="tg-row"><FileText size={18}/><strong>PDF Book Preview</strong></span><span className="tg-meta">Open a lesson reference PDF in the workspace</span><span className="tg-meta">Open the ExamGuard Textbook Library</span></button>
       </div>
     </div>
     {tool==='pdf' && <div className="tg-card tg-stack">
       <div className="tg-row-between"><button type="button" className="tg-btn tg-btn-ghost" onClick={()=>setTool('overview')}>← All materials</button><strong>PDF Book Preview</strong></div>
-      <p className="tg-meta">Select a PDF up to 50 MB to preview it while preparing this lesson. This is a temporary browser preview; it does not upload or save the file. For persistent storage and AI grounding, use the existing ExamGuard AI Textbook Library.</p>
-      <label className="tg-field">Choose PDF reference<input className="tg-input" type="file" accept="application/pdf,.pdf" onChange={event=>{const file=event.target.files?.[0];if(!file)return;if(file.type!=='application/pdf'&&!file.name.toLowerCase().endsWith('.pdf')){onNotify('Please select a PDF file.','error');event.target.value='';return;}if(file.size>50*1024*1024){onNotify('The PDF must be 50 MB or smaller.','error');event.target.value='';return;}setPdfFile(file);event.currentTarget.value='';}}/></label>
-      {pdfFile && <div className="tg-row-between"><span className="tg-meta">{pdfFile.name} · {(pdfFile.size/1024/1024).toFixed(1)} MB</span><button type="button" className="tg-btn tg-btn-ghost" onClick={()=>setPdfFile(null)}><X size={14}/> Close PDF</button></div>}
-      {pdfUrl ? <iframe title={'PDF preview: '+pdfFile?.name} src={pdfUrl} style={{width:'100%',height:'min(72vh,760px)',minHeight:420,border:'1px solid #d7deea',borderRadius:10,background:'#fff'}} /> : <div className="tg-empty" style={{padding:32}}><FileText size={28}/><span className="tg-meta">Choose a PDF to preview it here.</span></div>}
+      <p className="tg-meta">Use the authenticated ExamGuard Textbook Library to browse and manage reference books. Books stored there remain available for your lesson planning and supported AI grounding workflows.</p>
+      <button type="button" className="tg-btn tg-btn-primary" onClick={onOpenBookLibrary}><BookOpen size={15}/> Open Textbook Library</button>
     </div>}
     {tool!=='overview' && tool!=='pdf' && <div className="tg-card tg-stack">
       <div className="tg-row-between"><button type="button" className="tg-btn tg-btn-ghost" onClick={()=>setTool('overview')}>← All materials</button><strong>{tools.find(x=>x.id===tool)?.title}</strong></div>
