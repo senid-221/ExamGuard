@@ -1,5 +1,9 @@
 import { useState } from 'react';
+// Saved-plan actions are delegated to the isolated Tegura-compatible workspace component.
+// All actions use the existing ExamGuard teacher workspace persistence contract.
+// No standalone Tegura identity, storage or backend services are introduced.
 import { MaterialsView } from './lesson-plans/MaterialsView';
+import { SavedPlansView } from './lesson-plans/SavedPlansView';
 import {
   CheckCircle2,
   LoaderCircle,
@@ -55,17 +59,11 @@ export function TeacherLessonPlansPage({
   const [workspaceTab, setWorkspaceTab] = useState<'plan' | 'materials'>('plan');
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
-  const [planSearch, setPlanSearch] = useState('');
   const [aiLanguage, setAiLanguage] = useState<'English' | 'Kinyarwanda' | 'French' | 'Kiswahili'>('English');
   const [aiFocus, setAiFocus] = useState('');
   const { confirm, notify } = useTeacherFeedback();
 
-  const filteredPlans = plans.filter((plan) => {
-    const query = planSearch.trim().toLocaleLowerCase();
-    if (!query) return true;
-    return [plan.title, plan.subject, plan.classLevel, plan.schoolName ?? '', plan.term]
-      .some((value) => value.toLocaleLowerCase().includes(query));
-  });
+
 
   const duplicatePlan = async (plan: LessonPlan) => {
     const copy: LessonPlan = {
@@ -155,21 +153,21 @@ export function TeacherLessonPlansPage({
     }
   };
 
-  const deletePlan = async () => {
+  const deletePlan = async (target: LessonPlan = draft) => {
     const ok = await confirm({
-      title: `Do you want to delete "${draft.title || 'this lesson plan'}"?`,
+      title: `Do you want to delete "${target.title || 'this lesson plan'}"?`,
       message: 'This action cannot be undone.',
       confirmLabel: 'Yes, delete',
       tone: 'danger'
     });
     if (!ok) return;
-    const deletedTitle = draft.title || 'Lesson plan';
-    const nextList = plans.filter((p) => p.id !== draft.id);
+    const deletedTitle = target.title || 'Lesson plan';
+    const nextList = plans.filter((p) => p.id !== target.id);
     setBusy(true);
     try {
       await onSavePlans(nextList);
-      if (nextList[0]) selectPlan(nextList[0]);
-      else {
+      if (target.id === selectedId && nextList[0]) selectPlan(nextList[0]);
+      else if (target.id === selectedId) {
         const fresh = createBlankPlan();
         setSelectedId(fresh.id);
         setDraft(fresh);
@@ -235,15 +233,15 @@ export function TeacherLessonPlansPage({
     URL.revokeObjectURL(url);
   };
 
-  const exportPlanWord = () => {
+  const exportPlanWord = (plan: LessonPlan = draft) => {
     const esc = (value: string) => value.replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch] || ch));
-    const stepHtml = (draft.steps ?? []).map(step => '<h3>' + esc(step.phase + ' · ' + step.label) + ' (' + step.timingMinutes + ' min)</h3><p><b>Teacher:</b> ' + esc(step.teacherActivities || step.activityDescription) + '</p><p><b>Learners:</b> ' + esc(step.learnerActivities) + '</p><p><b>Competences:</b> ' + esc(step.genericCompetences) + '</p>').join('');
-    const html = '<!doctype html><html><head><meta charset="utf-8"><title>Lesson Plan</title></head><body><h1>' + esc(draft.title) + '</h1><p>' + esc([draft.schoolName,draft.teacherName,draft.subject,draft.classLevel,draft.term,draft.date].filter(Boolean).join(' · ')) + '</p><h2>Objectives</h2><p>' + esc((draft.objectives || []).join('\n')) + '</p><h2>Learning materials</h2><p>' + esc((draft.materials || []).join('\n')) + '</p>' + stepHtml + '<h2>Assessment</h2><p>' + esc(draft.assessment) + '</p><h2>Homework</h2><p>' + esc(draft.homework) + '</p></body></html>';
+    const stepHtml = (plan.steps ?? []).map(step => '<h3>' + esc(step.phase + ' · ' + step.label) + ' (' + step.timingMinutes + ' min)</h3><p><b>Teacher:</b> ' + esc(step.teacherActivities || step.activityDescription) + '</p><p><b>Learners:</b> ' + esc(step.learnerActivities) + '</p><p><b>Competences:</b> ' + esc(step.genericCompetences) + '</p>').join('');
+    const html = '<!doctype html><html><head><meta charset="utf-8"><title>Lesson Plan</title></head><body><h1>' + esc(plan.title) + '</h1><p>' + esc([plan.schoolName,plan.teacherName,plan.subject,plan.classLevel,plan.term,plan.date].filter(Boolean).join(' · ')) + '</p><h2>Objectives</h2><p>' + esc((plan.objectives || []).join('\n')) + '</p><h2>Learning materials</h2><p>' + esc((plan.materials || []).join('\n')) + '</p>' + stepHtml + '<h2>Assessment</h2><p>' + esc(plan.assessment) + '</p><h2>Homework</h2><p>' + esc(plan.homework) + '</p></body></html>';
     const blob = new Blob([html], {type:'application/msword;charset=utf-8'});
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = (draft.title || 'lesson-plan').replace(/[^a-z0-9-_]+/gi, '-').toLowerCase() + '.doc';
+    link.download = (plan.title || 'lesson-plan').replace(/[^a-z0-9-_]+/gi, '-').toLowerCase() + '.doc';
     link.click();
     URL.revokeObjectURL(url);
   };
@@ -322,39 +320,21 @@ export function TeacherLessonPlansPage({
 
   return (
     <div className="tg-split">
-      <aside className="tg-list-panel tg-no-print" aria-label="Saved lesson plans">
-        <div className="tg-list-head">
-          <strong style={{ fontSize: 13.5 }}>Plans ({plans.length})</strong>
-          <button type="button" className="tg-btn tg-btn-primary" style={{ minHeight: 32, padding: '4px 10px' }} onClick={handleNew}>
-            <Plus size={14} /> New
-          </button>
-        </div>
-        <input
-          type="search"
-          className="tg-input"
-          aria-label="Search saved lesson plans"
-          placeholder="Search by title, subject, class or school…"
-          value={planSearch}
-          onChange={(event) => setPlanSearch(event.target.value)}
-        />
-        {filteredPlans.length === 0 ? (
-          <div className="tg-empty" style={{ padding: 24 }}>
-            <span className="tg-meta">{plans.length ? 'No plans match your search.' : 'No saved plans'}</span>
-          </div>
-        ) : (
-          filteredPlans.map((plan) => (
-            <div key={plan.id} className={selectedId === plan.id ? 'tg-list-item active' : 'tg-list-item'} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <button type="button" style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', textAlign: 'left', background: 'transparent', border: 0, color: 'inherit', cursor: 'pointer' }} onClick={() => selectPlan(plan)}>
-                <strong>{plan.title}</strong>
-                <span>{plan.subject} · {plan.classLevel} · {plan.durationMinutes} min</span>
-              </button>
-              <button type="button" className="tg-btn tg-btn-ghost" disabled={busy} onClick={() => void duplicatePlan(plan)} aria-label={`Duplicate ${plan.title}`}>
-                <Plus size={13} /> Copy
-              </button>
-            </div>
-          ))
-        )}
-      </aside>
+      <SavedPlansView
+        plans={plans}
+        activePlanId={selectedId}
+        busy={busy}
+        onNew={handleNew}
+        onOpen={selectPlan}
+        onDuplicate={(plan) => void duplicatePlan(plan)}
+        onExportWord={(plan) => exportPlanWord(plan)}
+        onExportPdf={(plan) => {
+          selectPlan(plan);
+          setView('print');
+          window.setTimeout(() => window.print(), 250);
+        }}
+        onDelete={(plan) => void deletePlan(plan)}
+      />
 
       <div className="tg-stack">
         <div className="tg-row-between tg-no-print">
@@ -530,7 +510,7 @@ export function TeacherLessonPlansPage({
           <button type="button" className="tg-btn tg-btn-outline" disabled={busy} onClick={handleNew}><Plus size={15} /> New blank</button>
           <button type="button" className="tg-btn tg-btn-outline" disabled={busy} onClick={loadSamplePlan}>Load sample</button>
           <button type="button" className="tg-btn tg-btn-outline" onClick={exportPlanJson}>Export JSON</button>
-          <button type="button" className="tg-btn tg-btn-outline" onClick={exportPlanWord}>Export Word</button>
+          <button type="button" className="tg-btn tg-btn-outline" onClick={() => exportPlanWord()}>Export Word</button>
 
           <button type="button" className="tg-btn tg-btn-outline" onClick={() => window.print()}>
             <Printer size={15} /> Print
