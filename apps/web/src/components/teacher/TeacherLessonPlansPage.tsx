@@ -6,6 +6,8 @@ import { studioPostJson } from '../../teacher/studioFetch';
 import { MaterialsView } from './lesson-plans/MaterialsView';
 import { SavedPlansView } from './lesson-plans/SavedPlansView';
 import { useTeacherFeedback } from './TeacherFeedbackContext';
+import { ClassLevelSelect } from './CurriculumSelects';
+import { getSubjectGroupsForClass } from '../../teacher/curriculum';
 import { loadTeguraProfile, loadTeguraSubjects, TeguraProfileSubjects, type TeguraCustomSubject } from './lesson-plans/TeguraProfileSubjects';
 
 type PageTab = 'plan' | 'materials' | 'saved' | 'profile';
@@ -177,8 +179,8 @@ export function TeacherLessonPlansPage({accessToken,plans,onSavePlans,onOpenBook
             {input('Province','schoolProvince','Province')}
             <label className="tg-field"><span className="tg-label">Term</span><select className="tg-select" value={draft.term} onChange={e=>update('term',e.target.value)}>{['Term 1','Term 2','Term 3'].map(v=><option key={v}>{v}</option>)}</select></label>
             <label className="tg-field"><span className="tg-label">Date</span><input className="tg-input" type="date" value={draft.date} onChange={e=>update('date',e.target.value)}/></label>
-            <Field label="Subject" value={draft.subject} onChange={v=>update('subject',v)} placeholder="e.g. Mathematics"/>
-            <Field label="Class / Grade" value={draft.classLevel} onChange={v=>update('classLevel',v)} placeholder="e.g. P5, S2"/>
+            <label className="tg-field"><span className="tg-label">Subject</span><select className="tg-select" value={draft.subject} onChange={e=>{const value=e.target.value;update('subject',value);const match=customSubjects.find(s=>s.name.toLocaleLowerCase()===value.toLocaleLowerCase());if(match){update('classLevel',match.classLevel);update('unitTitle',match.unitTitle);update('unitNo',match.unitNo);update('keyUnitCompetence',match.keyCompetence);update('topic',match.lessonTitle||match.topics);update('learningMaterials',match.defaultMaterials);update('references',match.bookTitle+' · '+match.publisher+' · pp. '+match.pages);}}}><option value="">Select subject…</option>{getSubjectGroupsForClass(draft.classLevel).map(group=><optgroup key={group.group} label={group.group}>{group.subjects.map(subject=><option key={subject} value={subject}>{subject}</option>)}</optgroup>)}{customSubjects.length>0&&<optgroup label="My Custom Subjects">{customSubjects.map(subject=><option key={subject.id} value={subject.name}>{subject.name} ({subject.classLevel})</option>)}</optgroup>}</select></label>
+            <label className="tg-field"><span className="tg-label">Class / Grade</span><ClassLevelSelect value={draft.classLevel} onChange={value=>update('classLevel',value)} ariaLabel="Class / Grade"/></label>
             {input('Class size','classSize','Number of learners')}
             {input('Unit number','unitNo','e.g. 4')}
             {input('Lesson number','lessonNo','e.g. 2 of 6')}
