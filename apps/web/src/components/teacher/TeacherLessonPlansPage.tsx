@@ -146,7 +146,10 @@ export function TeacherLessonPlansPage({accessToken,plans,onSavePlans,onOpenBook
         materials:Array.isArray(generated.materials)?generated.materials.map(String):current.materials,
         introduction:String(generated.introduction||current.introduction),development:String(generated.development||current.development),
         conclusion:String(generated.conclusion||current.conclusion),assessment:String(generated.assessment||current.assessment),
-        homework:String(generated.homework||current.homework),inclusionNotes:String(generated.inclusionNotes||current.inclusionNotes),
+        assessmentExpectedAnswers:String(generated.assessmentExpectedAnswers||current.assessmentExpectedAnswers||''),
+        homework:String(generated.homework||current.homework),
+        homeworkRemedialExtension:String(generated.homeworkRemedialExtension||current.homeworkRemedialExtension||''),
+        inclusionNotes:String(generated.inclusionNotes||current.inclusionNotes),
         instructionalObjective:Array.isArray(generated.objectives)?generated.objectives.map(String).join('\n'):current.instructionalObjective,
         steps,updatedAt:new Date().toISOString()}));
       notify('AI lesson plan generated. Review the activities and timings before saving.');
