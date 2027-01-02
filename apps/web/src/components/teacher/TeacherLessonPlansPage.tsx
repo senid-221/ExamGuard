@@ -233,7 +233,7 @@ export function TeacherLessonPlansPage({
   const exportPlanWord = (plan: LessonPlan = draft) => {
     const esc = (value: string) => value.replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch] || ch));
     const stepHtml = (plan.steps ?? []).map(step => '<h3>' + esc(step.phase + ' · ' + step.label) + ' (' + step.timingMinutes + ' min)</h3><p><b>Teacher:</b> ' + esc(step.teacherActivities || step.activityDescription) + '</p><p><b>Learners:</b> ' + esc(step.learnerActivities) + '</p><p><b>Competences:</b> ' + esc(step.genericCompetences) + '</p>').join('');
-    const html = '<!doctype html><html><head><meta charset="utf-8"><title>Lesson Plan</title></head><body><h1>' + esc(plan.title) + '</h1><p>' + esc([plan.schoolName,plan.teacherName,plan.subject,plan.classLevel,plan.term,plan.date].filter(Boolean).join(' · ')) + '</p><h2>Objectives</h2><p>' + esc((draft.objectives || []).join('\n')) + '</p><h2>Learning materials</h2><p>' + esc((draft.materials || []).join('\n')) + '</p>' + stepHtml + '<h2>Assessment</h2><p>' + esc(plan.assessment) + '</p><h2>Homework</h2><p>' + esc(plan.homework) + '</p></body></html>';
+    const html = '<!doctype html><html><head><meta charset="utf-8"><title>Lesson Plan</title></head><body><h1>' + esc(plan.title) + '</h1><p>' + esc([plan.schoolName,plan.teacherName,plan.subject,plan.classLevel,plan.term,plan.date].filter(Boolean).join(' · ')) + '</p><h2>Objectives</h2><p>' + esc((plan.objectives || []).join('\n')) + '</p><h2>Learning materials</h2><p>' + esc((plan.materials || []).join('\n')) + '</p>' + stepHtml + '<h2>Assessment</h2><p>' + esc(plan.assessment) + '</p><h2>Homework</h2><p>' + esc(plan.homework) + '</p></body></html>';
     const blob = new Blob([html], {type:'application/msword;charset=utf-8'});
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -436,7 +436,7 @@ export function TeacherLessonPlansPage({
             <div className="tg-field"><label>Instructional Objective</label><textarea className="tg-textarea" value={draft.instructionalObjective??(draft.objectives||[]).filter(Boolean).join('\n')} onChange={e=>setDraft({...draft,instructionalObjective:e.target.value,objectives:e.target.value.split('\n')})}/></div>
             <div className="tg-field"><label>Plan for this Class (location: in / outside)</label><input className="tg-input" value={draft.planLocation??'Indoor (Classroom)'} onChange={e=>setDraft({...draft,planLocation:e.target.value})}/></div>
             <div className="tg-grid-2">
-              <div className="tg-field"><label>Learning Materials (for all learners)</label><textarea className="tg-textarea" value={draft.learningMaterials ?? (draft.materials || []).join('\n')} onChange={e=>setDraft({...draft,learningMaterials:e.target.value,materials:e.target.value.split('\n')})}/></div>
+              <div className="tg-field"><label>Learning Materials (for all learners)</label><textarea className="tg-textarea" value={draft.learningMaterials ?? (plan.materials || []).join('\n')} onChange={e=>setDraft({...draft,learningMaterials:e.target.value,materials:e.target.value.split('\n')})}/></div>
               <div className="tg-field"><label>References</label><textarea className="tg-textarea" value={draft.references ?? ''} onChange={e=>setDraft({...draft,references:e.target.value})}/></div>
             </div>
             <div className="tg-row-between"><strong>Teaching and learning activities</strong><span className="tg-meta">Teacher · Learners · Competences</span></div>
