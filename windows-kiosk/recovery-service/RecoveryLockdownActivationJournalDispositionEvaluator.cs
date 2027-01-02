@@ -30,6 +30,7 @@ public static class RecoveryLockdownActivationJournalDispositionEvaluator
             RecoveryLockdownActivationJournal.KeyboardFilterApplyStarted or
             RecoveryLockdownActivationJournal.KeyboardFilterApplyCompleted or
             RecoveryLockdownActivationJournal.AppliedStateCaptured or
+            RecoveryLockdownActivationJournal.AppliedStateDigestBound or
             RecoveryLockdownActivationJournal.ProviderConfigurationVerified or
             RecoveryLockdownActivationJournal.EffectiveBehaviorVerified =>
                 RecoveryLockdownActivationJournalDisposition.ActivationInProgress,
