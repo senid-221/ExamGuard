@@ -81,6 +81,9 @@ jobs:
           $packageRecovery = Join-Path $package "RecoveryServicePilot"
           New-Item -ItemType Directory -Force $packageRecovery | Out-Null
           Copy-Item (Join-Path $publish "*") $packageRecovery -Recurse -Force
+      - name: Verify one-installer Recovery Service integration
+        shell: pwsh
+        run: .\\windows-kiosk\\tests\\Test-RecoveryServiceSetupIntegration.ps1
           Compress-Archive -Path (Join-Path $publish "*") -DestinationPath (Join-Path $installerOutput "ExamGuard-RecoveryService-Pilot.zip") -Force
       - name: Smoke-test Recovery Service on disposable Windows runner
         shell: pwsh
