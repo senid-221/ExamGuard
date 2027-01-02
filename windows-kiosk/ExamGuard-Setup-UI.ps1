@@ -85,8 +85,31 @@ $button.Add_Click({
       $child.Refresh()
     }
     if ($child.ExitCode -ne 0) { throw "Agent installation failed with exit code $($child.ExitCode)." }
-    $progress.Style='Continuous'; $progress.Value=100; $heading.Text='ExamGuard setup completed'; $note.Text='Agent installed. Sign in using the ExamGuardStudent Windows account to start the Agent.'
-    [Windows.Forms.MessageBox]::Show('ExamGuard Agent installation completed.','ExamGuard Setup','OK','Information')|Out-Null; $form.Close()
+
+    # The device UUID is created only after the student Agent signs in and enrolls.
+    # Stage the service bootstrap now; a SYSTEM scheduled task installs the pilot
+    # automatically once that device identity file exists.
+    Add-Type -AssemblyName Microsoft.VisualBasic
+    $keyId = [Microsoft.VisualBasic.Interaction]::InputBox('Enter the API recovery signing Key ID configured by Platform Admin. The value must match the server configuration.','Recovery Service provisioning','examguard-recovery-2026')
+    if ([string]::IsNullOrWhiteSpace($keyId) -or $keyId -notmatch '^[A-Za-z0-9._-]{1,128}  } catch { $progress.Style='Continuous'; $heading.Text='Installation needs attention'; $note.Text=$_.Exception.Message; $button.Text='Retry installation'; $button.Enabled=$true }
+  finally { Remove-Item Env:EXAMGUARD_ENROLLMENT_TOKEN -ErrorAction SilentlyContinue; Remove-Item Env:EXAMGUARD_KIOSK_PASSWORD -ErrorAction SilentlyContinue; Remove-Item Env:EXAMGUARD_KIOSK_PASSWORD_CONFIRM -ErrorAction SilentlyContinue; $tokenBox.Clear(); $passwordBox.Clear(); $confirmPasswordBox.Clear() }
+})
+[void]$form.ShowDialog()
+) { throw 'A valid Recovery API signing Key ID is required to stage the Recovery Service.' }
+    $keyDialog = New-Object Windows.Forms.OpenFileDialog
+    $keyDialog.Title = 'Select the matching API PUBLIC signing key (PEM)'
+    $keyDialog.Filter = 'PEM public key (*.pem)|*.pem|All files (*.*)|*.*'
+    $keyDialog.CheckFileExists = $true
+    try {
+      if ($keyDialog.ShowDialog() -ne [Windows.Forms.DialogResult]::OK) { throw 'Select the API PUBLIC key to continue. Never select or copy the API PRIVATE key.' }
+      $registerRecovery = Join-Path $PSScriptRoot 'Register-RecoveryService-FirstEnrollment.ps1'
+      if (-not (Test-Path -LiteralPath $registerRecovery -PathType Leaf)) { throw 'Recovery Service bootstrap registration script is missing from this setup package.' }
+      & $registerRecovery -KeyId $keyId -PublicKeyPath $keyDialog.FileName
+      if ($LASTEXITCODE -ne 0) { throw "Recovery Service staging failed with exit code $LASTEXITCODE." }
+    } finally { $keyDialog.Dispose() }
+
+    $progress.Style='Continuous'; $progress.Value=100; $heading.Text='ExamGuard setup completed'; $note.Text='Agent installed. Recovery Service pilot is staged and will install after first device enrollment.'
+    [Windows.Forms.MessageBox]::Show('ExamGuard Agent installed. The Recovery Service pilot is staged and will install automatically after ExamGuardStudent signs in and the device enrolls. This does not enable Windows lockdown.','ExamGuard Setup','OK','Information')|Out-Null; $form.Close()
   } catch { $progress.Style='Continuous'; $heading.Text='Installation needs attention'; $note.Text=$_.Exception.Message; $button.Text='Retry installation'; $button.Enabled=$true }
   finally { Remove-Item Env:EXAMGUARD_ENROLLMENT_TOKEN -ErrorAction SilentlyContinue; Remove-Item Env:EXAMGUARD_KIOSK_PASSWORD -ErrorAction SilentlyContinue; Remove-Item Env:EXAMGUARD_KIOSK_PASSWORD_CONFIRM -ErrorAction SilentlyContinue; $tokenBox.Clear(); $passwordBox.Clear(); $confirmPasswordBox.Clear() }
 })
