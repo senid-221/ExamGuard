@@ -262,12 +262,6 @@ public sealed class RecoveryLockdownAppliedStateSnapshotStore : IRecoveryLockdow
                 throw new InvalidDataException($"Unknown or duplicate applied-state property '{property.Name}'.");
     }
 
-    private static bool IsSha256(string? value)
-    {
-        if (value is null || value.Length != 64) return false;
-        try { return Convert.FromHexString(value).Length == 32; }
-        catch (FormatException) { return false; }
-    }
 
     private async Task<T> WithLockAsync<T>(Func<Task<T>> action, CancellationToken token)
     {
@@ -347,6 +341,13 @@ public sealed class RecoveryLockdownAppliedStateSnapshotStore : IRecoveryLockdow
         new FileInfo(path).SetAccessControl(security);
     }
 
+    private static bool IsSha256(string? value)
+    {
+        if (value is null || value.Length != 64) return false;
+        try { return Convert.FromHexString(value).Length == 32; }
+        catch (FormatException) { return false; }
+    }
+
     private static void AddSystemAndAdmins(FileSystemSecurity security, InheritanceFlags inheritance)
     {
         security.AddAccessRule(new FileSystemAccessRule(
@@ -419,6 +420,7 @@ public static class RecoveryLockdownAppliedStateSnapshotBinding
             using var document = JsonDocument.Parse(snapshot.AppliedStateJson);
             var state = document.RootElement;
             return state.ValueKind == JsonValueKind.Object &&
+                HasUniqueIdentityProperties(state) &&
                 Matches(state, "transactionId", snapshot.TransactionId) &&
                 Matches(state, "deviceId", snapshot.DeviceId) &&
                 Matches(state, "sessionId", snapshot.SessionId) &&
@@ -431,6 +433,23 @@ public static class RecoveryLockdownAppliedStateSnapshotBinding
         {
             return false;
         }
+    }
+
+    private static bool HasUniqueIdentityProperties(JsonElement state)
+    {
+        var identityProperties = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "transactionId", "deviceId", "sessionId", "attemptId",
+            "policyId", "policySha256", "baselineSha256"
+        };
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var property in state.EnumerateObject())
+        {
+            if (identityProperties.Contains(property.Name) && !seen.Add(property.Name))
+                return false;
+        }
+
+        return identityProperties.SetEquals(seen);
     }
 
     private static bool Matches(JsonElement state, string property, string expected) =>

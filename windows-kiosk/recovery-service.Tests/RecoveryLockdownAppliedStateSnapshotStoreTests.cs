@@ -69,6 +69,29 @@ public sealed class RecoveryLockdownAppliedStateSnapshotStoreTests : IDisposable
     }
 
     [Fact]
+    public void SnapshotJournalBindingRejectsDuplicateIdentityPropertyEvenWhenDigestIsRecomputed()
+    {
+        var intent = CreateIntent();
+        using var state = JsonDocument.Parse(CreateAppliedState(intent));
+        var snapshot = RecoveryLockdownAppliedStateSnapshotStore.FromObservedState(
+            intent, state.RootElement, Now.AddSeconds(10));
+        var duplicatedPayload = snapshot.AppliedStateJson.Replace(
+            "\"transactionId\":", "\"transactionId\": \"different-transaction\", \"transactionId\":",
+            StringComparison.Ordinal);
+        var duplicatedDigest = Convert.ToHexString(
+            SHA256.HashData(Encoding.UTF8.GetBytes(duplicatedPayload))).ToLowerInvariant();
+        var duplicated = snapshot with
+        {
+            AppliedStateJson = duplicatedPayload,
+            AppliedStateSha256 = duplicatedDigest
+        };
+
+        Assert.Throws<InvalidDataException>(() =>
+            RecoveryLockdownAppliedStateSnapshotBinding.Validate(
+                duplicated, intent, duplicatedDigest));
+    }
+
+    [Fact]
     public void SnapshotJournalBindingAcceptsExactIntentAndAdapterDigest()
     {
         var intent = CreateIntent();
