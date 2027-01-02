@@ -345,6 +345,7 @@ public sealed class RecoveryLockdownActivationTransactionExecutorTests
     private sealed class CountingAdapter : IRecoveryLockdownActivationPolicyAdapter
     {
         public int MutationCalls { get; private set; }
+        public bool PreparedProfileVerified { get; set; } = true;
         public Task<RecoveryLockdownActivationMutationResult> CaptureAndPersistBeforeStateAsync(
             VerifiedLockdownActivationEvidence evidence, RecoveryLockdownActivationIntent intent, CancellationToken cancellationToken) =>
             Mutated();
@@ -360,6 +361,12 @@ public sealed class RecoveryLockdownActivationTransactionExecutorTests
         public Task<bool> VerifyProviderConfigurationAsync(
             VerifiedLockdownActivationEvidence evidence, RecoveryLockdownActivationIntent intent, CancellationToken cancellationToken) =>
             Task.FromResult(false);
+        public Task<bool> VerifyPreparedProfileAsync(
+            VerifiedLockdownActivationEvidence evidence,
+            RecoveryLockdownActivationIntent intent,
+            RecoveryLockdownPreparedProfileBinding binding,
+            CancellationToken cancellationToken) =>
+            Task.FromResult(PreparedProfileVerified);
         public Task<bool> VerifyEffectiveBehaviorAsync(
             VerifiedLockdownActivationEvidence evidence, RecoveryLockdownActivationIntent intent, CancellationToken cancellationToken) =>
             Task.FromResult(false);

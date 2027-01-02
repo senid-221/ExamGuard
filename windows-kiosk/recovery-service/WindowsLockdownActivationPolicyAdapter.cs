@@ -145,6 +145,35 @@ public sealed class WindowsLockdownActivationPolicyAdapter : IRecoveryLockdownAc
             && KeyboardFilterEquivalent(payload.KeyboardFilterRules, observed.KeyboardFilterRules);
     }
 
+    public async Task<bool> VerifyPreparedProfileAsync(
+        VerifiedLockdownActivationEvidence evidence,
+        RecoveryLockdownActivationIntent intent,
+        RecoveryLockdownPreparedProfileBinding binding,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        _executionContext.EnsureLocalSystem();
+
+        // The binding is guard-issued, but re-derive the artifact digest from its
+        // fields so a tampered binding (or a stale profile XML) cannot survive.
+        var artifact = new AssignedAccessProfileArtifact(
+            binding.ProfileId,
+            binding.AccountName,
+            binding.StudentSid,
+            binding.EdgeExecutablePath,
+            binding.ExamUrl,
+            binding.ProfileXml,
+            binding.ProfileSha256);
+        if (!AssignedAccessProfileArtifactFactory.VerifyIntegrity(artifact))
+            throw new InvalidDataException("Prepared profile binding failed its artifact integrity check.");
+
+        var payload = await LoadPayloadAsync(evidence, intent, cancellationToken);
+        if (!string.Equals(payload.AssignedAccessProfileXml, binding.ProfileXml, StringComparison.Ordinal))
+            throw new InvalidDataException("Provisioned policy payload does not match the guard-issued profile XML.");
+
+        return true;
+    }
+
     public async Task<bool> VerifyEffectiveBehaviorAsync(
         VerifiedLockdownActivationEvidence evidence,
         RecoveryLockdownActivationIntent intent,

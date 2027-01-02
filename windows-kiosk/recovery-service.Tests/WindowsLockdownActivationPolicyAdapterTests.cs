@@ -207,6 +207,78 @@ public sealed class WindowsLockdownActivationPolicyAdapterTests
         try { if (Directory.Exists(path)) Directory.Delete(path, recursive: true); } catch { }
     }
 
+    [Fact]
+    public async Task PreparedProfileBindingMustMatchArtifactAndProvisionedPayload()
+    {
+        var runner = new FakeCommandRunner();
+        var root = Path.Combine(Path.GetTempPath(), "eg-adapter-test-" + Guid.NewGuid().ToString("N"));
+        var now = DateTimeOffset.UtcNow;
+        var intent = Intent(now);
+        var artifact = CreateArtifact();
+        var binding = RecoveryLockdownActivationPreparationGuard.Validate(
+            artifact, StudentSid, ExamUrl, intent, now);
+        var rules = new[]
+        {
+            new KeyboardFilterRule("Predefined:14", false),
+            new KeyboardFilterRule("Predefined:15", true),
+        };
+        var matching = LockdownActivationPolicyPayload.Create(artifact.ProfileXml, rules);
+
+        try
+        {
+            var adapter = CreateAdapter(runner, matching, root: root);
+            Assert.True(await adapter.VerifyPreparedProfileAsync(
+                ReadyEvidence(now), intent, binding, default));
+
+            var tamperedPayload = LockdownActivationPolicyPayload.Create(
+                artifact.ProfileXml + " ", rules);
+            var tamperedAdapter = CreateAdapter(runner, tamperedPayload, root: root);
+            await Assert.ThrowsAsync<InvalidDataException>(() =>
+                tamperedAdapter.VerifyPreparedProfileAsync(
+                    ReadyEvidence(now), intent, binding, default));
+
+            var tamperedXml = artifact.ProfileXml + " ";
+            var tamperedArtifact = artifact with
+            {
+                ProfileXml = tamperedXml,
+                ProfileSha256 = AssignedAccessProfileArtifactFactory.ComputeDigest(
+                    artifact with { ProfileXml = tamperedXml })
+            };
+            var tamperedBinding = RecoveryLockdownActivationPreparationGuard.Validate(
+                tamperedArtifact, StudentSid, ExamUrl, intent, now);
+            await Assert.ThrowsAsync<InvalidDataException>(() =>
+                adapter.VerifyPreparedProfileAsync(
+                    ReadyEvidence(now), intent, tamperedBinding, default));
+        }
+        finally
+        {
+            TryDelete(root);
+        }
+    }
+
+    private static readonly Uri ExamUrl = new("https://examguard.citymarketbusiness.online/student/exam/123");
+    private const string StudentSid = "S-1-5-21-100-200-300-1001";
+
+    private static AssignedAccessProfileArtifact CreateArtifact()
+    {
+        var request = new AssignedAccessProfileRequest(
+            Guid.Parse("EDB3036B-780D-487D-A375-69369D8A8F78"),
+            @".\ExamGuardStudent",
+            StudentSid,
+            @"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+            ExamUrl,
+            22631,
+            0,
+            "Education",
+            159);
+        return new AssignedAccessProfileArtifactFactory(new FakeIdentityResolver()).Create(request);
+    }
+
+    private sealed class FakeIdentityResolver : ILocalWindowsAccountIdentityResolver
+    {
+        public string ResolveLocalAccountSid(string accountName) => StudentSid;
+    }
+
     private sealed class StaticPolicySource : ILockdownActivationPolicySource
     {
         private readonly LockdownActivationPolicyPayload _payload;

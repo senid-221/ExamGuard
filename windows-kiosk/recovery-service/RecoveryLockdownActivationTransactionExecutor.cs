@@ -25,6 +25,11 @@ public interface IRecoveryLockdownActivationPolicyAdapter
         VerifiedLockdownActivationEvidence evidence, RecoveryLockdownActivationIntent intent, CancellationToken cancellationToken);
     Task<bool> VerifyProviderConfigurationAsync(
         VerifiedLockdownActivationEvidence evidence, RecoveryLockdownActivationIntent intent, CancellationToken cancellationToken);
+    Task<bool> VerifyPreparedProfileAsync(
+        VerifiedLockdownActivationEvidence evidence,
+        RecoveryLockdownActivationIntent intent,
+        RecoveryLockdownPreparedProfileBinding binding,
+        CancellationToken cancellationToken);
     Task<bool> VerifyEffectiveBehaviorAsync(
         VerifiedLockdownActivationEvidence evidence, RecoveryLockdownActivationIntent intent, CancellationToken cancellationToken);
     Task<bool> RollbackOwnedChangesAsync(RecoveryLockdownActivationIntent intent, CancellationToken cancellationToken);
@@ -92,7 +97,7 @@ public sealed class RecoveryLockdownActivationTransactionExecutor
         {
             var assessment = await ReassessAsync(request, intent, cancellationToken);
             EnsureReady(assessment);
-            EnsurePreparedProfileBinding(request, intent);
+            await EnsurePreparedProfileBindingAsync(request, assessment, intent, _adapter, cancellationToken);
             var beforeState = await _adapter.CaptureAndPersistBeforeStateAsync(assessment.Evidence, intent, cancellationToken);
             EnsureMutationEvidence(beforeState, "Pre-activation baseline capture");
             await AppendAsync(intent, RecoveryLockdownActivationJournal.BaselineRevalidated, cancellationToken);
@@ -101,7 +106,7 @@ public sealed class RecoveryLockdownActivationTransactionExecutor
             // capability facts immediately before each provider mutation.
             assessment = await ReassessAsync(request, intent, cancellationToken);
             EnsureReady(assessment);
-            EnsurePreparedProfileBinding(request, intent);
+            await EnsurePreparedProfileBindingAsync(request, assessment, intent, _adapter, cancellationToken);
             await AppendAsync(intent, RecoveryLockdownActivationJournal.AssignedAccessApplyStarted, cancellationToken);
             mutationStarted = true; // Started is treated as potentially mutated after a crash.
             var assigned = await _adapter.ApplyAssignedAccessAsync(assessment.Evidence, intent, cancellationToken);
@@ -110,7 +115,7 @@ public sealed class RecoveryLockdownActivationTransactionExecutor
 
             assessment = await ReassessAsync(request, intent, cancellationToken);
             EnsureReady(assessment);
-            EnsurePreparedProfileBinding(request, intent);
+            await EnsurePreparedProfileBindingAsync(request, assessment, intent, _adapter, cancellationToken);
             await AppendAsync(intent, RecoveryLockdownActivationJournal.KeyboardFilterApplyStarted, cancellationToken);
             mutationStarted = true;
             var keyboard = await _adapter.ApplyKeyboardFilterAsync(assessment.Evidence, intent, cancellationToken);
@@ -119,7 +124,7 @@ public sealed class RecoveryLockdownActivationTransactionExecutor
 
             assessment = await ReassessAsync(request, intent, cancellationToken);
             EnsureReady(assessment);
-            EnsurePreparedProfileBinding(request, intent);
+            await EnsurePreparedProfileBindingAsync(request, assessment, intent, _adapter, cancellationToken);
             var appliedState = await _adapter.CaptureAndPersistAppliedStateAsync(assessment.Evidence, intent, cancellationToken);
             EnsureMutationEvidence(appliedState, "Applied-state capture");
             await AppendAsync(intent, RecoveryLockdownActivationJournal.AppliedStateCaptured, cancellationToken);
@@ -132,7 +137,7 @@ public sealed class RecoveryLockdownActivationTransactionExecutor
             await AppendAsync(intent, RecoveryLockdownActivationJournal.AppliedStateDigestBound,
                 cancellationToken, persistedSnapshot.AppliedStateSha256);
             EnsureReady(assessment);
-            EnsurePreparedProfileBinding(request, intent);
+            await EnsurePreparedProfileBindingAsync(request, assessment, intent, _adapter, cancellationToken);
             if (!await _adapter.VerifyProviderConfigurationAsync(assessment.Evidence, intent, cancellationToken))
                 throw new InvalidDataException("Provider configuration read-back verification failed.");
             await AppendAsync(intent, RecoveryLockdownActivationJournal.ProviderConfigurationVerified, cancellationToken);
@@ -209,9 +214,12 @@ public sealed class RecoveryLockdownActivationTransactionExecutor
         _journalStore.AppendAsync(intent.TransactionId, intent.DeviceId, intent.SessionId,
             intent.AttemptId, stage, _clock.GetUtcNow().ToUniversalTime(), cancellationToken, evidenceSha256);
 
-    private static void EnsurePreparedProfileBinding(
+    private async Task EnsurePreparedProfileBindingAsync(
         RecoveryLockdownActivationExecutionRequest request,
-        RecoveryLockdownActivationIntent intent)
+        RecoveryLockdownActivationAssessment assessment,
+        RecoveryLockdownActivationIntent intent,
+        IRecoveryLockdownActivationPolicyAdapter adapter,
+        CancellationToken cancellationToken)
     {
         var binding = request.PreparedProfileBinding
             ?? throw new InvalidDataException("A guard-issued, SID-bound prepared profile is required before activation.");
@@ -230,10 +238,20 @@ public sealed class RecoveryLockdownActivationTransactionExecutor
                 System.Text.RegularExpressions.RegexOptions.CultureInvariant) ||
             !Uri.TryCreate(binding.ExamUrl, UriKind.Absolute, out var examUrl) ||
             examUrl.Scheme != Uri.UriSchemeHttps ||
-            !string.IsNullOrEmpty(examUrl.UserInfo))
+            !string.IsNullOrEmpty(examUrl.UserInfo) ||
+            string.IsNullOrWhiteSpace(binding.AccountName) ||
+            string.IsNullOrWhiteSpace(binding.EdgeExecutablePath) ||
+            string.IsNullOrWhiteSpace(binding.ProfileXml))
         {
             throw new InvalidDataException(
                 "Prepared Assigned Access profile binding does not match the immutable transaction, student SID, baseline, or HTTPS exam URL.");
+        }
+
+        if (!await adapter.VerifyPreparedProfileAsync(
+                assessment.Evidence, intent, binding, cancellationToken))
+        {
+            throw new InvalidDataException(
+                "Provisioned policy payload does not match the guard-issued, integrity-bound profile.");
         }
     }
 

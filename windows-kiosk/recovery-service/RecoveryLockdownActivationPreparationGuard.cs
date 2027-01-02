@@ -7,18 +7,21 @@ public sealed class RecoveryLockdownPreparedProfileBinding
 {
     internal RecoveryLockdownPreparedProfileBinding(
         string transactionId, string deviceId, string sessionId, string attemptId,
-        Guid profileId, string studentSid, string examUrl, string profileSha256,
-        string baselineSha256)
+        Guid profileId, string accountSid, string accountName, string edgeExecutablePath,
+        string examUrl, string profileSha256, string baselineSha256, string profileXml)
     {
         TransactionId = transactionId;
         DeviceId = deviceId;
         SessionId = sessionId;
         AttemptId = attemptId;
         ProfileId = profileId;
-        StudentSid = studentSid;
+        StudentSid = accountSid;
+        AccountName = accountName;
+        EdgeExecutablePath = edgeExecutablePath;
         ExamUrl = examUrl;
         ProfileSha256 = profileSha256;
         BaselineSha256 = baselineSha256;
+        ProfileXml = profileXml;
     }
 
     public string TransactionId { get; }
@@ -27,9 +30,12 @@ public sealed class RecoveryLockdownPreparedProfileBinding
     public string AttemptId { get; }
     public Guid ProfileId { get; }
     public string StudentSid { get; }
+    public string AccountName { get; }
+    public string EdgeExecutablePath { get; }
     public string ExamUrl { get; }
     public string ProfileSha256 { get; }
     public string BaselineSha256 { get; }
+    public string ProfileXml { get; }
 }
 
 /// <summary>
@@ -123,9 +129,12 @@ public static class RecoveryLockdownActivationPreparationGuard
             intent.AttemptId,
             artifact.ProfileId,
             expectedStudentSid,
+            artifact.AccountName,
+            artifact.EdgeExecutablePath,
             expectedExamUrl.AbsoluteUri,
             artifact.ProfileSha256,
-            intent.BaselineSha256);
+            intent.BaselineSha256,
+            artifact.ProfileXml);
     }
 
     private static void ValidateIntent(RecoveryLockdownActivationIntent intent, DateTimeOffset nowUtc)

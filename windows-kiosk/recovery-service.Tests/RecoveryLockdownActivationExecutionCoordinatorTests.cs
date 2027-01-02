@@ -171,6 +171,12 @@ public sealed class RecoveryLockdownActivationExecutionCoordinatorTests
             VerifiedLockdownActivationEvidence evidence, RecoveryLockdownActivationIntent intent,
             CancellationToken cancellationToken) => Task.FromResult(false);
 
+        public Task<bool> VerifyPreparedProfileAsync(
+            VerifiedLockdownActivationEvidence evidence,
+            RecoveryLockdownActivationIntent intent,
+            RecoveryLockdownPreparedProfileBinding binding,
+            CancellationToken cancellationToken) => Task.FromResult(true);
+
         public Task<bool> VerifyEffectiveBehaviorAsync(
             VerifiedLockdownActivationEvidence evidence, RecoveryLockdownActivationIntent intent,
             CancellationToken cancellationToken) => Task.FromResult(false);
