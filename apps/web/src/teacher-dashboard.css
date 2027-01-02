@@ -1926,3 +1926,82 @@
     padding: 12px;
   }
 }
+
+
+/* Keep Tegura controls usable on narrow phones, including subject edit rows
+   and interactive teaching-material toolbars. */
+@media (max-width: 600px) {
+  .tg-content .tg-row,
+  .tg-content .tg-row-between {
+    flex-wrap: wrap;
+    min-width: 0;
+    gap: 8px;
+  }
+
+  .tg-content .tg-row > *,
+  .tg-content .tg-row-between > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .tg-content .tg-step-card > .tg-row-between > div,
+  .tg-content .tg-step-card > .tg-row-between > .tg-row {
+    width: 100%;
+  }
+
+  .tg-content .tg-step-card .tg-row > .tg-btn,
+  .tg-content .tg-step-card .tg-row > .tg-icon-btn {
+    flex: 1 1 auto;
+  }
+
+  .tg-content .tg-inline-field {
+    flex-wrap: wrap;
+  }
+
+  .tg-content .tg-inline-field .tg-input {
+    width: 100%;
+  }
+
+  .tg-content .tg-grid-3 > *,
+  .tg-content .tg-grid-2 > *,
+  .tg-content .tg-grid-4 > * {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .tg-content .tg-input,
+  .tg-content .tg-select,
+  .tg-content .tg-textarea {
+    box-sizing: border-box;
+    width: 100%;
+  }
+
+  .tg-content .tg-step-card {
+    overflow-wrap: anywhere;
+  }
+
+  .tg-content .tg-step-card > div:first-child {
+    overflow-wrap: anywhere;
+  }
+
+  .tg-content .tg-row-between > .tg-btn,
+  .tg-content .tg-row-between > button {
+    flex: 1 1 100%;
+  }
+}
+
+@media (max-width: 380px) {
+  .tg-content .tg-tab {
+    font-size: 11px;
+    gap: 4px;
+  }
+
+  .tg-content .tg-btn {
+    max-width: 100%;
+    white-space: normal;
+  }
+
+  .tg-content .tg-step-card {
+    padding: 10px;
+  }
+}
