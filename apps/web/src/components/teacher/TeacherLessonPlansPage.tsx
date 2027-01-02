@@ -254,155 +254,74 @@ export function TeacherLessonPlansPage({
 
         {view === 'edit' ? (
           <section className="tg-card tg-stack">
+            <div className="tg-row-between"><strong>REB Lesson Plan</strong><span className="tg-meta">Official lesson preparation format</span></div>
             <div className="tg-grid-2">
-              <div className="tg-field">
-                <label>Lesson Title</label>
-                <input className="tg-input" value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
-              </div>
-              <div className="tg-field">
-                <label>Topic</label>
-                <input className="tg-input" value={draft.topic} placeholder="Specific lesson focus" onChange={(e) => setDraft({ ...draft, topic: e.target.value })} />
-              </div>
+              <div className="tg-field"><label>School Name</label><input className="tg-input" value={draft.schoolName ?? ''} onChange={e=>setDraft({...draft,schoolName:e.target.value})}/></div>
+              <div className="tg-field"><label>Teacher's Name</label><input className="tg-input" value={draft.teacherName ?? ''} onChange={e=>setDraft({...draft,teacherName:e.target.value})}/></div>
             </div>
-
             <div className="tg-grid-4">
-              <div className="tg-field">
-                <label>Subject</label>
-                <SubjectSelect
-                  value={draft.subject}
-                  classLevel={draft.classLevel}
-                  onChange={(next) => setDraft({ ...draft, subject: next })}
-                />
-              </div>
-              <div className="tg-field">
-                <label>Class</label>
-                <ClassLevelSelect
-                  value={draft.classLevel}
-                  onChange={(nextClass) =>
-                    setDraft({
-                      ...draft,
-                      classLevel: nextClass,
-                      subject: normalizeSubjectForClass(draft.subject, nextClass)
-                    })
-                  }
-                />
-              </div>
-              <div className="tg-field">
-                <label>Date</label>
-                <input type="date" className="tg-input" value={draft.date} onChange={(e) => setDraft({ ...draft, date: e.target.value })} />
-              </div>
-              <div className="tg-field">
-                <label>Duration (min)</label>
-                <input
-                  type="number"
-                  min={15}
-                  max={240}
-                  className="tg-input"
-                  value={draft.durationMinutes}
-                  onChange={(e) => setDraft({ ...draft, durationMinutes: Math.max(15, Number(e.target.value) || 40) })}
-                />
-              </div>
+              <div className="tg-field"><label>Term</label><select className="tg-select" value={draft.term} onChange={e=>setDraft({...draft,term:e.target.value})}><option>Term 1</option><option>Term 2</option><option>Term 3</option></select></div>
+              <div className="tg-field"><label>Date</label><input type="date" className="tg-input" value={draft.date} onChange={e=>setDraft({...draft,date:e.target.value})}/></div>
+              <div className="tg-field"><label>Subject</label><SubjectSelect value={draft.subject} classLevel={draft.classLevel} onChange={next=>setDraft({...draft,subject:next})}/></div>
+              <div className="tg-field"><label>Class</label><ClassLevelSelect value={draft.classLevel} onChange={next=>setDraft({...draft,classLevel:next,subject:normalizeSubjectForClass(draft.subject,next)})}/></div>
             </div>
-
+            <div className="tg-grid-4">
+              <div className="tg-field"><label>Unit N°</label><input className="tg-input" value={draft.unitNo??''} onChange={e=>setDraft({...draft,unitNo:e.target.value})}/></div>
+              <div className="tg-field"><label>Lesson N°</label><input className="tg-input" value={draft.lessonNo??''} onChange={e=>setDraft({...draft,lessonNo:e.target.value})}/></div>
+              <div className="tg-field"><label>Duration (minutes)</label><input type="number" min={1} max={600} className="tg-input" value={draft.durationMinutes} onChange={e=>setDraft({...draft,durationMinutes:Math.max(1,Number(e.target.value)||40)})}/></div>
+              <div className="tg-field"><label>Class size</label><input className="tg-input" value={draft.classSize??''} placeholder="e.g. 40 learners" onChange={e=>setDraft({...draft,classSize:e.target.value})}/></div>
+            </div>
+            <div className="tg-field"><label>Special Educational Needs and number of learners in each category</label><textarea className="tg-textarea" value={draft.senNote??draft.inclusionNotes??''} onChange={e=>setDraft({...draft,senNote:e.target.value,inclusionNotes:e.target.value})}/></div>
+            <div className="tg-field"><label>Unit title</label><input className="tg-input" value={draft.unit} onChange={e=>setDraft({...draft,unit:e.target.value})}/></div>
+            <div className="tg-field"><label>Key Unit Competence</label><textarea className="tg-textarea" value={draft.keyUnitCompetence??''} onChange={e=>setDraft({...draft,keyUnitCompetence:e.target.value})}/></div>
+            <div className="tg-field"><label>Title of the lesson</label><input className="tg-input" value={draft.title} onChange={e=>setDraft({...draft,title:e.target.value,topic:e.target.value})}/></div>
+            <div className="tg-field"><label>Instructional Objective</label><textarea className="tg-textarea" value={draft.instructionalObjective??(draft.objectives||[]).filter(Boolean).join('\n')} onChange={e=>setDraft({...draft,instructionalObjective:e.target.value,objectives:e.target.value.split('\n')})}/></div>
+            <div className="tg-field"><label>Plan for this Class (location: in / outside)</label><input className="tg-input" value={draft.planLocation??'Indoor (Classroom)'} onChange={e=>setDraft({...draft,planLocation:e.target.value})}/></div>
+            <div className="tg-field"><label>Learning Materials (for all learners) & References</label><textarea className="tg-textarea" value={[...(draft.materials||[]),draft.references??''].filter(Boolean).join('\n')} onChange={e=>setDraft({...draft,materials:e.target.value.split('\n'),references:''})}/></div>
+            <div className="tg-row-between"><strong>Teaching and learning activities</strong><span className="tg-meta">Teacher · Learners · Competences</span></div>
+            {(['Introduction','Development of the Lesson','Conclusion'] as const).map((phase,index)=>{
+              const keys=['introduction','development','conclusion'] as const;
+              const defaults=[5,25,10];
+              const step=draft.steps?.[index];
+              const setStep=(patch:Partial<NonNullable<LessonPlan['steps']>[number]>)=>{
+                const steps=[...(draft.steps??[])];
+                while(steps.length<=index) steps.push({id:'step-'+steps.length,phase:steps.length===0?'Introduction':steps.length===2?'Conclusion':'Development',label:'',timingMinutes:defaults[steps.length]??10,activityDescription:'',teacherActivities:'',learnerActivities:'',genericCompetences:''});
+                steps[index]={...steps[index],...patch}; setDraft({...draft,steps});
+              };
+              return <div className="tg-card tg-stack" key={phase}>
+                <div className="tg-row-between"><strong>{phase}</strong><span className="tg-meta">{step?.timingMinutes??defaults[index]} min</span></div>
+                <div className="tg-grid-2">
+                  <div className="tg-field"><label>Teacher's activities</label><textarea className="tg-textarea" value={draft[keys[index]]} onChange={e=>setDraft({...draft,[keys[index]]:e.target.value})}/></div>
+                  <div className="tg-field"><label>Learner's activities</label><textarea className="tg-textarea" value={step?.learnerActivities??''} onChange={e=>setStep({learnerActivities:e.target.value})}/></div>
+                </div>
+                <div className="tg-field"><label>Generic competences and cross-cutting issues + short explanation</label><textarea className="tg-textarea" value={step?.genericCompetences??''} onChange={e=>setStep({genericCompetences:e.target.value})}/></div>
+              </div>;
+            })}
             <div className="tg-grid-2">
-              <div className="tg-field">
-                <label>Unit</label>
-                <input className="tg-input" value={draft.unit} onChange={(e) => setDraft({ ...draft, unit: e.target.value })} />
-              </div>
-              <div className="tg-field">
-                <label>Term</label>
-                <select className="tg-select" value={draft.term} onChange={(e) => setDraft({ ...draft, term: e.target.value })}>
-                  <option>Term 1</option>
-                  <option>Term 2</option>
-                  <option>Term 3</option>
-                </select>
-              </div>
+              <div className="tg-field"><label>Assessment / Evaluation Questions</label><textarea className="tg-textarea" value={draft.assessment} onChange={e=>setDraft({...draft,assessment:e.target.value})}/></div>
+              <div className="tg-field"><label>Expected Answers</label><textarea className="tg-textarea" value={draft.assessmentExpectedAnswers??''} onChange={e=>setDraft({...draft,assessmentExpectedAnswers:e.target.value})}/></div>
             </div>
-
-            <div className="tg-field">
-              <label>Objectives (one per line)</label>
-              <textarea
-                className="tg-textarea"
-                value={draft.objectives.join('\n')}
-                onChange={(e) => setDraft({ ...draft, objectives: e.target.value.split('\n') })}
-              />
-            </div>
-
-            <div className="tg-field">
-              <label>Materials (one per line)</label>
-              <textarea
-                className="tg-textarea"
-                style={{ minHeight: 92 }}
-                value={draft.materials.join('\n')}
-                onChange={(e) => setDraft({ ...draft, materials: e.target.value.split('\n') })}
-              />
-            </div>
-
-            <div className="tg-field">
-              <label>Introduction</label>
-              <textarea className="tg-textarea" value={draft.introduction} onChange={(e) => setDraft({ ...draft, introduction: e.target.value })} />
-            </div>
-            <div className="tg-field">
-              <label>Development</label>
-              <textarea className="tg-textarea" style={{ minHeight: 96 }} value={draft.development} onChange={(e) => setDraft({ ...draft, development: e.target.value })} />
-            </div>
-            <div className="tg-field">
-              <label>Conclusion</label>
-              <textarea className="tg-textarea" value={draft.conclusion} onChange={(e) => setDraft({ ...draft, conclusion: e.target.value })} />
-            </div>
-
-            <div className="tg-grid-2">
-              <div className="tg-field">
-                <label>Assessment</label>
-                <textarea className="tg-textarea" value={draft.assessment} onChange={(e) => setDraft({ ...draft, assessment: e.target.value })} />
-              </div>
-              <div className="tg-field">
-                <label>Homework</label>
-                <textarea className="tg-textarea" value={draft.homework} onChange={(e) => setDraft({ ...draft, homework: e.target.value })} />
-              </div>
-            </div>
-
-            <div className="tg-field">
-              <label>Special Needs / Inclusion</label>
-              <input className="tg-input" value={draft.inclusionNotes} onChange={(e) => setDraft({ ...draft, inclusionNotes: e.target.value })} />
-            </div>
-
-            {plans.some((p) => p.id === draft.id) && (
-              <div className="tg-row-between" style={{ paddingTop: 10, borderTop: '1px solid #f1f5f9' }}>
-                <span className="tg-meta">Status: {draft.status === 'ready' ? 'Ready' : 'Draft'}</span>
-                <button type="button" className="tg-btn tg-btn-danger" disabled={busy} onClick={() => void deletePlan()}>
-                  <Trash2 size={14} /> Delete
-                </button>
-              </div>
-            )}
+            <div className="tg-field"><label>Homework, Remedial & Extension Activities</label><textarea className="tg-textarea" value={draft.homeworkRemedialExtension??draft.homework} onChange={e=>setDraft({...draft,homework:e.target.value,homeworkRemedialExtension:e.target.value})}/></div>
+            <div className="tg-field"><label>Teacher self-evaluation</label><textarea className="tg-textarea" value={draft.teacherSelfEvaluation??''} onChange={e=>setDraft({...draft,teacherSelfEvaluation:e.target.value})}/></div>
+            {plans.some(p=>p.id===draft.id)&&<div className="tg-row-between" style={{paddingTop:10,borderTop:'1px solid #f1f5f9'}}><span className="tg-meta">Status: {draft.status==='ready'?'Ready':'Draft'}</span><button type="button" className="tg-btn tg-btn-danger" disabled={busy} onClick={()=>void deletePlan()}><Trash2 size={14}/> Delete</button></div>}
           </section>
         ) : (
           <article className="tg-print-sheet">
-            <div className="tg-print-head">
-              <div>
-                <h2>{draft.title}</h2>
-                <div className="tg-meta" style={{ marginTop: 6 }}>
-                  {draft.subject} · {draft.classLevel} · {draft.term} · {draft.durationMinutes} min · {draft.date}
-                </div>
-              </div>
-              <strong style={{ color: '#0b2458', fontSize: 13 }}>ExamGuard</strong>
-            </div>
-
-            {draft.unit && <div className="tg-print-section"><h3>Unit</h3><p>{draft.unit}</p></div>}
-            <div className="tg-print-section">
-              <h3>Objectives</h3>
-              <ul>{draft.objectives.filter(Boolean).map((o, i) => <li key={i}>{o}</li>)}</ul>
-            </div>
-            <div className="tg-print-section">
-              <h3>Materials</h3>
-              <ul>{draft.materials.filter(Boolean).map((m, i) => <li key={i}>{m}</li>)}</ul>
-            </div>
-            <div className="tg-print-section"><h3>Introduction</h3><p>{draft.introduction || '—'}</p></div>
-            <div className="tg-print-section"><h3>Development</h3><p>{draft.development || '—'}</p></div>
-            <div className="tg-print-section"><h3>Conclusion</h3><p>{draft.conclusion || '—'}</p></div>
-            <div className="tg-print-section"><h3>Assessment</h3><p>{draft.assessment || '—'}</p></div>
-            <div className="tg-print-section"><h3>Homework</h3><p>{draft.homework || '—'}</p></div>
-            {draft.inclusionNotes && <div className="tg-print-section"><h3>Inclusion</h3><p>{draft.inclusionNotes}</p></div>}
+            <h2>Lesson Plan</h2>
+            <div className="tg-print-section"><strong>School:</strong> {draft.schoolName||'—'}　<strong>Teacher:</strong> {draft.teacherName||'—'}</div>
+            <div className="tg-print-section">{draft.term} · {draft.date} · {draft.subject} · {draft.classLevel} · Unit {draft.unitNo||'—'} · Lesson {draft.lessonNo||'—'} · {draft.durationMinutes} min · {draft.classSize||'—'}</div>
+            <div className="tg-print-section"><h3>Special Educational Needs</h3><p>{draft.senNote||'—'}</p></div>
+            <div className="tg-print-section"><h3>Unit title</h3><p>{draft.unit||'—'}</p></div>
+            <div className="tg-print-section"><h3>Key Unit Competence</h3><p>{draft.keyUnitCompetence||'—'}</p></div>
+            <div className="tg-print-section"><h3>Title of the lesson</h3><p>{draft.title}</p></div>
+            <div className="tg-print-section"><h3>Instructional Objective</h3><p>{draft.instructionalObjective||(draft.objectives||[]).join('; ')||'—'}</p></div>
+            <div className="tg-print-section"><h3>Plan for this Class</h3><p>{draft.planLocation||'Indoor (Classroom)'}</p></div>
+            <div className="tg-print-section"><h3>Learning Materials & References</h3><p>{[...(draft.materials||[]),draft.references||''].filter(Boolean).join('\n')||'—'}</p></div>
+            {(['Introduction','Development of the Lesson','Conclusion'] as const).map((phase,index)=><div className="tg-print-section" key={phase}><h3>{phase}</h3><p><strong>Teacher:</strong> {[draft.introduction,draft.development,draft.conclusion][index]||'—'}</p><p><strong>Learners:</strong> {draft.steps?.[index]?.learnerActivities||'—'}</p><p><strong>Competences / cross-cutting issues:</strong> {draft.steps?.[index]?.genericCompetences||'—'}</p></div>)}
+            <div className="tg-print-section"><h3>Assessment / Evaluation Questions</h3><p>{draft.assessment||'—'}</p><strong>Expected Answers</strong><p>{draft.assessmentExpectedAnswers||'—'}</p></div>
+            <div className="tg-print-section"><h3>Homework, Remedial & Extension Activities</h3><p>{draft.homeworkRemedialExtension||draft.homework||'—'}</p></div>
+            <div className="tg-print-section"><h3>Teacher self-evaluation</h3><p>{draft.teacherSelfEvaluation||'—'}</p></div>
+            <div className="tg-print-section">Teacher's Name & Signature: ____________________　 Headteacher / DOS Stamp & Signature: ____________________</div>
           </article>
         )}
         <div className="tg-form-actions-footer tg-no-print">
