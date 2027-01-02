@@ -63,6 +63,16 @@ export interface ExamDraft {
   createdAt: string;
 }
 
+export interface LessonPlanMaterials {
+  generatedAt: string;
+  flashcards: Array<{ id: string; front: string; back: string; hint: string }>;
+  quiz: Array<{ id: string; question: string; options: string[]; correctIndex: number; explanation: string }>;
+  conceptNodes: Array<{ id: string; label: string; summary: string; example: string }>;
+  groupTasks: Array<{ id: string; groupName: string; role: string; prompt: string; minutes: number; deliverable: string }>;
+  boardSummary: { heading: string; keyPoints: string[]; formulaOrRule: string; homework: string };
+  exitTicket: Array<{ id: string; type: 'Check' | 'Apply' | 'Reflect'; prompt: string; sampleAnswer: string }>;
+}
+
 export interface LessonPlan {
   id: string;
   title: string;
@@ -101,6 +111,7 @@ export interface LessonPlan {
   unitTitle?: string;
   learningMaterials?: string;
   senSummary?: Array<{ category: string; count: number }>;
+  materials?: LessonPlanMaterials;
   steps?: Array<{
     id: string;
     phase: 'Introduction' | 'Development' | 'Conclusion';
