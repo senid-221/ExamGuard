@@ -238,7 +238,7 @@ export function TeacherLessonPlansPage({
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = (draft.title || 'lesson-plan').replace(/[^a-z0-9-_]+/gi, '-').toLowerCase() + '.doc';
+    link.download = (plan.title || 'lesson-plan').replace(/[^a-z0-9-_]+/gi, '-').toLowerCase() + '.doc';
     link.click();
     URL.revokeObjectURL(url);
   };
