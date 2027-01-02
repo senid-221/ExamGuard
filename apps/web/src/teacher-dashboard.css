@@ -914,6 +914,38 @@
 }
 
 /* Report & Plan print preview */
+.tg-reb-print-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 11px;
+  color: var(--tg-text);
+}
+.tg-reb-print-table th,
+.tg-reb-print-table td {
+  border: 1px solid #64748b;
+  padding: 7px;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.tg-reb-print-table th {
+  font-weight: 700;
+}
+.tg-reb-print-table p {
+  margin: 6px 0 0;
+}
+.tg-reb-pre-wrap {
+  white-space: pre-wrap;
+}
+.tg-reb-activity-table th:first-child {
+  width: 16%;
+}
+.tg-reb-activity-table th:last-child,
+.tg-reb-activity-table td:last-child {
+  width: 24%;
+}
+
 .tg-print-sheet {
   background: var(--tg-surface);
   border: 1px solid var(--tg-border);
