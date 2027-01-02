@@ -261,7 +261,7 @@ export function TeacherLessonPlansPage({
       cell('Key Unit Competence', plan.keyUnitCompetence) + cell('Title of the lesson', plan.title) +
       cell('Instructional Objective', plan.instructionalObjective || (plan.objectives || []).filter(Boolean).join('\n')) +
       cell('Plan for this Class (location)', plan.planLocation || 'Indoor (Classroom)') +
-      cell('Learning Materials (for all learners)', plan.learningMaterials || (plan.materials || []).join('\n')) +
+      cell('Learning Materials (for all learners)', plan.learningMaterials?.trim() || (plan.materials || []).join('\n')) +
       cell('References', plan.references) + '</table>' +
       '<h2>Teaching and Learning Activities</h2><table class="activity"><tr><th>Timing / Step</th><th>Teacher\'s Activities</th><th>Learner\'s Activities</th><th>Generic Competences and Cross-cutting Issues</th></tr>' +
       (steps || fallbackSteps) + '</table>' +
