@@ -95,8 +95,8 @@ export function TeacherLessonPlansPage({accessToken,plans,onSavePlans,onOpenBook
       draft.objectives.some(value=>value.trim())||draft.materials.some(value=>value.trim())||
       draft.introduction.trim()||draft.development.trim()||draft.conclusion.trim()||
       draft.assessment.trim()||draft.homework.trim()||draft.inclusionNotes.trim()||
-      draft.keyUnitCompetence.trim()||draft.instructionalObjective.trim()||draft.references.trim()||
-      draft.senNote.trim()||draft.learningMaterials.trim()||hasStepContent
+      (draft.keyUnitCompetence??'').trim()||(draft.instructionalObjective??'').trim()||(draft.references??'').trim()||
+      (draft.senNote??'').trim()||(draft.learningMaterials??'').trim()||hasStepContent
     );
   };
   const confirmDiscardIfNeeded=async()=>{
