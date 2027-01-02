@@ -30,6 +30,45 @@ public sealed class RecoveryLockdownAppliedStateSnapshotStoreTests : IDisposable
     }
 
     [Fact]
+    public void SnapshotJournalBindingRejectsPayloadChangedWithoutUpdatingDigest()
+    {
+        var intent = CreateIntent();
+        using var state = JsonDocument.Parse(CreateAppliedState(intent));
+        var snapshot = RecoveryLockdownAppliedStateSnapshotStore.FromObservedState(
+            intent, state.RootElement, Now.AddSeconds(10));
+        var tamperedPayload = snapshot.AppliedStateJson.Replace(
+            intent.DeviceId, Guid.NewGuid().ToString(), StringComparison.Ordinal);
+        var tampered = snapshot with { AppliedStateJson = tamperedPayload };
+
+        Assert.Throws<InvalidDataException>(() =>
+            RecoveryLockdownAppliedStateSnapshotBinding.Validate(
+                tampered, intent, snapshot.AppliedStateSha256));
+    }
+
+    [Fact]
+    public void SnapshotJournalBindingRejectsPayloadWhoseDigestWasRecomputedForDifferentIdentity()
+    {
+        var intent = CreateIntent();
+        using var state = JsonDocument.Parse(CreateAppliedState(intent));
+        var snapshot = RecoveryLockdownAppliedStateSnapshotStore.FromObservedState(
+            intent, state.RootElement, Now.AddSeconds(10));
+        var differentDevice = Guid.NewGuid().ToString();
+        var replacedPayload = snapshot.AppliedStateJson.Replace(
+            intent.DeviceId, differentDevice, StringComparison.Ordinal);
+        var replacedDigest = Convert.ToHexString(
+            SHA256.HashData(Encoding.UTF8.GetBytes(replacedPayload))).ToLowerInvariant();
+        var replaced = snapshot with
+        {
+            AppliedStateJson = replacedPayload,
+            AppliedStateSha256 = replacedDigest
+        };
+
+        Assert.Throws<InvalidDataException>(() =>
+            RecoveryLockdownAppliedStateSnapshotBinding.Validate(
+                replaced, intent, replacedDigest));
+    }
+
+    [Fact]
     public void SnapshotJournalBindingAcceptsExactIntentAndAdapterDigest()
     {
         var intent = CreateIntent();
