@@ -55,7 +55,9 @@ public sealed class RecoveryLockdownAppliedStateSnapshotStore : IRecoveryLockdow
         return WithLockAsync(async () =>
         {
             Directory.CreateDirectory(_root);
+            EnsureNotReparsePoint(_root, "Applied-state snapshot directory");
             ProtectDirectory(_root);
+            EnsureProtectedDirectory(_root);
             var path = SnapshotPath(snapshot.TransactionId);
             if (File.Exists(path))
                 throw new InvalidOperationException("An applied-state snapshot already exists for this transaction; snapshots are immutable.");
@@ -76,8 +78,10 @@ public sealed class RecoveryLockdownAppliedStateSnapshotStore : IRecoveryLockdow
                 }
 
                 ProtectFile(temporaryPath);
+                EnsureProtectedFile(temporaryPath);
                 File.Move(temporaryPath, path, overwrite: false);
-                ProtectFile(path);
+                EnsureNotReparsePoint(path, "Applied-state snapshot file");
+                EnsureProtectedFile(path);
             }
             finally
             {
@@ -94,10 +98,12 @@ public sealed class RecoveryLockdownAppliedStateSnapshotStore : IRecoveryLockdow
 
         return WithLockAsync<RecoveryLockdownAppliedStateSnapshot?>(async () =>
         {
+            EnsureNotReparsePoint(_root, "Applied-state snapshot directory");
+            EnsureProtectedDirectory(_root);
             var path = SnapshotPath(transactionId);
             if (!File.Exists(path)) return null;
-            if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
-                throw new InvalidDataException("Applied-state snapshot cannot be a reparse point.");
+            EnsureNotReparsePoint(path, "Applied-state snapshot file");
+            EnsureProtectedFile(path);
 
             var info = new FileInfo(path);
             if (info.Length is < 2 or > MaximumBytes)
@@ -275,6 +281,51 @@ public sealed class RecoveryLockdownAppliedStateSnapshotStore : IRecoveryLockdow
 
     private Task WithLockAsync(Func<Task> action, CancellationToken token) =>
         WithLockAsync(async () => { await action(); return true; }, token);
+
+
+    private static void EnsureNotReparsePoint(string path, string description)
+    {
+        if (!Directory.Exists(path) && !File.Exists(path))
+            throw new DirectoryNotFoundException(description + " is missing.");
+        if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
+            throw new InvalidDataException(description + " cannot be a reparse point.");
+    }
+
+    private static void EnsureProtectedDirectory(string path)
+    {
+        var security = new DirectoryInfo(path).GetAccessControl(AccessControlSections.Access);
+        EnsureSystemAndAdministratorsOnly(security, path);
+    }
+
+    private static void EnsureProtectedFile(string path)
+    {
+        var security = new FileInfo(path).GetAccessControl(AccessControlSections.Access);
+        EnsureSystemAndAdministratorsOnly(security, path);
+    }
+
+    private static void EnsureSystemAndAdministratorsOnly(FileSystemSecurity security, string path)
+    {
+        if (!security.AreAccessRulesProtected)
+            throw new UnauthorizedAccessException("Applied-state snapshot ACL is not protected from inheritance: " + path);
+
+        var expected = new HashSet<string>(StringComparer.Ordinal)
+        {
+            new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null).Value,
+            new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null).Value
+        };
+        var observed = new HashSet<string>(StringComparer.Ordinal);
+        foreach (FileSystemAccessRule rule in security.GetAccessRules(true, true, typeof(SecurityIdentifier)))
+        {
+            var sid = ((SecurityIdentifier)rule.IdentityReference).Value;
+            if (rule.AccessControlType != AccessControlType.Allow ||
+                rule.FileSystemRights != FileSystemRights.FullControl ||
+                !expected.Contains(sid) || !observed.Add(sid))
+                throw new UnauthorizedAccessException("Applied-state snapshot ACL contains an unexpected or duplicate access rule: " + path);
+        }
+
+        if (!observed.SetEquals(expected))
+            throw new UnauthorizedAccessException("Applied-state snapshot ACL must grant FullControl only to SYSTEM and Administrators: " + path);
+    }
 
     private static void ProtectDirectory(string path)
     {
