@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { BookOpen, Brain, Save, CheckCircle2, ClipboardList, Copy, FileText, GitBranch, Layers, Plus, RefreshCw, TicketCheck, Users, X } from 'lucide-react';
 import type { LessonPlan, LessonPlanMaterials } from '../../../teacher/types';
+import { studioPostJson } from '../../../teacher/studioFetch';
 
 type MaterialTool = 'flashcards' | 'quiz' | 'concept' | 'groups' | 'board' | 'exit';
 type Tool = MaterialTool | 'overview' | 'pdf';
@@ -29,7 +30,7 @@ function buildMaterials(plan: LessonPlan): LessonPlanMaterials {
   };
 }
 
-export function MaterialsView({plan,onSave,onSavePlan,busy,onNotify}:{plan:LessonPlan;onSave:(next:LessonPlanMaterials)=>void;onSavePlan:()=>void;busy:boolean;onNotify:(message:string,tone?:'success'|'error')=>void}) {
+export function MaterialsView({plan,accessToken,onSave,onSavePlan,busy,onNotify}:{plan:LessonPlan;accessToken:string;onSave:(next:LessonPlanMaterials)=>void;onSavePlan:()=>void;busy:boolean;onNotify:(message:string,tone?:'success'|'error')=>void}) {
   const [tool,setTool]=useState<Tool>('overview');
   const [materialsState,setMaterialsState]=useState<{planId:string;value:LessonPlanMaterials|null}>(()=>({planId:plan.id,value:plan.interactiveMaterials ?? null}));
   // Keep each lesson's materials isolated when the teacher switches between saved plans.
@@ -73,8 +74,33 @@ export function MaterialsView({plan,onSave,onSavePlan,busy,onNotify}:{plan:Lesso
   useEffect(()=>{if(!pdfFile){setPdfUrl('');return;}const url=URL.createObjectURL(pdfFile);setPdfUrl(url);return()=>URL.revokeObjectURL(url);},[pdfFile]);
   useEffect(()=>{if(!timerRunning||seconds<=0){if(seconds<=0)setTimerRunning(false);return;}const timer=window.setInterval(()=>setSeconds(value=>Math.max(0,value-1)),1000);return()=>window.clearInterval(timer);},[timerRunning,seconds]);
   const score = useMemo(()=>current?.quiz.filter(q=>answers[q.id]===q.correctIndex).length ?? 0,[current,answers]);
-  const generate = () => {
-    const next=buildMaterials(plan);setMaterials(next);onSave(next);setTool('overview');onNotify('Lesson materials created from the saved lesson plan.'); 
+  const generate = async () => {
+    if(!plan.subject.trim()||!(plan.topic||plan.title).trim()){
+      onNotify('Add a subject and lesson topic before generating materials.','error');return;
+    }
+    try {
+      const next=buildMaterials(plan);
+      const response=await studioPostJson<{quiz?:{questions?:Array<Record<string,unknown>>}}>('/api/teacher-studio/generate-quiz',accessToken,{
+        subject:plan.subject,classLevel:plan.classLevel,topic:plan.topic||plan.title,
+        questionCount:Math.max(2,Math.min(25,(plan.objectives||[]).filter(Boolean).length+3)),
+        difficulty:'Balanced',language:'English'
+      },'Could not generate AI quiz questions.');
+      const questions=(response.quiz?.questions||[]).filter(q=>typeof q.prompt==='string'&&Array.isArray(q.options)&&q.options.length>=2);
+      if(questions.length){
+        next.quiz=questions.map(q=>{
+          const options=(q.options as unknown[]).map(String);
+          const answer=String(q.correctAnswer??'');
+          let correctIndex=options.findIndex(option=>option.trim().toLowerCase()===answer.trim().toLowerCase());
+          if(correctIndex<0&&/^[A-D]$/i.test(answer))correctIndex=answer.toUpperCase().charCodeAt(0)-65;
+          return {id:makeId(),question:String(q.prompt),options,correctIndex:Math.max(0,Math.min(options.length-1,correctIndex)),explanation:String(q.rubric||'Review the lesson objectives and supporting evidence.')};
+        });
+      }
+      setMaterials(next);onSave(next);setTool('overview');
+      onNotify(questions.length?'AI-generated lesson materials created.':'Lesson materials created; AI quiz was unavailable, so a starter quiz was added.');
+    } catch(error) {
+      const next=buildMaterials(plan);setMaterials(next);onSave(next);setTool('overview');
+      onNotify(error instanceof Error?error.message+' Starter materials were created locally.':'AI generation failed. Starter materials were created locally.','error');
+    }
   };
   const save = (next:LessonPlanMaterials) => {setMaterials(next);onSave(next);};
   const addCard = () => {
