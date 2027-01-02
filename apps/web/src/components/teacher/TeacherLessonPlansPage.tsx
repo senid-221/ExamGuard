@@ -376,7 +376,7 @@ export function TeacherLessonPlansPage({
         )}
 
         {workspaceTab === "materials" ? (
-          <MaterialsView plan={draft} onSave={(materials) => setDraft(current => ({ ...current, interactiveMaterials: materials }))} onNotify={(message, tone) => notify(message, tone === "error" ? "error" : "success")} />
+          <MaterialsView plan={draft} onSave={(materials) => setDraft(current => ({ ...current, interactiveMaterials: materials, updatedAt: new Date().toISOString() }))} onNotify={(message, tone) => notify(message, tone === "error" ? "error" : "success")} />
         ) : <>
         <section className="tg-card tg-stack tg-no-print" aria-label="Lesson plan preparation and AI generation">
           <div className="tg-row-between">
