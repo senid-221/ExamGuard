@@ -107,7 +107,7 @@ export function TeacherLessonPlansPage({accessToken,plans,onSavePlans,onOpenBook
   };
   const duplicatePlan=async(plan:LessonPlan)=>{
     const copy={...plan,id:makeId('plan'),title:(plan.title||plan.topic||'Lesson Plan')+' (Copy)',status:'draft' as const,updatedAt:new Date().toISOString()};
-    setBusy(true);try{await onSavePlans([copy,...plans]);await openPlan(copy,true);notify('Lesson plan duplicated.');}catch(error){notify(error instanceof Error?error.message:'Could not duplicate plan.','error');}finally{setBusy(false);}
+    setBusy(true);try{await onSavePlans([copy,...plans]);await openPlan(copy);notify('Lesson plan duplicated.');}catch(error){notify(error instanceof Error?error.message:'Could not duplicate plan.','error');}finally{setBusy(false);}
   };
   const deletePlan=async(plan:LessonPlan)=>{
     const ok=await confirm({title:'Delete this lesson plan?',message:'This cannot be undone.',confirmLabel:'Delete',tone:'danger'});
