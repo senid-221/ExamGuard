@@ -10,6 +10,7 @@ public sealed class WindowsLockdownActivationPolicyAdapterTests
 {
     private static readonly string TransactionId = Guid.NewGuid().ToString();
     private static readonly string PolicySha256 = new string('a', 64);
+    private static readonly string PayloadProfileSha256 = new string('d', 64);
 
     private static VerifiedLockdownActivationEvidence ReadyEvidence(DateTimeOffset now)
     {
@@ -36,13 +37,15 @@ public sealed class WindowsLockdownActivationPolicyAdapterTests
         "policy", PolicySha256, new string('a', 64), "auth-key", new string('c', 64),
         now.AddMinutes(-1), now.AddMinutes(5), now.AddMinutes(10), now);
 
-    private static LockdownActivationPolicyPayload Payload() => LockdownActivationPolicyPayload.Create(
+    private static LockdownActivationPolicyPayload Payload() => LockdownActivationPolicyPayload.CreateBound(
         "<AssignedAccessConfiguration><Profiles><Profile Id=\"{11111111-1111-1111-1111-111111111111}\"/></Profiles></AssignedAccessConfiguration>",
         new[]
         {
             new KeyboardFilterRule("Predefined:14", false), // Alt+F4 blocked
             new KeyboardFilterRule("Predefined:15", true),  // Tab allowed
-        });
+        },
+        PayloadProfileSha256,
+        PolicySha256);
 
     [Fact]
     public async Task CapturePersistsBeforeStateAndAppliesAssignedAccessWithReadBack()
@@ -222,7 +225,8 @@ public sealed class WindowsLockdownActivationPolicyAdapterTests
             new KeyboardFilterRule("Predefined:14", false),
             new KeyboardFilterRule("Predefined:15", true),
         };
-        var matching = LockdownActivationPolicyPayload.Create(artifact.ProfileXml, rules);
+        var matching = LockdownActivationPolicyPayload.CreateBound(
+            artifact.ProfileXml, rules, artifact.ProfileSha256, PolicySha256);
 
         try
         {
@@ -230,8 +234,8 @@ public sealed class WindowsLockdownActivationPolicyAdapterTests
             Assert.True(await adapter.VerifyPreparedProfileAsync(
                 ReadyEvidence(now), intent, binding, default));
 
-            var tamperedPayload = LockdownActivationPolicyPayload.Create(
-                artifact.ProfileXml + " ", rules);
+            var tamperedPayload = LockdownActivationPolicyPayload.CreateBound(
+                artifact.ProfileXml + " ", rules, artifact.ProfileSha256, PolicySha256);
             var tamperedAdapter = CreateAdapter(runner, tamperedPayload, root: root);
             await Assert.ThrowsAsync<InvalidDataException>(() =>
                 tamperedAdapter.VerifyPreparedProfileAsync(

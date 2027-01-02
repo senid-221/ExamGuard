@@ -50,6 +50,10 @@ public sealed class FileLockdownActivationPolicySource : ILockdownActivationPoli
 
         if (string.IsNullOrWhiteSpace(dto.AssignedAccessProfileXml))
             throw new InvalidDataException("Policy payload is missing the Assigned Access profile XML.");
+        if (string.IsNullOrWhiteSpace(dto.ProfileSha256) || !IsSha256(dto.ProfileSha256))
+            throw new InvalidDataException("Policy payload is missing a valid profile digest binding.");
+        if (!string.Equals(dto.ManifestSha256, expectedPolicySha256, StringComparison.Ordinal))
+            throw new InvalidDataException("Provisioned policy payload is not bound to this manifest digest.");
 
         var rules = (dto.KeyboardFilterRules ?? new List<KeyboardFilterRuleFile>())
             .Select(rule =>
@@ -60,13 +64,21 @@ public sealed class FileLockdownActivationPolicySource : ILockdownActivationPoli
             })
             .ToList();
 
-        var payload = LockdownActivationPolicyPayload.Create(dto.AssignedAccessProfileXml, rules);
+        var payload = LockdownActivationPolicyPayload.CreateBound(
+            dto.AssignedAccessProfileXml, rules, dto.ProfileSha256, dto.ManifestSha256);
+        if (!payload.VerifySelf())
+            throw new InvalidDataException("Provisioned policy payload failed its self-consistency digest check.");
         return Task.FromResult(payload);
     }
+
+    private static bool IsSha256(string value) =>
+        value is { Length: 64 } && value.All(c => c is >= '0' and <= '9' or >= 'a' and <= 'f');
 
     private sealed record KeyboardFilterRuleFile(string? Key, bool? Enabled);
 
     private sealed record PolicyPayloadFile(
         string? AssignedAccessProfileXml,
-        List<KeyboardFilterRuleFile>? KeyboardFilterRules);
+        List<KeyboardFilterRuleFile>? KeyboardFilterRules,
+        string? ProfileSha256,
+        string? ManifestSha256);
 }

@@ -168,6 +168,9 @@ public sealed class WindowsLockdownActivationPolicyAdapter : IRecoveryLockdownAc
             throw new InvalidDataException("Prepared profile binding failed its artifact integrity check.");
 
         var payload = await LoadPayloadAsync(evidence, intent, cancellationToken);
+        if (!payload.VerifySelf() || !payload.VerifyBindings(binding.ProfileSha256, intent.PolicySha256))
+            throw new InvalidDataException(
+                "Provisioned policy payload is not bound to the guard-issued profile and manifest digest.");
         if (!string.Equals(payload.AssignedAccessProfileXml, binding.ProfileXml, StringComparison.Ordinal))
             throw new InvalidDataException("Provisioned policy payload does not match the guard-issued profile XML.");
 

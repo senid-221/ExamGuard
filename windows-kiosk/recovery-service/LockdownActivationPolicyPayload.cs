@@ -22,11 +22,15 @@ public sealed record KeyboardFilterRule(string Key, bool Enabled);
 public sealed record LockdownActivationPolicyPayload(
     string AssignedAccessProfileXml,
     IReadOnlyList<KeyboardFilterRule> KeyboardFilterRules,
-    string Sha256)
+    string Sha256,
+    string? ProfileSha256 = null,
+    string? ManifestSha256 = null)
 {
     public static LockdownActivationPolicyPayload Create(
         string assignedAccessProfileXml,
-        IEnumerable<KeyboardFilterRule> keyboardFilterRules)
+        IEnumerable<KeyboardFilterRule> keyboardFilterRules,
+        string? profileSha256 = null,
+        string? manifestSha256 = null)
     {
         if (string.IsNullOrWhiteSpace(assignedAccessProfileXml))
             throw new InvalidDataException("Assigned Access profile XML is required.");
@@ -47,22 +51,57 @@ public sealed record LockdownActivationPolicyPayload(
         if (assignedAccessProfileXml.Length > 1_048_576)
             throw new InvalidDataException("Assigned Access profile XML exceeds the safety limit.");
 
+        return Build(assignedAccessProfileXml, rules, profileSha256, manifestSha256);
+    }
+
+    public static LockdownActivationPolicyPayload CreateBound(
+        string assignedAccessProfileXml,
+        IEnumerable<KeyboardFilterRule> keyboardFilterRules,
+        string profileSha256,
+        string manifestSha256)
+    {
+        if (!IsSha256(profileSha256) || !IsSha256(manifestSha256))
+            throw new InvalidDataException("Policy payload profile/manifest digests are invalid.");
+        return Create(assignedAccessProfileXml, keyboardFilterRules, profileSha256, manifestSha256);
+    }
+
+    private static LockdownActivationPolicyPayload Build(
+        string xml,
+        List<KeyboardFilterRule> rules,
+        string? profileSha256,
+        string? manifestSha256)
+    {
         var canonical = JsonSerializer.Serialize(new
         {
-            AssignedAccessProfileXml = assignedAccessProfileXml,
-            Rules = rules.Select(rule => new { rule.Key, rule.Enabled }).ToArray()
+            AssignedAccessProfileXml = xml,
+            Rules = rules.Select(rule => new { rule.Key, rule.Enabled }).ToArray(),
+            ProfileSha256 = profileSha256,
+            ManifestSha256 = manifestSha256
         }, new JsonSerializerOptions { WriteIndented = false });
 
         var sha256 = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(canonical)))
             .ToLowerInvariant();
-        return new LockdownActivationPolicyPayload(assignedAccessProfileXml, rules, sha256);
+        return new LockdownActivationPolicyPayload(xml, rules, sha256, profileSha256, manifestSha256);
     }
+
+    public bool VerifySelf() =>
+        !string.IsNullOrWhiteSpace(Sha256) &&
+        string.Equals(Sha256, Build(AssignedAccessProfileXml, KeyboardFilterRules.ToList(), ProfileSha256, ManifestSha256).Sha256,
+            StringComparison.OrdinalIgnoreCase);
+
+    public bool VerifyBindings(string expectedProfileSha256, string expectedManifestSha256) =>
+        ProfileSha256 is not null && ManifestSha256 is not null &&
+        string.Equals(ProfileSha256, expectedProfileSha256, StringComparison.OrdinalIgnoreCase) &&
+        string.Equals(ManifestSha256, expectedManifestSha256, StringComparison.Ordinal);
 
     public static bool Verify(LockdownActivationPolicyPayload payload, string expectedSha256)
     {
         if (payload is null) return false;
         return string.Equals(payload.Sha256, expectedSha256, StringComparison.OrdinalIgnoreCase);
     }
+
+    private static bool IsSha256(string value) =>
+        value is { Length: 64 } && value.All(c => c is >= '0' and <= '9' or >= 'a' and <= 'f');
 }
 
 /// <summary>
