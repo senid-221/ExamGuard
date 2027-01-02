@@ -83,6 +83,29 @@ export interface LessonPlan {
   inclusionNotes: string;
   status: 'draft' | 'ready';
   updatedAt: string;
+  schoolName?: string;
+  teacherName?: string;
+  unitNo?: string;
+  lessonNo?: string;
+  classSize?: string;
+  senNote?: string;
+  keyUnitCompetence?: string;
+  instructionalObjective?: string;
+  planLocation?: string;
+  references?: string;
+  assessmentExpectedAnswers?: string;
+  homeworkRemedialExtension?: string;
+  teacherSelfEvaluation?: string;
+  steps?: Array<{
+    id: string;
+    phase: 'Introduction' | 'Development' | 'Conclusion';
+    label: string;
+    timingMinutes: number;
+    activityDescription: string;
+    teacherActivities: string;
+    learnerActivities: string;
+    genericCompetences: string;
+  }>;
 }
 
 export interface QuizDraft {
