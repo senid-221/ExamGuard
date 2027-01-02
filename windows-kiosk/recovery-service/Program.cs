@@ -73,7 +73,13 @@ builder.Services.AddSingleton<RecoveryLockdownIntentPersistenceCoordinator>();
 builder.Services.AddSingleton<ILockdownActivationPolicySource>(_ =>
     new FileLockdownActivationPolicySource(Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "ExamGuard", "ActivationPolicies")));
-builder.Services.AddSingleton<IEffectiveBehaviorVerifier, UnverifiedEffectiveBehaviorVerifier>();
+builder.Services.AddSingleton<IEffectiveBehaviorVerifier>(services =>
+    {
+        var enableVerified = Environment.GetEnvironmentVariable("EXAMGUARD_ENABLE_VERIFIED_BEHAVIOR") == "1";
+        if (enableVerified)
+            return new EffectiveBehaviorVerifier();
+        return new UnverifiedEffectiveBehaviorVerifier();
+    });
 builder.Services.AddSingleton<IRecoveryLockdownActivationPolicyAdapter>(services =>
     new WindowsLockdownActivationPolicyAdapter(
         services.GetRequiredService<ILockdownActivationPolicySource>(),

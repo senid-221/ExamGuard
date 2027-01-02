@@ -22,6 +22,8 @@ await writeFile(path.join(outputDir, 'Install-ExamGuard-Kiosk.ps1'), standaloneI
 await Promise.all([
   copyFile(path.join(sourceDir, 'ExamGuard-Kiosk-Preflight.ps1'), path.join(outputDir, 'ExamGuard-Kiosk-Preflight.ps1')),
   copyFile(path.join(sourceDir, 'ExamGuard-Setup-UI.ps1'), path.join(outputDir, 'ExamGuard-Setup-UI.ps1')),
+  copyFile(path.join(sourceDir, 'Uninstall-ExamGuard-Kiosk.ps1'), path.join(outputDir, 'Uninstall-ExamGuard-Kiosk.ps1')),
+  copyFile(path.join(sourceDir, 'Recover-ExamGuard-Lockdown.ps1'), path.join(outputDir, 'Recover-ExamGuard-Lockdown.ps1')),
   copyFile(path.join(sourceDir, 'README.md'), path.join(outputDir, 'README.md')),
   copyFile(path.join(sourceDir, 'INSTALLATION-GUIDE.txt'), path.join(outputDir, 'INSTALLATION-GUIDE.txt')),
   copyFile(path.join(root, 'apps', 'web', 'public', 'logo .png'), path.join(outputDir, 'logo.png'))
