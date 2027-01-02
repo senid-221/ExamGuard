@@ -550,20 +550,40 @@ export function TeacherLessonPlansPage({
         ) : (
           <article className="tg-print-sheet">
             <h2>Lesson Plan</h2>
-            <div className="tg-print-section"><strong>School:</strong> {draft.schoolName||'—'}　<strong>Teacher:</strong> {draft.teacherName||'—'}</div>
-            <div className="tg-print-section">{draft.term} · {draft.date} · {draft.subject} · {draft.classLevel} · Unit {draft.unitNo||'—'} · Lesson {draft.lessonNo||'—'} · {draft.durationMinutes} min · {draft.classSize||'—'}</div>
-            <div className="tg-print-section"><h3>Special Educational Needs</h3><p>{(draft.senSummary??[]).map(x=>x.category+': '+x.count).join(' · ')||'—'}</p><p>{draft.senNote||draft.inclusionNotes||'—'}</p></div>
-            <div className="tg-print-section"><h3>Unit title</h3><p>{draft.unitTitle||draft.unit||'—'}</p></div>
-            <div className="tg-print-section"><h3>Key Unit Competence</h3><p>{draft.keyUnitCompetence||'—'}</p></div>
-            <div className="tg-print-section"><h3>Title of the lesson</h3><p>{draft.title}</p></div>
-            <div className="tg-print-section"><h3>Instructional Objective</h3><p>{draft.instructionalObjective||(draft.objectives||[]).join('; ')||'—'}</p></div>
-            <div className="tg-print-section"><h3>Plan for this Class</h3><p>{draft.planLocation||'Indoor (Classroom)'}</p></div>
-            <div className="tg-print-section"><h3>Learning Materials & References</h3><p>{[...(draft.learningMaterials ?? '').trim()?[(draft.learningMaterials ?? '').trim()]:(draft.materials||[]),draft.references||''].filter(Boolean).join('\n')||'—'}</p></div>
-            {(['Introduction','Development','Conclusion'] as const).map((phase,index)=><div className="tg-print-section" key={phase}><h3>{phase}</h3>{(draft.steps??[]).filter(s=>s.phase===phase).length>0?(draft.steps??[]).filter(s=>s.phase===phase).map(step=><div key={step.id}><p><strong>{step.label||phase} ({step.timingMinutes} min)</strong></p><p><strong>Teacher:</strong> {step.teacherActivities||step.activityDescription||'—'}</p><p><strong>Learners:</strong> {step.learnerActivities||'—'}</p><p><strong>Competences / cross-cutting issues:</strong> {step.genericCompetences||'—'}</p></div>):<p><strong>Teacher:</strong> {[draft.introduction,draft.development,draft.conclusion][index]||'—'}</p>}</div>)}
-            <div className="tg-print-section"><h3>Assessment / Evaluation Questions</h3><p>{draft.assessment||'—'}</p><strong>Expected Answers</strong><p>{draft.assessmentExpectedAnswers||'—'}</p></div>
-            <div className="tg-print-section"><h3>Homework, Remedial & Extension Activities</h3><p>{draft.homeworkRemedialExtension||draft.homework||'—'}</p></div>
-            <div className="tg-print-section"><h3>Teacher self-evaluation</h3><p>{draft.teacherSelfEvaluation||'—'}</p></div>
-            <div className="tg-print-section">Teacher's Name & Signature: ____________________　 Headteacher / DOS Stamp & Signature: ____________________</div>
+            <table className="tg-reb-print-table">
+              <tbody>
+                <tr><th colSpan={4}>School Name: {draft.schoolName || '—'}</th><th colSpan={4}>Teacher's Name: {draft.teacherName || '—'}</th></tr>
+                <tr>{['Term','Date','Subject','Class','Unit No.','Lesson No.','Duration','Class size'].map(label=><th key={label}>{label}</th>)}</tr>
+                <tr><td>{draft.term || '—'}</td><td>{draft.date || '—'}</td><td>{draft.subject || '—'}</td><td>{draft.classLevel || '—'}</td><td>{draft.unitNo || '—'}</td><td>{draft.lessonNo || '—'}</td><td>{draft.durationMinutes} min</td><td>{draft.classSize || '—'}</td></tr>
+                <tr><th colSpan={2}>Type of Special Educational Needs to be catered for and number of learners in each category</th><td colSpan={6}>{(draft.senSummary ?? []).map(x=>x.category+': '+x.count).join(' · ') || '—'}{draft.senNote || draft.inclusionNotes ? <p>{draft.senNote || draft.inclusionNotes}</p> : null}</td></tr>
+                {[
+                  ['Unit title',draft.unitTitle || draft.unit],
+                  ['Key Unit Competence',draft.keyUnitCompetence],
+                  ['Title of the lesson',draft.title],
+                  ['Instructional Objective',draft.instructionalObjective || (draft.objectives || []).filter(Boolean).join('\n')],
+                  ['Plan for this Class (location: in / outside)',draft.planLocation || 'Indoor (Classroom)'],
+                  ['Learning Materials (for all learners) & References',[draft.learningMaterials?.trim() || (draft.materials || []).join('\n'),draft.references].filter(Boolean).join('\n')]
+                ].map(([label,value])=><tr key={label}><th colSpan={2}>{label}</th><td colSpan={6} className="tg-reb-pre-wrap">{value || '—'}</td></tr>)}
+              </tbody>
+            </table>
+            <table className="tg-reb-print-table tg-reb-activity-table">
+              <thead><tr><th rowSpan={2}>Timing for each step</th><th colSpan={2}>Description of teaching and learning activity</th><th rowSpan={2}>Generic competences and cross-cutting issues to be addressed + a short explanation</th></tr><tr><th>Teacher's activities</th><th>Learner's activities</th></tr></thead>
+              <tbody>
+                {(['Introduction','Development','Conclusion'] as const).flatMap((phase,index)=>{
+                  const phaseSteps=(draft.steps??[]).filter(step=>step.phase===phase);
+                  return phaseSteps.length ? phaseSteps.map(step=><tr key={step.id}><th>{step.label || phase}<br/>({step.timingMinutes} min)</th><td className="tg-reb-pre-wrap">{step.teacherActivities || step.activityDescription || '—'}</td><td className="tg-reb-pre-wrap">{step.learnerActivities || '—'}</td><td className="tg-reb-pre-wrap">{step.genericCompetences || '—'}</td></tr>) : [<tr key={'fallback-'+phase}><th>{phase === 'Development' ? 'Development of the Lesson' : phase}<br/>({index===0?5:index===1?25:10} min)</th><td className="tg-reb-pre-wrap">{[draft.introduction,draft.development,draft.conclusion][index] || '—'}</td><td>—</td><td>—</td></tr>];
+                })}
+              </tbody>
+            </table>
+            <table className="tg-reb-print-table"><tbody>
+              <tr><th>Assessment / Evaluation Questions</th><th>Expected Answers</th></tr>
+              <tr><td className="tg-reb-pre-wrap">{draft.assessment || '—'}</td><td className="tg-reb-pre-wrap">{draft.assessmentExpectedAnswers || '—'}</td></tr>
+              <tr><th colSpan={2}>Homework, Remedial & Extension Activities</th></tr>
+              <tr><td colSpan={2} className="tg-reb-pre-wrap">{draft.homeworkRemedialExtension || draft.homework || '—'}</td></tr>
+              <tr><th colSpan={2}>Teacher self-evaluation</th></tr>
+              <tr><td colSpan={2} className="tg-reb-pre-wrap">{draft.teacherSelfEvaluation || '—'}</td></tr>
+              <tr><td>Teacher's Name & Signature: ______________________________</td><td>Headteacher / DOS Stamp & Signature: ______________________________</td></tr>
+            </tbody></table>
           </article>
         )}
         <div className="tg-form-actions-footer tg-no-print">
