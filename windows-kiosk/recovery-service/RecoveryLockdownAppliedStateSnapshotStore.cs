@@ -357,3 +357,38 @@ public sealed class RecoveryLockdownAppliedStateSnapshotStore : IRecoveryLockdow
             inheritance, PropagationFlags.None, AccessControlType.Allow));
     }
 }
+
+
+/// <summary>
+/// Binds the verified durable post-activation snapshot to the immutable intent
+/// before its digest is written into the activation journal.
+/// </summary>
+public static class RecoveryLockdownAppliedStateSnapshotBinding
+{
+    public static void Validate(
+        RecoveryLockdownAppliedStateSnapshot snapshot,
+        RecoveryLockdownActivationIntent intent,
+        string adapterEvidenceSha256)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        ArgumentNullException.ThrowIfNull(intent);
+
+        if (snapshot.SchemaVersion != 1 ||
+            snapshot.TransactionId != intent.TransactionId ||
+            snapshot.DeviceId != intent.DeviceId ||
+            snapshot.SessionId != intent.SessionId ||
+            snapshot.AttemptId != intent.AttemptId ||
+            snapshot.PolicyId != intent.PolicyId ||
+            snapshot.PolicySha256 != intent.PolicySha256 ||
+            snapshot.BaselineSha256 != intent.BaselineSha256 ||
+            !string.Equals(snapshot.AppliedStateSha256, adapterEvidenceSha256, StringComparison.OrdinalIgnoreCase) ||
+            snapshot.AppliedAtUtc.Offset != TimeSpan.Zero ||
+            snapshot.AppliedAtUtc < intent.RecordedAtUtc ||
+            snapshot.AppliedAtUtc >= intent.AuthorizationDeadlineUtc ||
+            snapshot.AppliedAtUtc >= intent.AcceptedLeaseDeadlineUtc)
+        {
+            throw new InvalidDataException(
+                "Persisted applied-state snapshot does not match the immutable transaction, device, session, attempt, policy, baseline, adapter digest, or authorization window.");
+        }
+    }
+}
