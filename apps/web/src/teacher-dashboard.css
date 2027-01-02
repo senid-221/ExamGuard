@@ -1851,3 +1851,78 @@
 @media(max-width:1050px){.tg-grid-main{grid-template-columns:minmax(0,1fr)}.tg-grid-main>aside{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:center}}
 @media(max-width:700px){.tg-grid-3{grid-template-columns:repeat(2,minmax(0,1fr))}.tg-grid-2{grid-template-columns:minmax(0,1fr)}.tg-page-title{font-size:22px}.tg-content{padding:18px 14px 30px}.tg-grid-main>aside{grid-template-columns:minmax(0,1fr)}}
 @media print{.tg-no-print{display:none!important}.tg-content{padding:0!important}.tg-card{break-inside:avoid;box-shadow:none!important}}
+
+
+/* Tegura lesson-plan tabs and Profile & Subjects: phone-first layout */
+.tg-content {
+  min-width: 0;
+  overflow-x: clip;
+}
+.tg-content > .tg-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  width: 100%;
+  max-width: 100%;
+  gap: 5px;
+}
+.tg-content > .tg-tabs .tg-tab {
+  flex: 1 1 190px;
+  min-width: 0;
+  white-space: normal;
+  text-align: center;
+  justify-content: center;
+  line-height: 1.35;
+}
+.tg-content .tg-card,
+.tg-content .tg-step-card {
+  min-width: 0;
+}
+.tg-content .tg-field,
+.tg-content .tg-input,
+.tg-content .tg-select,
+.tg-content .tg-textarea {
+  min-width: 0;
+  max-width: 100%;
+}
+@media (max-width: 600px) {
+  .tg-content > .tg-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .tg-content > .tg-tabs .tg-tab {
+    width: 100%;
+    min-height: 42px;
+    padding: 8px 7px;
+    font-size: 12px;
+  }
+  .tg-content .tg-card {
+    padding: 14px;
+  }
+  .tg-content .tg-card .tg-row-between {
+    align-items: stretch;
+  }
+  .tg-content .tg-card .tg-row-between > .tg-btn,
+  .tg-content .tg-card .tg-row-between > button {
+    width: 100%;
+    white-space: normal;
+  }
+  .tg-content .tg-grid-3,
+  .tg-content .tg-grid-2,
+  .tg-content .tg-grid-4 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tg-content .tg-step-card > .tg-row-between {
+    align-items: flex-start;
+  }
+  .tg-content .tg-step-card .tg-row {
+    min-width: 0;
+  }
+}
+@media (max-width: 360px) {
+  .tg-content > .tg-tabs {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tg-content .tg-card {
+    padding: 12px;
+  }
+}
