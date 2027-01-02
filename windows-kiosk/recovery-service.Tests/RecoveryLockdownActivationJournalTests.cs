@@ -18,15 +18,18 @@ public sealed class RecoveryLockdownActivationJournalTests
         Add(RecoveryLockdownActivationJournal.KeyboardFilterApplyStarted);
         Add(RecoveryLockdownActivationJournal.KeyboardFilterApplyCompleted);
         Add(RecoveryLockdownActivationJournal.AppliedStateCaptured);
+        AddDigest(RecoveryLockdownActivationJournal.AppliedStateDigestBound);
         Add(RecoveryLockdownActivationJournal.ProviderConfigurationVerified);
         Add(RecoveryLockdownActivationJournal.EffectiveBehaviorVerified);
         Add(RecoveryLockdownActivationJournal.ActivationCompleted);
 
         RecoveryLockdownActivationJournal.Validate(entries);
-        Assert.Equal(10, entries.Count);
+        Assert.Equal(11, entries.Count);
 
         void Add(string stage) => entries.Add(RecoveryLockdownActivationJournal.Append(
             entries, Transaction, Device, Session, Attempt, stage, Now.AddSeconds(entries.Count)));
+        void AddDigest(string stage) => entries.Add(RecoveryLockdownActivationJournal.Append(
+            entries, Transaction, Device, Session, Attempt, stage, Now.AddSeconds(entries.Count), new string('d', 64)));
     }
 
     [Fact]
@@ -226,6 +229,34 @@ public sealed class RecoveryLockdownActivationJournalTests
 
         Assert.Single(entries);
         RecoveryLockdownActivationJournal.Validate(entries);
+    }
+
+    [Fact]
+    public void AppliedStateDigestMustBePresentAndIsCoveredByJournalHash()
+    {
+        var entries = new List<RecoveryLockdownActivationJournalEntry>();
+        Add(RecoveryLockdownActivationJournal.IntentPersisted);
+        Add(RecoveryLockdownActivationJournal.BaselineRevalidated);
+        Add(RecoveryLockdownActivationJournal.AssignedAccessApplyStarted);
+        Add(RecoveryLockdownActivationJournal.AssignedAccessApplyCompleted);
+        Add(RecoveryLockdownActivationJournal.AppliedStateCaptured);
+
+        Assert.Throws<InvalidDataException>(() => RecoveryLockdownActivationJournal.Append(
+            entries, Transaction, Device, Session, Attempt,
+            RecoveryLockdownActivationJournal.AppliedStateDigestBound, Now.AddSeconds(entries.Count)));
+
+        var digest = new string('e', 64);
+        entries.Add(RecoveryLockdownActivationJournal.Append(entries, Transaction, Device, Session,
+            Attempt, RecoveryLockdownActivationJournal.AppliedStateDigestBound,
+            Now.AddSeconds(entries.Count), digest));
+        RecoveryLockdownActivationJournal.Validate(entries);
+
+        var tampered = entries.ToArray();
+        tampered[^1] = tampered[^1] with { EvidenceSha256 = new string('f', 64) };
+        Assert.Throws<InvalidDataException>(() => RecoveryLockdownActivationJournal.Validate(tampered));
+
+        void Add(string stage) => entries.Add(RecoveryLockdownActivationJournal.Append(
+            entries, Transaction, Device, Session, Attempt, stage, Now.AddSeconds(entries.Count)));
     }
 
     private static string Transaction { get; } = Guid.NewGuid().ToString();
