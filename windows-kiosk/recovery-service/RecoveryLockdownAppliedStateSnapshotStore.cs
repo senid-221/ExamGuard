@@ -444,5 +444,4 @@ public static class RecoveryLockdownAppliedStateSnapshotBinding
         try { return Convert.FromHexString(value).Length == 32; }
         catch (FormatException) { return false; }
     }
-    }
 }
