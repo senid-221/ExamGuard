@@ -1,7 +1,7 @@
 EXAMGUARD WINDOWS KIOSK — QUICK INSTALLATION
 
 WELCOME
-This installer prepares a school-owned Windows computer for ExamGuard-managed exam sessions.
+This installer prepares a school-owned Windows computer for ExamGuard-managed exam sessions. It also carries a separate Recovery Service pilot archive for technician review; that pilot service is not installed or activated by the main setup wizard.
 
 BEFORE YOU START
 - Windows 10/11 Home, Pro, Education, Enterprise, or IoT Enterprise can use the current limited Edge-process kiosk installer. Home and Pro do not receive system-wide Keyboard Filter shortcut blocking from this installer.
@@ -21,10 +21,18 @@ INSTALL
 7. Sign out of the technician account and sign in as ExamGuardStudent.
 8. Open the ExamGuard shortcut on the desktop.
 
+RECOVERY SERVICE PILOT PACKAGE
+- The main installer copies the archive to: {autopf}\\ExamGuard\\Installer\\RecoveryServicePilot\\ExamGuard-RecoveryService-Pilot.zip
+- Extract it only on a disposable Windows 10/11 test VM or non-production test PC.
+- Read INSTALLATION.md before installing the pilot service. It requires the enrolled device UUID, the dedicated ExamGuardStudent standard account, the API signing key ID, and the matching API PUBLIC key PEM.
+- The API PRIVATE signing key must remain in the hosting provider's secret manager. Never copy it to Windows, place it in the archive, or commit it to source control.
+- The pilot service currently captures and verifies baseline information only. It does not apply Assigned Access or Keyboard Filter, and it does not provide full Windows lockdown or production recovery approval.
+- Do not install the pilot service on production school PCs or enable system-wide lockdown until the Windows acceptance gates have passed.
+
 IMPORTANT
 - Never share the one-time enrollment token or include it in screenshots.
 - Keep a separate administrator account for maintenance and emergency recovery.
-- The current installer manages the ExamGuard Edge kiosk process. It does not configure Windows Assigned Access or Keyboard Filter and does not provide full operating-system lockdown.
+- The current main installer manages the ExamGuard Edge kiosk process. It does not configure Windows Assigned Access or Keyboard Filter and does not provide full operating-system lockdown.
 - During an exam, the managed Edge kiosk is active only for the authorized session. At expiry or authorized release, the managed Edge process closes and the normal desktop becomes available.
 - Test on a disposable Windows PC/VM before school-wide deployment.
 
