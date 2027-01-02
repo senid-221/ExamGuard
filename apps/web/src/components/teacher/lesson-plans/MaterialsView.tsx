@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { BookOpen, Brain, Save, CheckCircle2, ClipboardList, Copy, FileText, GitBranch, Layers, Plus, RefreshCw, TicketCheck, Users, X } from 'lucide-react';
+import { BookOpen, Brain, Save, ClipboardList, FileText, GitBranch, Layers, Plus, RefreshCw, TicketCheck, Users } from 'lucide-react';
 import type { LessonPlan, LessonPlanMaterials } from '../../../teacher/types';
 import { studioPostJson } from '../../../teacher/studioFetch';
 
