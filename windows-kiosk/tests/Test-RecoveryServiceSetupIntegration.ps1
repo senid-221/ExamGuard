@@ -12,6 +12,8 @@ Assert-Contains 'windows-kiosk/Install-RecoveryService-AfterEnrollment.ps1' 'Exa
 Assert-Contains 'windows-kiosk/Install-RecoveryService-AfterEnrollment.ps1' 'ExamGuardProtectedRecovery' 'Recovery bootstrap does not verify the installed service.'
 Assert-Contains 'windows-kiosk/Register-RecoveryService-FirstEnrollment.ps1' "PRIVATE KEY" 'Provisioning does not reject private key material.'
 Assert-Contains 'windows-kiosk/Install-ExamGuard-RecoveryService.ps1' 'does not enable Assigned Access' 'Recovery installer safety boundary is missing.'
+$recoveryInstaller = Get-Content -LiteralPath (Join-Path $root 'windows-kiosk/Install-ExamGuard-RecoveryService.ps1') -Raw
+if ($recoveryInstaller.Contains('Set-ProtectedDirectoryAcl $dataPath')) { throw 'Recovery installation must preserve the Agent-owned student ACL under ProgramData\\ExamGuard\\Agent.' }
 $package = Join-Path $root 'dist/public/downloads/examguard-kiosk/RecoveryServicePilot/ExamGuard.RecoveryService.exe'
 if (-not (Test-Path -LiteralPath $package -PathType Leaf)) { throw 'Self-contained Recovery Service executable is missing from the main installer payload.' }
 Write-Host 'PASS: One setup bundles the self-contained Recovery Service and stages automatic installation after device enrollment.'
