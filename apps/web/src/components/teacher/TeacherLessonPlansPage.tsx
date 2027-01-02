@@ -96,16 +96,24 @@ export function TeacherLessonPlansPage({accessToken,plans,onSavePlans,onOpenBook
     next.schoolName=profile.schoolName;next.teacherName=profile.fullName;next.schoolProvince=profile.schoolProvince;next.schoolDistrict=profile.schoolDistrict;next.classLevel=profile.defaultClass;next.term=profile.defaultTerm;
     setDraft(next);setSelectedId(next.id);setTab('plan');
   };
-  const openPlan=(plan:LessonPlan)=>{setDraft(plan);setSelectedId(plan.id);setTab('plan');};
+  const openPlan=async(plan:LessonPlan,skipDiscardCheck=false)=>{
+    const savedCurrent=plans.find(item=>item.id===selectedId);
+    const hasUnsavedChanges=!!savedCurrent&&JSON.stringify(draft)!==JSON.stringify(savedCurrent);
+    if(hasUnsavedChanges&&!skipDiscardCheck){
+      const ok=await confirm({title:'Discard unsaved lesson changes?',message:'The current lesson plan has changes that have not been saved. Save it before opening another plan, or discard those changes?',confirmLabel:'Discard changes',cancelLabel:'Keep editing',tone:'danger'});
+      if(!ok)return;
+    }
+    setDraft(plan);setSelectedId(plan.id);setTab('plan');
+  };
   const duplicatePlan=async(plan:LessonPlan)=>{
     const copy={...plan,id:makeId('plan'),title:(plan.title||plan.topic||'Lesson Plan')+' (Copy)',status:'draft' as const,updatedAt:new Date().toISOString()};
-    setBusy(true);try{await onSavePlans([copy,...plans]);openPlan(copy);notify('Lesson plan duplicated.');}catch(error){notify(error instanceof Error?error.message:'Could not duplicate plan.','error');}finally{setBusy(false);}
+    setBusy(true);try{await onSavePlans([copy,...plans]);await openPlan(copy);notify('Lesson plan duplicated.');}catch(error){notify(error instanceof Error?error.message:'Could not duplicate plan.','error');}finally{setBusy(false);}
   };
   const deletePlan=async(plan:LessonPlan)=>{
     const ok=await confirm({title:'Delete this lesson plan?',message:'This cannot be undone.',confirmLabel:'Delete',tone:'danger'});
     if(!ok)return;
     const next=plans.filter(item=>item.id!==plan.id);setBusy(true);
-    try{await onSavePlans(next);if(plan.id===selectedId){if(next[0])openPlan(next[0]);else{const fresh=blankPlan();setDraft(fresh);setSelectedId(fresh.id);}}notify('Lesson plan deleted.');}
+    try{await onSavePlans(next);if(plan.id===selectedId){if(next[0])await openPlan(next[0],true);else{const fresh=blankPlan();setDraft(fresh);setSelectedId(fresh.id);}}notify('Lesson plan deleted.');}
     catch(error){notify(error instanceof Error?error.message:'Could not delete plan.','error');}finally{setBusy(false);}
   };
 
