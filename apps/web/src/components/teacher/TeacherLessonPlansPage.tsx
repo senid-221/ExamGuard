@@ -486,7 +486,7 @@ export function TeacherLessonPlansPage({
             </div>
             <div className="tg-row-between"><strong>Teaching and learning activities</strong><span className="tg-meta">Teacher · Learners · Competences</span></div>
             <div className="tg-card tg-stack">
-              <div className="tg-row-between"><strong>Teaching and learning activities</strong><button type="button" className="tg-btn tg-btn-outline" onClick={()=>{
+              <div className="tg-row-between"><button type="button" className="tg-btn tg-btn-outline" onClick={()=>{
                 const steps=[...(draft.steps??[])];
                 const count=steps.filter(s=>s.phase==='Development').length;
                 const conclusionIndex=steps.findIndex(s=>s.phase==='Conclusion');
