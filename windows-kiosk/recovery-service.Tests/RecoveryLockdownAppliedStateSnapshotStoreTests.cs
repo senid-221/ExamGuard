@@ -30,6 +30,52 @@ public sealed class RecoveryLockdownAppliedStateSnapshotStoreTests : IDisposable
     }
 
     [Fact]
+    public void SnapshotJournalBindingAcceptsExactIntentAndAdapterDigest()
+    {
+        var intent = CreateIntent();
+        using var state = JsonDocument.Parse(CreateAppliedState(intent));
+        var snapshot = RecoveryLockdownAppliedStateSnapshotStore.FromObservedState(
+            intent, state.RootElement, Now.AddSeconds(10));
+
+        RecoveryLockdownAppliedStateSnapshotBinding.Validate(
+            snapshot, intent, snapshot.AppliedStateSha256);
+    }
+
+    [Theory]
+    [InlineData("transaction")]
+    [InlineData("device")]
+    [InlineData("session")]
+    [InlineData("attempt")]
+    [InlineData("policy")]
+    [InlineData("policy-hash")]
+    [InlineData("baseline-hash")]
+    [InlineData("adapter-digest")]
+    public void SnapshotJournalBindingRejectsMismatchedIdentityOrDigest(string mismatch)
+    {
+        var intent = CreateIntent();
+        using var state = JsonDocument.Parse(CreateAppliedState(intent));
+        var snapshot = RecoveryLockdownAppliedStateSnapshotStore.FromObservedState(
+            intent, state.RootElement, Now.AddSeconds(10));
+        var changed = mismatch switch
+        {
+            "transaction" => snapshot with { TransactionId = Guid.NewGuid().ToString() },
+            "device" => snapshot with { DeviceId = Guid.NewGuid().ToString() },
+            "session" => snapshot with { SessionId = Guid.NewGuid().ToString() },
+            "attempt" => snapshot with { AttemptId = Guid.NewGuid().ToString() },
+            "policy" => snapshot with { PolicyId = "different-policy" },
+            "policy-hash" => snapshot with { PolicySha256 = new string('d', 64) },
+            "baseline-hash" => snapshot with { BaselineSha256 = new string('e', 64) },
+            _ => snapshot
+        };
+        var adapterDigest = mismatch == "adapter-digest"
+            ? new string('f', 64)
+            : snapshot.AppliedStateSha256;
+
+        Assert.Throws<InvalidDataException>(() =>
+            RecoveryLockdownAppliedStateSnapshotBinding.Validate(changed, intent, adapterDigest));
+    }
+
+    [Fact]
     public async Task RejectsDuplicateSnapshotForSameTransaction()
     {
         var intent = CreateIntent();
