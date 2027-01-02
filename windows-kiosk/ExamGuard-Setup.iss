@@ -16,7 +16,6 @@ DisableReadyMemo=yes
 PrivilegesRequired=admin
 OutputDir={#InstallerDir}
 OutputBaseFilename=ExamGuard_Setup
-; Keep the installer build independent of an optional, ungenerated .ico asset.
 WizardStyle=modern
 WizardSizePercent=110
 Compression=lzma2
@@ -39,6 +38,7 @@ FinishedLabel=The kiosk agent has been installed and configured.%n%nThe Recovery
 
 [Files]
 Source: "{#PackageDir}\Install-ExamGuard-Kiosk.ps1"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#PackageDir}\ExamGuard-Kiosk-Agent.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#PackageDir}\ExamGuard-Setup-UI.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#PackageDir}\ExamGuard-Kiosk-Preflight.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#PackageDir}\README.md"; DestDir: "{app}"; Flags: ignoreversion
