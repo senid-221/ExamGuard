@@ -13,6 +13,7 @@ public sealed class RecoveryLockdownActivationJournalDispositionEvaluatorTests
     [InlineData(RecoveryLockdownActivationJournal.RollbackFailed, RecoveryLockdownActivationJournalDisposition.RollbackFailed)]
     [InlineData(RecoveryLockdownActivationJournal.ActivationFailed, RecoveryLockdownActivationJournalDisposition.ActivationFailedNeedsReview)]
     [InlineData(RecoveryLockdownActivationJournal.IntentPersisted, RecoveryLockdownActivationJournalDisposition.ActivationInProgress)]
+    [InlineData(RecoveryLockdownActivationJournal.AppliedStateDigestBound, RecoveryLockdownActivationJournalDisposition.ActivationInProgress)]
     [InlineData(RecoveryLockdownActivationJournal.EffectiveBehaviorVerified, RecoveryLockdownActivationJournalDisposition.ActivationInProgress)]
     public void Evaluate_ClassifiesLastStageWithoutTreatingFailureAsSafe(string stage, RecoveryLockdownActivationJournalDisposition expected)
     {
@@ -101,7 +102,8 @@ public sealed class RecoveryLockdownActivationJournalDispositionEvaluatorTests
 
         public Task<RecoveryLockdownActivationJournalEntry> AppendAsync(
             string transactionId, string deviceId, string sessionId, string attemptId,
-            string stage, DateTimeOffset recordedAtUtc, CancellationToken cancellationToken) =>
+            string stage, DateTimeOffset recordedAtUtc, CancellationToken cancellationToken,
+            string? evidenceSha256 = null) =>
             throw new NotSupportedException("Inspection tests must never append or mutate the journal.");
     }
 }

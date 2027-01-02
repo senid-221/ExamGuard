@@ -309,7 +309,8 @@ public sealed class RecoveryLockdownIntentPersistenceCoordinatorTests
 
         public Task<RecoveryLockdownActivationJournalEntry> AppendAsync(
             string transactionId, string deviceId, string sessionId, string attemptId,
-            string stage, DateTimeOffset recordedAtUtc, CancellationToken cancellationToken)
+            string stage, DateTimeOffset recordedAtUtc, CancellationToken cancellationToken,
+            string? evidenceSha256 = null)
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (FailNextAppend)

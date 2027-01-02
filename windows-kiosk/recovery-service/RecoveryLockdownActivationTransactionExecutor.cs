@@ -120,6 +120,8 @@ public sealed class RecoveryLockdownActivationTransactionExecutor
             var appliedState = await _adapter.CaptureAndPersistAppliedStateAsync(assessment.Evidence, intent, cancellationToken);
             EnsureMutationEvidence(appliedState, "Applied-state capture");
             await AppendAsync(intent, RecoveryLockdownActivationJournal.AppliedStateCaptured, cancellationToken);
+            await AppendAsync(intent, RecoveryLockdownActivationJournal.AppliedStateDigestBound,
+                cancellationToken, appliedState.EvidenceSha256);
             EnsureReady(assessment);
             EnsurePreparedProfileBinding(request, intent);
             if (!await _adapter.VerifyProviderConfigurationAsync(assessment.Evidence, intent, cancellationToken))
@@ -193,9 +195,10 @@ public sealed class RecoveryLockdownActivationTransactionExecutor
     }
 
     private Task<RecoveryLockdownActivationJournalEntry> AppendAsync(
-        RecoveryLockdownActivationIntent intent, string stage, CancellationToken cancellationToken) =>
+        RecoveryLockdownActivationIntent intent, string stage, CancellationToken cancellationToken,
+        string? evidenceSha256 = null) =>
         _journalStore.AppendAsync(intent.TransactionId, intent.DeviceId, intent.SessionId,
-            intent.AttemptId, stage, _clock.GetUtcNow().ToUniversalTime(), cancellationToken);
+            intent.AttemptId, stage, _clock.GetUtcNow().ToUniversalTime(), cancellationToken, evidenceSha256);
 
     private static void EnsurePreparedProfileBinding(
         RecoveryLockdownActivationExecutionRequest request,

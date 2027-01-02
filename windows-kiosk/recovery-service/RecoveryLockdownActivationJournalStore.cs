@@ -11,7 +11,8 @@ public interface IRecoveryLockdownActivationJournalStore
         string transactionId, CancellationToken cancellationToken);
     Task<RecoveryLockdownActivationJournalEntry> AppendAsync(
         string transactionId, string deviceId, string sessionId, string attemptId,
-        string stage, DateTimeOffset recordedAtUtc, CancellationToken cancellationToken);
+        string stage, DateTimeOffset recordedAtUtc, CancellationToken cancellationToken,
+        string? evidenceSha256 = null);
 }
 
 /// <summary>
@@ -50,13 +51,14 @@ public sealed class RecoveryLockdownActivationJournalStore : IRecoveryLockdownAc
 
     public Task<RecoveryLockdownActivationJournalEntry> AppendAsync(
         string transactionId, string deviceId, string sessionId, string attemptId,
-        string stage, DateTimeOffset recordedAtUtc, CancellationToken cancellationToken)
+        string stage, DateTimeOffset recordedAtUtc, CancellationToken cancellationToken,
+        string? evidenceSha256 = null)
     {
         return WithLockAsync(async () =>
         {
             var current = await ReadCoreAsync(transactionId, cancellationToken);
             var next = RecoveryLockdownActivationJournal.Append(current, transactionId,
-                deviceId, sessionId, attemptId, stage, recordedAtUtc);
+                deviceId, sessionId, attemptId, stage, recordedAtUtc, evidenceSha256);
             var updated = current.Append(next).ToArray();
             var bytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(updated, _json));
             if (bytes.Length > MaximumBytes)
