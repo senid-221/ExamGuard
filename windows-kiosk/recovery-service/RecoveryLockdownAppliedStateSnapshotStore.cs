@@ -271,7 +271,11 @@ public sealed class RecoveryLockdownAppliedStateSnapshotStore : IRecoveryLockdow
 
     private async Task<T> WithLockAsync<T>(Func<Task<T>> action, CancellationToken token)
     {
-        Directory.CreateDirectory(_root);
+        if (Directory.Exists(_root))
+            EnsureNotReparsePoint(_root, "Applied-state snapshot directory");
+        else
+            Directory.CreateDirectory(_root);
+        EnsureNotReparsePoint(_root, "Applied-state snapshot directory");
         using var gate = new Semaphore(1, 1, _mutexName);
         if (!gate.WaitOne(TimeSpan.FromSeconds(10)))
             throw new IOException("Timed out acquiring applied-state snapshot store lock.");
