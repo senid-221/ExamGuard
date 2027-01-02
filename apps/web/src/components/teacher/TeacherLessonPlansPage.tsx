@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ChangeEvent } from 'react';
 import { BookOpen, CheckCircle2, ClipboardList, Download, FileText, Plus, Printer, Save, Sparkles, Trash2 } from 'lucide-react';
 import type { LessonPlan, LessonPlanMaterials } from '../../teacher/types';
 import { makeId } from '../../teacher/utils';
@@ -147,7 +147,7 @@ export function TeacherLessonPlansPage({accessToken,plans,onSavePlans,onOpenBook
     const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;
     a.download=(plan.title||plan.topic||'lesson-plan').replace(/[^a-z0-9-_]+/gi,'-')+'.json';a.click();URL.revokeObjectURL(url);
   };
-  const importJson=async(event:React.ChangeEvent<HTMLInputElement>)=>{
+  const importJson=async(event:ChangeEvent<HTMLInputElement>)=>{
     const file=event.target.files?.[0];if(!file)return;
     try{
       const parsed=JSON.parse(await file.text()) as Partial<LessonPlan>;
