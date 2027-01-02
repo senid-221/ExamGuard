@@ -1,14 +1,14 @@
 $ErrorActionPreference = 'Stop'
-$root = Split-Path -Parent $PSScriptRoot
+$root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 function Assert-Contains([string]$Path,[string]$Text,[string]$Message) {
   $content = Get-Content -LiteralPath (Join-Path $root $Path) -Raw
   if (-not $content.Contains($Text)) { throw $Message }
 }
-Assert-Contains 'windows-kiosk/ExamGuard-Setup.iss' 'RecoveryServicePilot\\*' 'Main installer does not bundle the Recovery Service payload.'
+Assert-Contains 'windows-kiosk/ExamGuard-Setup.iss' 'RecoveryServicePilot\*' 'Main installer does not bundle the Recovery Service payload.'
 Assert-Contains 'windows-kiosk/ExamGuard-Setup.iss' 'Install-RecoveryService-AfterEnrollment.ps1' 'Main installer is missing the post-enrollment bootstrap.'
 Assert-Contains 'windows-kiosk/ExamGuard-Setup-UI.ps1' 'Register-RecoveryService-FirstEnrollment.ps1' 'Graphical setup does not stage Recovery Service installation.'
 Assert-Contains 'windows-kiosk/ExamGuard-Setup-UI.ps1' 'API PUBLIC signing key' 'Graphical setup does not request the public signing key.'
-Assert-Contains 'windows-kiosk/Install-RecoveryService-AfterEnrollment.ps1' 'Agent/device.json' 'Recovery bootstrap does not wait for device enrollment.'
+Assert-Contains 'windows-kiosk/Install-RecoveryService-AfterEnrollment.ps1' 'ExamGuard\Agent\device.json' 'Recovery bootstrap does not wait for device enrollment.'
 Assert-Contains 'windows-kiosk/Install-RecoveryService-AfterEnrollment.ps1' 'ExamGuardProtectedRecovery' 'Recovery bootstrap does not verify the installed service.'
 Assert-Contains 'windows-kiosk/Register-RecoveryService-FirstEnrollment.ps1' "PRIVATE KEY" 'Provisioning does not reject private key material.'
 Assert-Contains 'windows-kiosk/Install-ExamGuard-RecoveryService.ps1' 'does not enable Assigned Access' 'Recovery installer safety boundary is missing.'
