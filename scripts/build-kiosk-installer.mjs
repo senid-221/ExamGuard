@@ -35,6 +35,7 @@ await Promise.all([
   copyFile(path.join(sourceDir, 'README.md'), path.join(outputDir, 'README.md')),
   copyFile(path.join(sourceDir, 'INSTALLATION-GUIDE.txt'), path.join(outputDir, 'INSTALLATION-GUIDE.txt')),
   copyFile(path.join(sourceDir, 'Register-RecoveryService-FirstEnrollment.ps1'), path.join(outputDir, 'Register-RecoveryService-FirstEnrollment.ps1')),
+  copyFile(path.join(sourceDir, 'Install-ExamGuard-RecoveryService.ps1'), path.join(outputDir, 'Install-ExamGuard-RecoveryService.ps1')),
   copyFile(path.join(sourceDir, 'Install-RecoveryService-AfterEnrollment.ps1'), path.join(outputDir, 'Install-RecoveryService-AfterEnrollment.ps1')),
   copyFile(path.join(root, 'apps', 'web', 'public', 'logo .png'), path.join(outputDir, 'logo.png'))
 ]);
