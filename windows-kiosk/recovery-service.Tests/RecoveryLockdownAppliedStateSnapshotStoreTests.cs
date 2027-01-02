@@ -108,6 +108,25 @@ public sealed class RecoveryLockdownAppliedStateSnapshotStoreTests : IDisposable
             store.ReadAsync(intent.TransactionId, CancellationToken.None));
     }
 
+
+    [Fact]
+    public async Task ReadRejectsSnapshotDirectoryWhoseAclIsNoLongerRestricted()
+    {
+        var intent = CreateIntent();
+        using var state = JsonDocument.Parse(CreateAppliedState(intent));
+        var snapshot = RecoveryLockdownAppliedStateSnapshotStore.FromObservedState(
+            intent, state.RootElement, Now.AddSeconds(10));
+        var store = CreateStore();
+        await store.CreateAsync(snapshot, CancellationToken.None);
+
+        var unprotected = new System.Security.AccessControl.DirectorySecurity();
+        unprotected.SetAccessRuleProtection(isProtected: false, preserveInheritance: true);
+        new DirectoryInfo(_root).SetAccessControl(unprotected);
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            store.ReadAsync(intent.TransactionId, CancellationToken.None));
+    }
+
     private RecoveryLockdownAppliedStateSnapshotStore CreateStore() =>
         new(_root, "Local\\ExamGuardAppliedSnapshot-" + Guid.NewGuid().ToString("N"));
 
