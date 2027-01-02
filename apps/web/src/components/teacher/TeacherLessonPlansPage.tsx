@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 // Saved-plan actions are delegated to the isolated Tegura-compatible workspace component.
 // All actions use the existing ExamGuard teacher workspace persistence contract.
 // No standalone Tegura identity, storage or backend services are introduced.
@@ -92,6 +92,15 @@ export function TeacherLessonPlansPage({
     setView('edit');
     setFeedback(null);
   };
+
+  // The workspace can mount before the asynchronous resource request returns.
+  // Select the first saved plan once it arrives, without replacing an active
+  // draft or a teacher's current selection on later resource updates.
+  useEffect(() => {
+    if (!selectedId && plans.length > 0) {
+      selectPlan(plans[0]);
+    }
+  }, [plans, selectedId]);
 
   const handleNew = async () => {
     if (draft.title.trim() && draft.title !== 'New Lesson Plan') {
