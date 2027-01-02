@@ -256,7 +256,7 @@ export function TeacherLessonPlansPage({
       '<h3>Flashcards</h3><table><tr><th>Front</th><th>Back</th><th>Hint</th></tr>' +
       materialRows(interactive.flashcards.map(card => '<tr><td>' + paragraph(card.front) + '</td><td>' + paragraph(card.back) + '</td><td>' + paragraph(card.hint) + '</td></tr>').join('')) + '</table>' +
       '<h3>Lesson Quiz</h3><table><tr><th>Question</th><th>Options</th><th>Answer / Explanation</th></tr>' +
-      materialRows(interactive.quiz.map(question => '<tr><td>' + paragraph(question.question) + '</td><td>' + paragraph(question.options.map((option, index) => (index + 1) + '. ' + option).join('\\n')) + '</td><td>' + paragraph(question.options[question.correctIndex] || '—') + '<br/>' + paragraph(question.explanation) + '</td></tr>').join('')) + '</table>' +
+      materialRows(interactive.quiz.map(question => '<tr><td>' + paragraph(question.question) + '</td><td>' + paragraph(question.options.map((option, index) => (index + 1) + '. ' + option).join('\n')) + '</td><td>' + paragraph(question.options[question.correctIndex] || '—') + '<br/>' + paragraph(question.explanation) + '</td></tr>').join('')) + '</table>' +
       '<h3>Concept Map</h3><table><tr><th>Concept</th><th>Summary</th><th>Example</th></tr>' +
       materialRows(interactive.conceptNodes.map(node => '<tr><td>' + paragraph(node.label) + '</td><td>' + paragraph(node.summary) + '</td><td>' + paragraph(node.example) + '</td></tr>').join('')) + '</table>' +
       '<h3>Group Tasks</h3><table><tr><th>Group / Role</th><th>Task</th><th>Time / Deliverable</th></tr>' +
