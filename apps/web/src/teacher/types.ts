@@ -65,8 +65,12 @@ export interface ExamDraft {
 
 export interface LessonPlanMaterials {
   generatedAt: string;
+  lessonPlanId?: string;
+  lessonTitle?: string;
+  subject?: string;
+  classLevel?: string;
   flashcards: Array<{ id: string; front: string; back: string; hint: string }>;
-  quiz: Array<{ id: string; question: string; options: string[]; correctIndex: number; explanation: string }>;
+  quiz: Array<{ id: string; question: string; options: string[]; correctIndex: number; explanation: string; bloomLevel?: string }>;
   conceptNodes: Array<{ id: string; label: string; summary: string; example: string }>;
   groupTasks: Array<{ id: string; groupName: string; role: string; prompt: string; minutes: number; deliverable: string }>;
   boardSummary: { heading: string; keyPoints: string[]; formulaOrRule: string; homework: string };
