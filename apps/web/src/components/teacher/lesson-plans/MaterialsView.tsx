@@ -50,15 +50,26 @@ export function MaterialsView({plan,onSave,onSavePlan,busy,onNotify}:{plan:Lesso
   const [pdfUrl,setPdfUrl]=useState('');
   const current = materials;
   useEffect(()=>{
+    setTool('overview');
     setActiveCard(0);
     setFlipped(false);
     setAnswers({});
     setRevealed({});
     setClassSize(Math.max(1,Number(plan.classSize)||40));
+    setGroupSize(6);
+    setNewQuizQuestion('');
+    setNewFront('');
+    setNewBack('');
     setPdfFile(null);
     setSeconds(600);
     setTimerRunning(false);
   },[plan.id]);
+  // Removing the currently selected final flashcard must not leave the preview
+  // pointing at an out-of-range index.
+  useEffect(()=>{
+    if(!current?.flashcards.length){setActiveCard(0);setFlipped(false);return;}
+    setActiveCard(index=>Math.min(index,current.flashcards.length-1));
+  },[current?.flashcards.length]);
   useEffect(()=>{if(!pdfFile){setPdfUrl('');return;}const url=URL.createObjectURL(pdfFile);setPdfUrl(url);return()=>URL.revokeObjectURL(url);},[pdfFile]);
   useEffect(()=>{if(!timerRunning||seconds<=0){if(seconds<=0)setTimerRunning(false);return;}const timer=window.setInterval(()=>setSeconds(value=>Math.max(0,value-1)),1000);return()=>window.clearInterval(timer);},[timerRunning,seconds]);
   const score = useMemo(()=>current?.quiz.filter(q=>answers[q.id]===q.correctIndex).length ?? 0,[current,answers]);
