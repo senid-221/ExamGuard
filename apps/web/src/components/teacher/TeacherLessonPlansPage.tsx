@@ -1,5 +1,6 @@
 import { useState } from 'react';
 // Saved-plan actions are delegated to the isolated Tegura-compatible workspace component.
+// All actions use the existing ExamGuard teacher workspace persistence contract.
 import { MaterialsView } from './lesson-plans/MaterialsView';
 import { SavedPlansView } from './lesson-plans/SavedPlansView';
 import {
