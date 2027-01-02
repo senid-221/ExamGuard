@@ -9,7 +9,13 @@ $log = Join-Path $root 'recovery-bootstrap.log'
 $serviceName = 'ExamGuardProtectedRecovery'
 try {
   New-Item -ItemType Directory -Path $root -Force | Out-Null
-  if (Get-Service -Name $serviceName -ErrorAction SilentlyContinue) {
+  $existingService = Get-Service -Name $serviceName -ErrorAction SilentlyContinue
+  if ($existingService) {
+    if ($existingService.Status -ne 'Running') {
+      Start-Service -Name $serviceName
+      (Get-Service -Name $serviceName).WaitForStatus('Running',[TimeSpan]::FromSeconds(30))
+    }
+    if ((Get-Service -Name $serviceName).Status -ne 'Running') { throw 'Existing Recovery Service is not running; keeping the bootstrap task for retry.' }
     Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction SilentlyContinue
     exit 0
   }
