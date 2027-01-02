@@ -30,6 +30,8 @@ public sealed class RecoveryLockdownActivationJournalTests
             entries, Transaction, Device, Session, Attempt, stage, Now.AddSeconds(entries.Count)));
         void AddDigest(string stage) => entries.Add(RecoveryLockdownActivationJournal.Append(
             entries, Transaction, Device, Session, Attempt, stage, Now.AddSeconds(entries.Count), new string('d', 64)));
+        void AddDigest(string stage) => entries.Add(RecoveryLockdownActivationJournal.Append(
+            entries, Transaction, Device, Session, Attempt, stage, Now.AddSeconds(entries.Count), new string('d', 64)));
     }
 
     [Fact]
@@ -43,6 +45,7 @@ public sealed class RecoveryLockdownActivationJournalTests
         Add(RecoveryLockdownActivationJournal.KeyboardFilterApplyStarted);
         Add(RecoveryLockdownActivationJournal.KeyboardFilterApplyCompleted);
         Add(RecoveryLockdownActivationJournal.AppliedStateCaptured);
+        AddDigest(RecoveryLockdownActivationJournal.AppliedStateDigestBound);
         Add(RecoveryLockdownActivationJournal.ProviderConfigurationVerified);
         Add(RecoveryLockdownActivationJournal.EffectiveBehaviorVerified);
         Add(RecoveryLockdownActivationJournal.ActivationCompleted);
@@ -149,6 +152,7 @@ public sealed class RecoveryLockdownActivationJournalTests
     [InlineData(RecoveryLockdownActivationJournal.AssignedAccessApplyCompleted)]
     [InlineData(RecoveryLockdownActivationJournal.KeyboardFilterApplyCompleted)]
     [InlineData(RecoveryLockdownActivationJournal.AppliedStateCaptured)]
+    [InlineData(RecoveryLockdownActivationJournal.AppliedStateDigestBound)]
     [InlineData(RecoveryLockdownActivationJournal.ProviderConfigurationVerified)]
     [InlineData(RecoveryLockdownActivationJournal.EffectiveBehaviorVerified)]
     [InlineData(RecoveryLockdownActivationJournal.ActivationCompleted)]
@@ -179,6 +183,7 @@ public sealed class RecoveryLockdownActivationJournalTests
         Add(RecoveryLockdownActivationJournal.AssignedAccessApplyStarted);
         Add(RecoveryLockdownActivationJournal.AssignedAccessApplyCompleted);
         Add(RecoveryLockdownActivationJournal.AppliedStateCaptured);
+        AddDigest(RecoveryLockdownActivationJournal.AppliedStateDigestBound);
         Add(RecoveryLockdownActivationJournal.ProviderConfigurationVerified);
 
         Assert.Throws<InvalidDataException>(() => RecoveryLockdownActivationJournal.Append(
