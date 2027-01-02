@@ -365,6 +365,25 @@ export function TeacherLessonPlansPage({
         'Could not generate lesson plan.'
       );
       const p = data.plan || {};
+      const aiSteps = Array.isArray(p.steps) ? p.steps.filter((step: any) =>
+        step && ['Introduction', 'Development', 'Conclusion'].includes(step.phase) &&
+        Number.isFinite(Number(step.timingMinutes)) && Number(step.timingMinutes) > 0
+      ) : [];
+      const requiredPhases = ['Introduction', 'Development', 'Conclusion'];
+      const aiMatrixIssues = [
+        ...requiredPhases.filter(phase => !aiSteps.some((step: any) => step.phase === phase)).map(phase => `Missing ${phase} activity row.`),
+        ...aiSteps.flatMap((step: any) => {
+          const missing = [
+            !String(step.teacherActivities || step.activityDescription || '').trim() ? "Teacher's activities" : '',
+            !String(step.learnerActivities || '').trim() ? "Learner's activities" : '',
+            !String(step.genericCompetences || '').trim() ? 'Generic competences / cross-cutting issues' : ''
+          ].filter(Boolean);
+          return missing.length ? [`${String(step.label || step.phase)}: ${missing.join(', ')}.`] : [];
+        }),
+        ...(aiSteps.length && aiSteps.reduce((total: number, step: any) => total + Math.round(Number(step.timingMinutes)), 0) !== draft.durationMinutes
+          ? [`Activity timings must total ${draft.durationMinutes} minutes.`] : []),
+        ...(!aiSteps.length ? ['AI did not return a usable REB activity matrix.'] : [])
+      ];
       setDraft({
         ...draft,
         title: String(p.title || draft.title),
@@ -416,8 +435,14 @@ export function TeacherLessonPlansPage({
           });
         })()
       });
-      setFeedback({ kind: 'success', text: 'Lesson plan drafted.' });
-      notify('Lesson plan drafted with AI', 'success');
+      if (aiMatrixIssues.length) {
+        const message = `AI draft needs completion before it can be marked Ready: ${aiMatrixIssues.join(' ')}`;
+        setFeedback({ kind: 'error', text: message });
+        notify('AI draft created, but the REB activity matrix is incomplete.', 'warning');
+      } else {
+        setFeedback({ kind: 'success', text: 'Lesson plan drafted with a complete REB activity matrix.' });
+        notify('Lesson plan drafted with a complete REB activity matrix', 'success');
+      }
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'Could not generate lesson plan.';
       setFeedback({ kind: 'error', text: msg });
