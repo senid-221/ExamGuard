@@ -53,7 +53,36 @@ export function TeacherLessonPlansPage({
   const [view, setView] = useState<'edit' | 'print'>('edit');
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
+  const [planSearch, setPlanSearch] = useState('');
   const { confirm, notify } = useTeacherFeedback();
+
+  const filteredPlans = plans.filter((plan) => {
+    const query = planSearch.trim().toLocaleLowerCase();
+    if (!query) return true;
+    return [plan.title, plan.subject, plan.classLevel, plan.schoolName ?? '', plan.term]
+      .some((value) => value.toLocaleLowerCase().includes(query));
+  });
+
+  const duplicatePlan = async (plan: LessonPlan) => {
+    const copy: LessonPlan = {
+      ...plan,
+      id: makeId('plan'),
+      title: `${plan.title || 'Lesson Plan'} (Copy)`,
+      status: 'draft',
+      updatedAt: new Date().toISOString()
+    };
+    setBusy(true);
+    try {
+      await onSavePlans([copy, ...plans]);
+      selectPlan(copy);
+      notify('Lesson plan duplicated', 'success');
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : 'Could not duplicate lesson plan.';
+      notify(msg, 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const selectPlan = (plan: LessonPlan) => {
     setSelectedId(plan.id);
@@ -218,21 +247,29 @@ export function TeacherLessonPlansPage({
             <Plus size={14} /> New
           </button>
         </div>
-        {plans.length === 0 ? (
+        <input
+          type="search"
+          className="tg-input"
+          aria-label="Search saved lesson plans"
+          placeholder="Search by title, subject, class or school…"
+          value={planSearch}
+          onChange={(event) => setPlanSearch(event.target.value)}
+        />
+        {filteredPlans.length === 0 ? (
           <div className="tg-empty" style={{ padding: 24 }}>
-            <span className="tg-meta">No saved plans</span>
+            <span className="tg-meta">{plans.length ? 'No plans match your search.' : 'No saved plans'}</span>
           </div>
         ) : (
-          plans.map((plan) => (
-            <button
-              key={plan.id}
-              type="button"
-              className={selectedId === plan.id ? 'tg-list-item active' : 'tg-list-item'}
-              onClick={() => selectPlan(plan)}
-            >
-              <strong>{plan.title}</strong>
-              <span>{plan.subject} · {plan.classLevel} · {plan.durationMinutes} min</span>
-            </button>
+          filteredPlans.map((plan) => (
+            <div key={plan.id} className={selectedId === plan.id ? 'tg-list-item active' : 'tg-list-item'} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <button type="button" style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', textAlign: 'left', background: 'transparent', border: 0, color: 'inherit', cursor: 'pointer' }} onClick={() => selectPlan(plan)}>
+                <strong>{plan.title}</strong>
+                <span>{plan.subject} · {plan.classLevel} · {plan.durationMinutes} min</span>
+              </button>
+              <button type="button" className="tg-btn tg-btn-ghost" disabled={busy} onClick={() => void duplicatePlan(plan)} aria-label={`Duplicate ${plan.title}`}>
+                <Plus size={13} /> Copy
+              </button>
+            </div>
           ))
         )}
       </aside>
