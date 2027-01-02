@@ -142,6 +142,46 @@ export function TeacherLessonPlansPage({accessToken,plans,onSavePlans,onOpenBook
     finally{setBusy(false);}
   };
 
+  const exportJson=(plan:LessonPlan)=>{
+    const blob=new Blob([JSON.stringify(plan,null,2)],{type:'application/json'});
+    const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;
+    a.download=(plan.title||plan.topic||'lesson-plan').replace(/[^a-z0-9-_]+/gi,'-')+'.json';a.click();URL.revokeObjectURL(url);
+  };
+  const importJson=async(event:React.ChangeEvent<HTMLInputElement>)=>{
+    const file=event.target.files?.[0];if(!file)return;
+    try{
+      const parsed=JSON.parse(await file.text()) as Partial<LessonPlan>;
+      if(!parsed||typeof parsed!=='object'||typeof parsed.subject!=='string'||typeof parsed.classLevel!=='string'||!(typeof parsed.topic==='string'||typeof parsed.title==='string')) throw new Error('This file is not a valid Tegura lesson plan JSON.');
+      const next:LessonPlan={...blankPlan(),...parsed,id:makeId('plan'),updatedAt:new Date().toISOString(),status:'draft'};
+      setDraft(next);setSelectedId(next.id);setTab('plan');notify('Lesson plan imported. Review it and save it to your ExamGuard account.');
+    }catch(error){notify(error instanceof Error?error.message:'Could not import this lesson plan.','error');}
+    finally{event.target.value='';}
+  };
+  const loadSamplePlan=()=>{
+    const next:LessonPlan={...blankPlan(),title:'Factors Affecting Photosynthesis',topic:'Factors Affecting the Rate of Photosynthesis',subject:'Biology and Health Sciences',classLevel:'S2',unit:'Nutrition in Plants (Photosynthesis)',unitTitle:'Nutrition in Plants (Photosynthesis)',unitNo:'4',lessonNo:'2 of 6',durationMinutes:40,classSize:'42',objectives:['Identify light intensity, carbon dioxide concentration and temperature as limiting factors.','Explain how each factor affects the rate of photosynthesis.'],materials:['Potted green plant','Photosynthesis rate graphs','Scenario cards','Learner textbooks'],keyUnitCompetence:'Explain photosynthesis and factors affecting its rate.',steps:[
+      {id:makeId('step'),phase:'Introduction',label:'Introduction',timingMinutes:5,activityDescription:'Activate prior knowledge using a real plant.',teacherActivities:'Display a green plant and ask learners why crops grow differently in sunny and shaded areas.',learnerActivities:'Observe the plant, recall photosynthesis and share prior ideas.',genericCompetences:'Communication; environment and sustainability.'},
+      {id:makeId('step'),phase:'Development',label:'Discovery and consolidation',timingMinutes:27,activityDescription:'Investigate light, CO2 and temperature using data cards.',teacherActivities:'Organise mixed groups, distribute scenarios and guide learners as they interpret graphs.',learnerActivities:'Discuss scenarios, sketch trends and present findings.',genericCompetences:'Critical thinking; cooperation; problem solving.'},
+      {id:makeId('step'),phase:'Conclusion',label:'Summary and evaluation',timingMinutes:8,activityDescription:'Summarise limiting factors and complete an exit check.',teacherActivities:'Review the three factors, ask short assessment questions and assign homework.',learnerActivities:'Answer exit questions and record homework.',genericCompetences:'Lifelong learning; communication.'}
+    ],assessment:'Explain two factors that affect the rate of photosynthesis.',homework:'Draw and explain one graph showing how light intensity affects photosynthesis.'};
+    setDraft(next);setSelectedId(next.id);setTab('plan');notify('Tegura sample lesson loaded. Save it to keep it in your ExamGuard account.');
+  };
+  const refineStep=async(step:Step)=>{
+    if(!draft.subject.trim()||!(draft.topic||draft.title).trim()){notify('Enter subject and lesson topic first.','warning');return;}
+    setBusy(true);
+    try{
+      const result=await studioPostJson<{plan:Record<string,unknown>}>('/api/teacher-studio/generate-lesson-plan',accessToken,{
+        subject:draft.subject,classLevel:draft.classLevel,unit:draft.unit||draft.unitTitle||'',topic:draft.topic||draft.title,
+        durationMinutes:draft.durationMinutes,term:draft.term,language:aiLanguage,
+        notes:['Refine only this REB activity while preserving its phase and purpose.',`Phase: ${step.phase}`,`Activity label: ${step.label}`,`Current teacher activity: ${step.teacherActivities}`,`Current learner activity: ${step.learnerActivities}`,`Current competence: ${step.genericCompetences}`,aiNotes].filter(Boolean).join('\\n').slice(0,1000)
+      },'Could not refine this lesson activity.');
+      const candidates=Array.isArray(result.plan?.steps)?result.plan.steps as Array<Record<string,unknown>>:[];
+      const match=candidates.find(item=>item.phase===step.phase)??candidates[0];
+      if(!match)throw new Error('The AI did not return a refined activity.');
+      updateStep(step.id,{activityDescription:String(match.activityDescription||step.activityDescription),teacherActivities:String(match.teacherActivities||step.teacherActivities),learnerActivities:String(match.learnerActivities||step.learnerActivities),genericCompetences:String(match.genericCompetences||step.genericCompetences)});
+      notify('Activity refined. Review the changes before saving.');
+    }catch(error){notify(error instanceof Error?error.message:'Could not refine this activity.','error');}
+    finally{setBusy(false);}
+  };
   const exportWord=(plan:LessonPlan)=>{
     const rows=(plan.steps??[]).map(step=>'<tr><th>'+safeText(step.phase+' · '+step.label)+' ('+step.timingMinutes+' min)</th><td>'+safeText(step.teacherActivities)+'</td><td>'+safeText(step.learnerActivities)+'</td><td>'+safeText(step.genericCompetences)+'</td></tr>').join('');
     const html='<!doctype html><html><head><meta charset="utf-8"><style>body{font-family:Arial;color:#102B63}table{width:100%;border-collapse:collapse}th,td{border:1px solid #9aa8bb;padding:7px;text-align:left;vertical-align:top}h1{color:#102B63}</style></head><body><h1>'+safeText(plan.title||plan.topic)+'</h1><p>'+safeText(plan.schoolName)+' · '+safeText(plan.teacherName)+'</p><p>'+safeText(plan.subject)+' · '+safeText(plan.classLevel)+' · '+safeText(plan.term)+' · '+safeText(plan.date)+' · '+plan.durationMinutes+' min</p><h2>REB Activity Matrix</h2><table><tr><th>Phase</th><th>Teacher activities</th><th>Learner activities</th><th>Competences</th></tr>'+rows+'</table><h2>Assessment</h2><p>'+safeText(plan.assessment)+'</p><h2>Homework</h2><p>'+safeText(plan.homework)+'</p></body></html>';
@@ -208,7 +248,7 @@ export function TeacherLessonPlansPage({accessToken,plans,onSavePlans,onOpenBook
         <section className="tg-card tg-stack">
           <div className="tg-row-between"><div><h2 className="tg-section-title">REB teaching and learning activity matrix</h2><span className="tg-meta">Complete teacher activities, learner activities and competences for every phase.</span></div><span className="tg-meta">Time: {totalMinutes}/{draft.durationMinutes} min</span></div>
           {(draft.steps??[]).map((step,index)=><article className="tg-step-card tg-stack" key={step.id}>
-            <div className="tg-row-between"><strong>{step.phase} · {step.label}</strong><div className="tg-row"><label className="tg-inline-field">Minutes <input className="tg-input" type="number" min="1" max="240" value={step.timingMinutes} onChange={e=>updateStep(step.id,{timingMinutes:Number(e.target.value)||0})}/></label><button type="button" className="tg-icon-btn danger" aria-label="Remove activity row" onClick={()=>update('steps',(draft.steps??[]).filter(item=>item.id!==step.id))}><Trash2 size={15}/></button></div></div>
+            <div className="tg-row-between"><strong>{step.phase} · {step.label}</strong><div className="tg-row"><label className="tg-inline-field">Minutes <input className="tg-input" type="number" min="1" max="240" value={step.timingMinutes} onChange={e=>updateStep(step.id,{timingMinutes:Number(e.target.value)||0})}/></label><button type="button" className="tg-btn tg-btn-ghost" disabled={busy} onClick={()=>refineStep(step)} title="Refine this activity with AI"><Sparkles size={14}/> Refine</button><button type="button" className="tg-icon-btn danger" aria-label="Remove activity row" onClick={()=>update('steps',(draft.steps??[]).filter(item=>item.id!==step.id))}><Trash2 size={15}/></button></div></div>
             <div className="tg-grid-2">
               <Field label="Activity / learning experience" value={step.activityDescription} multiline onChange={v=>updateStep(step.id,{activityDescription:v})}/>
               <Field label="Teacher's activities" value={step.teacherActivities} multiline onChange={v=>updateStep(step.id,{teacherActivities:v})}/>
@@ -246,7 +286,7 @@ export function TeacherLessonPlansPage({accessToken,plans,onSavePlans,onOpenBook
         <div className="tg-stat-row"><span>Objectives</span><strong>{draft.objectives.filter(Boolean).length}</strong></div>
         <button type="button" className="tg-btn tg-btn-outline" onClick={()=>setTab('materials')}><ClipboardList size={14}/> Teaching materials</button>
         <button type="button" className="tg-btn tg-btn-outline" onClick={()=>setTab('saved')}><FileText size={14}/> Browse saved plans</button>
-        <button type="button" className="tg-btn tg-btn-outline" onClick={()=>printPlan(draft)}><Printer size={14}/> Print current plan</button>
+        <button type="button" className="tg-btn tg-btn-outline" onClick={()=>printPlan(draft)}><Printer size={14}/> Print current plan</button>\n        <button type="button" className="tg-btn tg-btn-outline" onClick={loadSamplePlan}><BookOpen size={14}/> Load Tegura sample</button>\n        <button type="button" className="tg-btn tg-btn-outline" onClick={()=>exportJson(draft)}><Download size={14}/> Export JSON</button>\n        <label className="tg-btn tg-btn-outline" style={{cursor:"pointer"}}><FileText size={14}/> Import JSON<input type="file" accept="application/json,.json" onChange={importJson} style={{display:"none"}}/></label>
       </aside>
     </div>}
     {tab==='materials' && <MaterialsView plan={draft} onSave={setMaterial} onSavePlan={()=>savePlan('draft')} busy={busy} onNotify={notify}/>}
