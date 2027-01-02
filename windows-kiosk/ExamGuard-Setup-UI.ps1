@@ -86,27 +86,35 @@ $button.Add_Click({
     }
     if ($child.ExitCode -ne 0) { throw "Agent installation failed with exit code $($child.ExitCode)." }
 
-    # The device UUID is created only after the student Agent signs in and enrolls.
-    # Stage the service bootstrap now; a SYSTEM scheduled task installs the pilot
-    # automatically once that device identity file exists.
+    # Collect the matching public key before changing the Windows device.
     Add-Type -AssemblyName Microsoft.VisualBasic
     $keyId = [Microsoft.VisualBasic.Interaction]::InputBox('Enter the API recovery signing Key ID configured by Platform Admin. The value must match the server configuration.','Recovery Service provisioning','examguard-recovery-2026')
-    if ([string]::IsNullOrWhiteSpace($keyId) -or $keyId -notmatch '^[A-Za-z0-9._-]{1,128}  } catch { $progress.Style='Continuous'; $heading.Text='Installation needs attention'; $note.Text=$_.Exception.Message; $button.Text='Retry installation'; $button.Enabled=$true }
-  finally { Remove-Item Env:EXAMGUARD_ENROLLMENT_TOKEN -ErrorAction SilentlyContinue; Remove-Item Env:EXAMGUARD_KIOSK_PASSWORD -ErrorAction SilentlyContinue; Remove-Item Env:EXAMGUARD_KIOSK_PASSWORD_CONFIRM -ErrorAction SilentlyContinue; $tokenBox.Clear(); $passwordBox.Clear(); $confirmPasswordBox.Clear() }
-})
-[void]$form.ShowDialog()
-) { throw 'A valid Recovery API signing Key ID is required to stage the Recovery Service.' }
+    if ([string]::IsNullOrWhiteSpace($keyId) -or $keyId -notmatch '^[A-Za-z0-9._-]{1,128}$') { throw 'A valid Recovery API signing Key ID is required to stage the Recovery Service.' }
     $keyDialog = New-Object Windows.Forms.OpenFileDialog
     $keyDialog.Title = 'Select the matching API PUBLIC signing key (PEM)'
     $keyDialog.Filter = 'PEM public key (*.pem)|*.pem|All files (*.*)|*.*'
     $keyDialog.CheckFileExists = $true
     try {
       if ($keyDialog.ShowDialog() -ne [Windows.Forms.DialogResult]::OK) { throw 'Select the API PUBLIC key to continue. Never select or copy the API PRIVATE key.' }
-      $registerRecovery = Join-Path $PSScriptRoot 'Register-RecoveryService-FirstEnrollment.ps1'
-      if (-not (Test-Path -LiteralPath $registerRecovery -PathType Leaf)) { throw 'Recovery Service bootstrap registration script is missing from this setup package.' }
-      & $registerRecovery -KeyId $keyId -PublicKeyPath $keyDialog.FileName
-      if (-not (Get-ScheduledTask -TaskName 'ExamGuard Recovery Service First-Enrollment Setup' -ErrorAction SilentlyContinue)) { throw 'Recovery Service first-enrollment task was not registered.' }
+      $recoveryPublicKeyPath = $keyDialog.FileName
     } finally { $keyDialog.Dispose() }
+
+    $button.Enabled=$false; $button.Text='Installing...'; $progress.Style='Marquee'; $note.Text='Installing ExamGuard Agent and preparing the Recovery Service pilot...'; $form.Refresh(); [Windows.Forms.Application]::DoEvents()
+    $env:EXAMGUARD_ENROLLMENT_TOKEN=$tokenBox.Text; if (-not $existing) { $env:EXAMGUARD_KIOSK_PASSWORD=$passwordBox.Text; $env:EXAMGUARD_KIOSK_PASSWORD_CONFIRM=$confirmPasswordBox.Text }
+    $child=Start-Process -FilePath "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-WindowStyle','Hidden','-File',('"' + $installer + '"')) -WindowStyle Hidden -PassThru
+    while (-not $child.HasExited) {
+      [Windows.Forms.Application]::DoEvents()
+      Start-Sleep -Milliseconds 180
+      $child.Refresh()
+    }
+    if ($child.ExitCode -ne 0) { throw "Agent installation failed with exit code $($child.ExitCode)." }
+
+    # The device UUID is created only after the student Agent signs in and enrolls.
+    # Stage a SYSTEM task now; it installs the read-only pilot after device.json exists.
+    $registerRecovery = Join-Path $PSScriptRoot 'Register-RecoveryService-FirstEnrollment.ps1'
+    if (-not (Test-Path -LiteralPath $registerRecovery -PathType Leaf)) { throw 'Recovery Service bootstrap registration script is missing from this setup package.' }
+    & $registerRecovery -KeyId $keyId -PublicKeyPath $recoveryPublicKeyPath
+    if (-not (Get-ScheduledTask -TaskName 'ExamGuard Recovery Service First-Enrollment Setup' -ErrorAction SilentlyContinue)) { throw 'Recovery Service first-enrollment task was not registered.' }
 
     $progress.Style='Continuous'; $progress.Value=100; $heading.Text='ExamGuard setup completed'; $note.Text='Agent installed. Recovery Service pilot is staged and will install after first device enrollment.'
     [Windows.Forms.MessageBox]::Show('ExamGuard Agent installed. The Recovery Service pilot is staged and will install automatically after ExamGuardStudent signs in and the device enrolls. This does not enable Windows lockdown.','ExamGuard Setup','OK','Information')|Out-Null; $form.Close()
