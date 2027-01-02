@@ -225,7 +225,7 @@ export function TeacherLessonPlansPage({
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = (plan.title || 'lesson-plan').replace(/[^a-z0-9-_]+/gi, '-').toLowerCase() + '.json';
+    link.download = (draft.title || 'lesson-plan').replace(/[^a-z0-9-_]+/gi, '-').toLowerCase() + '.json';
     link.click();
     URL.revokeObjectURL(url);
   };
@@ -507,7 +507,7 @@ export function TeacherLessonPlansPage({
           <button type="button" className="tg-btn tg-btn-outline" disabled={busy} onClick={handleNew}><Plus size={15} /> New blank</button>
           <button type="button" className="tg-btn tg-btn-outline" disabled={busy} onClick={loadSamplePlan}>Load sample</button>
           <button type="button" className="tg-btn tg-btn-outline" onClick={exportPlanJson}>Export JSON</button>
-          <button type="button" className="tg-btn tg-btn-outline" onClick={exportPlanWord}>Export Word</button>
+          <button type="button" className="tg-btn tg-btn-outline" onClick={() => exportPlanWord()}>Export Word</button>
 
           <button type="button" className="tg-btn tg-btn-outline" onClick={() => window.print()}>
             <Printer size={15} /> Print
