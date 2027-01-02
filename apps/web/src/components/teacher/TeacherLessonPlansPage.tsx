@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ChangeEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { BookOpen, CheckCircle2, ClipboardList, Download, FileText, Plus, Printer, Save, Sparkles, Trash2 } from 'lucide-react';
 import type { LessonPlan, LessonPlanMaterials } from '../../teacher/types';
 import { makeId } from '../../teacher/utils';
@@ -41,6 +41,11 @@ function Field({label,value,onChange,placeholder,multiline=false}:{label:string;
     : <input className="tg-input" value={value} placeholder={placeholder} onChange={e=>onChange(e.target.value)} />}</label>;
 }
 
+function comparablePlan(plan: LessonPlan) {
+  const { updatedAt: _updatedAt, ...content } = plan;
+  return content;
+}
+
 function safeText(value: unknown) {
   const replacements: Record<string,string> = {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'};
   return String(value ?? '').replace(/[&<>"']/g, ch => replacements[ch] || ch);
@@ -51,6 +56,8 @@ export function TeacherLessonPlansPage({accessToken,plans,onSavePlans,onOpenBook
   const [customSubjects,setCustomSubjects]=useState<TeguraCustomSubject[]>(()=>loadTeguraSubjects());
   const handleSubjectsChange=useCallback((items:TeguraCustomSubject[])=>setCustomSubjects(items),[]);
   const [draft,setDraft]=useState<LessonPlan>(()=>plans[0] ?? blankPlan());
+  // Keep the last clean version so every editable field is protected, including metadata and SEN counts.
+  const cleanDraftRef=useRef(draft);
   const [tab,setTab]=useState<PageTab>('plan');
   const [busy,setBusy]=useState(false);
   const [aiLanguage,setAiLanguage]=useState('English');
@@ -81,24 +88,12 @@ export function TeacherLessonPlansPage({accessToken,plans,onSavePlans,onOpenBook
     const next={...draft,status:status??draft.status,updatedAt:new Date().toISOString()};
     const list=plans.some(item=>item.id===next.id)?plans.map(item=>item.id===next.id?next:item):[next,...plans];
     setBusy(true);
-    try{await onSavePlans(list);setDraft(next);setSelectedId(next.id);notify(status==='ready'?'Lesson plan marked Ready.':'Lesson plan saved successfully.');}
+    try{await onSavePlans(list);cleanDraftRef.current=next;setDraft(next);setSelectedId(next.id);notify(status==='ready'?'Lesson plan marked Ready.':'Lesson plan saved successfully.');}
     catch(error){notify(error instanceof Error?error.message:'Could not save the lesson plan.','error');}
     finally{setBusy(false);}
   };
 
-  const hasUnsavedDraftChanges=()=>{
-    const savedCurrent=plans.find(item=>item.id===selectedId);
-    if(savedCurrent)return JSON.stringify(draft)!==JSON.stringify(savedCurrent);
-    const hasStepContent=(draft.steps??[]).some(step=>Boolean(step.activityDescription.trim()||step.teacherActivities.trim()||step.learnerActivities.trim()||step.genericCompetences.trim()));
-    return Boolean(
-      draft.title!=='New Lesson Plan'||draft.subject.trim()||draft.unit.trim()||draft.topic.trim()||
-      draft.objectives.some(value=>value.trim())||draft.materials.some(value=>value.trim())||
-      draft.introduction.trim()||draft.development.trim()||draft.conclusion.trim()||
-      draft.assessment.trim()||draft.homework.trim()||draft.inclusionNotes.trim()||
-      (draft.keyUnitCompetence??'').trim()||(draft.instructionalObjective??'').trim()||(draft.references??'').trim()||
-      (draft.senNote??'').trim()||(draft.learningMaterials??'').trim()||hasStepContent
-    );
-  };
+  const hasUnsavedDraftChanges=()=>JSON.stringify(comparablePlan(draft))!==JSON.stringify(comparablePlan(cleanDraftRef.current));
   const confirmDiscardIfNeeded=async()=>{
     if(!hasUnsavedDraftChanges())return true;
     return confirm({title:'Discard unsaved lesson changes?',message:'The current lesson plan has changes that have not been saved. Save it before replacing this lesson, or discard those changes?',confirmLabel:'Discard changes',cancelLabel:'Keep editing',tone:'danger'});
@@ -108,11 +103,11 @@ export function TeacherLessonPlansPage({accessToken,plans,onSavePlans,onOpenBook
     const next=blankPlan();
     const profile=loadTeguraProfile();
     next.schoolName=profile.schoolName;next.teacherName=profile.fullName;next.schoolProvince=profile.schoolProvince;next.schoolDistrict=profile.schoolDistrict;next.classLevel=profile.defaultClass;next.term=profile.defaultTerm;
-    setDraft(next);setSelectedId(next.id);setTab('plan');
+    cleanDraftRef.current=next;setDraft(next);setSelectedId(next.id);setTab('plan');
   };
   const openPlan=async(plan:LessonPlan,skipDiscardCheck=false)=>{
     if(!skipDiscardCheck&&!await confirmDiscardIfNeeded())return;
-    setDraft(plan);setSelectedId(plan.id);setTab('plan');
+    cleanDraftRef.current=plan;setDraft(plan);setSelectedId(plan.id);setTab('plan');
   };
   const duplicatePlan=async(plan:LessonPlan)=>{
     const copy={...plan,id:makeId('plan'),title:(plan.title||plan.topic||'Lesson Plan')+' (Copy)',status:'draft' as const,updatedAt:new Date().toISOString()};
@@ -122,7 +117,7 @@ export function TeacherLessonPlansPage({accessToken,plans,onSavePlans,onOpenBook
     const ok=await confirm({title:'Delete this lesson plan?',message:'This cannot be undone.',confirmLabel:'Delete',tone:'danger'});
     if(!ok)return;
     const next=plans.filter(item=>item.id!==plan.id);setBusy(true);
-    try{await onSavePlans(next);if(plan.id===selectedId){if(next[0])await openPlan(next[0],true);else{const fresh=blankPlan();setDraft(fresh);setSelectedId(fresh.id);}}notify('Lesson plan deleted.');}
+    try{await onSavePlans(next);if(plan.id===selectedId){if(next[0])await openPlan(next[0],true);else{const fresh=blankPlan();cleanDraftRef.current=fresh;setDraft(fresh);setSelectedId(fresh.id);}}notify('Lesson plan deleted.');}
     catch(error){notify(error instanceof Error?error.message:'Could not delete plan.','error');}finally{setBusy(false);}
   };
 
