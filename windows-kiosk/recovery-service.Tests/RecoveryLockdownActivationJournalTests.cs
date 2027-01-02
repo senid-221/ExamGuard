@@ -55,9 +55,9 @@ public sealed class RecoveryLockdownActivationJournalTests
         Assert.Equal(13, entries.Count);
 
         void Add(string stage) => entries.Add(RecoveryLockdownActivationJournal.Append(
+            entries, Transaction, Device, Session, Attempt, stage, Now.AddSeconds(entries.Count)));
         void AddDigest(string stage) => entries.Add(RecoveryLockdownActivationJournal.Append(
             entries, Transaction, Device, Session, Attempt, stage, Now.AddSeconds(entries.Count), new string('d', 64)));
-            entries, Transaction, Device, Session, Attempt, stage, Now.AddSeconds(entries.Count)));
     }
 
     [Theory]
@@ -195,9 +195,9 @@ public sealed class RecoveryLockdownActivationJournalTests
         RecoveryLockdownActivationJournal.Validate(entries);
 
         void Add(string stage) => entries.Add(RecoveryLockdownActivationJournal.Append(
+            entries, Transaction, Device, Session, Attempt, stage, Now.AddSeconds(entries.Count)));
         void AddDigest(string stage) => entries.Add(RecoveryLockdownActivationJournal.Append(
             entries, Transaction, Device, Session, Attempt, stage, Now.AddSeconds(entries.Count), new string('d', 64)));
-            entries, Transaction, Device, Session, Attempt, stage, Now.AddSeconds(entries.Count)));
     }
 
     [Fact]
