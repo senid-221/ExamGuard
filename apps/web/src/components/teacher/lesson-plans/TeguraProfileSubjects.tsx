@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { BookOpen, Plus, Save, Trash2, UserRound, X } from 'lucide-react';
 import { RWANDA_PROVINCES, getRwandaDistricts } from './TeguraRwandaLocations';
+import { useTeacherFeedback } from '../TeacherFeedbackContext';
 
 export type TeguraTeacherProfile = {
   fullName: string; contact: string; schoolName: string; schoolProvince: string;
@@ -25,11 +26,12 @@ export function TeguraProfileSubjects({onOpenBookLibrary,onSubjectsChange}:{onOp
   const [editing,setEditing]=useState<TeguraCustomSubject|null>(null);
   const [form,setForm]=useState<Omit<TeguraCustomSubject,'id'>>({name:'',classLevel:'S1',language:'English',bookTitle:'',publisher:'',unitNo:'',unitTitle:'',keyCompetence:'',lessonNo:'',lessonTitle:'',topics:'',pages:'',defaultMaterials:''});
   const [notice,setNotice]=useState('');
+  const {confirm}=useTeacherFeedback();
   useEffect(()=>{onSubjectsChange(subjects);},[subjects,onSubjectsChange]);
   const saveProfile=()=>{try{localStorage.setItem(PROFILE_KEY,JSON.stringify(profile));setNotice('Teacher profile saved on this device.');}catch{setNotice('Could not save profile in this browser. Check available storage and try again.');}};
   const saveSubject=()=>{if(!form.name.trim()){setNotice('Enter the custom subject name.');return;}if(subjects.some(s=>s.id!==editing?.id&&s.name.trim().toLocaleLowerCase()===form.name.trim().toLocaleLowerCase()&&s.classLevel===form.classLevel)){setNotice('A subject with this name already exists for this class.');return;}const next=editing?subjects.map(s=>s.id===editing.id?{...form,id:editing.id}:s):[{...form,id:globalThis.crypto?.randomUUID?.()??String(Date.now())},...subjects];try{localStorage.setItem(SUBJECTS_KEY,JSON.stringify(next));setSubjects(next);setEditing(null);setForm({name:'',classLevel:'S1',language:'English',bookTitle:'',publisher:'',unitNo:'',unitTitle:'',keyCompetence:'',lessonNo:'',lessonTitle:'',topics:'',pages:'',defaultMaterials:''});setNotice('Custom subject saved.');}catch{setNotice('Could not save custom subject in this browser. Check available storage and try again.');}};
   const editSubject=(s:TeguraCustomSubject)=>{setEditing(s);const {id,...rest}=s;setForm(rest);};
-  const deleteSubject=(id:string)=>{const next=subjects.filter(s=>s.id!==id);setSubjects(next);localStorage.setItem(SUBJECTS_KEY,JSON.stringify(next));if(editing?.id===id)setEditing(null);};
+  const deleteSubject=async(id:string)=>{const subject=subjects.find(s=>s.id===id);const ok=await confirm({title:`Delete ${subject?.name||'this subject'}?`,message:'This custom subject will be removed from this browser. This action cannot be undone.',confirmLabel:'Yes, delete',cancelLabel:'Cancel',tone:'danger'});if(!ok)return;const next=subjects.filter(s=>s.id!==id);try{localStorage.setItem(SUBJECTS_KEY,JSON.stringify(next));setSubjects(next);if(editing?.id===id)setEditing(null);setNotice('Custom subject deleted.');}catch{setNotice('Could not delete this subject because browser storage is unavailable.');}};
   const profileField=(label:keyof TeguraTeacherProfile,title:string)=><label className="tg-field"><span className="tg-label">{title}</span><input className="tg-input" value={profile[label]} onChange={e=>setProfile(p=>({...p,[label]:e.target.value}))}/></label>;
   const field=(key:keyof Omit<TeguraCustomSubject,'id'>,label:string)=><label className="tg-field"><span className="tg-label">{label}</span><input className="tg-input" value={form[key]} onChange={e=>setForm(p=>({...p,[key]:e.target.value}))}/></label>;
   return <div className="tg-stack">
