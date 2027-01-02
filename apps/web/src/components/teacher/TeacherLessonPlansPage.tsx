@@ -127,6 +127,31 @@ export function TeacherLessonPlansPage({
       return;
     }
     if (statusOverride === 'ready') {
+      const requiredPhases = ['Introduction', 'Development', 'Conclusion'] as const;
+      const steps = draft.steps ?? [];
+      const missingPhases = requiredPhases.filter(phase => !steps.some(step => step.phase === phase));
+      const incompleteRows = steps.flatMap(step => {
+        const missing = [
+          !step.teacherActivities?.trim() && !step.activityDescription?.trim() ? "Teacher's activities" : '',
+          !step.learnerActivities?.trim() ? "Learner's activities" : '',
+          !step.genericCompetences?.trim() ? 'Generic competences / cross-cutting issues' : ''
+        ].filter(Boolean);
+        return missing.length ? [`${step.label || step.phase}: ${missing.join(', ')}`] : [];
+      });
+      if (steps.length === 0 || missingPhases.length > 0 || incompleteRows.length > 0) {
+        const details = [
+          ...missingPhases.map(phase => `Add a ${phase} activity row.`),
+          ...incompleteRows
+        ];
+        const message = details.length
+          ? `Complete the REB activity matrix before marking this plan ready: ${details.join(' · ')}`
+          : 'Add Introduction, Development and Conclusion activity rows before marking this plan ready.';
+        setFeedback({ kind: 'error', text: message });
+        notify('Complete all teacher activities, learner activities and generic competences before marking the plan ready.', 'warning');
+        return;
+      }
+    }
+    if (statusOverride === 'ready') {
       const ok = await confirm({
         title: `Do you want to mark "${draft.title}" as ready?`,
         message: 'The lesson plan will be saved with Ready status.',
