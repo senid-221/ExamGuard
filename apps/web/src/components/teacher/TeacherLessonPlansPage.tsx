@@ -296,7 +296,7 @@ export function TeacherLessonPlansPage({accessToken,plans,onSavePlans,onOpenBook
         <label className="tg-btn tg-btn-outline" style={{cursor:"pointer"}}><FileText size={14}/> Import JSON<input type="file" accept="application/json,.json" onChange={importJson} style={{display:"none"}}/></label>
       </aside>
     </div>}
-    {tab==='materials' && <MaterialsView plan={draft} accessToken={accessToken} onSave={setMaterial} onSavePlan={()=>savePlan('draft')} busy={busy} onNotify={notify}/>}
+    {tab==='materials' && <MaterialsView plan={draft} accessToken={accessToken} onOpenBookLibrary={onOpenBookLibrary} onSave={setMaterial} onSavePlan={()=>savePlan('draft')} busy={busy} onNotify={notify}/>}
     {tab==='profile' && <TeguraProfileSubjects onOpenBookLibrary={onOpenBookLibrary} onSubjectsChange={handleSubjectsChange}/>}
     {tab==='saved' && <SavedPlansView plans={plans} activePlanId={selectedId} busy={busy} onNew={newPlan} onOpen={openPlan} onDuplicate={duplicatePlan} onExportPdf={printPlan} onExportWord={exportWord} onDelete={deletePlan}/>}
   </div>;
