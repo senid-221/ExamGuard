@@ -17,17 +17,19 @@ INSTALL
 3. When the PowerShell window opens, enter the HTTPS API URL and press Enter.
 4. Enter the HTTPS web application URL and press Enter.
 5. Paste the one-time enrollment token when prompted. Token entry is hidden. Press Enter.
-6. Wait for the success message. Close the PowerShell window to finish setup.
-7. Sign out of the technician account and sign in as ExamGuardStudent.
-8. Open the ExamGuard shortcut on the desktop.
+6. Enter the Recovery API signing Key ID supplied by Platform Admin.
+7. Select the matching API PUBLIC PEM key file. Never select the API PRIVATE key.
+8. Wait for the success message. Close the setup window.
+9. Sign out of the technician account and sign in as ExamGuardStudent. The Agent enrolls the device.
+10. The scheduled SYSTEM bootstrap detects the new device identity and installs the Recovery Service pilot automatically. Check the recovery-bootstrap.log file under %ProgramData%\\ExamGuard\\Provisioning if setup needs attention.
+11. Open the ExamGuard shortcut on the desktop.
 
-RECOVERY SERVICE PILOT PACKAGE
-- The main installer copies the archive to: {autopf}\\ExamGuard\\Installer\\RecoveryServicePilot\\ExamGuard-RecoveryService-Pilot.zip
-- Extract it only on a disposable Windows 10/11 test VM or non-production test PC.
-- Read INSTALLATION.md before installing the pilot service. It requires the enrolled device UUID, the dedicated ExamGuardStudent standard account, the API signing key ID, and the matching API PUBLIC key PEM.
-- The API PRIVATE signing key must remain in the hosting provider's secret manager. Never copy it to Windows, place it in the archive, or commit it to source control.
-- The pilot service currently captures and verifies baseline information only. It does not apply Assigned Access or Keyboard Filter, and it does not provide full Windows lockdown or production recovery approval.
-- Do not install the pilot service on production school PCs or enable system-wide lockdown until the Windows acceptance gates have passed.
+RECOVERY SERVICE PILOT
+- Recovery Service is installed automatically after the Agent creates %ProgramData%\\ExamGuard\\Agent\\device.json on first student sign-in.
+- The setup asks for the API signing Key ID and matching PUBLIC PEM. The API PRIVATE key must remain in the hosting provider secret manager. Never copy it to Windows, place it in the installer, or commit it to source control.
+- The service is self-contained and does not require a separate .NET runtime installation.
+- This pilot captures and verifies baseline information only. It does not apply Assigned Access or Keyboard Filter, and it does not provide full Windows lockdown or production recovery approval.
+- Use only on disposable Windows 10/11 test VMs or non-production test PCs until all Windows acceptance gates pass.
 
 IMPORTANT
 - Never share the one-time enrollment token or include it in screenshots.

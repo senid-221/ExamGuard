@@ -64,7 +64,7 @@ jobs:
           $publish = Join-Path $PWD "dist/recovery-service"
           $installerOutput = Join-Path $PWD "dist/installer"
           New-Item -ItemType Directory -Force $publish, $installerOutput | Out-Null
-          dotnet publish .\windows-kiosk\recovery-service\ExamGuard.RecoveryService.csproj --configuration Release --runtime win-x64 --self-contained false --output $publish
+          dotnet publish .\windows-kiosk\recovery-service\ExamGuard.RecoveryService.csproj --configuration Release --runtime win-x64 --self-contained true --output $publish
           if ($LASTEXITCODE -ne 0) { throw "Recovery Service publish failed: $LASTEXITCODE" }
           Copy-Item .\windows-kiosk\Install-ExamGuard-RecoveryService.ps1 $publish
           Copy-Item .\windows-kiosk\recovery-service\INSTALLATION.md $publish
@@ -77,7 +77,14 @@ jobs:
             "Migration 042, server signing-key provisioning, and Windows 10/11 acceptance tests remain required.",
             "Use only on a disposable Windows test VM and follow INSTALLATION.md."
           ) | Set-Content -LiteralPath (Join-Path $publish "PILOT-STATUS.txt") -Encoding UTF8
+          $package = Join-Path $PWD "dist/public/downloads/examguard-kiosk"
+          $packageRecovery = Join-Path $package "RecoveryServicePilot"
+          New-Item -ItemType Directory -Force $packageRecovery | Out-Null
+          Copy-Item (Join-Path $publish "*") $packageRecovery -Recurse -Force
           Compress-Archive -Path (Join-Path $publish "*") -DestinationPath (Join-Path $installerOutput "ExamGuard-RecoveryService-Pilot.zip") -Force
+      - name: Verify one-installer Recovery Service integration
+        shell: pwsh
+        run: .\\windows-kiosk\\tests\\Test-RecoveryServiceSetupIntegration.ps1
       - name: Smoke-test Recovery Service on disposable Windows runner
         shell: pwsh
         run: .\\windows-kiosk\\tests\\RecoveryService-WindowsSmokeTest.ps1 -PublishDirectory .\\dist\\recovery-service

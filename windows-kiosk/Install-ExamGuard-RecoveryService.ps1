@@ -160,14 +160,11 @@ if ($studentSid -notmatch '^S-1-5-21-(?:[0-9]+-){3}[0-9]+$') {
 if (-not (Test-Path -LiteralPath $sourceExe -PathType Leaf)) {
   throw "Published Recovery Service executable not found: $sourceExe. Publish the net8.0-windows win-x64 project first."
 }
-$runtimeList = & dotnet --list-runtimes 2>$null
-if ($LASTEXITCODE -ne 0 -or -not ($runtimeList | Where-Object { $_ -match '^Microsoft\.NETCore\.App 8\.' })) {
-  throw 'The .NET 8 runtime is required because this Recovery Service publish is framework-dependent. Install the .NET 8 Windows runtime, then rerun this installer.'
-}
+# The bundled service is published self-contained for win-x64; no separate .NET runtime is required.
 $publicKeyBytes = Get-PublicKeyBytes $PublicKeyPath
 
 Set-ProtectedDirectoryAcl $installPath
-Set-ProtectedDirectoryAcl $dataPath
+# Preserve the Agent-owned ACL on %ProgramData%\\ExamGuard\\Agent; protect only Recovery-owned subdirectories below.
 Set-ProtectedDirectoryAcl $keysPath
 Ensure-DeviceAcknowledgementKeyPair $deviceIdentityPath $deviceAckPrivateKeyPath $deviceAckPublicKeyPath $studentSid
 Set-ProtectedDirectoryAcl $recoveryPath
