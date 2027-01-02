@@ -39,7 +39,8 @@ function Field({label,value,onChange,placeholder,multiline=false}:{label:string;
 }
 
 function safeText(value: unknown) {
-  return String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch] || ch));
+  const replacements: Record<string,string> = {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'};
+  return String(value ?? '').replace(/[&<>"']/g, ch => replacements[ch] || ch);
 }
 
 export function TeacherLessonPlansPage({accessToken,plans,onSavePlans}:{accessToken:string;plans:LessonPlan[];onSavePlans:(next:LessonPlan[])=>Promise<void>}) {
@@ -176,7 +177,7 @@ export function TeacherLessonPlansPage({accessToken,plans,onSavePlans}:{accessTo
             {input('Unit number','unitNo','e.g. 4')}
             {input('Lesson number','lessonNo','e.g. 2 of 6')}
             {input('Unit title','unitTitle','Curriculum unit')}
-            {input('Lesson title / topic','topic','What will learners study?')}
+            {input('Lesson plan title','title','Name this lesson plan')}{input('Lesson topic','topic','What will learners study?')}
             <label className="tg-field"><span className="tg-label">Duration (minutes)</span><input className="tg-input" type="number" min="20" max="240" value={draft.durationMinutes} onChange={e=>update('durationMinutes',Math.max(20,Math.min(240,Number(e.target.value)||20)))}/></label>
           </div>
           <div className="tg-grid-2">
