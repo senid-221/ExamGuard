@@ -105,7 +105,7 @@ $button.Add_Click({
       $registerRecovery = Join-Path $PSScriptRoot 'Register-RecoveryService-FirstEnrollment.ps1'
       if (-not (Test-Path -LiteralPath $registerRecovery -PathType Leaf)) { throw 'Recovery Service bootstrap registration script is missing from this setup package.' }
       & $registerRecovery -KeyId $keyId -PublicKeyPath $keyDialog.FileName
-      if ($LASTEXITCODE -ne 0) { throw "Recovery Service staging failed with exit code $LASTEXITCODE." }
+      if (-not (Get-ScheduledTask -TaskName 'ExamGuard Recovery Service First-Enrollment Setup' -ErrorAction SilentlyContinue)) { throw 'Recovery Service first-enrollment task was not registered.' }
     } finally { $keyDialog.Dispose() }
 
     $progress.Style='Continuous'; $progress.Value=100; $heading.Text='ExamGuard setup completed'; $note.Text='Agent installed. Recovery Service pilot is staged and will install after first device enrollment.'
