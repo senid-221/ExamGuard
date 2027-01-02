@@ -236,7 +236,7 @@ export function TeacherLessonPlansPage({
           const developmentMinutes = Math.max(1, Math.round(draft.durationMinutes * 0.7));
           const conclusionMinutes = Math.max(1, draft.durationMinutes - introMinutes - developmentMinutes);
           const phaseMinutes = { Introduction: introMinutes, Development: developmentMinutes, Conclusion: conclusionMinutes };
-          return ['Introduction', 'Development', 'Conclusion'].map((phase) => {
+          return (['Introduction', 'Development', 'Conclusion'] as const).map((phase) => {
             const existing = current.find((step) => step.phase === phase);
             const description = phaseText[phase];
             return existing ? { ...existing, activityDescription: description || existing.activityDescription, teacherActivities: description || existing.teacherActivities } : {
