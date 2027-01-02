@@ -104,11 +104,11 @@ public sealed class RecoveryLockdownAppliedStateSnapshotStoreTests : IDisposable
         var payload = mutation switch
         {
             "duplicate-root-property" => snapshot.AppliedStateJson.Replace(
-                "\\"schemaVersion\\": 1,", "\\"schemaVersion\\": 1, \\"schemaVersion\\": 1,", StringComparison.Ordinal),
+                "\"schemaVersion\": 1,", "\"schemaVersion\": 1, \"schemaVersion\": 1,", StringComparison.Ordinal),
             "unknown-root-property" => snapshot.AppliedStateJson.Replace(
-                "\\"schemaVersion\\": 1,", "\\"schemaVersion\\": 1, \\"unexpected\\": true,", StringComparison.Ordinal),
+                "\"schemaVersion\": 1,", "\"schemaVersion\": 1, \"unexpected\": true,", StringComparison.Ordinal),
             "duplicate-nested-property" => snapshot.AppliedStateJson.Replace(
-                "\\"wasConfigured\\": false,", "\\"wasConfigured\\": false, \\"wasConfigured\\": true,", StringComparison.Ordinal),
+                "\"wasConfigured\": false,", "\"wasConfigured\": false, \"wasConfigured\": true,", StringComparison.Ordinal),
             _ => throw new ArgumentOutOfRangeException(nameof(mutation))
         };
         var digest = Convert.ToHexString(
