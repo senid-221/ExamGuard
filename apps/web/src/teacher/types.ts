@@ -111,7 +111,7 @@ export interface LessonPlan {
   unitTitle?: string;
   learningMaterials?: string;
   senSummary?: Array<{ category: string; count: number }>;
-  materials?: LessonPlanMaterials;
+  interactiveMaterials?: LessonPlanMaterials;
   steps?: Array<{
     id: string;
     phase: 'Introduction' | 'Development' | 'Conclusion';
