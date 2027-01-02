@@ -13,6 +13,7 @@ public sealed class RecoveryLockdownActivationJournalDispositionEvaluatorTests
     [InlineData(RecoveryLockdownActivationJournal.RollbackFailed, RecoveryLockdownActivationJournalDisposition.RollbackFailed)]
     [InlineData(RecoveryLockdownActivationJournal.ActivationFailed, RecoveryLockdownActivationJournalDisposition.ActivationFailedNeedsReview)]
     [InlineData(RecoveryLockdownActivationJournal.IntentPersisted, RecoveryLockdownActivationJournalDisposition.ActivationInProgress)]
+    [InlineData(RecoveryLockdownActivationJournal.AppliedStateDigestBound, RecoveryLockdownActivationJournalDisposition.ActivationInProgress)]
     [InlineData(RecoveryLockdownActivationJournal.EffectiveBehaviorVerified, RecoveryLockdownActivationJournalDisposition.ActivationInProgress)]
     public void Evaluate_ClassifiesLastStageWithoutTreatingFailureAsSafe(string stage, RecoveryLockdownActivationJournalDisposition expected)
     {
