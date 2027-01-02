@@ -593,6 +593,38 @@ export function TeacherLessonPlansPage({
               <tr><td colSpan={2} className="tg-reb-pre-wrap">{draft.teacherSelfEvaluation || '—'}</td></tr>
               <tr><td>Teacher's Name & Signature: ______________________________</td><td>Headteacher / DOS Stamp & Signature: ______________________________</td></tr>
             </tbody></table>
+            {draft.interactiveMaterials && (
+              <section className="tg-reb-print-materials">
+                <h2>Interactive Teaching and Learning Materials</h2>
+                <h3>Flashcards</h3>
+                <table className="tg-reb-print-table"><thead><tr><th>Front</th><th>Back</th><th>Hint</th></tr></thead><tbody>
+                  {draft.interactiveMaterials.flashcards.length ? draft.interactiveMaterials.flashcards.map(card => <tr key={card.id}><td className="tg-reb-pre-wrap">{card.front || '—'}</td><td className="tg-reb-pre-wrap">{card.back || '—'}</td><td className="tg-reb-pre-wrap">{card.hint || '—'}</td></tr>) : <tr><td colSpan={3}>—</td></tr>}
+                </tbody></table>
+                <h3>Lesson Quiz</h3>
+                <table className="tg-reb-print-table"><thead><tr><th>Question</th><th>Options</th><th>Answer / Explanation</th></tr></thead><tbody>
+                  {draft.interactiveMaterials.quiz.length ? draft.interactiveMaterials.quiz.map(question => <tr key={question.id}><td className="tg-reb-pre-wrap">{question.question || '—'}</td><td className="tg-reb-pre-wrap">{question.options.map((option,index)=>`${index+1}. ${option}`).join('\n') || '—'}</td><td className="tg-reb-pre-wrap">{question.options[question.correctIndex] || '—'}{question.explanation ? `\n${question.explanation}` : ''}</td></tr>) : <tr><td colSpan={3}>—</td></tr>}
+                </tbody></table>
+                <h3>Concept Map</h3>
+                <table className="tg-reb-print-table"><thead><tr><th>Concept</th><th>Summary</th><th>Example</th></tr></thead><tbody>
+                  {draft.interactiveMaterials.conceptNodes.length ? draft.interactiveMaterials.conceptNodes.map(node => <tr key={node.id}><td>{node.label || '—'}</td><td className="tg-reb-pre-wrap">{node.summary || '—'}</td><td className="tg-reb-pre-wrap">{node.example || '—'}</td></tr>) : <tr><td colSpan={3}>—</td></tr>}
+                </tbody></table>
+                <h3>Group Tasks</h3>
+                <table className="tg-reb-print-table"><thead><tr><th>Group / Role</th><th>Task</th><th>Time / Deliverable</th></tr></thead><tbody>
+                  {draft.interactiveMaterials.groupTasks.length ? draft.interactiveMaterials.groupTasks.map(task => <tr key={task.id}><td>{task.groupName || '—'} · {task.role || '—'}</td><td className="tg-reb-pre-wrap">{task.prompt || '—'}</td><td className="tg-reb-pre-wrap">{task.minutes} min · {task.deliverable || '—'}</td></tr>) : <tr><td colSpan={3}>—</td></tr>}
+                </tbody></table>
+                <h3>Board Summary</h3>
+                <table className="tg-reb-print-table"><tbody>
+                  <tr><th>Heading</th><td>{draft.interactiveMaterials.boardSummary.heading || '—'}</td></tr>
+                  <tr><th>Key Points</th><td className="tg-reb-pre-wrap">{draft.interactiveMaterials.boardSummary.keyPoints.join('\n') || '—'}</td></tr>
+                  <tr><th>Formula / Rule</th><td className="tg-reb-pre-wrap">{draft.interactiveMaterials.boardSummary.formulaOrRule || '—'}</td></tr>
+                  <tr><th>Homework</th><td className="tg-reb-pre-wrap">{draft.interactiveMaterials.boardSummary.homework || '—'}</td></tr>
+                </tbody></table>
+                <h3>Exit Ticket</h3>
+                <table className="tg-reb-print-table"><thead><tr><th>Type</th><th>Prompt</th><th>Sample Answer</th></tr></thead><tbody>
+                  {draft.interactiveMaterials.exitTicket.length ? draft.interactiveMaterials.exitTicket.map(ticket => <tr key={ticket.id}><td>{ticket.type}</td><td className="tg-reb-pre-wrap">{ticket.prompt || '—'}</td><td className="tg-reb-pre-wrap">{ticket.sampleAnswer || '—'}</td></tr>) : <tr><td colSpan={3}>—</td></tr>}
+                </tbody></table>
+              </section>
+            )}
           </article>
         )}
         <div className="tg-form-actions-footer tg-no-print">
