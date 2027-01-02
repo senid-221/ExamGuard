@@ -3,7 +3,7 @@ namespace ExamGuard.RecoveryService;
 public enum RecoveryLockdownActivationJournalDisposition
 {
     ActivationVerified, RollbackVerified, RollbackRequired, RollbackInProgress,
-    RollbackFailed, ActivationFailedNeedsReview, ActivationInProgress
+    RollbackFailed, ActivationFailedNeedsReview, ActivationInProgress, Blocked
 }
 
 /// <summary>Classifies durable activation evidence without changing Windows state.</summary>

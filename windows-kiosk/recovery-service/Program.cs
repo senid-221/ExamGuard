@@ -70,6 +70,32 @@ builder.Services.AddSingleton<IRecoveryLockdownActivationJournalStore, RecoveryL
 builder.Services.AddSingleton<RecoveryLockdownActivationJournalInspectionService>();
 builder.Services.AddSingleton<TimeProvider>(TimeProvider.System);
 builder.Services.AddSingleton<RecoveryLockdownIntentPersistenceCoordinator>();
+builder.Services.AddSingleton<ILockdownActivationPolicySource>(_ =>
+    new FileLockdownActivationPolicySource(Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "ExamGuard", "ActivationPolicies")));
+builder.Services.AddSingleton<IEffectiveBehaviorVerifier, UnverifiedEffectiveBehaviorVerifier>();
+builder.Services.AddSingleton<IRecoveryLockdownActivationPolicyAdapter>(services =>
+    new WindowsLockdownActivationPolicyAdapter(
+        services.GetRequiredService<ILockdownActivationPolicySource>(),
+        services.GetRequiredService<IReadOnlyCommandRunner>(),
+        services.GetRequiredService<IWindowsRecoveryExecutionContext>(),
+        services.GetRequiredService<IEffectiveBehaviorVerifier>(),
+        Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
+            "ExamGuard", "ActivationTransactions")));
+builder.Services.AddSingleton<RecoveryLockdownActivationTransactionExecutor>(services =>
+    new RecoveryLockdownActivationTransactionExecutor(
+        services.GetRequiredService<IRecoveryLockdownActivationAssessor>(),
+        services.GetRequiredService<IRecoveryLockdownActivationIntentStore>(),
+        services.GetRequiredService<IRecoveryLockdownActivationJournalStore>(),
+        services.GetRequiredService<IRecoveryLockdownActivationPolicyAdapter>(),
+        services.GetRequiredService<TimeProvider>()));
+builder.Services.AddSingleton<RecoveryLockdownActivationExecutionCoordinator>(services =>
+    new RecoveryLockdownActivationExecutionCoordinator(
+        services.GetRequiredService<IRecoveryLockdownActivationAssessor>(),
+        services.GetRequiredService<RecoveryLockdownIntentPersistenceCoordinator>(),
+        services.GetRequiredService<RecoveryLockdownActivationTransactionExecutor>(),
+        services.GetRequiredService<TimeProvider>()));
 builder.Services.AddSingleton<IManagedEdgeReleaseGate, VerifiedManagedEdgeReleaseGate>();
 builder.Services.AddSingleton<ManagedEdgeProcessBindingAcceptanceService>(services =>
 {

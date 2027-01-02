@@ -2,7 +2,8 @@ namespace ExamGuard.RecoveryService;
 
 public sealed record RecoveryLockdownIntentPersistenceResult(
     RecoveryLockdownActivationPlanResult Plan,
-    bool IntentPersisted);
+    bool IntentPersisted,
+    RecoveryLockdownActivationIntent? Intent = null);
 
 /// <summary>
 /// Re-verifies authorization, baseline, accepted lease and live capabilities,
@@ -60,7 +61,7 @@ public sealed class RecoveryLockdownIntentPersistenceCoordinator
 
         if (plan.Status != "PlanOnly" || plan.ExecutionEnabled ||
             plan.BlockingReasons.Count != 0)
-            return new RecoveryLockdownIntentPersistenceResult(plan, false);
+            return new RecoveryLockdownIntentPersistenceResult(plan, false, null);
 
         var proposed = RecoveryLockdownActivationIntentStore.FromVerifiedEvidence(
             assessment.Evidence, signedAuthorizationEnvelope, persistenceTimeUtc.ToUniversalTime());
@@ -102,7 +103,7 @@ public sealed class RecoveryLockdownIntentPersistenceCoordinator
             }
         }
 
-        return new RecoveryLockdownIntentPersistenceResult(plan, true);
+        return new RecoveryLockdownIntentPersistenceResult(plan, true, persisted);
     }
 
     private static bool SameAuthorization(
