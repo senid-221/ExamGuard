@@ -283,7 +283,7 @@ function TeacherWorkspaceInner({
       )}
 
       {activePage === 'lesson-plans' && (resourcesLoaded
-        ? <TeacherLessonPlansPage accessToken={accessToken} plans={plans} onSavePlans={persistPlans} />
+        ? <TeacherLessonPlansPage accessToken={accessToken} plans={plans} onSavePlans={persistPlans} onOpenBookLibrary={() => onNavigate('/teacher/resources')} />
         : <div className="tg-card">Loading saved lesson plans…</div>)}
 
       {activePage === 'quizzes' && (resourcesLoaded
