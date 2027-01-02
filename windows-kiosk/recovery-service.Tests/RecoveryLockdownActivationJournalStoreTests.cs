@@ -55,6 +55,35 @@ public sealed class RecoveryLockdownActivationJournalStoreTests : IDisposable
             store.ReadAsync(Transaction, CancellationToken.None));
     }
 
+    [Theory]
+    [InlineData("duplicate-property")]
+    [InlineData("unknown-property")]
+    public async Task RejectsDuplicateOrUnknownJsonPropertiesOnRead(string mutation)
+    {
+        var store = Store();
+        await store.AppendAsync(Transaction, Device, Session, Attempt,
+            RecoveryLockdownActivationJournal.IntentPersisted, Now, CancellationToken.None);
+
+        var path = Path.Combine(_root, Transaction + ".activation-journal.json");
+        var json = await File.ReadAllTextAsync(path);
+        json = mutation switch
+        {
+            "duplicate-property" => json.Replace(
+                "\\"stage\\":\\"IntentPersisted\\"",
+                "\\"stage\\":\\"IntentPersisted\\",\\"stage\\":\\"IntentPersisted\\"",
+                StringComparison.Ordinal),
+            "unknown-property" => json.Replace(
+                "\\"stage\\":\\"IntentPersisted\\"",
+                "\\"stage\\":\\"IntentPersisted\\",\\"unexpected\\":true",
+                StringComparison.Ordinal),
+            _ => throw new ArgumentOutOfRangeException(nameof(mutation))
+        };
+        await File.WriteAllTextAsync(path, json);
+
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            store.ReadAsync(Transaction, CancellationToken.None));
+    }
+
     [Fact]
     public async Task DifferentTransactionCannotAppendToExistingJournal()
     {
