@@ -437,7 +437,7 @@ export function TeacherLessonPlansPage({
             <div className="tg-field"><label>Instructional Objective</label><textarea className="tg-textarea" value={draft.instructionalObjective??(draft.objectives||[]).filter(Boolean).join('\n')} onChange={e=>setDraft({...draft,instructionalObjective:e.target.value,objectives:e.target.value.split('\n')})}/></div>
             <div className="tg-field"><label>Plan for this Class (location: in / outside)</label><input className="tg-input" value={draft.planLocation??'Indoor (Classroom)'} onChange={e=>setDraft({...draft,planLocation:e.target.value})}/></div>
             <div className="tg-grid-2">
-              <div className="tg-field"><label>Learning Materials (for all learners)</label><textarea className="tg-textarea" value={draft.learningMaterials ?? (plan.materials || []).join('\n')} onChange={e=>setDraft({...draft,learningMaterials:e.target.value,materials:e.target.value.split('\n')})}/></div>
+              <div className="tg-field"><label>Learning Materials (for all learners)</label><textarea className="tg-textarea" value={draft.learningMaterials ?? (draft.materials || []).join('\n')} onChange={e=>setDraft({...draft,learningMaterials:e.target.value,materials:e.target.value.split('\n')})}/></div>
               <div className="tg-field"><label>References</label><textarea className="tg-textarea" value={draft.references ?? ''} onChange={e=>setDraft({...draft,references:e.target.value})}/></div>
             </div>
             <div className="tg-row-between"><strong>Teaching and learning activities</strong><span className="tg-meta">Teacher · Learners · Competences</span></div>
