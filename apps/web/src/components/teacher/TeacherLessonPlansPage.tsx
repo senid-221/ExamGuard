@@ -331,12 +331,21 @@ export function TeacherLessonPlansPage({
           const developmentMinutes = Math.max(1, Math.round(draft.durationMinutes * 0.7));
           const conclusionMinutes = Math.max(1, draft.durationMinutes - introMinutes - developmentMinutes);
           const phaseMinutes = { Introduction: introMinutes, Development: developmentMinutes, Conclusion: conclusionMinutes };
-          return (['Introduction', 'Development', 'Conclusion'] as const).map((phase) => {
-            const existing = current.find((step) => step.phase === phase);
+          return (['Introduction', 'Development', 'Conclusion'] as const).flatMap((phase) => {
+            const existing = current.filter((step) => step.phase === phase);
             const description = phaseText[phase];
-            return existing ? { ...existing, activityDescription: description || existing.activityDescription, teacherActivities: description || existing.teacherActivities } : {
-              id: makeId('step'), phase, label: phase, timingMinutes: phaseMinutes[phase], activityDescription: description, teacherActivities: description, learnerActivities: '', genericCompetences: ''
-            };
+            if (existing.length) {
+              // Keep every teacher-authored activity in the phase. The AI response
+              // provides one phase summary, so apply it to the first activity only.
+              return existing.map((step, index) => index === 0
+                ? { ...step, activityDescription: description || step.activityDescription, teacherActivities: description || step.teacherActivities }
+                : step);
+            }
+            return [{
+              id: makeId('step'), phase, label: phase, timingMinutes: phaseMinutes[phase],
+              activityDescription: description, teacherActivities: description,
+              learnerActivities: '', genericCompetences: ''
+            }];
           });
         })()
       });
