@@ -47,7 +47,6 @@ function safeText(value: unknown) {
 export function TeacherLessonPlansPage({accessToken,plans,onSavePlans,onOpenBookLibrary}:{accessToken:string;plans:LessonPlan[];onSavePlans:(next:LessonPlan[])=>Promise<void>;onOpenBookLibrary:()=>void}) {
   const [selectedId,setSelectedId]=useState(plans[0]?.id ?? '');
   const [customSubjects,setCustomSubjects]=useState<TeguraCustomSubject[]>(()=>loadTeguraSubjects());
-  const profile=loadTeguraProfile();
   const handleSubjectsChange=useCallback((items:TeguraCustomSubject[])=>setCustomSubjects(items),[]);
   const [draft,setDraft]=useState<LessonPlan>(()=>plans[0] ?? blankPlan());
   const [tab,setTab]=useState<PageTab>('plan');
@@ -191,6 +190,10 @@ export function TeacherLessonPlansPage({accessToken,plans,onSavePlans,onOpenBook
             <label className="tg-field"><span className="tg-label">Learning objectives (one per line)</span><textarea className="tg-textarea" value={draft.objectives.join('\n')} onChange={e=>update('objectives',e.target.value.split('\n'))}/></label>
             <label className="tg-field"><span className="tg-label">Teaching / learning materials (one per line)</span><textarea className="tg-textarea" value={draft.materials.join('\n')} onChange={e=>update('materials',e.target.value.split('\n'))}/></label>
           </div>
+          <section className="tg-card tg-stack" style={{background:'#f8fafc'}}>
+            <strong className="tg-section-title">Special Educational Needs (SEN)</strong>
+            <div className="tg-grid-3">{(draft.senSummary??[]).map(entry=><label className="tg-field" key={entry.category}><span className="tg-label">{entry.category}</span><input className="tg-input" type="number" min="0" max="99" value={entry.count} onChange={e=>update('senSummary',(draft.senSummary??[]).map(item=>item.category===entry.category?{...item,count:Math.max(0,Math.min(99,Number(e.target.value)||0))}:item))}/></label>)}</div>
+          </section>
           <div className="tg-grid-2">
             {area('Key unit competence','keyUnitCompetence')}
             {area('Instructional objective','instructionalObjective','What should learners be able to do?')}
