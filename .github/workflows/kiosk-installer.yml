@@ -64,7 +64,7 @@ jobs:
           $publish = Join-Path $PWD "dist/recovery-service"
           $installerOutput = Join-Path $PWD "dist/installer"
           New-Item -ItemType Directory -Force $publish, $installerOutput | Out-Null
-          dotnet publish .\windows-kiosk\recovery-service\ExamGuard.RecoveryService.csproj --configuration Release --runtime win-x64 --self-contained false --output $publish
+          dotnet publish .\windows-kiosk\recovery-service\ExamGuard.RecoveryService.csproj --configuration Release --runtime win-x64 --self-contained true --output $publish
           if ($LASTEXITCODE -ne 0) { throw "Recovery Service publish failed: $LASTEXITCODE" }
           Copy-Item .\windows-kiosk\Install-ExamGuard-RecoveryService.ps1 $publish
           Copy-Item .\windows-kiosk\recovery-service\INSTALLATION.md $publish
