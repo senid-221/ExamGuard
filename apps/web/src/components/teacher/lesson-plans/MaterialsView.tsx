@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { BookOpen, Brain, CheckCircle2, ClipboardList, Copy, FileText, GitBranch, Layers, Plus, RefreshCw, TicketCheck, Users, X } from 'lucide-react';
+import { BookOpen, Brain, Save, CheckCircle2, ClipboardList, Copy, FileText, GitBranch, Layers, Plus, RefreshCw, TicketCheck, Users, X } from 'lucide-react';
 import type { LessonPlan, LessonPlanMaterials } from '../../../teacher/types';
 
 type MaterialTool = 'flashcards' | 'quiz' | 'concept' | 'groups' | 'board' | 'exit';
@@ -29,7 +29,7 @@ function buildMaterials(plan: LessonPlan): LessonPlanMaterials {
   };
 }
 
-export function MaterialsView({plan,onSave,onNotify}:{plan:LessonPlan;onSave:(next:LessonPlanMaterials)=>void;onNotify:(message:string,tone?:'success'|'error')=>void}) {
+export function MaterialsView({plan,onSave,onSavePlan,busy,onNotify}:{plan:LessonPlan;onSave:(next:LessonPlanMaterials)=>void;onSavePlan:()=>void;busy:boolean;onNotify:(message:string,tone?:'success'|'error')=>void}) {
   const [tool,setTool]=useState<Tool>('overview');
   const [materialsState,setMaterialsState]=useState<{planId:string;value:LessonPlanMaterials|null}>(()=>({planId:plan.id,value:plan.interactiveMaterials ?? null}));
   // Keep each lesson's materials isolated when the teacher switches between saved plans.
@@ -77,6 +77,7 @@ export function MaterialsView({plan,onSave,onNotify}:{plan:LessonPlan;onSave:(ne
       <div className="tg-row-between" style={{flexWrap:'wrap'}}>
         <div><strong>Interactive Lesson Materials</strong><div className="tg-meta">{title} · {plan.subject} · {plan.classLevel}</div></div>
         <div className="tg-row">
+          <button type="button" className="tg-btn tg-btn-outline" disabled={busy} onClick={onSavePlan}><Save size={14}/> {busy?'Saving…':'Save lesson plan'}</button>
           <button type="button" className="tg-btn tg-btn-accent" onClick={generate}><RefreshCw size={14}/> {current?'Rebuild from plan':'Create materials'}</button>
         </div>
       </div>
