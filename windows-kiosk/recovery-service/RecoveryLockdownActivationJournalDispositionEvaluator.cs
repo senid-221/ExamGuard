@@ -3,7 +3,8 @@ namespace ExamGuard.RecoveryService;
 public enum RecoveryLockdownActivationJournalDisposition
 {
     ActivationVerified, RollbackVerified, RollbackRequired, RollbackInProgress,
-    RollbackFailed, ActivationFailedNeedsReview, ActivationInProgress, Blocked
+    RollbackFailed, ActivationFailedNeedsReview, ActivationInProgress, Blocked,
+    RebootRequired
 }
 
 /// <summary>Classifies durable activation evidence without changing Windows state.</summary>
@@ -18,11 +19,11 @@ public static class RecoveryLockdownActivationJournalDispositionEvaluator
             RecoveryLockdownActivationJournal.RollbackStarted => RecoveryLockdownActivationJournalDisposition.RollbackInProgress,
             RecoveryLockdownActivationJournal.RollbackFailed => RecoveryLockdownActivationJournalDisposition.RollbackFailed,
             RecoveryLockdownActivationJournal.ActivationFailed => RecoveryLockdownActivationJournalDisposition.ActivationFailedNeedsReview,
+            RecoveryLockdownActivationJournal.RebootRequired => RecoveryLockdownActivationJournalDisposition.RebootRequired,
             RecoveryLockdownActivationJournal.IntentPersisted or
             RecoveryLockdownActivationJournal.BaselineRevalidated or
             RecoveryLockdownActivationJournal.FeatureEnableStarted or
             RecoveryLockdownActivationJournal.FeatureEnableCompleted or
-            RecoveryLockdownActivationJournal.RebootRequired or
             RecoveryLockdownActivationJournal.RebootObserved or
             RecoveryLockdownActivationJournal.ProvidersRevalidated or
             RecoveryLockdownActivationJournal.AssignedAccessApplyStarted or

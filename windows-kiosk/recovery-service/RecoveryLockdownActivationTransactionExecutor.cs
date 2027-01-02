@@ -34,7 +34,10 @@ public interface IRecoveryLockdownActivationPolicyAdapter
         VerifiedLockdownActivationEvidence evidence, RecoveryLockdownActivationIntent intent, CancellationToken cancellationToken);
     Task<bool> VerifyRollbackPreconditionAsync(
         RecoveryLockdownActivationIntent intent, CancellationToken cancellationToken);
-    Task<bool> RollbackOwnedChangesAsync(RecoveryLockdownActivationIntent intent, CancellationToken cancellationToken);
+    Task<RecoveryLockdownActivationMutationResult> EnableKeyboardFilterFeatureAsync(
+        VerifiedLockdownActivationEvidence evidence, RecoveryLockdownActivationIntent intent, CancellationToken cancellationToken);
+    Task<bool> RollbackOwnedChangesAsync(
+        RecoveryLockdownActivationIntent intent, CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -85,72 +88,144 @@ public sealed class RecoveryLockdownActivationTransactionExecutor
         // boundary as well as in the durable store. This protects alternate/test
         // store implementations and prevents a forged first event from authorizing work.
         RecoveryLockdownActivationJournal.Validate(entries);
-        if (entries.Count != 1 ||
-            entries[0].Stage != RecoveryLockdownActivationJournal.IntentPersisted ||
+
+        // Resume from the last completed stage, or start fresh if only IntentPersisted.
+        var lastStage = entries.Count > 0 ? entries[^1].Stage : null;
+        var isFresh = lastStage == RecoveryLockdownActivationJournal.IntentPersisted;
+
+        // Identity must match for both fresh and resumed journals.
+        if (entries[0].Stage != RecoveryLockdownActivationJournal.IntentPersisted ||
             entries[0].TransactionId != intent.TransactionId ||
             entries[0].DeviceId != intent.DeviceId ||
             entries[0].SessionId != intent.SessionId ||
             entries[0].AttemptId != intent.AttemptId)
             throw new InvalidOperationException(
-                "Only a fresh IntentPersisted journal bound to the immutable transaction, device, session, and attempt may start. Interrupted or mismatched journals require recovery review.");
+                "Journal does not match the immutable transaction identity (first entry must be IntentPersisted bound to this transaction).");
 
-        var mutationStarted = false;
+        if (isFresh && entries.Count != 1)
+            throw new InvalidOperationException("Fresh activation must have exactly one IntentPersisted entry.");
+
+        var mutationStarted = !isFresh && IsMutationStage(lastStage);
+
         try
         {
+            // Reassess and verify binding before any new mutation.
             var assessment = await ReassessAsync(request, intent, cancellationToken);
-            // Anchor the guard-issued profile to the signed authorization before
-            // any plan or capability gate so v1/unbound authorizations fail closed.
             await EnsurePreparedProfileBindingAsync(request, assessment, intent, _adapter, cancellationToken);
             EnsureReady(assessment);
-            var beforeState = await _adapter.CaptureAndPersistBeforeStateAsync(assessment.Evidence, intent, cancellationToken);
-            EnsureMutationEvidence(beforeState, "Pre-activation baseline capture");
-            await AppendAsync(intent, RecoveryLockdownActivationJournal.BaselineRevalidated, cancellationToken);
 
-            // Revalidate signed authorization, lease, baseline, Edge process and
-            // capability facts immediately before each provider mutation.
-            assessment = await ReassessAsync(request, intent, cancellationToken);
-            EnsureReady(assessment);
-            await EnsurePreparedProfileBindingAsync(request, assessment, intent, _adapter, cancellationToken);
-            await AppendAsync(intent, RecoveryLockdownActivationJournal.AssignedAccessApplyStarted, cancellationToken);
-            mutationStarted = true; // Started is treated as potentially mutated after a crash.
-            var assigned = await _adapter.ApplyAssignedAccessAsync(assessment.Evidence, intent, cancellationToken);
-            EnsureMutationEvidence(assigned, "Assigned Access");
-            await AppendAsync(intent, RecoveryLockdownActivationJournal.AssignedAccessApplyCompleted, cancellationToken);
+            // If fresh, capture before-state and journal BaselineRevalidated.
+            if (isFresh)
+            {
+                var beforeState = await _adapter.CaptureAndPersistBeforeStateAsync(assessment.Evidence, intent, cancellationToken);
+                EnsureMutationEvidence(beforeState, "Pre-activation baseline capture");
+                await AppendAsync(intent, RecoveryLockdownActivationJournal.BaselineRevalidated, cancellationToken);
+            }
 
-            assessment = await ReassessAsync(request, intent, cancellationToken);
-            EnsureReady(assessment);
-            await EnsurePreparedProfileBindingAsync(request, assessment, intent, _adapter, cancellationToken);
-            await AppendAsync(intent, RecoveryLockdownActivationJournal.KeyboardFilterApplyStarted, cancellationToken);
-            mutationStarted = true;
-            var keyboard = await _adapter.ApplyKeyboardFilterAsync(assessment.Evidence, intent, cancellationToken);
-            EnsureMutationEvidence(keyboard, "Keyboard Filter");
-            await AppendAsync(intent, RecoveryLockdownActivationJournal.KeyboardFilterApplyCompleted, cancellationToken);
+            // Feature enablement: if policy requires Keyboard Filter but feature is not enabled,
+            // enable it and request reboot.
+            if (assessment.Evidence.Policy.KeyboardFilterEnabled &&
+                !assessment.Capabilities.Facts.KeyboardFilterFeatureEnabled)
+            {
+                // If we haven't started feature enablement yet, do it now.
+                if (lastStage is null or RecoveryLockdownActivationJournal.BaselineRevalidated)
+                {
+                    await AppendAsync(intent, RecoveryLockdownActivationJournal.FeatureEnableStarted, cancellationToken);
+                    var featureResult = await _adapter.EnableKeyboardFilterFeatureAsync(assessment.Evidence, intent, cancellationToken);
+                    EnsureMutationEvidence(featureResult, "Keyboard Filter feature enablement");
+                    await AppendAsync(intent, RecoveryLockdownActivationJournal.FeatureEnableCompleted, cancellationToken);
+                }
+                // After feature enablement, reboot is required.
+                if (lastStage is RecoveryLockdownActivationJournal.FeatureEnableCompleted or RecoveryLockdownActivationJournal.RebootRequired)
+                {
+                    await AppendAsync(intent, RecoveryLockdownActivationJournal.RebootRequired, cancellationToken);
+                    return RecoveryLockdownActivationJournalDisposition.RebootRequired;
+                }
+            }
 
-            assessment = await ReassessAsync(request, intent, cancellationToken);
-            EnsureReady(assessment);
-            await EnsurePreparedProfileBindingAsync(request, assessment, intent, _adapter, cancellationToken);
-            var appliedState = await _adapter.CaptureAndPersistAppliedStateAsync(assessment.Evidence, intent, cancellationToken);
-            EnsureMutationEvidence(appliedState, "Applied-state capture");
-            await AppendAsync(intent, RecoveryLockdownActivationJournal.AppliedStateCaptured, cancellationToken);
-            var snapshotStore = _appliedStateSnapshotStore
-                ?? throw new InvalidOperationException("A durable applied-state snapshot store is required before journal digest binding.");
-            var persistedSnapshot = await snapshotStore.ReadAsync(intent.TransactionId, cancellationToken)
-                ?? throw new InvalidDataException("Persisted applied-state snapshot is missing after capture.");
-            RecoveryLockdownAppliedStateSnapshotBinding.Validate(
-                persistedSnapshot, intent, appliedState.EvidenceSha256);
-            await AppendAsync(intent, RecoveryLockdownActivationJournal.AppliedStateDigestBound,
-                cancellationToken, persistedSnapshot.AppliedStateSha256);
-            EnsureReady(assessment);
-            await EnsurePreparedProfileBindingAsync(request, assessment, intent, _adapter, cancellationToken);
-            if (!await _adapter.VerifyProviderConfigurationAsync(assessment.Evidence, intent, cancellationToken))
-                throw new InvalidDataException("Provider configuration read-back verification failed.");
-            await AppendAsync(intent, RecoveryLockdownActivationJournal.ProviderConfigurationVerified, cancellationToken);
+            // Resume point: after reboot, continue with ProvidersRevalidated.
+            // If last stage was RebootObserved, we need to revalidate providers.
+            if (lastStage == RecoveryLockdownActivationJournal.RebootObserved ||
+                lastStage == RecoveryLockdownActivationJournal.ProvidersRevalidated)
+            {
+                assessment = await ReassessAsync(request, intent, cancellationToken);
+                EnsureReady(assessment);
+                await EnsurePreparedProfileBindingAsync(request, assessment, intent, _adapter, cancellationToken);
+                if (lastStage == RecoveryLockdownActivationJournal.RebootObserved)
+                {
+                    await AppendAsync(intent, RecoveryLockdownActivationJournal.ProvidersRevalidated, cancellationToken);
+                }
+            }
 
-            if (!await _adapter.VerifyEffectiveBehaviorAsync(assessment.Evidence, intent, cancellationToken))
-                throw new InvalidDataException("Effective Windows behavior verification failed.");
-            await AppendAsync(intent, RecoveryLockdownActivationJournal.EffectiveBehaviorVerified, cancellationToken);
-            await AppendAsync(intent, RecoveryLockdownActivationJournal.ActivationCompleted, cancellationToken);
-            return RecoveryLockdownActivationJournalDisposition.ActivationVerified;
+            // Assigned Access mutation
+            if (lastStage is null or RecoveryLockdownActivationJournal.BaselineRevalidated or RecoveryLockdownActivationJournal.ProvidersRevalidated)
+            {
+                assessment = await ReassessAsync(request, intent, cancellationToken);
+                EnsureReady(assessment);
+                await EnsurePreparedProfileBindingAsync(request, assessment, intent, _adapter, cancellationToken);
+                await AppendAsync(intent, RecoveryLockdownActivationJournal.AssignedAccessApplyStarted, cancellationToken);
+                mutationStarted = true;
+                var assigned = await _adapter.ApplyAssignedAccessAsync(assessment.Evidence, intent, cancellationToken);
+                EnsureMutationEvidence(assigned, "Assigned Access");
+                await AppendAsync(intent, RecoveryLockdownActivationJournal.AssignedAccessApplyCompleted, cancellationToken);
+            }
+
+            // Keyboard Filter mutation
+            if (lastStage == RecoveryLockdownActivationJournal.AssignedAccessApplyCompleted)
+            {
+                assessment = await ReassessAsync(request, intent, cancellationToken);
+                EnsureReady(assessment);
+                await EnsurePreparedProfileBindingAsync(request, assessment, intent, _adapter, cancellationToken);
+                await AppendAsync(intent, RecoveryLockdownActivationJournal.KeyboardFilterApplyStarted, cancellationToken);
+                mutationStarted = true;
+                var keyboard = await _adapter.ApplyKeyboardFilterAsync(assessment.Evidence, intent, cancellationToken);
+                EnsureMutationEvidence(keyboard, "Keyboard Filter");
+                await AppendAsync(intent, RecoveryLockdownActivationJournal.KeyboardFilterApplyCompleted, cancellationToken);
+            }
+
+            // Applied state capture and verification
+            if (lastStage == RecoveryLockdownActivationJournal.KeyboardFilterApplyCompleted)
+            {
+                assessment = await ReassessAsync(request, intent, cancellationToken);
+                EnsureReady(assessment);
+                await EnsurePreparedProfileBindingAsync(request, assessment, intent, _adapter, cancellationToken);
+                var appliedState = await _adapter.CaptureAndPersistAppliedStateAsync(assessment.Evidence, intent, cancellationToken);
+                EnsureMutationEvidence(appliedState, "Applied-state capture");
+                await AppendAsync(intent, RecoveryLockdownActivationJournal.AppliedStateCaptured, cancellationToken);
+                var snapshotStore = _appliedStateSnapshotStore
+                    ?? throw new InvalidOperationException("A durable applied-state snapshot store is required before journal digest binding.");
+                var persistedSnapshot = await snapshotStore.ReadAsync(intent.TransactionId, cancellationToken)
+                    ?? throw new InvalidDataException("Persisted applied-state snapshot is missing after capture.");
+                RecoveryLockdownAppliedStateSnapshotBinding.Validate(
+                    persistedSnapshot, intent, appliedState.EvidenceSha256);
+                await AppendAsync(intent, RecoveryLockdownActivationJournal.AppliedStateDigestBound,
+                    cancellationToken, persistedSnapshot.AppliedStateSha256);
+                EnsureReady(assessment);
+                await EnsurePreparedProfileBindingAsync(request, assessment, intent, _adapter, cancellationToken);
+                if (!await _adapter.VerifyProviderConfigurationAsync(assessment.Evidence, intent, cancellationToken))
+                    throw new InvalidDataException("Provider configuration read-back verification failed.");
+                await AppendAsync(intent, RecoveryLockdownActivationJournal.ProviderConfigurationVerified, cancellationToken);
+            }
+
+            // Effective behavior verification
+            if (lastStage == RecoveryLockdownActivationJournal.ProviderConfigurationVerified)
+            {
+                assessment = await ReassessAsync(request, intent, cancellationToken);
+                EnsureReady(assessment);
+                await EnsurePreparedProfileBindingAsync(request, assessment, intent, _adapter, cancellationToken);
+                if (!await _adapter.VerifyEffectiveBehaviorAsync(assessment.Evidence, intent, cancellationToken))
+                    throw new InvalidDataException("Effective Windows behavior verification failed.");
+                await AppendAsync(intent, RecoveryLockdownActivationJournal.EffectiveBehaviorVerified, cancellationToken);
+            }
+
+            // Final completion
+            if (lastStage == RecoveryLockdownActivationJournal.EffectiveBehaviorVerified)
+            {
+                await AppendAsync(intent, RecoveryLockdownActivationJournal.ActivationCompleted, cancellationToken);
+                return RecoveryLockdownActivationJournalDisposition.ActivationVerified;
+            }
+
+            throw new InvalidOperationException($"Unexpected journal state for resume: {lastStage}");
         }
         catch
         {
@@ -183,6 +258,20 @@ public sealed class RecoveryLockdownActivationTransactionExecutor
         }
     }
 
+    private static bool IsMutationStage(string? stage) => stage switch
+    {
+        RecoveryLockdownActivationJournal.AssignedAccessApplyStarted or
+        RecoveryLockdownActivationJournal.AssignedAccessApplyCompleted or
+        RecoveryLockdownActivationJournal.KeyboardFilterApplyStarted or
+        RecoveryLockdownActivationJournal.KeyboardFilterApplyCompleted or
+        RecoveryLockdownActivationJournal.AppliedStateCaptured or
+        RecoveryLockdownActivationJournal.AppliedStateDigestBound or
+        RecoveryLockdownActivationJournal.ProviderConfigurationVerified or
+        RecoveryLockdownActivationJournal.EffectiveBehaviorVerified =>
+            true,
+        _ => false
+    };
+
     private async Task<RecoveryLockdownActivationAssessment> ReassessAsync(
         RecoveryLockdownActivationExecutionRequest request, RecoveryLockdownActivationIntent intent,
         CancellationToken cancellationToken)
@@ -206,10 +295,9 @@ public sealed class RecoveryLockdownActivationTransactionExecutor
             throw new InvalidOperationException("Fresh activation preflight is blocked or execution is not explicitly enabled: " +
                 string.Join(" ", plan.BlockingReasons));
         if (!assessment.Evidence.Policy.AssignedAccessEnabled ||
-            !assessment.Evidence.Policy.KeyboardFilterEnabled ||
-            !assessment.Capabilities.Facts.KeyboardFilterFeatureEnabled)
+            !assessment.Evidence.Policy.KeyboardFilterEnabled)
             throw new NotSupportedException(
-                "Activation requires both policy layers and an already-enabled Keyboard Filter feature. Feature enablement/reboot is not implemented.");
+                "Activation requires both policy layers to be enabled.");
     }
 
     private Task<RecoveryLockdownActivationJournalEntry> AppendAsync(

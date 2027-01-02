@@ -35,7 +35,7 @@ public sealed class RecoveryLockdownActivationResumeCommandLine
                 Converters = { new JsonStringEnumConverter() }
             }));
 
-            return result.Action == "None" ? 0 : 1;
+            return result.Action == "None" || result.Action == "Continue" ? 0 : 1;
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException or InvalidOperationException)
         {

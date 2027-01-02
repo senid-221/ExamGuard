@@ -186,6 +186,9 @@ public sealed class RecoveryLockdownActivationExecutionCoordinatorTests
 
         public Task<bool> RollbackOwnedChangesAsync(
             RecoveryLockdownActivationIntent intent, CancellationToken cancellationToken) => Task.FromResult(false);
+        public Task<RecoveryLockdownActivationMutationResult> EnableKeyboardFilterFeatureAsync(
+            VerifiedLockdownActivationEvidence evidence, RecoveryLockdownActivationIntent intent, CancellationToken cancellationToken) =>
+            Task.FromResult(new RecoveryLockdownActivationMutationResult(true, ""));
     }
 
 [Fact]

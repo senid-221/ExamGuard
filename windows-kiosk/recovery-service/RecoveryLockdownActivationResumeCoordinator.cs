@@ -9,10 +9,10 @@ public sealed record RecoveryLockdownActivationResumeResult(
 /// <summary>
 /// Read-only startup/restart classification for an activation transaction.
 /// It never mutates Windows policy and never advances the journal. An interrupted
-/// transaction before the first mutation is reported without provider changes; one
-/// after a mutation requires administrator/restore review because automatic
-/// rollback across a reboot is not proven. This keeps crash recovery fail-closed
-/// until the restore/effective-state acceptance matrix passes.
+/// transaction before the first mutation is reported without provider changes.
+/// A transaction at the reboot boundary (RebootRequired/RebootObserved) can continue
+/// after the reboot. One after a provider mutation requires administrator/restore
+/// review because automatic rollback across a reboot is not proven.
 /// </summary>
 public sealed class RecoveryLockdownActivationResumeCoordinator(
     IRecoveryLockdownActivationIntentStore intentStore,
@@ -22,6 +22,14 @@ public sealed class RecoveryLockdownActivationResumeCoordinator(
     {
         RecoveryLockdownActivationJournal.IntentPersisted,
         RecoveryLockdownActivationJournal.BaselineRevalidated,
+    };
+
+    private static readonly HashSet<string> RebootBoundaryStages = new(StringComparer.Ordinal)
+    {
+        RecoveryLockdownActivationJournal.FeatureEnableCompleted,
+        RecoveryLockdownActivationJournal.RebootRequired,
+        RecoveryLockdownActivationJournal.RebootObserved,
+        RecoveryLockdownActivationJournal.ProvidersRevalidated,
     };
 
     private static readonly HashSet<string> TerminalStages = new(StringComparer.Ordinal)
@@ -55,10 +63,17 @@ public sealed class RecoveryLockdownActivationResumeCoordinator(
                 $"Transaction is terminal at {last.Stage} (sequence {last.Sequence}).");
         }
 
+        if (RebootBoundaryStages.Contains(last.Stage))
+        {
+            var disposition = RecoveryLockdownActivationJournalDispositionEvaluator.Evaluate(last.Stage);
+            return new(transactionId, disposition, "Continue",
+                $"Transaction is at reboot boundary ({last.Stage}, sequence {last.Sequence}); resume after reboot.");
+        }
+
         if (!PreMutationStages.Contains(last.Stage))
             return new(transactionId, RecoveryLockdownActivationJournalDisposition.RollbackRequired,
                 "ReviewRequired",
-                $"Interrupted after a provider mutation or restart boundary at {last.Stage} (sequence {last.Sequence}). " +
+                $"Interrupted after a provider mutation at {last.Stage} (sequence {last.Sequence}). " +
                 "Automatic rollback across reboot is not proven; require administrator/restore review.");
 
         return new(transactionId, RecoveryLockdownActivationJournalDisposition.ActivationFailedNeedsReview,

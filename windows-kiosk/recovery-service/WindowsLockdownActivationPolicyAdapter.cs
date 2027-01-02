@@ -186,6 +186,41 @@ public sealed class WindowsLockdownActivationPolicyAdapter : IRecoveryLockdownAc
         return await _effectiveBehaviorVerifier.VerifyAsync(evidence, intent, cancellationToken);
     }
 
+    public async Task<RecoveryLockdownActivationMutationResult> EnableKeyboardFilterFeatureAsync(
+        VerifiedLockdownActivationEvidence evidence,
+        RecoveryLockdownActivationIntent intent,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        _executionContext.EnsureLocalSystem();
+
+        var script = BuildEnableKeyboardFilterFeatureScript();
+        var result = await RunScriptAsync(script, cancellationToken);
+        EnsureSuccess(result, "Enable Keyboard Filter feature");
+
+        // The feature enablement requires a reboot. The caller will journal
+        // FeatureEnableCompleted and RebootRequired, then exit with a
+        // reboot-required disposition.
+        return new RecoveryLockdownActivationMutationResult(true, "");
+    }
+
+    private static string BuildEnableKeyboardFilterFeatureScript()
+    {
+        return """
+            $ErrorActionPreference = 'Stop'
+            $ProgressPreference = 'SilentlyContinue'
+            
+            $feature = Get-WindowsOptionalFeature -Online -FeatureName 'Client-KeyboardFilter' -ErrorAction Stop
+            if ($feature.State -eq 'Enabled') {
+                Write-Output 'Keyboard Filter feature is already enabled.'
+                exit 0
+            }
+            
+            Enable-WindowsOptionalFeature -Online -FeatureName 'Client-KeyboardFilter' -NoRestart -ErrorAction Stop
+            Write-Output 'Keyboard Filter feature enabled. Reboot required.'
+            """;
+    }
+
 public async Task<bool> VerifyRollbackPreconditionAsync(
         RecoveryLockdownActivationIntent intent,
         CancellationToken cancellationToken)

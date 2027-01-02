@@ -140,9 +140,45 @@ public sealed class RecoveryLockdownActivationTransactionExecutorTests
     }
 
     [Fact]
-    public async Task RefusesInterruptedTransactionBeforeAssessmentOrAnyProviderMutation()
+    public async Task ResumesInterruptedTransactionAtBaselineRevalidated()
     {
-        var intent = Intent();
+        var now = new DateTimeOffset(2026, 12, 31, 10, 0, 0, TimeSpan.Zero);
+        
+        // Create v2 authorization matching the binding and intent SHAs
+        var studentSid = "S-1-5-21-100-200-300-1001";
+        var examUrl = "https://examguard.example/exam";
+        var profileSha256 = new string('b', 64);
+        var baselineSha256 = new string('a', 64);
+        var transactionId = Guid.NewGuid().ToString();
+        var deviceId = Guid.NewGuid().ToString();
+        var sessionId = Guid.NewGuid().ToString();
+        var attemptId = Guid.NewGuid().ToString();
+        var profileXml = "<AssignedAccessConfiguration><Profiles><Profile Id=\"{11111111-1111-1111-1111-111111111111}\"/></Profiles></AssignedAccessConfiguration>";
+        var envelope = "signed-envelope";
+
+        var baseline = new VerifiedRecoveryBaseline(
+            transactionId, deviceId, sessionId, now.AddMinutes(-1),
+            System.Text.Json.JsonDocument.Parse("{}").RootElement.Clone(),
+            System.Text.Json.JsonDocument.Parse("{}").RootElement.Clone(),
+            baselineSha256, attemptId);
+        var lease = new RecoverySessionLeaseAcceptanceRecord(
+            1, transactionId, deviceId, sessionId, attemptId,
+            "lease-key", "lease-id", baselineSha256, new string('b', 64),
+            now.AddMinutes(-2), now.AddMinutes(10), now);
+        var authorization = new VerifiedRecoveryLockdownAuthorization(
+            "auth-key", transactionId, deviceId, sessionId, attemptId,
+            baselineSha256, "policy", profileSha256, // PolicySha256 = profileSha256
+            now.AddMinutes(-1), now.AddMinutes(5),
+            studentSid, examUrl, profileSha256);
+        var policy = new VerifiedLockdownPolicyManifest(
+            "policy", "Reviewed policy", 19045, 26100,
+            true, "SingleApp", true, new[] { "Enterprise" },
+            Array.Empty<string>(), profileSha256);
+        var evidence = new VerifiedLockdownActivationEvidence(policy, authorization, lease, baseline);
+
+        // Create intent from evidence so AuthorizationSha256 matches envelope hash
+        var intent = RecoveryLockdownActivationIntentStore.FromVerifiedEvidence(evidence, envelope, now);
+
         var intentStore = new FakeIntentStore { Value = intent };
         var journalStore = new FakeJournalStore();
         var first = RecoveryLockdownActivationJournal.Append(
@@ -154,16 +190,41 @@ public sealed class RecoveryLockdownActivationTransactionExecutorTests
             intent.AttemptId, RecoveryLockdownActivationJournal.BaselineRevalidated,
             intent.RecordedAtUtc.AddSeconds(1));
         journalStore.Entries = new[] { first, second };
-        var assessor = new ThrowingAssessor();
+
+        var assessor = new FixedAssessor(new RecoveryLockdownActivationAssessment(
+            evidence,
+            new WindowsKioskCapabilityReport(
+                ReadyFacts(), "Windows", "24H2", "26100", @"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+                Array.Empty<string>()),
+            new RecoveryLockdownActivationPreflightResult(true, Array.Empty<string>())));
         var adapter = new CountingAdapter();
         var executor = new RecoveryLockdownActivationTransactionExecutor(
-            assessor, intentStore, journalStore, adapter);
+            assessor, intentStore, journalStore, adapter, new FixedTimeProvider(now));
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            executor.ExecuteAsync(Request(intent.TransactionId, deviceId: intent.DeviceId, sessionId: intent.SessionId)));
+        var binding = new RecoveryLockdownPreparedProfileBinding(
+            intent.TransactionId, intent.DeviceId, intent.SessionId, intent.AttemptId,
+            Guid.NewGuid(), studentSid, "TestAccount",
+            @"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+            examUrl, profileSha256, baselineSha256,
+            profileXml); // ProfileXml (12th param), not ProfileSha256
 
-        Assert.Equal(0, assessor.Calls);
-        Assert.Equal(0, adapter.MutationCalls);
+        // The executor should resume from BaselineRevalidated and proceed to AssignedAccessApplyStarted
+        // which will throw because CountingAdapter.Mutated() throws. Verify assessor was called.
+        try
+        {
+            await executor.ExecuteAsync(new RecoveryLockdownActivationExecutionRequest(
+                Array.Empty<byte>(), "policy", new string('b', 64), envelope,
+                intent.DeviceId, intent.SessionId, intent.TransactionId,
+                PreparedProfileBinding: binding));
+            Assert.Fail("Expected InvalidOperationException");
+        }
+        catch (InvalidDataException ex)
+        {
+            throw new Xunit.Sdk.XunitException($"Got InvalidDataException: {ex.Message}", ex);
+        }
+
+        Assert.Equal(1, assessor.Calls);
+        Assert.True(adapter.MutationCalls > 0);
         Assert.Equal(1, journalStore.ReadCalls);
     }
 
@@ -462,6 +523,9 @@ var intent = RecoveryLockdownActivationIntentStore.FromVerifiedEvidence(evidence
             Task.FromResult(false);
         public Task<bool> RollbackOwnedChangesAsync(RecoveryLockdownActivationIntent intent, CancellationToken cancellationToken) =>
             Task.FromResult(false);
+        public Task<RecoveryLockdownActivationMutationResult> EnableKeyboardFilterFeatureAsync(
+            VerifiedLockdownActivationEvidence evidence, RecoveryLockdownActivationIntent intent, CancellationToken cancellationToken) =>
+            Task.FromResult(new RecoveryLockdownActivationMutationResult(true, ""));
         private Task<RecoveryLockdownActivationMutationResult> Mutated()
         {
             MutationCalls++;
