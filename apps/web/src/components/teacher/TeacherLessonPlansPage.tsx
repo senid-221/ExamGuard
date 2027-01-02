@@ -371,7 +371,7 @@ export function TeacherLessonPlansPage({
       ) : [];
       const requiredPhases = ['Introduction', 'Development', 'Conclusion'];
       const aiMatrixIssues = [
-        ...requiredPhases.filter(phase => !aiSteps.some((step: any) => step.phase === phase).map(phase => `Missing ${phase} activity row.`),
+        ...requiredPhases.filter(phase => !aiSteps.some((step: any) => step.phase === phase)).map(phase => `Missing ${phase} activity row.`),
         ...aiSteps.flatMap((step: any) => {
           const missing = [
             !String(step.teacherActivities || step.activityDescription || '').trim() ? "Teacher's activities" : '',
