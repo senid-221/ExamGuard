@@ -92,7 +92,7 @@ async function compileInnoSetup() {
       if (code === 0) {
         console.log('setup.exe compiled successfully to dist/installer/');
         // Copy to download directory for web serving
-        const setupExe = path.join(installerDir, `ExamGuard_Setup_v1.1.0.exe`);
+        const setupExe = path.join(installerDir, 'ExamGuard_Setup.exe');
         const destExe = path.join(outputDir, 'ExamGuard_Setup.exe');
         try {
           await copyFile(setupExe, destExe);
@@ -111,6 +111,6 @@ async function compileInnoSetup() {
   });
 }
 
-compileInnoSetup().catch(err => console.warn('setup.exe compilation failed:', err.message));
+compileInnoSetup().catch(err => { console.error('setup.exe compilation failed:', err); process.exitCode = 1; });
 
 console.log('Generated the branded, self-contained ExamGuard Windows kiosk package.');
