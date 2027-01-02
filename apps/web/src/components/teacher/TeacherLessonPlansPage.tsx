@@ -184,6 +184,68 @@ export function TeacherLessonPlansPage({
     }
   };
 
+
+  const loadSamplePlan = () => {
+    const sample = createBlankPlan();
+    const next: LessonPlan = {
+      ...sample,
+      title: 'Factors Affecting the Rate of Photosynthesis',
+      topic: 'Factors Affecting the Rate of Photosynthesis',
+      subject: 'Biology and Health Sciences',
+      classLevel: 'S2',
+      unit: 'Nutrition in Plants (Photosynthesis)',
+      unitNo: '4',
+      lessonNo: '2 of 6',
+      classSize: '42',
+      keyUnitCompetence: 'Explain photosynthesis and the factors affecting its rate.',
+      instructionalObjective: 'Learners will identify and explain light intensity, carbon dioxide concentration and temperature as factors affecting photosynthesis.',
+      planLocation: 'Inside classroom (group seating)',
+      learningMaterials: 'Potted plant, photosynthesis diagrams, data cards and learner textbooks.',
+      references: 'REB Biology Learner’s Book, Unit 4.',
+      senSummary: [{category:'Visual',count:2},{category:'Hearing',count:0},{category:'Physical',count:1},{category:'Intellectual',count:0},{category:'Speech / Language',count:0},{category:'Gifted',count:3}],
+      senNote: 'Seat learners with visual difficulties near the board and provide enlarged diagrams.',
+      objectives: ['Explain three factors affecting the rate of photosynthesis.'],
+      materials: ['Potted plant', 'Diagrams', 'Data cards'],
+      introduction: 'Ask learners why plants grow faster in sunny places than in deep shade.',
+      development: 'Learners work in groups to analyse how light, carbon dioxide and temperature affect photosynthesis.',
+      conclusion: 'Learners summarise the three limiting factors and answer short evaluation questions.',
+      assessment: 'Name three factors affecting photosynthesis and explain one.',
+      homework: 'Draw and label a diagram showing the factors affecting photosynthesis.',
+      steps: [
+        {id:makeId('step'),phase:'Introduction',label:'Introduction',timingMinutes:5,activityDescription:'Activate prior knowledge using a potted plant.',teacherActivities:'Show a potted plant and ask why plants grow differently in sunlight and shade.',learnerActivities:'Observe, discuss and share prior knowledge.',genericCompetences:'Communication and critical thinking.'},
+        {id:makeId('step'),phase:'Development',label:'Development 1 · Discovery',timingMinutes:25,activityDescription:'Group analysis of factors affecting photosynthesis.',teacherActivities:'Guide groups as they analyse light, carbon dioxide and temperature scenarios.',learnerActivities:'Discuss scenarios and record how each factor affects photosynthesis.',genericCompetences:'Cooperation, problem solving and environmental awareness.'},
+        {id:makeId('step'),phase:'Conclusion',label:'Conclusion · Evaluation',timingMinutes:10,activityDescription:'Summary and exit questions.',teacherActivities:'Lead a recap and ask three evaluation questions.',learnerActivities:'Summarise key ideas and answer the questions.',genericCompetences:'Communication and lifelong learning.'}
+      ]
+    };
+    setSelectedId(next.id);
+    setDraft(next);
+    setView('edit');
+    setFeedback({kind:'success',text:'REB sample lesson plan loaded. Review and save it to keep it.'});
+  };
+
+  const exportPlanJson = () => {
+    const blob = new Blob([JSON.stringify(draft, null, 2)], {type:'application/json;charset=utf-8'});
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = (draft.title || 'lesson-plan').replace(/[^a-z0-9-_]+/gi, '-').toLowerCase() + '.json';
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const exportPlanWord = () => {
+    const esc = (value: string) => value.replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch] || ch));
+    const stepHtml = (draft.steps ?? []).map(step => '<h3>' + esc(step.phase + ' · ' + step.label) + ' (' + step.timingMinutes + ' min)</h3><p><b>Teacher:</b> ' + esc(step.teacherActivities || step.activityDescription) + '</p><p><b>Learners:</b> ' + esc(step.learnerActivities) + '</p><p><b>Competences:</b> ' + esc(step.genericCompetences) + '</p>').join('');
+    const html = '<!doctype html><html><head><meta charset="utf-8"><title>Lesson Plan</title></head><body><h1>' + esc(draft.title) + '</h1><p>' + esc([draft.schoolName,draft.teacherName,draft.subject,draft.classLevel,draft.term,draft.date].filter(Boolean).join(' · ')) + '</p><h2>Objectives</h2><p>' + esc((draft.objectives || []).join('\n')) + '</p><h2>Learning materials</h2><p>' + esc((draft.materials || []).join('\n')) + '</p>' + stepHtml + '<h2>Assessment</h2><p>' + esc(draft.assessment) + '</p><h2>Homework</h2><p>' + esc(draft.homework) + '</p></body></html>';
+    const blob = new Blob([html], {type:'application/msword;charset=utf-8'});
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = (draft.title || 'lesson-plan').replace(/[^a-z0-9-_]+/gi, '-').toLowerCase() + '.doc';
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
   const generateWithAI = async () => {
     if (!draft.topic.trim() && !draft.title.trim()) {
       setFeedback({ kind: 'error', text: 'Enter a topic first.' });
@@ -368,11 +430,11 @@ export function TeacherLessonPlansPage({
             <div className="tg-field">
               <label>Type of Special Educational Needs (SEN) — number of learners</label>
               <div className="tg-grid-4">
-                {(draft.senSummary ?? [{category:'Visual impairment',count:0},{category:'Hearing impairment',count:0},{category:'Physical disability',count:0},{category:'Learning difficulties',count:0}]).map((entry,index)=>(
+                {(draft.senSummary ?? [{category:'Visual',count:0},{category:'Hearing',count:0},{category:'Physical',count:0},{category:'Intellectual',count:0},{category:'Speech / Language',count:0},{category:'Gifted',count:0}]).map((entry,index)=>(
                   <div className="tg-field" key={entry.category}>
                     <label>{entry.category}</label>
                     <input type="number" min={0} max={99} className="tg-input" value={entry.count} onChange={e=>{
-                      const current=draft.senSummary ?? [{category:'Visual impairment',count:0},{category:'Hearing impairment',count:0},{category:'Physical disability',count:0},{category:'Learning difficulties',count:0}];
+                      const current=draft.senSummary ?? [{category:'Visual',count:0},{category:'Hearing',count:0},{category:'Physical',count:0},{category:'Intellectual',count:0},{category:'Speech / Language',count:0},{category:'Gifted',count:0}];
                       const next=current.map((item,i)=>i===index?{...item,count:Math.max(0,Math.min(99,Number(e.target.value)||0))}:item);
                       setDraft({...draft,senSummary:next});
                     }}/>
@@ -456,6 +518,11 @@ export function TeacherLessonPlansPage({
           </article>
         )}
         <div className="tg-form-actions-footer tg-no-print">
+          <button type="button" className="tg-btn tg-btn-outline" disabled={busy} onClick={handleNew}><Plus size={15} /> New blank</button>
+          <button type="button" className="tg-btn tg-btn-outline" disabled={busy} onClick={loadSamplePlan}>Load sample</button>
+          <button type="button" className="tg-btn tg-btn-outline" onClick={exportPlanJson}>Export JSON</button>
+          <button type="button" className="tg-btn tg-btn-outline" onClick={exportPlanWord}>Export Word</button>
+
           <button type="button" className="tg-btn tg-btn-outline" onClick={() => window.print()}>
             <Printer size={15} /> Print
           </button>
