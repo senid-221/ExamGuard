@@ -167,7 +167,7 @@ public static class RecoveryLockdownActivationJournal
     {
         var payload = string.Join("\n", sequence.ToString(CultureInfo.InvariantCulture),
             transactionId, deviceId, sessionId, attemptId, stage, timestamp, previousHash);
-        if (evidenceSha256 is not null) payload += "\\n" + evidenceSha256;
+        if (evidenceSha256 is not null) payload += "\n" + evidenceSha256;
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(payload))).ToLowerInvariant();
     }
 
