@@ -174,7 +174,7 @@ public sealed class RecoveryLockdownAppliedStateSnapshotStore : IRecoveryLockdow
             throw new InvalidDataException("Applied-state snapshot digest does not match its payload.");
     }
 
-    private static void ValidateAppliedState(JsonElement state)
+    internal static void ValidateAppliedState(JsonElement state)
     {
         if (state.ValueKind != JsonValueKind.Object)
             throw new InvalidDataException("Applied state must be a JSON object.");
@@ -419,9 +419,11 @@ public static class RecoveryLockdownAppliedStateSnapshotBinding
         {
             using var document = JsonDocument.Parse(snapshot.AppliedStateJson);
             var state = document.RootElement;
-            return state.ValueKind == JsonValueKind.Object &&
-                HasUniqueIdentityProperties(state) &&
-                Matches(state, "transactionId", snapshot.TransactionId) &&
+            if (state.ValueKind != JsonValueKind.Object)
+                return false;
+
+            RecoveryLockdownAppliedStateSnapshotStore.ValidateAppliedState(state);
+            return Matches(state, "transactionId", snapshot.TransactionId) &&
                 Matches(state, "deviceId", snapshot.DeviceId) &&
                 Matches(state, "sessionId", snapshot.SessionId) &&
                 Matches(state, "attemptId", snapshot.AttemptId) &&
@@ -430,6 +432,10 @@ public static class RecoveryLockdownAppliedStateSnapshotBinding
                 Matches(state, "baselineSha256", snapshot.BaselineSha256);
         }
         catch (JsonException)
+        {
+            return false;
+        }
+        catch (InvalidDataException)
         {
             return false;
         }
