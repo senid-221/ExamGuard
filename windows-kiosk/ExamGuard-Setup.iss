@@ -48,9 +48,10 @@ Source: "{#PackageDir}\templates\README.md"; DestDir: "{app}\templates"; Flags: 
 Source: "{#PackageDir}\templates\profile-matrix.json"; DestDir: "{app}\templates"; Flags: ignoreversion
 Source: "{#PackageDir}\templates\assigned-access\windows10-edge-kiosk.xml"; DestDir: "{app}\templates\assigned-access"; Flags: ignoreversion
 Source: "{#PackageDir}\templates\assigned-access\windows11-edge-kiosk.xml"; DestDir: "{app}\templates\assigned-access"; Flags: ignoreversion
-; Bundle the separately built pilot service package for technician access only.
-; This ZIP is deliberately not executed or installed by the main setup wizard.
-Source: "{#InstallerDir}\ExamGuard-RecoveryService-Pilot.zip"; DestDir: "{app}\RecoveryServicePilot"; Flags: ignoreversion
+Source: "{#PackageDir}\Register-RecoveryService-FirstEnrollment.ps1"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#PackageDir}\Install-RecoveryService-AfterEnrollment.ps1"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#PackageDir}\Install-ExamGuard-RecoveryService.ps1"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#PackageDir}\RecoveryServicePilot\*"; DestDir: "{app}\RecoveryServicePilot"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Run]
 Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoLogo -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\ExamGuard-Setup-UI.ps1"""; StatusMsg: "Opening ExamGuard readiness checks..."; Flags: runascurrentuser waituntilterminated
