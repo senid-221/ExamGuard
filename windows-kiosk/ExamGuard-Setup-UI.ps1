@@ -75,18 +75,8 @@ $button.Add_Click({
   $existing=Get-LocalUser -Name 'ExamGuardStudent' -ErrorAction SilentlyContinue
   if (-not $existing -and $passwordBox.Text.Length -lt 14) { [Windows.Forms.MessageBox]::Show('Use at least 14 characters for the Windows kiosk account password.','Password required','OK','Warning')|Out-Null; return }
   if (-not $existing -and -not [string]::Equals($passwordBox.Text,$confirmPasswordBox.Text,[StringComparison]::Ordinal)) { [Windows.Forms.MessageBox]::Show('The password and confirmation do not match.','Password confirmation','OK','Warning')|Out-Null; return }
-  $button.Enabled=$false; $button.Text='Installing...'; $progress.Style='Marquee'; $note.Text='Installing the Agent and registering its background task...'; $form.Refresh(); [Windows.Forms.Application]::DoEvents()
-  try {
-    $env:EXAMGUARD_ENROLLMENT_TOKEN=$tokenBox.Text; if (-not $existing) { $env:EXAMGUARD_KIOSK_PASSWORD=$passwordBox.Text; $env:EXAMGUARD_KIOSK_PASSWORD_CONFIRM=$confirmPasswordBox.Text }
-    $child=Start-Process -FilePath "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-WindowStyle','Hidden','-File',('"' + $installer + '"')) -WindowStyle Hidden -PassThru
-    while (-not $child.HasExited) {
-      [Windows.Forms.Application]::DoEvents()
-      Start-Sleep -Milliseconds 180
-      $child.Refresh()
-    }
-    if ($child.ExitCode -ne 0) { throw "Agent installation failed with exit code $($child.ExitCode)." }
 
-    # Collect the matching public key before changing the Windows device.
+  try {
     Add-Type -AssemblyName Microsoft.VisualBasic
     $keyId = [Microsoft.VisualBasic.Interaction]::InputBox('Enter the API recovery signing Key ID configured by Platform Admin. The value must match the server configuration.','Recovery Service provisioning','examguard-recovery-2026')
     if ([string]::IsNullOrWhiteSpace($keyId) -or $keyId -notmatch '^[A-Za-z0-9._-]{1,128}$') { throw 'A valid Recovery API signing Key ID is required to stage the Recovery Service.' }
@@ -99,26 +89,31 @@ $button.Add_Click({
       $recoveryPublicKeyPath = $keyDialog.FileName
     } finally { $keyDialog.Dispose() }
 
-    $button.Enabled=$false; $button.Text='Installing...'; $progress.Style='Marquee'; $note.Text='Installing ExamGuard Agent and preparing the Recovery Service pilot...'; $form.Refresh(); [Windows.Forms.Application]::DoEvents()
-    $env:EXAMGUARD_ENROLLMENT_TOKEN=$tokenBox.Text; if (-not $existing) { $env:EXAMGUARD_KIOSK_PASSWORD=$passwordBox.Text; $env:EXAMGUARD_KIOSK_PASSWORD_CONFIRM=$confirmPasswordBox.Text }
+    $button.Enabled=$false; $button.Text='Installing...'; $progress.Style='Marquee'; $note.Text='Installing ExamGuard Agent and staging Recovery Service...'; $form.Refresh(); [Windows.Forms.Application]::DoEvents()
+    $env:EXAMGUARD_ENROLLMENT_TOKEN=$tokenBox.Text
+    if (-not $existing) { $env:EXAMGUARD_KIOSK_PASSWORD=$passwordBox.Text; $env:EXAMGUARD_KIOSK_PASSWORD_CONFIRM=$confirmPasswordBox.Text }
     $child=Start-Process -FilePath "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-WindowStyle','Hidden','-File',('"' + $installer + '"')) -WindowStyle Hidden -PassThru
-    while (-not $child.HasExited) {
-      [Windows.Forms.Application]::DoEvents()
-      Start-Sleep -Milliseconds 180
-      $child.Refresh()
-    }
+    while (-not $child.HasExited) { [Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 180; $child.Refresh() }
     if ($child.ExitCode -ne 0) { throw "Agent installation failed with exit code $($child.ExitCode)." }
 
-    # The device UUID is created only after the student Agent signs in and enrolls.
-    # Stage a SYSTEM task now; it installs the read-only pilot after device.json exists.
+    # Agent creates device.json on the student's first interactive sign-in.
+    # A SYSTEM task installs the read-only Recovery Service pilot when it appears.
     $registerRecovery = Join-Path $PSScriptRoot 'Register-RecoveryService-FirstEnrollment.ps1'
     if (-not (Test-Path -LiteralPath $registerRecovery -PathType Leaf)) { throw 'Recovery Service bootstrap registration script is missing from this setup package.' }
     & $registerRecovery -KeyId $keyId -PublicKeyPath $recoveryPublicKeyPath
     if (-not (Get-ScheduledTask -TaskName 'ExamGuard Recovery Service First-Enrollment Setup' -ErrorAction SilentlyContinue)) { throw 'Recovery Service first-enrollment task was not registered.' }
 
     $progress.Style='Continuous'; $progress.Value=100; $heading.Text='ExamGuard setup completed'; $note.Text='Agent installed. Recovery Service pilot is staged and will install after first device enrollment.'
-    [Windows.Forms.MessageBox]::Show('ExamGuard Agent installed. The Recovery Service pilot is staged and will install automatically after ExamGuardStudent signs in and the device enrolls. This does not enable Windows lockdown.','ExamGuard Setup','OK','Information')|Out-Null; $form.Close()
-  } catch { $progress.Style='Continuous'; $heading.Text='Installation needs attention'; $note.Text=$_.Exception.Message; $button.Text='Retry installation'; $button.Enabled=$true }
-  finally { Remove-Item Env:EXAMGUARD_ENROLLMENT_TOKEN -ErrorAction SilentlyContinue; Remove-Item Env:EXAMGUARD_KIOSK_PASSWORD -ErrorAction SilentlyContinue; Remove-Item Env:EXAMGUARD_KIOSK_PASSWORD_CONFIRM -ErrorAction SilentlyContinue; $tokenBox.Clear(); $passwordBox.Clear(); $confirmPasswordBox.Clear() }
+    [Windows.Forms.MessageBox]::Show('ExamGuard Agent installed. The Recovery Service pilot is staged and will install automatically after ExamGuardStudent signs in and the device enrolls. This does not enable Windows lockdown.','ExamGuard Setup','OK','Information')|Out-Null
+    $form.Close()
+  } catch {
+    $progress.Style='Continuous'; $heading.Text='Installation needs attention'; $note.Text=$_.Exception.Message; $button.Text='Retry installation'; $button.Enabled=$true
+  } finally {
+    Remove-Item Env:EXAMGUARD_ENROLLMENT_TOKEN -ErrorAction SilentlyContinue
+    Remove-Item Env:EXAMGUARD_KIOSK_PASSWORD -ErrorAction SilentlyContinue
+    Remove-Item Env:EXAMGUARD_KIOSK_PASSWORD_CONFIRM -ErrorAction SilentlyContinue
+    $tokenBox.Clear(); $passwordBox.Clear(); $confirmPasswordBox.Clear()
+  }
 })
+
 [void]$form.ShowDialog()
