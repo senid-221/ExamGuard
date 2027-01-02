@@ -65,7 +65,7 @@ public sealed class FileLockdownActivationPolicySource : ILockdownActivationPoli
             .ToList();
 
         var payload = LockdownActivationPolicyPayload.CreateBound(
-            dto.AssignedAccessProfileXml, rules, dto.ProfileSha256, dto.ManifestSha256);
+            dto.AssignedAccessProfileXml, rules, dto.ProfileSha256, dto.ManifestSha256!);
         if (!payload.VerifySelf())
             throw new InvalidDataException("Provisioned policy payload failed its self-consistency digest check.");
         return Task.FromResult(payload);
