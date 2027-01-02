@@ -271,32 +271,65 @@ export function TeacherLessonPlansPage({
               <div className="tg-field"><label>Duration (minutes)</label><input type="number" min={1} max={600} className="tg-input" value={draft.durationMinutes} onChange={e=>setDraft({...draft,durationMinutes:Math.max(1,Number(e.target.value)||40)})}/></div>
               <div className="tg-field"><label>Class size</label><input className="tg-input" value={draft.classSize??''} placeholder="e.g. 40 learners" onChange={e=>setDraft({...draft,classSize:e.target.value})}/></div>
             </div>
-            <div className="tg-field"><label>Special Educational Needs and number of learners in each category</label><textarea className="tg-textarea" value={draft.senNote??draft.inclusionNotes??''} onChange={e=>setDraft({...draft,senNote:e.target.value,inclusionNotes:e.target.value})}/></div>
-            <div className="tg-field"><label>Unit title</label><input className="tg-input" value={draft.unit} onChange={e=>setDraft({...draft,unit:e.target.value})}/></div>
+            <div className="tg-field">
+              <label>Type of Special Educational Needs (SEN) — number of learners</label>
+              <div className="tg-grid-4">
+                {(draft.senSummary ?? [{category:'Visual impairment',count:0},{category:'Hearing impairment',count:0},{category:'Physical disability',count:0},{category:'Learning difficulties',count:0}]).map((entry,index)=>(
+                  <div className="tg-field" key={entry.category}>
+                    <label>{entry.category}</label>
+                    <input type="number" min={0} max={99} className="tg-input" value={entry.count} onChange={e=>{
+                      const current=draft.senSummary ?? [{category:'Visual impairment',count:0},{category:'Hearing impairment',count:0},{category:'Physical disability',count:0},{category:'Learning difficulties',count:0}];
+                      const next=current.map((item,i)=>i===index?{...item,count:Math.max(0,Math.min(99,Number(e.target.value)||0))}:item);
+                      setDraft({...draft,senSummary:next});
+                    }}/>
+                  </div>
+                ))}
+              </div>
+              <textarea className="tg-textarea" placeholder="SEN accommodations and support notes" value={draft.senNote??draft.inclusionNotes??''} onChange={e=>setDraft({...draft,senNote:e.target.value,inclusionNotes:e.target.value})}/>
+            </div>
+            <div className="tg-field"><label>Unit title</label><input className="tg-input" value={draft.unitTitle??draft.unit} onChange={e=>setDraft({...draft,unit:e.target.value,unitTitle:e.target.value})}/></div>
             <div className="tg-field"><label>Key Unit Competence</label><textarea className="tg-textarea" value={draft.keyUnitCompetence??''} onChange={e=>setDraft({...draft,keyUnitCompetence:e.target.value})}/></div>
             <div className="tg-field"><label>Title of the lesson</label><input className="tg-input" value={draft.title} onChange={e=>setDraft({...draft,title:e.target.value,topic:e.target.value})}/></div>
             <div className="tg-field"><label>Instructional Objective</label><textarea className="tg-textarea" value={draft.instructionalObjective??(draft.objectives||[]).filter(Boolean).join('\n')} onChange={e=>setDraft({...draft,instructionalObjective:e.target.value,objectives:e.target.value.split('\n')})}/></div>
             <div className="tg-field"><label>Plan for this Class (location: in / outside)</label><input className="tg-input" value={draft.planLocation??'Indoor (Classroom)'} onChange={e=>setDraft({...draft,planLocation:e.target.value})}/></div>
             <div className="tg-field"><label>Learning Materials (for all learners) & References</label><textarea className="tg-textarea" value={[...(draft.materials||[]),draft.references??''].filter(Boolean).join('\n')} onChange={e=>setDraft({...draft,materials:e.target.value.split('\n'),references:''})}/></div>
             <div className="tg-row-between"><strong>Teaching and learning activities</strong><span className="tg-meta">Teacher · Learners · Competences</span></div>
-            {(['Introduction','Development of the Lesson','Conclusion'] as const).map((phase,index)=>{
-              const keys=['introduction','development','conclusion'] as const;
-              const defaults=[5,25,10];
-              const step=draft.steps?.[index];
-              const setStep=(patch:Partial<NonNullable<LessonPlan['steps']>[number]>)=>{
+            <div className="tg-card tg-stack">
+              <div className="tg-row-between"><strong>Teaching and learning activities</strong><button type="button" className="tg-btn tg-btn-outline" onClick={()=>{
                 const steps=[...(draft.steps??[])];
-                while(steps.length<=index) steps.push({id:'step-'+steps.length,phase:steps.length===0?'Introduction':steps.length===2?'Conclusion':'Development',label:'',timingMinutes:defaults[steps.length]??10,activityDescription:'',teacherActivities:'',learnerActivities:'',genericCompetences:''});
-                steps[index]={...steps[index],...patch}; setDraft({...draft,steps});
-              };
-              return <div className="tg-card tg-stack" key={phase}>
-                <div className="tg-row-between"><strong>{phase}</strong><span className="tg-meta">{step?.timingMinutes??defaults[index]} min</span></div>
-                <div className="tg-grid-2">
-                  <div className="tg-field"><label>Teacher's activities</label><textarea className="tg-textarea" value={draft[keys[index]]} onChange={e=>setDraft({...draft,[keys[index]]:e.target.value})}/></div>
-                  <div className="tg-field"><label>Learner's activities</label><textarea className="tg-textarea" value={step?.learnerActivities??''} onChange={e=>setStep({learnerActivities:e.target.value})}/></div>
-                </div>
-                <div className="tg-field"><label>Generic competences and cross-cutting issues + short explanation</label><textarea className="tg-textarea" value={step?.genericCompetences??''} onChange={e=>setStep({genericCompetences:e.target.value})}/></div>
-              </div>;
-            })}
+                const count=steps.filter(s=>s.phase==='Development').length;
+                const conclusionIndex=steps.findIndex(s=>s.phase==='Conclusion');
+                const next={id:'step-'+Date.now(),phase:'Development' as const,label:'Development '+(count+1),timingMinutes:10,activityDescription:'',teacherActivities:'',learnerActivities:'',genericCompetences:''};
+                if(conclusionIndex>=0) steps.splice(conclusionIndex,0,next); else steps.push(next);
+                setDraft({...draft,steps});
+              }}><Plus size={14}/> Add development activity</button></div>
+              {(['Introduction','Development','Conclusion'] as const).flatMap(phase=>{
+                const steps=(draft.steps??[]).filter(s=>s.phase===phase);
+                return steps.length?steps.map(step=>({phase,step})):phase==='Development'?[]:[{phase,step:{id:'step-'+phase,phase,label:phase,timingMinutes:phase==='Introduction'?5:10,activityDescription:'',teacherActivities:'',learnerActivities:'',genericCompetences:''}}];
+              }).map(({phase,step},index)=>{
+                const keys={Introduction:'introduction',Development:'development',Conclusion:'conclusion'} as const;
+                const update=(patch:Partial<NonNullable<LessonPlan['steps']>[number]>)=>{
+                  const current=[...(draft.steps??[])];
+                  const at=current.findIndex(s=>s.id===step.id);
+                  if(at<0) current.push({...step,...patch}); else current[at]={...current[at],...patch};
+                  setDraft({...draft,steps:current});
+                };
+                const remove=()=>setDraft({...draft,steps:(draft.steps??[]).filter(s=>s.id!==step.id)});
+                return <div className="tg-card tg-stack" key={step.id}>
+                  <div className="tg-row-between"><strong>{phase==='Development'?(step.label||'Development activity'):phase}</strong><div className="tg-row-between">
+                    <label className="tg-meta">Minutes <input aria-label={phase+' timing'} type="number" min={1} max={240} className="tg-input" style={{width:72}} value={step.timingMinutes} onChange={e=>update({timingMinutes:Math.max(1,Number(e.target.value)||1)})}/></label>
+                    {phase==='Development'&&<button type="button" className="tg-btn tg-btn-danger" onClick={remove}><Trash2 size={14}/> Remove</button>}
+                  </div></div>
+                  <div className="tg-field"><label>Activity title</label><input className="tg-input" value={step.label} onChange={e=>update({label:e.target.value})}/></div>
+                  <div className="tg-grid-2">
+                    <div className="tg-field"><label>Teacher's activities</label><textarea className="tg-textarea" value={step.teacherActivities||draft[keys[phase]]} onChange={e=>{update({teacherActivities:e.target.value});setDraft(d=>({...d,[keys[phase]]:e.target.value}));}}/></div>
+                    <div className="tg-field"><label>Learner's activities</label><textarea className="tg-textarea" value={step.learnerActivities} onChange={e=>update({learnerActivities:e.target.value})}/></div>
+                  </div>
+                  <div className="tg-field"><label>Generic competences and cross-cutting issues + short explanation</label><textarea className="tg-textarea" value={step.genericCompetences} onChange={e=>update({genericCompetences:e.target.value})}/></div>
+                </div>;
+              })}
+              <div className="tg-row-between"><span className="tg-meta">Total allocated: {(draft.steps??[]).reduce((n,s)=>n+s.timingMinutes,0)} / {draft.durationMinutes} minutes</span><span className="tg-meta">Adjust each activity to fit the lesson duration.</span></div>
+            </div>
             <div className="tg-grid-2">
               <div className="tg-field"><label>Assessment / Evaluation Questions</label><textarea className="tg-textarea" value={draft.assessment} onChange={e=>setDraft({...draft,assessment:e.target.value})}/></div>
               <div className="tg-field"><label>Expected Answers</label><textarea className="tg-textarea" value={draft.assessmentExpectedAnswers??''} onChange={e=>setDraft({...draft,assessmentExpectedAnswers:e.target.value})}/></div>
