@@ -96,6 +96,11 @@ export interface LessonPlan {
   assessmentExpectedAnswers?: string;
   homeworkRemedialExtension?: string;
   teacherSelfEvaluation?: string;
+  schoolDistrict?: string;
+  schoolProvince?: string;
+  unitTitle?: string;
+  learningMaterials?: string;
+  senSummary?: Array<{ category: string; count: number }>;
   steps?: Array<{
     id: string;
     phase: 'Introduction' | 'Development' | 'Conclusion';
