@@ -42,6 +42,7 @@ public sealed class RecoveryLockdownActivationTransactionExecutor
     private readonly IRecoveryLockdownActivationIntentStore _intentStore;
     private readonly IRecoveryLockdownActivationJournalStore _journalStore;
     private readonly IRecoveryLockdownActivationPolicyAdapter _adapter;
+    private readonly IRecoveryLockdownAppliedStateSnapshotStore? _appliedStateSnapshotStore;
     private readonly TimeProvider _clock;
 
     public RecoveryLockdownActivationTransactionExecutor(
@@ -49,12 +50,14 @@ public sealed class RecoveryLockdownActivationTransactionExecutor
         IRecoveryLockdownActivationIntentStore intentStore,
         IRecoveryLockdownActivationJournalStore journalStore,
         IRecoveryLockdownActivationPolicyAdapter adapter,
-        TimeProvider? timeProvider = null)
+        TimeProvider? timeProvider = null,
+        IRecoveryLockdownAppliedStateSnapshotStore? appliedStateSnapshotStore = null)
     {
         _assessor = assessor ?? throw new ArgumentNullException(nameof(assessor));
         _intentStore = intentStore ?? throw new ArgumentNullException(nameof(intentStore));
         _journalStore = journalStore ?? throw new ArgumentNullException(nameof(journalStore));
         _adapter = adapter ?? throw new ArgumentNullException(nameof(adapter));
+        _appliedStateSnapshotStore = appliedStateSnapshotStore;
         _clock = timeProvider ?? TimeProvider.System;
     }
 
@@ -120,8 +123,14 @@ public sealed class RecoveryLockdownActivationTransactionExecutor
             var appliedState = await _adapter.CaptureAndPersistAppliedStateAsync(assessment.Evidence, intent, cancellationToken);
             EnsureMutationEvidence(appliedState, "Applied-state capture");
             await AppendAsync(intent, RecoveryLockdownActivationJournal.AppliedStateCaptured, cancellationToken);
+            var snapshotStore = _appliedStateSnapshotStore
+                ?? throw new InvalidOperationException("A durable applied-state snapshot store is required before journal digest binding.");
+            var persistedSnapshot = await snapshotStore.ReadAsync(intent.TransactionId, cancellationToken)
+                ?? throw new InvalidDataException("Persisted applied-state snapshot is missing after capture.");
+            RecoveryLockdownAppliedStateSnapshotBinding.Validate(
+                persistedSnapshot, intent, appliedState.EvidenceSha256);
             await AppendAsync(intent, RecoveryLockdownActivationJournal.AppliedStateDigestBound,
-                cancellationToken, appliedState.EvidenceSha256);
+                cancellationToken, persistedSnapshot.AppliedStateSha256);
             EnsureReady(assessment);
             EnsurePreparedProfileBinding(request, intent);
             if (!await _adapter.VerifyProviderConfigurationAsync(assessment.Evidence, intent, cancellationToken))
