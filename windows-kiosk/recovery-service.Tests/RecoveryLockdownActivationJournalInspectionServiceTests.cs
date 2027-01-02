@@ -61,7 +61,8 @@ public sealed class RecoveryLockdownActivationJournalInspectionServiceTests
 
         public Task<RecoveryLockdownActivationJournalEntry> AppendAsync(
             string transactionId, string deviceId, string sessionId, string attemptId,
-            string stage, DateTimeOffset recordedAtUtc, CancellationToken cancellationToken) =>
+            string stage, DateTimeOffset recordedAtUtc, CancellationToken cancellationToken,
+            string? evidenceSha256 = null) =>
             throw new NotSupportedException("Inspection tests must not append or mutate the journal.");
     }
 }
