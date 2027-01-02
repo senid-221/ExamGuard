@@ -385,10 +385,63 @@ public static class RecoveryLockdownAppliedStateSnapshotBinding
             snapshot.AppliedAtUtc.Offset != TimeSpan.Zero ||
             snapshot.AppliedAtUtc < intent.RecordedAtUtc ||
             snapshot.AppliedAtUtc >= intent.AuthorizationDeadlineUtc ||
-            snapshot.AppliedAtUtc >= intent.AcceptedLeaseDeadlineUtc)
+            snapshot.AppliedAtUtc >= intent.AcceptedLeaseDeadlineUtc ||
+            string.IsNullOrWhiteSpace(snapshot.AppliedStateJson) ||
+            !IsPayloadDigestValid(snapshot) ||
+            !PayloadMatchesSnapshotIdentity(snapshot))
         {
             throw new InvalidDataException(
-                "Persisted applied-state snapshot does not match the immutable transaction, device, session, attempt, policy, baseline, adapter digest, or authorization window.");
+                "Persisted applied-state snapshot does not match the immutable transaction, device, session, attempt, policy, baseline, payload digest, adapter digest, or authorization window.");
         }
+    }
+
+    private static bool IsPayloadDigestValid(RecoveryLockdownAppliedStateSnapshot snapshot)
+    {
+        var actual = SHA256.HashData(Encoding.UTF8.GetBytes(snapshot.AppliedStateJson));
+        byte[] expected;
+        try
+        {
+            expected = Convert.FromHexString(snapshot.AppliedStateSha256);
+        }
+        catch (FormatException)
+        {
+            return false;
+        }
+
+        return expected.Length == actual.Length &&
+            CryptographicOperations.FixedTimeEquals(actual, expected);
+    }
+
+    private static bool PayloadMatchesSnapshotIdentity(RecoveryLockdownAppliedStateSnapshot snapshot)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(snapshot.AppliedStateJson);
+            var state = document.RootElement;
+            return state.ValueKind == JsonValueKind.Object &&
+                Matches(state, "transactionId", snapshot.TransactionId) &&
+                Matches(state, "deviceId", snapshot.DeviceId) &&
+                Matches(state, "sessionId", snapshot.SessionId) &&
+                Matches(state, "attemptId", snapshot.AttemptId) &&
+                Matches(state, "policyId", snapshot.PolicyId) &&
+                Matches(state, "policySha256", snapshot.PolicySha256) &&
+                Matches(state, "baselineSha256", snapshot.BaselineSha256);
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
+
+    private static bool Matches(JsonElement state, string property, string expected) =>
+        state.TryGetProperty(property, out var value) &&
+        value.ValueKind == JsonValueKind.String &&
+        string.Equals(value.GetString(), expected, StringComparison.Ordinal);
+
+    private static bool IsSha256(string? value)
+    {
+        if (value is null || value.Length != 64) return false;
+        try { return Convert.FromHexString(value).Length == 32; }
+        catch (FormatException) { return false; }
     }
 }
