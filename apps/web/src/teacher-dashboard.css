@@ -1836,3 +1836,18 @@
     min-height: 44px;
   }
 }
+
+
+/* Tegura REB lesson-planning workspace */
+.tg-page-title{margin:5px 0 4px;font-size:25px;line-height:1.2;font-weight:650;letter-spacing:-.025em;color:#102B63}
+.tg-page-subtitle{margin:0;color:#64748b;font-size:13px}
+.tg-eyebrow{font-size:10px;letter-spacing:.12em;font-weight:650;color:#0284c7}
+.tg-grid-main{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:16px;align-items:start}
+.tg-step-card{padding:15px;border:1px solid var(--tg-border);border-radius:var(--tg-radius-sm);background:#f8fafc}
+.tg-inline-field{display:flex;align-items:center;gap:7px;font-size:11px;color:var(--tg-text-muted)}
+.tg-inline-field .tg-input{width:72px;padding:6px 8px}
+.tg-stat-row{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--tg-border);font-size:12px;color:var(--tg-text-muted)}
+.tg-stat-row strong{color:var(--tg-text);font-size:13px}
+@media(max-width:1050px){.tg-grid-main{grid-template-columns:minmax(0,1fr)}.tg-grid-main>aside{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:center}}
+@media(max-width:700px){.tg-grid-3{grid-template-columns:repeat(2,minmax(0,1fr))}.tg-grid-2{grid-template-columns:minmax(0,1fr)}.tg-page-title{font-size:22px}.tg-content{padding:18px 14px 30px}.tg-grid-main>aside{grid-template-columns:minmax(0,1fr)}}
+@media print{.tg-no-print{display:none!important}.tg-content{padding:0!important}.tg-card{break-inside:avoid;box-shadow:none!important}}
