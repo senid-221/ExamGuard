@@ -69,11 +69,11 @@ public sealed class RecoveryLockdownActivationJournalStoreTests : IDisposable
         json = mutation switch
         {
             "duplicate-property" => json.Replace(
-                "\\"stage\\":\\"IntentPersisted\\"",
-                "\\"stage\\":\\"IntentPersisted\\",\\"stage\\":\\"IntentPersisted\\"",
+                "\"stage\":\"IntentPersisted\"",
+                "\"stage\":\"IntentPersisted\",\"stage\":\"IntentPersisted\"",
                 StringComparison.Ordinal),
-            "unknown-property" => json.Replace(
-                "\\"stage\\":\\"IntentPersisted\\"",
+                "\"stage\":\"IntentPersisted\"",
+                "\"stage\":\"IntentPersisted\",\"unexpected\":true",
                 "\\"stage\\":\\"IntentPersisted\\",\\"unexpected\\":true",
                 StringComparison.Ordinal),
             _ => throw new ArgumentOutOfRangeException(nameof(mutation))
