@@ -21,7 +21,8 @@ try {
   $publish = Join-Path $PSScriptRoot 'RecoveryServicePilot'
   $installer = Join-Path $PSScriptRoot 'Install-ExamGuard-RecoveryService.ps1'
   & $installer -PublishDirectory $publish -DeviceId $deviceId -StudentUserName 'ExamGuardStudent' -KeyId $KeyId -PublicKeyPath $PublicKeyPath
-  if ($LASTEXITCODE -ne 0) { throw "Recovery Service installer returned exit code $LASTEXITCODE." }
+  $installed = Get-Service -Name $serviceName -ErrorAction Stop
+  if ($installed.Status -ne 'Running') { throw 'Recovery Service did not reach the Running state.' }
   Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction SilentlyContinue
   Add-Content -LiteralPath $log -Value "$(Get-Date -Format o) Recovery Service pilot installed for device $deviceId."
 } catch {
