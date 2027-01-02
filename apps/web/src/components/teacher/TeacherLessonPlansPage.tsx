@@ -1,4 +1,5 @@
 import { useState } from 'react';
+// Saved-plan actions are delegated to the isolated Tegura-compatible workspace component.
 import { MaterialsView } from './lesson-plans/MaterialsView';
 import { SavedPlansView } from './lesson-plans/SavedPlansView';
 import {
