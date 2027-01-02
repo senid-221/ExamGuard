@@ -307,6 +307,43 @@ export function TeacherLessonPlansPage({
           </div>
         )}
 
+        <section className="tg-card tg-stack tg-no-print" aria-label="Lesson plan preparation and AI generation">
+          <div className="tg-row-between">
+            <strong>Lesson Plan Assistant</strong>
+            <span className="tg-meta">Prepare with the REB format · Generate with AI</span>
+          </div>
+          <div className="tg-grid-4">
+            <div className="tg-field">
+              <label>Subject</label>
+              <SubjectSelect value={draft.subject} classLevel={draft.classLevel} onChange={next => setDraft({ ...draft, subject: next })} />
+            </div>
+            <div className="tg-field">
+              <label>Class</label>
+              <ClassLevelSelect value={draft.classLevel} onChange={next => setDraft({ ...draft, classLevel: next, subject: normalizeSubjectForClass(draft.subject, next) })} />
+            </div>
+            <div className="tg-field">
+              <label>Lesson title / topic</label>
+              <input className="tg-input" value={draft.title} onChange={e => setDraft({ ...draft, title: e.target.value, topic: e.target.value })} placeholder="e.g. Factors affecting photosynthesis" />
+            </div>
+            <div className="tg-field">
+              <label>Duration (minutes)</label>
+              <input type="number" min={20} max={240} className="tg-input" value={draft.durationMinutes} onChange={e => setDraft({ ...draft, durationMinutes: Math.max(20, Math.min(240, Number(e.target.value) || 40)) })} />
+            </div>
+          </div>
+          <div className="tg-row-between" style={{ flexWrap: 'wrap' }}>
+            <label className="tg-meta" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              AI language
+              <select className="tg-select" value={aiLanguage} onChange={e => setAiLanguage(e.target.value as typeof aiLanguage)}>
+                <option>English</option><option>Kinyarwanda</option><option>French</option><option>Kiswahili</option>
+              </select>
+            </label>
+            <button type="button" className="tg-btn tg-btn-accent" disabled={busy} onClick={() => void generateWithAI()}>
+              {busy ? <LoaderCircle size={15} className="spin" /> : <Sparkles size={15} />}
+              {busy ? 'Generating…' : 'Generate Plan'}
+            </button>
+          </div>
+        </section>
+
         {view === 'edit' ? (
           <section className="tg-card tg-stack">
             <div className="tg-row-between"><strong>REB Lesson Plan</strong><span className="tg-meta">Official lesson preparation format</span></div>
@@ -419,16 +456,6 @@ export function TeacherLessonPlansPage({
           </article>
         )}
         <div className="tg-form-actions-footer tg-no-print">
-          <label className="tg-meta" style={{display:'flex',alignItems:'center',gap:6}}>
-            AI language
-            <select className="tg-select" value={aiLanguage} onChange={e=>setAiLanguage(e.target.value as typeof aiLanguage)}>
-              <option>English</option><option>Kinyarwanda</option><option>French</option><option>Kiswahili</option>
-            </select>
-          </label>
-          <button type="button" className="tg-btn tg-btn-outline" disabled={busy} onClick={() => void generateWithAI()}>
-            {busy ? <LoaderCircle size={15} className="spin" /> : <Sparkles size={15} />}
-            {busy ? 'Drafting…' : 'Draft with AI'}
-          </button>
           <button type="button" className="tg-btn tg-btn-outline" onClick={() => window.print()}>
             <Printer size={15} /> Print
           </button>
