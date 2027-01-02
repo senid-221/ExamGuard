@@ -1,17 +1,23 @@
-import { readFile, writeFile, copyFile, mkdir } from 'node:fs/promises';
+import { readFile, writeFile, copyFile, mkdir, access, constants } from 'node:fs/promises';
+import { spawn } from 'node:child_process';
 import path from 'node:path';
 
 const root = process.cwd();
 const sourceDir = path.join(root, 'windows-kiosk');
 const outputDir = path.join(root, 'dist', 'public', 'downloads', 'examguard-kiosk');
+const installerDir = path.join(root, 'dist', 'installer');
 const installerPath = path.join(sourceDir, 'Install-ExamGuard-Kiosk.ps1');
 const agentPath = path.join(sourceDir, 'ExamGuard-Kiosk-Agent.ps1');
+const issPath = path.join(sourceDir, 'ExamGuard-Setup.iss');
 
 await mkdir(outputDir, { recursive: true });
+await mkdir(installerDir, { recursive: true });
+
 const [installer, agent] = await Promise.all([
   readFile(installerPath, 'utf8'),
   readFile(agentPath, 'utf8')
 ]);
+
 const placeholder = '__EXAMGUARD_EMBEDDED_AGENT_BASE64__';
 if (!installer.includes(placeholder)) {
   throw new Error('Kiosk installer template is missing its embedded-agent placeholder.');
@@ -19,6 +25,7 @@ if (!installer.includes(placeholder)) {
 const embedded = Buffer.from(agent, 'utf8').toString('base64');
 const standaloneInstaller = installer.replaceAll(placeholder, embedded);
 await writeFile(path.join(outputDir, 'Install-ExamGuard-Kiosk.ps1'), standaloneInstaller, 'utf8');
+
 await Promise.all([
   copyFile(path.join(sourceDir, 'ExamGuard-Kiosk-Preflight.ps1'), path.join(outputDir, 'ExamGuard-Kiosk-Preflight.ps1')),
   copyFile(path.join(sourceDir, 'ExamGuard-Setup-UI.ps1'), path.join(outputDir, 'ExamGuard-Setup-UI.ps1')),
@@ -41,4 +48,69 @@ await Promise.all([
   copyFile(path.join(templateSource, 'assigned-access', 'windows10-edge-kiosk.xml'), path.join(templateOutput, 'assigned-access', 'windows10-edge-kiosk.xml')),
   copyFile(path.join(templateSource, 'assigned-access', 'windows11-edge-kiosk.xml'), path.join(templateOutput, 'assigned-access', 'windows11-edge-kiosk.xml'))
 ]);
+
+// Attempt to compile setup.exe using Inno Setup (ISCC)
+async function compileInnoSetup() {
+  try {
+    await access(issPath, constants.F_OK);
+  } catch {
+    console.log('No Inno Setup script found; skipping setup.exe compilation.');
+    return;
+  }
+
+  const isccCandidates = [
+    'iscc',
+    'ISCC',
+    'C:\\Program Files (x86)\\Inno Setup 6\\ISCC.exe',
+    'C:\\Program Files\\Inno Setup 6\\ISCC.exe'
+  ];
+
+  let isccPath = null;
+  for (const candidate of isccCandidates) {
+    try {
+      await access(candidate, constants.F_OK);
+      isccPath = candidate;
+      break;
+    } catch {
+      // not found
+    }
+  }
+
+  if (!isccPath) {
+    console.log('Inno Setup compiler (ISCC) not found; skipping setup.exe compilation.');
+    console.log('To build setup.exe: install Inno Setup 6, then run `iscc windows-kiosk/ExamGuard-Setup.iss`');
+    return;
+  }
+
+  console.log(`Compiling setup.exe with ${isccPath}...`);
+  return new Promise((resolve, reject) => {
+    const child = spawn(isccPath, [issPath], {
+      cwd: root,
+      stdio: 'inherit'
+    });
+    child.on('close', async (code) => {
+      if (code === 0) {
+        console.log('setup.exe compiled successfully to dist/installer/');
+        // Copy to download directory for web serving
+        const setupExe = path.join(installerDir, `ExamGuard_Setup_v1.1.0.exe`);
+        const destExe = path.join(outputDir, 'ExamGuard_Setup.exe');
+        try {
+          await copyFile(setupExe, destExe);
+          console.log('Copied setup.exe to download directory');
+        } catch {
+          console.log('setup.exe compiled but not found at expected output path');
+        }
+        resolve();
+      } else {
+        reject(new Error(`ISCC exited with code ${code}`));
+      }
+    });
+    child.on('error', (err) => {
+      reject(err);
+    });
+  });
+}
+
+compileInnoSetup().catch(err => console.warn('setup.exe compilation failed:', err.message));
+
 console.log('Generated the branded, self-contained ExamGuard Windows kiosk package.');
