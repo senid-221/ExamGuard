@@ -329,12 +329,13 @@ export function KioskManagementPanel({ accessToken }: { accessToken: string }) {
               <span className="kiosk-device-icon"><MonitorCog size={18} /></span>
               <div className="kiosk-device-title">
                 <b>ExamGuard Setup</b>
-                <small>EXE · v1.0.0</small>
+                <small>EXE · v1.1.0</small>
               </div>
             </div>
             <a
               className="kiosk-btn"
-              href="https://github.com/senid-221/ExamGuard/releases/latest/download/ExamGuard_Setup.exe"
+              href="/downloads/examguard-kiosk/ExamGuard_Setup.exe"
+              download
             >
               <Laptop size={15} /> Download EXE
             </a>
