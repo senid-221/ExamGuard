@@ -55,6 +55,7 @@ export function TeacherLessonPlansPage({
   const [feedback, setFeedback] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
   const [planSearch, setPlanSearch] = useState('');
   const [aiLanguage, setAiLanguage] = useState<'English' | 'Kinyarwanda' | 'French' | 'Kiswahili'>('English');
+  const [aiFocus, setAiFocus] = useState('');
   const { confirm, notify } = useTeacherFeedback();
 
   const filteredPlans = plans.filter((plan) => {
@@ -211,7 +212,8 @@ export function TeacherLessonPlansPage({
           topic: draft.topic || draft.title,
           durationMinutes: draft.durationMinutes,
           term: draft.term,
-          language: aiLanguage
+          language: aiLanguage,
+          notes: aiFocus.trim()
         },
         'Could not generate lesson plan.'
       );
@@ -226,7 +228,22 @@ export function TeacherLessonPlansPage({
         conclusion: String(p.conclusion || ''),
         assessment: String(p.assessment || ''),
         homework: String(p.homework || ''),
-        inclusionNotes: String(p.inclusionNotes || '')
+        inclusionNotes: String(p.inclusionNotes || ''),
+        steps: (() => {
+          const current = draft.steps ?? [];
+          const phaseText = { Introduction: String(p.introduction || ''), Development: String(p.development || ''), Conclusion: String(p.conclusion || '') };
+          const introMinutes = Math.max(1, Math.round(draft.durationMinutes * 0.15));
+          const developmentMinutes = Math.max(1, Math.round(draft.durationMinutes * 0.7));
+          const conclusionMinutes = Math.max(1, draft.durationMinutes - introMinutes - developmentMinutes);
+          const phaseMinutes = { Introduction: introMinutes, Development: developmentMinutes, Conclusion: conclusionMinutes };
+          return ['Introduction', 'Development', 'Conclusion'].map((phase) => {
+            const existing = current.find((step) => step.phase === phase);
+            const description = phaseText[phase];
+            return existing ? { ...existing, activityDescription: description || existing.activityDescription, teacherActivities: description || existing.teacherActivities } : {
+              id: makeId('step'), phase, label: phase, timingMinutes: phaseMinutes[phase], activityDescription: description, teacherActivities: description, learnerActivities: '', genericCompetences: ''
+            };
+          });
+        })()
       });
       setFeedback({ kind: 'success', text: 'Lesson plan drafted.' });
       notify('Lesson plan drafted with AI', 'success');
@@ -330,6 +347,7 @@ export function TeacherLessonPlansPage({
             <div className="tg-field"><label>Unit title</label><input className="tg-input" value={draft.unitTitle??draft.unit} onChange={e=>setDraft({...draft,unit:e.target.value,unitTitle:e.target.value})}/></div>
             <div className="tg-field"><label>Key Unit Competence</label><textarea className="tg-textarea" value={draft.keyUnitCompetence??''} onChange={e=>setDraft({...draft,keyUnitCompetence:e.target.value})}/></div>
             <div className="tg-field"><label>Title of the lesson</label><input className="tg-input" value={draft.title} onChange={e=>setDraft({...draft,title:e.target.value,topic:e.target.value})}/></div>
+            <div className="tg-field"><label>Additional focus for AI (optional)</label><textarea className="tg-textarea" rows={2} placeholder="e.g. practical demonstration, pair work, inclusive activities, local examples" value={aiFocus} onChange={e=>setAiFocus(e.target.value)}/></div>
             <div className="tg-field"><label>Instructional Objective</label><textarea className="tg-textarea" value={draft.instructionalObjective??(draft.objectives||[]).filter(Boolean).join('\n')} onChange={e=>setDraft({...draft,instructionalObjective:e.target.value,objectives:e.target.value.split('\n')})}/></div>
             <div className="tg-field"><label>Plan for this Class (location: in / outside)</label><input className="tg-input" value={draft.planLocation??'Indoor (Classroom)'} onChange={e=>setDraft({...draft,planLocation:e.target.value})}/></div>
             <div className="tg-grid-2">
