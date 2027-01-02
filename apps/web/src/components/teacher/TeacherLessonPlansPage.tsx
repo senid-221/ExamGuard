@@ -534,13 +534,13 @@ export function TeacherLessonPlansPage({
             <h2>Lesson Plan</h2>
             <div className="tg-print-section"><strong>School:</strong> {draft.schoolName||'—'}　<strong>Teacher:</strong> {draft.teacherName||'—'}</div>
             <div className="tg-print-section">{draft.term} · {draft.date} · {draft.subject} · {draft.classLevel} · Unit {draft.unitNo||'—'} · Lesson {draft.lessonNo||'—'} · {draft.durationMinutes} min · {draft.classSize||'—'}</div>
-            <div className="tg-print-section"><h3>Special Educational Needs</h3><p>{(draft.senSummary??[]).map(x=>x.category+': '+x.count).join(' · ')||'—'}</p><p>{draft.senNote||'—'}</p></div>
+            <div className="tg-print-section"><h3>Special Educational Needs</h3><p>{(draft.senSummary??[]).map(x=>x.category+': '+x.count).join(' · ')||'—'}</p><p>{draft.senNote||draft.inclusionNotes||'—'}</p></div>
             <div className="tg-print-section"><h3>Unit title</h3><p>{draft.unitTitle||draft.unit||'—'}</p></div>
             <div className="tg-print-section"><h3>Key Unit Competence</h3><p>{draft.keyUnitCompetence||'—'}</p></div>
             <div className="tg-print-section"><h3>Title of the lesson</h3><p>{draft.title}</p></div>
             <div className="tg-print-section"><h3>Instructional Objective</h3><p>{draft.instructionalObjective||(draft.objectives||[]).join('; ')||'—'}</p></div>
             <div className="tg-print-section"><h3>Plan for this Class</h3><p>{draft.planLocation||'Indoor (Classroom)'}</p></div>
-            <div className="tg-print-section"><h3>Learning Materials & References</h3><p>{[...(draft.materials||[]),draft.references||''].filter(Boolean).join('\n')||'—'}</p></div>
+            <div className="tg-print-section"><h3>Learning Materials & References</h3><p>{(draft.learningMaterials||'').trim()||[...(draft.materials||[]),draft.references||''].filter(Boolean).join('\n')||'—'}</p></div>
             {(['Introduction','Development','Conclusion'] as const).map((phase,index)=><div className="tg-print-section" key={phase}><h3>{phase}</h3>{(draft.steps??[]).filter(s=>s.phase===phase).length>0?(draft.steps??[]).filter(s=>s.phase===phase).map(step=><div key={step.id}><p><strong>{step.label||phase} ({step.timingMinutes} min)</strong></p><p><strong>Teacher:</strong> {step.teacherActivities||step.activityDescription||'—'}</p><p><strong>Learners:</strong> {step.learnerActivities||'—'}</p><p><strong>Competences / cross-cutting issues:</strong> {step.genericCompetences||'—'}</p></div>):<p><strong>Teacher:</strong> {[draft.introduction,draft.development,draft.conclusion][index]||'—'}</p>}</div>)}
             <div className="tg-print-section"><h3>Assessment / Evaluation Questions</h3><p>{draft.assessment||'—'}</p><strong>Expected Answers</strong><p>{draft.assessmentExpectedAnswers||'—'}</p></div>
             <div className="tg-print-section"><h3>Homework, Remedial & Extension Activities</h3><p>{draft.homeworkRemedialExtension||draft.homework||'—'}</p></div>
