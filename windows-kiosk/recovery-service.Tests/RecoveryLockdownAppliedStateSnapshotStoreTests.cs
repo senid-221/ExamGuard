@@ -91,6 +91,34 @@ public sealed class RecoveryLockdownAppliedStateSnapshotStoreTests : IDisposable
                 duplicated, intent, duplicatedDigest));
     }
 
+    [Theory]
+    [InlineData("duplicate-root-property")]
+    [InlineData("unknown-root-property")]
+    [InlineData("duplicate-nested-property")]
+    public void SnapshotJournalBindingRejectsMalformedFullPayloadEvenWhenDigestIsRecomputed(string mutation)
+    {
+        var intent = CreateIntent();
+        using var state = JsonDocument.Parse(CreateAppliedState(intent));
+        var snapshot = RecoveryLockdownAppliedStateSnapshotStore.FromObservedState(
+            intent, state.RootElement, Now.AddSeconds(10));
+        var payload = mutation switch
+        {
+            "duplicate-root-property" => snapshot.AppliedStateJson.Replace(
+                "\\"schemaVersion\\": 1,", "\\"schemaVersion\\": 1, \\"schemaVersion\\": 1,", StringComparison.Ordinal),
+            "unknown-root-property" => snapshot.AppliedStateJson.Replace(
+                "\\"schemaVersion\\": 1,", "\\"schemaVersion\\": 1, \\"unexpected\\": true,", StringComparison.Ordinal),
+            "duplicate-nested-property" => snapshot.AppliedStateJson.Replace(
+                "\\"wasConfigured\\": false,", "\\"wasConfigured\\": false, \\"wasConfigured\\": true,", StringComparison.Ordinal),
+            _ => throw new ArgumentOutOfRangeException(nameof(mutation))
+        };
+        var digest = Convert.ToHexString(
+            SHA256.HashData(Encoding.UTF8.GetBytes(payload))).ToLowerInvariant();
+        var malformed = snapshot with { AppliedStateJson = payload, AppliedStateSha256 = digest };
+
+        Assert.Throws<InvalidDataException>(() =>
+            RecoveryLockdownAppliedStateSnapshotBinding.Validate(malformed, intent, digest));
+    }
+
     [Fact]
     public void SnapshotJournalBindingAcceptsExactIntentAndAdapterDigest()
     {
