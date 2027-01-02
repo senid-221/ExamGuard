@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ChangeEvent } from 'react';
 import { BookOpen, CheckCircle2, ClipboardList, Download, FileText, Plus, Printer, Save, Sparkles, Trash2 } from 'lucide-react';
 import type { LessonPlan, LessonPlanMaterials } from '../../teacher/types';
 import { makeId } from '../../teacher/utils';
@@ -147,7 +147,7 @@ export function TeacherLessonPlansPage({accessToken,plans,onSavePlans,onOpenBook
     const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;
     a.download=(plan.title||plan.topic||'lesson-plan').replace(/[^a-z0-9-_]+/gi,'-')+'.json';a.click();URL.revokeObjectURL(url);
   };
-  const importJson=async(event:React.ChangeEvent<HTMLInputElement>)=>{
+  const importJson=async(event:ChangeEvent<HTMLInputElement>)=>{
     const file=event.target.files?.[0];if(!file)return;
     try{
       const parsed=JSON.parse(await file.text()) as Partial<LessonPlan>;
@@ -286,10 +286,13 @@ export function TeacherLessonPlansPage({accessToken,plans,onSavePlans,onOpenBook
         <div className="tg-stat-row"><span>Objectives</span><strong>{draft.objectives.filter(Boolean).length}</strong></div>
         <button type="button" className="tg-btn tg-btn-outline" onClick={()=>setTab('materials')}><ClipboardList size={14}/> Teaching materials</button>
         <button type="button" className="tg-btn tg-btn-outline" onClick={()=>setTab('saved')}><FileText size={14}/> Browse saved plans</button>
-        <button type="button" className="tg-btn tg-btn-outline" onClick={()=>printPlan(draft)}><Printer size={14}/> Print current plan</button>\n        <button type="button" className="tg-btn tg-btn-outline" onClick={loadSamplePlan}><BookOpen size={14}/> Load Tegura sample</button>\n        <button type="button" className="tg-btn tg-btn-outline" onClick={()=>exportJson(draft)}><Download size={14}/> Export JSON</button>\n        <label className="tg-btn tg-btn-outline" style={{cursor:"pointer"}}><FileText size={14}/> Import JSON<input type="file" accept="application/json,.json" onChange={importJson} style={{display:"none"}}/></label>
+        <button type="button" className="tg-btn tg-btn-outline" onClick={()=>printPlan(draft)}><Printer size={14}/> Print current plan</button>
+        <button type="button" className="tg-btn tg-btn-outline" onClick={loadSamplePlan}><BookOpen size={14}/> Load Tegura sample</button>
+        <button type="button" className="tg-btn tg-btn-outline" onClick={()=>exportJson(draft)}><Download size={14}/> Export JSON</button>
+        <label className="tg-btn tg-btn-outline" style={{cursor:"pointer"}}><FileText size={14}/> Import JSON<input type="file" accept="application/json,.json" onChange={importJson} style={{display:"none"}}/></label>
       </aside>
     </div>}
-    {tab==='materials' && <MaterialsView plan={draft} onSave={setMaterial} onSavePlan={()=>savePlan('draft')} busy={busy} onNotify={notify}/>}
+    {tab==='materials' && <MaterialsView plan={draft} accessToken={accessToken} onSave={setMaterial} onSavePlan={()=>savePlan('draft')} busy={busy} onNotify={notify}/>}
     {tab==='profile' && <TeguraProfileSubjects onOpenBookLibrary={onOpenBookLibrary} onSubjectsChange={handleSubjectsChange}/>}
     {tab==='saved' && <SavedPlansView plans={plans} activePlanId={selectedId} busy={busy} onNew={newPlan} onOpen={openPlan} onDuplicate={duplicatePlan} onExportPdf={printPlan} onExportWord={exportWord} onDelete={deletePlan}/>}
   </div>;
