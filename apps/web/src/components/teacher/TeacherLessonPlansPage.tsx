@@ -249,6 +249,24 @@ export function TeacherLessonPlansPage({
       ['Development', plan.development],
       ['Conclusion', plan.conclusion]
     ].map(([label, value]) => '<tr><th>' + esc(label) + '</th><td>' + paragraph(value) + '</td><td>—</td><td>—</td></tr>').join('');
+    const interactive = plan.interactiveMaterials;
+    const materialRows = (items: string) => items || '<tr><td colspan="3">—</td></tr>';
+    const interactiveSection = interactive ? (
+      '<h2>Interactive Teaching and Learning Materials</h2>' +
+      '<h3>Flashcards</h3><table><tr><th>Front</th><th>Back</th><th>Hint</th></tr>' +
+      materialRows(interactive.flashcards.map(card => '<tr><td>' + paragraph(card.front) + '</td><td>' + paragraph(card.back) + '</td><td>' + paragraph(card.hint) + '</td></tr>').join('')) + '</table>' +
+      '<h3>Lesson Quiz</h3><table><tr><th>Question</th><th>Options</th><th>Answer / Explanation</th></tr>' +
+      materialRows(interactive.quiz.map(question => '<tr><td>' + paragraph(question.question) + '</td><td>' + paragraph(question.options.map((option, index) => (index + 1) + '. ' + option).join('\\n')) + '</td><td>' + paragraph(question.options[question.correctIndex] || '—') + '<br/>' + paragraph(question.explanation) + '</td></tr>').join('')) + '</table>' +
+      '<h3>Concept Map</h3><table><tr><th>Concept</th><th>Summary</th><th>Example</th></tr>' +
+      materialRows(interactive.conceptNodes.map(node => '<tr><td>' + paragraph(node.label) + '</td><td>' + paragraph(node.summary) + '</td><td>' + paragraph(node.example) + '</td></tr>').join('')) + '</table>' +
+      '<h3>Group Tasks</h3><table><tr><th>Group / Role</th><th>Task</th><th>Time / Deliverable</th></tr>' +
+      materialRows(interactive.groupTasks.map(task => '<tr><td>' + paragraph(task.groupName + ' · ' + task.role) + '</td><td>' + paragraph(task.prompt) + '</td><td>' + paragraph(task.minutes + ' min · ' + task.deliverable) + '</td></tr>').join('')) + '</table>' +
+      '<h3>Board Summary</h3><p><strong>' + paragraph(interactive.boardSummary.heading) + '</strong></p><ul>' +
+      interactive.boardSummary.keyPoints.map(point => '<li>' + paragraph(point) + '</li>').join('') +
+      '</ul><p><strong>Formula / Rule:</strong> ' + paragraph(interactive.boardSummary.formulaOrRule) + '</p><p><strong>Homework:</strong> ' + paragraph(interactive.boardSummary.homework) + '</p>' +
+      '<h3>Exit Ticket</h3><table><tr><th>Type</th><th>Prompt</th><th>Sample Answer</th></tr>' +
+      materialRows(interactive.exitTicket.map(ticket => '<tr><td>' + paragraph(ticket.type) + '</td><td>' + paragraph(ticket.prompt) + '</td><td>' + paragraph(ticket.sampleAnswer) + '</td></tr>').join('')) + '</table>'
+    ) : '';
     const html = '<!doctype html><html><head><meta charset="utf-8"><title>' + esc(plan.title) + '</title>' +
       '<style>body{font-family:Arial,sans-serif;color:#172033;font-size:10pt}h1{text-align:center;color:#102B63}h2{background:#eaf4fb;color:#102B63;padding:6px;font-size:12pt}table{width:100%;border-collapse:collapse;margin:8px 0 14px}th,td{border:1px solid #64748b;padding:6px;vertical-align:top}th{background:#f1f5f9;text-align:left}.activity th:first-child{width:15%}.activity td{width:28%}.muted{color:#475569}</style></head><body>' +
       '<h1>LESSON PLAN</h1>' +
@@ -269,7 +287,7 @@ export function TeacherLessonPlansPage({
       '<h2>Homework, Remedial & Extension Activities</h2><p>' + paragraph(plan.homeworkRemedialExtension || plan.homework) + '</p>' +
       '<h2>Teacher Self-evaluation</h2><p>' + paragraph(plan.teacherSelfEvaluation) + '</p>' +
       '<table><tr><td>Teacher\'s Name & Signature: ______________________________</td><td>Headteacher / DOS Stamp & Signature: ______________________________</td></tr></table>' +
-      '<p class="muted">Generated in ExamGuard · REB lesson preparation format</p></body></html>';
+      interactiveSection + '<p class="muted">Generated in ExamGuard · REB lesson preparation format</p></body></html>';
     const blob = new Blob([html], {type:'application/msword;charset=utf-8'});
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
