@@ -353,17 +353,32 @@ export function TeacherLessonPlansPage({
         inclusionNotes: String(p.inclusionNotes ?? draft.inclusionNotes),
         steps: (() => {
           const current = draft.steps ?? [];
+          const validPhases = ['Introduction', 'Development', 'Conclusion'] as const;
+          const generated = Array.isArray(p.steps) ? p.steps.filter((step: any) =>
+            step && validPhases.includes(step.phase) &&
+            Number.isFinite(Number(step.timingMinutes)) && Number(step.timingMinutes) > 0
+          ) : [];
+          if (generated.length) {
+            return generated.map((step: any) => ({
+              id: makeId('step'),
+              phase: step.phase,
+              label: String(step.label || step.phase),
+              timingMinutes: Math.max(1, Math.round(Number(step.timingMinutes))),
+              activityDescription: String(step.activityDescription || ''),
+              teacherActivities: String(step.teacherActivities || ''),
+              learnerActivities: String(step.learnerActivities || ''),
+              genericCompetences: String(step.genericCompetences || '')
+            }));
+          }
           const phaseText = { Introduction: String(p.introduction || ''), Development: String(p.development || ''), Conclusion: String(p.conclusion || '') };
           const introMinutes = Math.max(1, Math.round(draft.durationMinutes * 0.15));
           const developmentMinutes = Math.max(1, Math.round(draft.durationMinutes * 0.7));
           const conclusionMinutes = Math.max(1, draft.durationMinutes - introMinutes - developmentMinutes);
           const phaseMinutes = { Introduction: introMinutes, Development: developmentMinutes, Conclusion: conclusionMinutes };
-          return (['Introduction', 'Development', 'Conclusion'] as const).flatMap((phase) => {
+          return validPhases.flatMap((phase) => {
             const existing = current.filter((step) => step.phase === phase);
             const description = phaseText[phase];
             if (existing.length) {
-              // Keep every teacher-authored activity in the phase. The AI response
-              // provides one phase summary, so apply it to the first activity only.
               return existing.map((step, index) => index === 0
                 ? { ...step, activityDescription: description || step.activityDescription, teacherActivities: description || step.teacherActivities }
                 : step);
